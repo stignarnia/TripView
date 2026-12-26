@@ -1,0 +1,22 @@
+{
+ "airline": "AF",
+ "type": "A319",
+ "size": [
+  1373.0,
+  490.0
+ ],
+ "from": "2015-03-12",
+ "until": "2015-03-12",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of F-HBND, 31 August 2019, left side, and F-GRHK, 12 March 2015, right side"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "F-GRHK"
+  }
+ ]
+}

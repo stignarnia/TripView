@@ -1,0 +1,22 @@
+{
+ "airline": "TP",
+ "type": "A320",
+ "size": [
+  1519.0,
+  490.0
+ ],
+ "from": "2024-06-04",
+ "until": "2024-06-04",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of CS-TVB, 8 March 2020, and CS-TNL, 4 June 2024"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "CS-TNL"
+  }
+ ]
+}

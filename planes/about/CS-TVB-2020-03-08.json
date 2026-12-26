@@ -1,0 +1,23 @@
+{
+ "airline": "TP",
+ "type": "A20N",
+ "size": [
+  1519.0,
+  490.0
+ ],
+ "from": "2020-03-08",
+ "until": "2020-03-08",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on a photo of CS-TVB, 2020-03-08",
+  "The engine after Airbus, A320 Aircraft Characteristics, figure 2-12-0-991-055."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "CS-TVB"
+  }
+ ]
+}
