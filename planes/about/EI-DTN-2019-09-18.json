@@ -1,0 +1,17 @@
+{
+ "airline": "AZ",
+ "type": "A320",
+ "size": [
+  1519,
+  490
+ ],
+ "from": "2019-09-18",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: photo of EI-DTN, 18 September 2019, left side"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
