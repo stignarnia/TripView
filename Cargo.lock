@@ -2587,13 +2587,16 @@ version = "0.3.0"
 dependencies = [
  "android-activity",
  "android_logger",
+ "anyhow",
  "gpui",
  "gpui-maps",
  "gpui-mobile",
  "gpui_platform",
+ "jiff 1.1.1",
  "log",
  "serde_json",
  "tokio",
+ "tripview-core",
 ]
 
 [[package]]

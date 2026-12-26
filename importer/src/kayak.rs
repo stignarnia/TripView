@@ -16,8 +16,7 @@ pub const ON_PURPOSE: &[(&str, &str)] = &[
     ("locationId", "KAYAK's own number"), ("cityId", "KAYAK's own number"), ("countryId", "KAYAK's own number"), ("hotelId", "KAYAK's own number"),
     ("isExpectedStartDateSet", "its meaning is not clear"), ("isExpectedEndDateSet", "its meaning is not clear"), ("isRoundTrip", "in Ways"), ("isMultiCity", "in Ways"),
     ("flightNumber", "the same as code"), ("useStarRating", "says whether to show the stars"), ("localizedAirportDisplayName", "city and code again"),
-    ("airlineIconUrl", "a picture on KAYAK's site"), ("operatingAirlineIconUrl", "a picture on KAYAK's site"), ("providerLogo", "a picture on KAYAK's site"), ("carrierLogo", "a picture on KAYAK's site"),
-    ("agencyLogoUrl", "a picture on KAYAK's site"), ("hotelImageUrl", "a picture on KAYAK's site"), ("smallHotelImageUrl", "a picture on KAYAK's site"),
+    ("smallHotelImageUrl", "the hotel's picture again, smaller"),
 ];
 
 pub struct Leg { pub flight: String, pub trip: String, pub booking: String, pub from: String, pub to: String, pub date: String }
@@ -32,7 +31,7 @@ fn slug(text: &str) -> String { text.to_lowercase().split(|c: char| !c.is_alphan
 fn day(text: String) -> String { text.chars().take(10).collect() }
 fn point(v: Option<Value>) -> Option<Value> { let v = v?; let (x, y) = (v.get("lng")?.as_f64()?, v.get("lat")?.as_f64()?); Some(json!([x, y])) }
 
-struct Reader<'a> { out: &'a mut Out, seen: &'a mut Seen, people: People, kind: String, me: Source, zone: Option<String> }
+struct Reader<'a> { out: &'a mut Out, seen: &'a mut Seen, people: People, kind: String, me: Source, zone: Option<String>, pictures: BTreeMap<String, String> }
 
 impl Reader<'_> {
     fn text(&mut self, at: &str, v: &Value, path: &str) -> Option<String> { let k = self.kind.clone(); self.seen.text(&k, at, v, path) }
@@ -42,6 +41,12 @@ impl Reader<'_> {
     fn copy(&mut self, record: &str, at: &str, v: &Value, pairs: &[(&str, &str)]) { for (theirs, ours) in pairs { if let Some(x) = self.take(at, v, theirs) { self.say(record, ours, x) } } }
     /// Numbers for which KAYAK writes 0 when it does not know.
     fn count(&mut self, record: &str, v: &Value, pairs: &[(&str, &str)]) { for (theirs, ours) in pairs { if let Some(x) = self.take("", v, theirs).filter(|x| x.as_f64() != Some(0.)) { self.say(record, ours, x) } } }
+
+    /// Pictures are links to KAYAK's site. They were downloaded beside the rest, with a list of which is which.
+    fn picture(&mut self, record: &str, at: &str, v: &Value, field: &str, ours: &str) {
+        let Some(url) = self.text(at, v, &format!("{field}.url")) else { return };
+        match self.pictures.get(&url).cloned() { Some(file) => self.say(record, ours, file), None => self.out.note(format!("No picture behind a link of a {}: {field}", self.kind)) }
+    }
 
     fn moment(&mut self, at: &str, v: &Value, time: &str, zone: &str, place: Option<[f64; 2]>) -> Option<Value> {
         let local: DateTime = self.text(at, v, time)?.parse().ok()?;
@@ -98,6 +103,7 @@ impl Reader<'_> {
         self.say(&booking, "raw", e.clone());
         self.copy(&booking, "", e, &[("confirmationNumber", "code"), ("bookingDetail.bookingReferenceNumber", "reference"), ("bookingDetail.siteName", "site"), ("bookingDetail.siteUrl.url", "website"), ("bookingDetail.phoneNumber", "phone"),
             ("bookingDetail.providerCode", "site_code"), ("bookingDetail.paymentInfo", "payment"), ("created.date", "added"), ("created.type", "added_by"), ("modified.date", "changed"), ("modified.type", "changed_by")]);
+        self.picture(&booking, "", e, "bookingDetail.providerLogo", "logo");
         if let Some(d) = self.text("", e, "bookingDetail.bookingDate") { self.say(&booking, "booked", day(d)) }
         if let (Some(p), Some(c)) = (self.take("", e, "bookingDetail.price.price"), self.text("", e, "bookingDetail.price.currency")) { self.say(&booking, "price", json!({ "amount": p, "currency": c })) }
         for (theirs, ours) in [("isBusiness", "business"), ("isCancelled", "cancelled"), ("bookingDetail.isSplitBooking", "split")] { if self.take("", e, theirs) == Some(Value::Bool(true)) { self.say(&booking, ours, true) } }
@@ -134,6 +140,7 @@ impl Reader<'_> {
                     let short = self.text(at, s, "airlineCode"); if kind == "flight" && carrier.as_ref().is_some_and(|c| c.len() > 3) && short.is_some() { carrier = short }
                     if kind == "flight" {
                         self.say(&item, "number", format!("{}{}", carrier.clone().unwrap_or_default(), code.unwrap_or_default()));
+                        self.picture(&item, at, s, "airlineIconUrl", "logo"); self.picture(&item, at, s, "operatingAirlineIconUrl", "operator_logo");
                         if let Some(c) = &carrier { self.say(&item, "airline_code", c.clone()) }
                         self.copy(&item, at, s, &[("airline", "airline"), ("airlinePhone", "phone"), ("operatingAirline", "operator"), ("operatingAirlineCode", "operator_code")]);
                         if let (Some(f), Some(t)) = (s["departureLocation"]["airportCode"].as_str(), s["arrivalLocation"]["airportCode"].as_str()) {
@@ -141,6 +148,7 @@ impl Reader<'_> {
                         }
                         for (who, facts) in &people { for (_, n) in facts.iter().filter(|f| f.0 == "loyalty") { if let Some(c) = &carrier { self.say(who, &format!("loyalty/{c}"), n.clone()) } } }
                     } else {
+                        self.picture(&item, at, s, "carrierLogo", "logo");
                         if let Some(c) = code { self.say(&item, "number", c) }
                         self.copy(&item, at, s, &[("carrier", "company"), ("carrierCode", "company_code")]);
                     }
@@ -164,12 +172,14 @@ impl Reader<'_> {
                 self.say(&place, "type", "hotel"); self.say(&item, "place", place);
                 self.copy(&item, "", e, &[("hotelName", "name"), ("hotelPhone", "phone"), ("hotelDescription", "summary"), ("fullHotelDescription", "about"), ("roomNumber", "room"), ("roomDescription", "room_type"), ("numberOfNights", "nights")]);
                 self.count(&item, e, &[("numberOfRooms", "rooms"), ("numberOfGuests", "guests"), ("averageScore", "score"), ("reviewCount", "reviews"), ("numberOfStars", "stars")]);
+                self.picture(&item, "", e, "hotelImageUrl", "picture");
                 if let Some(u) = self.text("", e, "hotelWebsite.url") { self.say(&item, "website", whole(&u)) }
                 for (field, t, z) in [("arrives", "startDate", "startTimezone"), ("departs", "endDate", "endTimezone")] { if let Some(m) = self.moment("", e, t, z, xy) { self.say(&item, field, m) } }
                 items.push(item)
             }
             "car" => {
                 let item = format!("car:kayak-{id}");
+                self.picture(&item, "", e, "agencyLogoUrl", "logo");
                 for (field, time, a, t, z) in [("from", "departs", "pickUpAddress", "startDate", "startTimezone"), ("to", "arrives", "dropOffAddress", "endDate", "endTimezone")] {
                     let mut xy = None;
                     if let Some(name) = e[a]["address"].as_str() { let p = format!("place:kayak-{}", slug(name)); xy = self.address(&p, a, &e[a]); self.say(&p, "name", name); self.say(&p, "type", "car rental"); self.say(&item, field, p) }
@@ -212,7 +222,13 @@ pub fn read(raw: &Path, files: &Files, out: &mut Out, seen: &mut Seen) -> Result
     for t in &trips { for e in list(&json(&t.join("events.json"))?) { for p in list(&e["travelers"]) { names.push(format!("{} {}", p["firstName"].as_str().unwrap_or_default(), p["lastName"].as_str().unwrap_or_default())) } } }
     let people = People::new(&names);
     let mut found = Found { people: people.names().clone(), ..Default::default() };
-    let mut r = Reader { out, seen, people, kind: String::new(), me: Source::kayak(), zone: None };
+    let mut pictures = BTreeMap::new();
+    let folder = raw.join("images");
+    if folder.exists() { for (url, name) in json(&folder.join("index.json"))?.as_object().context("the list of pictures")? {
+        let bytes = fs::read(folder.join(name.as_str().unwrap_or_default()))?; let file = files.put(&bytes)?;
+        if let Some((kind, _)) = what(&bytes) { out.say(&Source::kayak(), &file, "type", kind); out.say(&Source::kayak(), &file, "bytes", bytes.len()); pictures.insert(url.clone(), file); }
+    } }
+    let mut r = Reader { out, seen, people, kind: String::new(), me: Source::kayak(), zone: None, pictures };
     for (id, name) in &found.people { r.say(id, "name", name.clone()) }
 
     let mut mails: BTreeMap<String, String> = BTreeMap::new(); // KAYAK's id of an email -> its number here

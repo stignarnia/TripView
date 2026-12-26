@@ -18,8 +18,8 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 1. [x] Records and local database
 2. [ ] Import, with a report of every field not mapped (done: `importer/`). Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
-   byAir does not say whose the 15 friends' flights are: ask in the same review.
-3. [ ] The screens, with real trips
+   byAir does not say whose the 15 friends' flights are: they belong to "Unnamed friend" until the user says.
+3. [ ] The screens, with real trips. Done: trips, trip, item, friends and family. Missing: search, and the review of step 2
 4. [ ] Editing and adding: paste a confirmation email, drop in a PDF, type a flight number, or by hand
 5. [ ] Sync, tested with simulated devices that go offline, conflict and delete
 6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
@@ -56,7 +56,7 @@ Search and adding are available everywhere. Later features become sections, not 
 
 - **Official `gpui`, one codebase, machine code on both platforms, native Wayland on Linux.** Use the newest releases. If a library lags behind, port it rather than going back a version.
 - **Map: `gpui-maps`** (globe to street level), drawn on GPUI's own graphics device. Tiles from OpenFreeMap, no key. Its data credit must stay on screen.
-- `app/` is a demo with invented trips. The real app grows from it.
+- `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `~/.local/share/tripview`; `TRIPVIEW_DATA=folder` uses another one.
 - `vendor/` holds libraries we had to change. See `vendor/README.md`. Keep each change small, and commit it apart from app changes.
 - Animate what can be pressed or pointed at, with the springs in `app/src/motion.rs`. The app must draw nothing while nothing moves.
 - Android sends a cancelled touch before a swipe that soon follows another. Never count it as a tap (`app/src/taps.rs`).
@@ -70,14 +70,15 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`. `importer/` b
 - Android needs the NDK, `cargo-ndk`, and `app/android/local.properties` with `sdk.dir`:
   1. `ANDROID_NDK_HOME=/opt/android-ndk RUST_FONTCONFIG_DLOPEN=on cargo ndk -t arm64-v8a --platform 26 build --profile small --lib`, then copy only `../target/aarch64-linux-android/small/libgpui_trips.so` to `android/app/src/main/jniLibs/arm64-v8a/`.
   2. In `app/android/`: Gradle 9.9.3 on JDK 21, `assembleRelease`. Signed with the debug key for now.
-- `GPUI_SHOT=/path/name`: create `/path/name.want` and the app saves its next frame there as raw pixels. `TRIP_SCRIPT=1` plays a fixed tour and quits.
+- `GPUI_SHOT=/path/name`: create `/path/name.want` and the app saves its next frame there as raw pixels. `TRIP_SCRIPT=1` plays a fixed tour of the user's data and quits. Pictures of it are private.
 
 ### Not solved yet
 
 - The map may stay blank if the graphics device is reset, because it keeps the old one. Untested.
 - Alerts and sync while the app is closed need Android code of our own.
 - Maps offline: only places already seen are kept. Trip areas must be downloaded in advance.
-- GPUI cannot show PDFs or HTML emails.
+- GPUI cannot show PDFs or HTML emails: they open in another program.
+- Bold text needs a font with a bold of its own: GPUI draws variable fonts in one weight. The app asks for Inter, and should bring it along.
 
 ## Sync and API calls
 
@@ -108,6 +109,8 @@ Private, gitignored, and not backed up by git. Never commit it, never copy its c
   - `trips/NN/trip.json`, `parsedEmails.json`, `sharing.json`: trip details and links to emails.
   - `emails/NN.viewbody.html`, `NN.meta.json`: 43 original confirmation emails.
   - `attachments/NN-K.*`: email attachments, 17 of them PDFs. `NN` is the email number.
+- `images/`: hotel pictures and logos those answers link to, with `index.json` saying which is which.
+- `import/homes.json`: where the user lived, and when.
 - `byair_flights_export_*.csv`: 199 flights, 184 with ownership `mine` and 15 `friend`.
 
 All 32 KAYAK flight segments match a byAir flight by route and date. 7 have different flight numbers: keep both values and show the conflict.

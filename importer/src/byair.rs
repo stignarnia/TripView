@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use jiff::civil::DateTime;
 use serde_json::{Map, Value};
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
-use tripview_core::{Moment, Source, airports::airport, kinds::ME};
+use tripview_core::{Moment, Source, airports::airport, kinds::{ME, UNNAMED}};
 
 pub fn read(file: &Path, homes: &[Home], kayak: &Found, out: &mut Out, seen: &mut Seen) -> Result<()> {
     let (byair, table, guess) = (Source::byair(), Source("airports".into()), Source("guess".into()));
@@ -71,8 +71,10 @@ pub fn read(file: &Path, homes: &[Home], kayak: &Found, out: &mut Out, seen: &mu
         out.say(&guess, &trip, "destination", format!("place:airport-{to}"));
         out.say(&guess, &trip, "start", t[0].departs.date().to_string()); out.say(&guess, &trip, "end", t[t.len() - 1].arrives.date().to_string());
         out.say(&guess, &trip, "guessed", true);
-        // A friend's trip has no owner until the user says who.
-        if yours { out.say(&guess, &trip, "owner", ME); out.say(&guess, &trip, &format!("people/{ME}"), true) }
+        // byAir does not say which friend: unnamed, until the user does.
+        let who = if yours { ME } else { UNNAMED };
+        out.say(&guess, &trip, "owner", who); out.say(&guess, &trip, &format!("people/{who}"), true);
+        if !yours { out.say(&guess, UNNAMED, "name", "Unnamed friend"); for h in &t { out.say(&guess, &h.id, &format!("people/{who}"), true) } }
     }
     Ok(())
 }

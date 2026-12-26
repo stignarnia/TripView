@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Kind { Level, Selected, Enter, Pin, Theme, Compass }
+pub enum Kind { Level, Selected, Pin, Theme, Compass }
 
 impl Kind {
     /// Stiffness and damping: below 2·√stiffness it overshoots a little.
@@ -10,7 +10,6 @@ impl Kind {
         match self {
             Kind::Level => (420., 24.),
             Kind::Selected => (260., 24.),
-            Kind::Enter => (170., 19.),
             Kind::Pin => (240., 15.),
             Kind::Theme => (120., 22.),
             Kind::Compass => (260., 22.),
@@ -55,7 +54,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_spring_settles_where_it_was_sent() {
-        for kind in [Kind::Level, Kind::Selected, Kind::Enter, Kind::Pin, Kind::Theme, Kind::Compass] {
+        for kind in [Kind::Level, Kind::Selected, Kind::Pin, Kind::Theme, Kind::Compass] {
             for frame in [1. / 120., 1. / 30.] {
                 let mut s = Springs::default();
                 s.put(kind, 1, 0.);

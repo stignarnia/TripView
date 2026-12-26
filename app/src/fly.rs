@@ -5,8 +5,8 @@ pub struct Pose { pub lon: f64, pub lat: f64, pub zoom: f64, pub pitch: f32, pub
 
 const RHO: f64 = 1.42;
 
-fn mercator(lat: f64) -> f64 { let s = lat.to_radians().sin(); 0.5 - ((1. + s) / (1. - s)).ln() / (4. * std::f64::consts::PI) }
-fn latitude(y: f64) -> f64 { (std::f64::consts::PI * (1. - 2. * y)).sinh().atan().to_degrees() }
+pub fn mercator(lat: f64) -> f64 { let s = lat.to_radians().sin(); 0.5 - ((1. + s) / (1. - s)).ln() / (4. * std::f64::consts::PI) }
+pub fn latitude(y: f64) -> f64 { (std::f64::consts::PI * (1. - 2. * y)).sinh().atan().to_degrees() }
 
 pub struct Flight { from: Pose, to: Pose, w0: f64, u1: f64, dx: f64, r0: f64, length: f64, size: f64, pub seconds: f64 }
 
