@@ -1,0 +1,17 @@
+{
+ "airline": "AZ",
+ "type": "A319",
+ "size": [
+  1373,
+  490
+ ],
+ "from": "2022-02-08",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on EI-IMX, which looks the same; EI-IMB came blue from the paint shop, named after Gino Bartali, in the days before 8 February 2022: https://italiavola.com/2022/02/08/la319-ita-airways-gino-bartali/"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
