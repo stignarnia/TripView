@@ -84,6 +84,16 @@ pub async fn seek(tail: String) -> Result<Option<Aloft>, Trouble> {
     let tail: String = tail.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     Ok(get(format!("https://api.adsb.lol/v2/reg/{tail}"), None).await?.as_ref().and_then(aloft))
 }
+/// Where it is written down since when a plane flies.
+pub fn plane_id(tail: &str) -> String { format!("answer:plane-{tail}") }
+/// Since when it flies: its first flight, else the day it was finished or handed over. Never the day of its present tail number: that may be its second life.
+pub async fn since(key: Key, tail: String, now: Timestamp) -> Result<Value, Trouble> {
+    let shop = key.shop();
+    let tail: String = tail.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    let r = get(format!("{}/aircrafts/reg/{tail}", shop.at), Some((shop.header, key.key.clone()))).await?.unwrap_or_default();
+    let known = [("firstFlightDate", "flew"), ("rolloutDate", "made"), ("deliveryDate", "delivered")].into_iter().find_map(|(k, by)| Some((r[k].as_str()?.get(..10)?.to_string(), by)));
+    Ok(json!({ "asked": now.to_string(), "since": known.as_ref().map(|k| &k.0), "by": known.as_ref().map(|k| k.1) }))
+}
 /// The tail number and type behind a transponder, if the plane is on the air.
 async fn plane(hex: &str) -> Result<Option<(String, String)>, Trouble> {
     let r = get(format!("https://api.adsb.lol/v2/hex/{}", plain(hex).to_lowercase()), None).await?;
@@ -214,6 +224,25 @@ pub fn read(reply: &Value, flight: &Record, now: Timestamp) -> Option<Value> {
     if status == "Canceled" { put("cancelled", Some(json!(true))) }
     let landed = flight.moment("arrives").and_then(|m| m.instant()).is_some_and(|t| now.duration_since(t).as_secs() > HOUR);
     Some(json!({ "asked": now.to_string(), "status": status, "callsign": leg["callSign"], "hex": leg["aircraft"]["modeS"], "final": status == "Canceled" || there && landed, "fields": out }))
+}
+
+/// A new answer with what was known before and is missing now: a service that stops saying a gate has not taken it back.
+pub fn kept(before: &Value, mut after: Value) -> Value {
+    let (Some(old), Some(new)) = (before["fields"].as_object(), after["fields"].as_object()) else { return after };
+    let other = |k: &str| new.get(k).is_some_and(|v| old.get(k).is_some_and(|o| o != v));
+    let gone = |k: &str| match k {
+        // Not cancelled any more, if the flight is spoken of again.
+        "cancelled" => after["status"] != "Unknown" && after["status"] != "none",
+        // Of another terminal, or of another plane.
+        "from_gate" | "check_in" => other("from_terminal"), "to_gate" | "belt" => other("to_terminal"), "aircraft" => other("registration"),
+        _ => false,
+    };
+    let mut all = new.clone();
+    for (k, v) in old { if !new.contains_key(k) && !gone(k) { all.insert(k.clone(), v.clone()); } }
+    let plane = other("registration");
+    after["fields"] = all.into();
+    for k in ["callsign", "hex", "as"] { if after[k].is_null() && !(k == "hex" && plane) { after[k] = before[k].clone() } }
+    after
 }
 
 /// What is worth telling, from how the flight looked before and how it looks now: which field, before and after.
@@ -354,6 +383,16 @@ mod tests {
         };
         assert!(news(&with("B4", ""), &with("B4", "10:03")).is_empty() && news(&with("B4", "10:20"), &with("B4", "10:22")).is_empty());
         assert_eq!(news(&with("B4", ""), &with("C1", "10:20")).iter().map(|n| n.0).collect::<Vec<_>>(), ["from_gate", "departs_expected"]);
+    }
+    #[test]
+    fn what_was_known_stays_known() {
+        let a = json!({ "status": "Expected", "hex": "abcdef", "callsign": "XXX12", "fields": { "from_gate": "A1", "from_terminal": "1", "belt": "4", "registration": "XX-ABC", "aircraft": "Airbus A320", "cancelled": true } });
+        let b = kept(&a, json!({ "asked": "now", "status": "EnRoute", "hex": null, "callsign": null, "fields": { "from_terminal": "1", "departs_expected": "x" } }));
+        assert_eq!(b, json!({ "asked": "now", "status": "EnRoute", "hex": "abcdef", "callsign": "XXX12", "as": null, "fields": { "from_gate": "A1", "from_terminal": "1", "belt": "4", "registration": "XX-ABC", "aircraft": "Airbus A320", "departs_expected": "x" } }));
+        // Another terminal has other gates, another plane is another type.
+        let c = kept(&a, json!({ "status": "Expected", "hex": null, "fields": { "from_terminal": "2", "registration": "XX-ABD" } }));
+        assert_eq!((&c["fields"], &c["hex"]), (&json!({ "from_terminal": "2", "belt": "4", "registration": "XX-ABD" }), &Value::Null));
+        assert_eq!(kept(&nothing(Timestamp::UNIX_EPOCH), a.clone())["fields"], a["fields"]);
     }
     #[test]
     fn a_plane_in_the_air_is_read() {

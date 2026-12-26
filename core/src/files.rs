@@ -12,9 +12,13 @@ impl Files {
         ensure!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()), "not a file id: {id}");
         Ok(self.0.join(hash))
     }
+    /// The id these contents have, wherever they are.
+    pub fn id_of(bytes: &[u8]) -> String { format!("file:{}", Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>()) }
+    /// How large it is here. None if it is not on this device, or if that is no file id.
+    pub fn size(&self, id: &str) -> Option<u64> { fs::metadata(self.path(id).ok()?).ok().map(|m| m.len()) }
     /// Returns the id of the file's record.
     pub fn put(&self, bytes: &[u8]) -> Result<String> {
-        let id = format!("file:{}", Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>());
+        let id = Self::id_of(bytes);
         let path = self.path(&id)?;
         // Written aside first, so that a crash cannot leave half a file under a good name.
         if !path.exists() { let part = path.with_extension("part"); fs::write(&part, bytes)?; fs::rename(part, path)? }

@@ -80,6 +80,15 @@ impl Store {
         Ok(out)
     }
 
+    /// Such items bring their trip back, for an edit made after a deletion brings back what it was made on. What else was in the trip stays deleted.
+    /// Every device that notices does the same, so it does not matter who is first. Returns the trips.
+    pub fn bring_back(&mut self) -> Result<BTreeSet<String>> {
+        let mut trips = BTreeSet::new();
+        for t in self.stray_items()?.iter().filter_map(|i| i.text("trip")) { if self.record(t)?.is_some_and(|r| r.is_deleted()) { trips.insert(t.to_string()); } }
+        if !trips.is_empty() { self.edit(|e| trips.iter().try_for_each(|t| e.write(t, DELETED, Value::Bool(false), true)))? }
+        Ok(trips)
+    }
+
     /// Everything, for this device's sync file.
     pub fn entries(&self) -> Result<Vec<Entry>> {
         let mut q = self.db.prepare("SELECT record, field, value, stamp FROM facts ORDER BY record, field")?;
@@ -238,11 +247,17 @@ mod tests {
     #[test]
     fn an_item_edited_while_its_trip_was_deleted_is_not_lost() {
         let ((mut a, _), (mut b, _)) = (device(1), device(50));
-        a.edit(|e| { e.set("trip:1", "name", "X")?; e.set("flight:1", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
+        a.edit(|e| { e.set("trip:1", "name", "X")?; e.set("flight:1", "trip", "trip:1")?; e.set("flight:2", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
         a.edit(|e| e.delete("trip:1")).unwrap();
         say(&mut b, "flight:1", "seat", "12A");
         swap(&mut a, &mut b);
         assert_eq!(a.stray_items().unwrap().iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["flight:1"]);
+        // Both devices bring the trip back, with this flight and nothing else, and agree.
+        assert!(a.bring_back().unwrap().contains("trip:1") && b.bring_back().unwrap().contains("trip:1")); swap(&mut a, &mut b);
+        for s in [&mut a, &mut b] { assert_eq!((s.pointing("trip", "trip:1").unwrap().len(), s.stray_items().unwrap().len(), s.bring_back().unwrap().len()), (1, 0, 0)); }
+        assert_eq!(a.get("trip:1").unwrap().unwrap().text("name"), Some("X")); assert!(a.get("flight:2").unwrap().is_none());
+        // Deleted again, it stays so.
+        b.edit(|e| e.delete("trip:1")).unwrap(); swap(&mut a, &mut b); assert!(a.bring_back().unwrap().is_empty() && a.all("trip").unwrap().is_empty());
     }
 
     #[test]

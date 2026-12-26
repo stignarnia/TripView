@@ -412,8 +412,14 @@ impl App_ {
             let rows = self.fold(if tails { "tail" } else { "model" }, rows, look, cx);
             let far_ = self.chosen.far;
             let by = self.choice(vec![("By time", !far_), ("By distance", far_)], look, |a, i, _, cx| { a.chosen.far = i == 1; cx.notify() }, cx);
+            let ages = s.by_age.clone().map(|(old, new)| {
+                let mean = self.figure(years(s.age / s.aged.len() as f64), tr("Average age of the planes on the day"), tr("Average age of the planes on the day"), &s.aged, look, cx);
+                let mut out = div().pt_3().child(div().flex().child(mean)).child(self.peak("age", "Oldest plane", &old, years(old.much), look.text, look, cx));
+                if new.flight != old.flight { out = out.child(self.peak("age", "Newest plane", &new, years(new.much), look.text, look, cx)) }
+                out
+            });
             let ends = self.ends("plane", if far_ { &s.by_distance } else { &s.by_time }, far_, look, cx);
-            block(self, format!("{} · {}", tr(if tails { "Tail numbers" } else { "Planes" }), all.len()), div().child(which).children(picture).child(div().flex().pt_1().child(top)).child(rows).child(div().pt_3().child(by)).children(ends));
+            block(self, format!("{} · {}", tr(if tails { "Tail numbers" } else { "Planes" }), all.len()), div().child(which).children(picture).child(div().flex().pt_1().child(top)).child(rows).child(div().pt_3().child(by)).children(ends).children(ages));
         }
 
         // Seats, classes and why.

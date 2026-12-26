@@ -1,5 +1,5 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, live, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, live, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
 use jiff::civil::{Date, DateTime};
 use serde_json::Value;
@@ -43,7 +43,7 @@ pub struct End {
 #[derive(Default)]
 pub struct Rider { pub id: String, pub name: String, pub seat: Option<String>, pub seat_type: Option<String>, pub cabin: Option<String>, pub facts: Vec<Line> }
 /// The plane of a flight: only what is known of it, never a guess.
-pub struct Plane { pub model: Option<String>, pub registration: Option<String>, pub flown: usize, pub picture: Option<Picture> }
+pub struct Plane { /** In years, on the day of the flight. */ pub age: Option<f64>, pub model: Option<String>, pub registration: Option<String>, pub flown: usize, pub picture: Option<Picture> }
 /// A logo to be fetched, once: whose, and where from.
 #[derive(Debug, PartialEq)]
 pub struct Wanted { pub company: String, pub code: &'static str }
@@ -183,7 +183,17 @@ impl Data {
         let kind = aircraft.and_then(|a| a.rsplit_once('(')?.1.strip_suffix(')'));
         let picture = self.pictures.find(self.airline(r).map(|f| f.brand.code), kind, registration, self.begins(r).map(|m| m.local.date()));
         if aircraft.is_none() && registration.is_none() { return None }
-        Some(Plane { model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
+        Some(Plane { age: self.age(r), model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
+    }
+    /// How many years the plane had flown on the day of this flight.
+    pub fn age(&self, r: &Record) -> Option<f64> {
+        let since: Date = self.get(&live::plane_id(r.text("registration")?))?.get("answer")?["since"].as_str()?.parse().ok()?;
+        // A plane younger than its flight is another one that has the number today.
+        Some(since.until(self.begins(r)?.local.date()).ok()?.get_days() as f64 / 365.25).filter(|a| *a >= 0.)
+    }
+    /// A tail number nobody has looked up yet.
+    pub fn plane_unknown(&self) -> Option<&str> {
+        self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
     }
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
     pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop) -> Option<&Record> {
@@ -194,6 +204,31 @@ impl Data {
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
+    }
+    /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
+    pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {
+        self.records.values().filter(move |r| r.kind() == "flight" && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
+    }
+    /// What the track of a flight is found by. None: it is not known by which plane it was, or when, or where.
+    pub fn way_of(&self, r: &Record) -> Option<track::Leg> {
+        let at = |keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)?.instant()).map(|t| t.as_second() as f64);
+        let leaves = at(["departed", "departs_expected", "departs"])?;
+        let (from, to) = self.ends_at(r);
+        Some(track::Leg { tail: r.text("registration")?.into(), from: from?, to: to?, leaves, lands: at(["arrived", "arrives_expected", "arrives"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
+    }
+    /// The same if the track can be asked for now, and whether the plane is still flying.
+    pub fn leg(&self, r: &Record, now: jiff::Timestamp) -> Option<(track::Leg, bool)> {
+        if r.kind() != "flight" { return None }
+        let flying = match self.state(&[r], now) { State::Moving => true, State::Done => false, _ => return None };
+        let (leg, now) = (self.way_of(r)?, now.as_second());
+        if now - leg.leaves as i64 > track::AT_HAND { return None }
+        // A little after landing, when it is at the gate. One that was not there is looked for again.
+        if !flying {
+            if now < leg.lands as i64 + 1800 { return None }
+            let a = self.get(&track::id(&r.id)).and_then(|a| a.get("answer"));
+            if a.is_some_and(|a| a["file"].is_string() || a["asked"].as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()).is_some_and(|t| now - t.as_second() < 2 * 3600)) { return None }
+        }
+        Some((leg, flying))
     }
     /// The numbers to ask about it under.
     pub fn known_as(&self, r: &Record, shop: &live::Shop) -> Vec<String> {
@@ -408,12 +443,30 @@ impl Data {
         let flight = r.kind() == "flight";
         // Whatever has happened is behind, even if it happened early.
         let (gone, there) = (r.moment("departed").is_some() || r.moment("took_off").is_some(), r.moment("arrived").is_some() || r.moment("landed").is_some());
+        let boarding = left(&["boarding"]);
         let steps = [
-            ("Boarding in {}", left(&["boarding"]).filter(|_| !gone && !there)),
-            ("Leaves in {}", left(&["departs_expected", "departs"]).filter(|_| !gone && !there)),
-            (if flight { "Lands in {}" } else { "Arrives in {}" }, left(&["arrives_expected", "arrives"]).filter(|_| !there)),
+            ("Boarding in {}", boarding.filter(|_| !gone && !there)),
+            (if boarding.is_some() { "Boarding now, leaves in {}" } else { "Leaves in {}" }, left(&["departs_expected", "departs"]).filter(|_| !gone && !there)),
+            (if flight { "On board, lands in {}" } else { "On board, arrives in {}" }, left(&["arrives_expected", "arrives"]).filter(|_| !there)),
         ];
+        // For three hours after landing: the time of the belt and of the way out.
         steps.into_iter().find_map(|(w, m)| Some((w, m.filter(|m| *m > 0)?)))
+            .or_else(|| Some(("Landed {} ago", -left(&["landed", "arrived"]).filter(|m| flight && (-180..0).contains(m))?)))
+    }
+    /// When online check-in opens, or closes if it is open. Only for airlines whose rule is known.
+    pub fn check_in(&self, r: &Record, now: jiff::Timestamp) -> Option<(&'static str, i64)> {
+        if r.kind() != "flight" || r.get("cancelled") == Some(&Value::Bool(true)) || r.moment("departed").is_some() { return None }
+        let (opens, closes) = airlines::check_in(self.airline(r)?.brand.code)?;
+        let states = ["from", "to"].iter().any(|k| r.text(k).and_then(|p| self.code(p)).and_then(airports::airport).is_some_and(|a| a.country == "US"));
+        // By the timetable: a delay does not move it.
+        let left = r.moment("departs")?.instant()?.duration_since(now).as_secs().div_euclid(60);
+        let opens = opens.map(|h| if states { h.min(24) } else { h } * 60);
+        match (opens, closes) {
+            (Some(o), _) if left > o => Some(("Check-in opens in {}", left - o)),
+            // Where the opening is not known, nothing is said until the last day.
+            (o, Some(c)) if left > c && (o.is_some() || left <= 1440) => Some(("Check-in closes in {}", left - c)),
+            _ => None,
+        }
     }
     /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
     /// The reason decides, and that is not known here.
@@ -560,7 +613,7 @@ pub mod tests {
             for l in d.about(r).into_iter().flat_map(|s| s.lines) { for of in l.of { let v = shown.entry(of).or_default(); v.push(l.value.clone()); if let Some(p) = &l.picture { v.push(p.display().to_string()) } } }
             for p in d.papers(r) { papers.insert(p.id, format!("{} {}", p.name, p.about)); }
         }
-        let pictures: BTreeSet<&str> = d.records.values().flat_map(|r| ["picture", "logo", "cover"].iter().filter_map(|f| r.text(f))).collect();
+        let pictures: BTreeSet<&str> = d.records.values().flat_map(|r| ["picture", "logo", "cover"].iter().filter_map(|f| r.text(f)).chain(r.get("answer").and_then(|a| a.as_str().or(a["file"].as_str())))).collect(); // logos and tracks are drawn
         let mut out = vec![];
         for r in d.records.values().filter(|r| !["setting", "answer", "budget"].contains(&r.kind())) {
             let is = |k: &str| { let last = k.rsplit('/').next().unwrap(); kinds::kind(r.kind()).unwrap().fields.iter().find(|f| f.key == k).or(TRAVELLER.iter().find(|f| k.starts_with("people/") && f.key == last)).map_or(Type::Text, |f| f.is) };
@@ -568,6 +621,8 @@ pub mod tests {
                 let v = r.get(k).unwrap();
                 let ok = match k {
                     _ if *v == json!("") || *v == json!(false) && k.starts_with("people/") => true,
+                    // The app names what it draws only for itself.
+                    "name" if r.kind() == "file" && pictures.contains(r.id.as_str()) && ["Logo ", "Track "].iter().any(|n| v.as_str().unwrap().starts_with(n)) => true,
                     "trip" => d.trip(v.as_str().unwrap()).is_some_and(|t| t.items.contains(&r.id)),
                     "booking" => d.get(v.as_str().unwrap()).is_some(),
                     k if k.starts_with("files/") => papers.contains_key(&k[6..]),
@@ -691,7 +746,7 @@ pub mod tests {
         assert_eq!(d.moved(a, f), Some(("Another airport or station: {} → {}", "LHR".into(), "MXP".into())));
         assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
         let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
-        assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Leaves in {}", 30)), Some(("Lands in {}", 45)), None]);
+        assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("On board, lands in {}", 45)), None]);
     }
     #[test]
     fn another_airport_of_the_same_city_is_a_change_too() {

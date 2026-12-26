@@ -41,15 +41,17 @@ pub fn t(english: &str) -> &str { match language() { Language::English => englis
 pub fn say(english: &str, with: &[&str]) -> String { let mut out = String::new(); let mut with = with.iter(); for (i, part) in t(english).split("{}").enumerate() { if i > 0 { out.push_str(with.next().unwrap_or(&"")) } out.push_str(part) } out }
 
 /// "2 flights"
+/// "16 years", and below two years in months.
+pub fn years(n: f64) -> String { if n < 2. { count((n * 12.) as usize, "month") } else { count(n as usize, "year") } }
 pub fn count(n: usize, what: &str) -> String {
     let (one, many) = COUNTED.iter().find(|c| c.0 == what).map_or((what, what), |c| if language() == Language::Italian { c.2 } else { c.1 });
     format!("{n} {}", if n == 1 { one } else { many })
 }
 type Pair = (&'static str, &'static str);
 const COUNTED: &[(&str, Pair, Pair)] = &[
-    ("trip", ("trip", "trips"), ("viaggio", "viaggi")), ("flight", ("flight", "flights"), ("volo", "voli")), ("train", ("train", "trains"), ("treno", "treni")), ("bus", ("bus", "buses"), ("autobus", "autobus")),
+    ("trip", ("trip", "trips"), ("viaggio", "viaggi")), ("device", ("device", "devices"), ("dispositivo", "dispositivi")), ("flight", ("flight", "flights"), ("volo", "voli")), ("train", ("train", "trains"), ("treno", "treni")), ("bus", ("bus", "buses"), ("autobus", "autobus")),
     ("ferry", ("ferry", "ferries"), ("traghetto", "traghetti")), ("transfer", ("transfer", "transfers"), ("trasferimento", "trasferimenti")), ("car", ("car", "cars"), ("auto", "auto")), ("stay", ("stay", "stays"), ("alloggio", "alloggi")),
-    ("activity", ("activity", "activities"), ("attività", "attività")), ("note", ("note", "notes"), ("nota", "note")), ("day", ("day", "days"), ("giorno", "giorni")), ("night", ("night", "nights"), ("notte", "notti")), ("stop", ("stop", "stops"), ("scalo", "scali")), ("change", ("change", "changes"), ("cambio", "cambi")),
+    ("activity", ("activity", "activities"), ("attività", "attività")), ("note", ("note", "notes"), ("nota", "note")), ("day", ("day", "days"), ("giorno", "giorni")), ("year", ("year", "years"), ("anno", "anni")), ("month", ("month", "months"), ("mese", "mesi")), ("night", ("night", "nights"), ("notte", "notti")), ("stop", ("stop", "stops"), ("scalo", "scali")), ("change", ("change", "changes"), ("cambio", "cambi")),
 ];
 
 const MONTHS: [&str; 12] = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -69,8 +71,12 @@ pub fn moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), fa
 
 const ITALIAN: &[(&str, &str)] = &[
     // Flights to come
-    ("Flights to come", "Voli in arrivo"), ("{} m high", "a {} m di quota"), ("{} ft high", "a {} piedi di quota"), ("Key", "Chiave"), ("Forget this key", "Dimentica questa chiave"), ("The key is refused.", "La chiave è stata rifiutata."), ("The service says it was asked too often.", "Il servizio dice che è stato interrogato troppo spesso."),
-    ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("{}: {} of {} used this month", "{}: {} su {} usate questo mese"),
+    ("Boarding now, leaves in {}", "Imbarco in corso, parte tra {}"), ("Landed {} ago", "Atterrato {} fa"), ("Check-in opens in {}", "Il check-in apre tra {}"), ("Check-in closes in {}", "Il check-in chiude tra {}"),
+    ("Average age of the planes on the day", "Età media degli aerei quel giorno"), ("Oldest plane", "Aereo più vecchio"), ("Newest plane", "Aereo più nuovo"), ("{} old on the day", "{} quel giorno"),
+    ("Flights to come", "Voli in arrivo"),
+    ("Height", "Quota"), ("Callsign", "Nominativo radio"), ("Position", "Posizione"), ("On the ground", "A terra"), ("Height by GPS", "Quota GPS"), ("Climb", "Salita"), ("Speed over ground", "Velocità al suolo"), ("Speed through the air", "Velocità nell'aria"), ("Indicated speed", "Velocità indicata"), ("Mach", "Mach"), ("Direction of flight", "Direzione di volo"), ("Nose points to", "Prua"), ("Magnetic heading", "Prua magnetica"), ("Bank", "Inclinazione"), ("to the right", "a destra"), ("to the left", "a sinistra"), ("Turning", "Virata"), ("Wind", "Vento"), ("from", "da"),
+    ("Air outside", "Aria esterna"), ("Air on the skin", "Aria sulla fusoliera"), ("Height set", "Quota impostata"), ("Heading set", "Prua impostata"), ("Autopilot", "Pilota automatico"), ("Pressure set", "Pressione impostata"), ("Transponder code", "Codice transponder"), ("Emergency", "Emergenza"), ("Precision", "Precisione"), ("Heard by", "Ricevuto con"), ("by satellite", "via satellite"), ("W", "O"), ("SW", "SO"), ("NW", "NO"), ("{} m high", "a {} m di quota"), ("{} ft high", "a {} piedi di quota"), ("Key", "Chiave"), ("Forget this key", "Dimentica questa chiave"), ("The key is refused.", "La chiave è stata rifiutata."), ("The service says it was asked too often.", "Il servizio dice che è stato interrogato troppo spesso."),
+    ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("{} of {} used this month", "{} su {} usate questo mese"), ("Up to {} a month", "Fino a {} al mese"),
     ("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own. The free ones are enough: one or both. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da servizi in rete, con chiavi tue. Bastano quelle gratuite: una o entrambe. Senza chiave, tutto il resto funziona."),
     ("The flight is cancelled", "Il volo è cancellato"), ("Terminal {}", "Terminal {}"), ("Gate {}", "Gate {}"), ("Gate {}, it was {}", "Gate {}, prima era {}"), ("Leaves at {}", "Parte alle {}"), ("Lands at {}", "Atterra alle {}"), ("Baggage belt {}", "Nastro bagagli {}"), ("Your plane is {}", "Il tuo aereo è {}"),
     // The screens
@@ -87,7 +93,7 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Copied", "Copiato"), ("On time", "In orario"), ("{} late", "{} in ritardo"), ("{} early", "{} in anticipo"), ("Planned", "In programma"), ("On the way", "In viaggio"), ("In the air", "In volo"), ("Arrived", "Arrivato"), ("On board", "A bordo"),
     ("{} made up on the way", "{} recuperati lungo il tragitto"), ("{} lost on the way", "{} persi lungo il tragitto"), ("The clock stays the same", "Nessun cambio di fuso orario"), ("Clocks go forward {}", "Lancette avanti di {}"), ("Clocks go back {}", "Lancette indietro di {}"),
     ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("Actual time", "Tempo effettivo"),
-    ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("Lands in {}", "Atterra tra {}"), ("Arrives in {}", "Arriva tra {}"),
+    ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("On board, lands in {}", "A bordo, atterra tra {}"), ("On board, arrives in {}", "A bordo, arriva tra {}"),
     ("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", "Potrebbero spettarti {} di compensazione: chiedili alla compagnia, salvo cause fuori dal suo controllo"),
     ("Statistics", "Statistiche"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
     ("Delays", "Ritardi"), ("known for {} of {} flights", "noto per {} voli su {}"), ("and {} more", "e altri {}"),
@@ -109,7 +115,7 @@ const ITALIAN: &[(&str, &str)] = &[
     // Settings
     ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),
     ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo computer."),
-    ("Sync itself is not built yet: for now this only saves the server.", "La sincronizzazione vera e propria non c'è ancora: per ora si salva solo il server."),
+    ("Everything you change is there within seconds, and what your other devices change comes here within a minute.", "Tutto ciò che cambi arriva lì in pochi secondi, e ciò che cambiano gli altri dispositivi arriva qui entro un minuto."), ("Sync now", "Sincronizza ora"), ("Syncing…", "Sincronizzazione in corso…"), ("Synced at {} · {}", "Sincronizzato alle {} · {}"), ("Not in sync: {}", "Non sincronizzato: {}"), ("The password is not in the keyring: enter it again.", "La password non è nel portachiavi: inseriscila di nuovo."), ("{} could not be read or sent: {}", "Non è stato possibile leggere o inviare {}: {}"), ("A trip deleted on another device is back: something in it was changed meanwhile.", "Un viaggio eliminato su un altro dispositivo è tornato: nel frattempo qualcosa al suo interno è cambiato."),
     ("It works, and it is saved.", "Funziona, ed è salvato."), ("It works and is saved, but this server lets two devices overwrite each other's files. Sync will have to be more careful.", "Funziona ed è salvato, ma questo server lascia che due dispositivi si sovrascrivano i file. La sincronizzazione dovrà fare più attenzione."),
     ("Without https, the password can be read by others on the way.", "Senza https la password può essere letta da altri lungo il percorso."), ("The password could not be kept in the keyring: {}", "La password non è stata salvata nel portachiavi: {}"), ("Forgotten.", "Dimenticato."),
     ("This is not a web address.", "Questo non è un indirizzo web."), ("The server cannot be reached.", "Il server non è raggiungibile."), ("The name or the password is wrong.", "Il nome o la password sono sbagliati."), ("There is no such folder on the server.", "Questa cartella non esiste sul server."), ("The server sends us to another address: use that one.", "Il server rimanda a un altro indirizzo: usa quello."),
@@ -147,7 +153,7 @@ mod tests {
         assert_eq!(known.len(), ITALIAN.len(), "a word is there twice: {:?}", ITALIAN.iter().filter(|w| ITALIAN.iter().filter(|x| x.0 == w.0).count() > 1).collect::<Vec<_>>());
         let mut said: BTreeSet<&str> = KINDS.iter().flat_map(|k| std::iter::once(k.name).chain(k.fields.iter().flat_map(|f| [f.name, f.section]))).chain(TRAVELLER.iter().map(|f| f.name)).collect();
         // Whatever stands in t("…"), say("…") or a Problem in the code itself.
-        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("live.rs"), include_str!("frame.rs"), include_str!("stats_page.rs"), include_str!("card.rs")] {
+        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("live.rs"), include_str!("frame.rs"), include_str!("stats_page.rs"), include_str!("card.rs"), include_str!("track.rs")] {
             let code = code.split("#[cfg(test)]").next().unwrap();
             for start in ["t(\"", "tr(\"", "say(\"", "no(\"", "Problem(\""] { for (i, _) in code.match_indices(start) {
                 if code[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') { continue }

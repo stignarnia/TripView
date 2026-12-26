@@ -36,6 +36,8 @@ pub struct Stats {
     /// Of flights whose ends are known, and whose times are.
     pub km: f64, pub measured: usize, pub minutes: u64, pub timed: usize,
     pub by_time: Ends, pub by_distance: Ends,
+    /// How old the planes were on the day, in years: all together, of how many flights, and the oldest and newest.
+    pub age: f64, pub aged: Flights, pub by_age: Ends,
     pub columns: Vec<Column>,
     /// Years with flights, before anything is left out, newest first.
     pub all_years: Vec<i16>,
@@ -124,6 +126,7 @@ impl Data {
             }
             let model = f.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a));
             if let Some(m) = model { models.add(id, m, m, "") }
+            if let Some(a) = self.age(f) { s.age += a; s.aged.push(own()); peaks(&mut s.by_age, id, a) }
             if let Some(t) = f.text("registration") { tails.add(id, t, t, model.unwrap_or_default()) }
             for (what, field) in [(&mut seats, "seat_type"), (&mut cabins, "cabin")] { if let Some(v) = f.text(&format!("people/{person}/{field}")) { let v = v.to_lowercase(); what.add(id, v.clone(), v, "") } }
             if let Some(p) = self.purpose(f) { why.add(id, p, p, "") }
@@ -176,6 +179,18 @@ mod tests {
             let s = d.stats(ME, end, &v); assert!(s.flights.is_empty() && s.all_years == [2030], "{v:?}");
         }
         assert_eq!(d.stats(ME, end, &Sieve { year: Some(2030), from: Some(date(2030, 3, 1)), to: Some(date(2030, 3, 1)), purpose: None }).flights.len(), 1);
+    }
+    #[test]
+    fn a_plane_is_as_old_as_it_was_that_day() {
+        use tripview_core::Store;
+        let mut s = Store::in_memory().unwrap();
+        let put = |s: &mut Store, since: serde_json::Value| s.edit(|e| { e.set("trip:1", "name", "A")?; for (f, v) in [("trip", serde_json::json!("trip:1")), ("registration", "XX-ABC".into()), ("departs", serde_json::json!({"local": "2030-03-01T10:00:00", "zone": "Europe/Oslo"})), ("people/person:me", true.into())] { e.set("flight:1", f, v)? } e.set("answer:plane-XX-ABC", "answer", serde_json::json!({ "since": since })) }).unwrap();
+        for (since, age) in [("2020-03-01".into(), Some(10)), ("2031-01-01".into(), None), (serde_json::Value::Null, None)] {
+            put(&mut s, since);
+            let d = Data::from(&s, std::env::temp_dir().join("tripview-age")).unwrap();
+            assert_eq!(d.age(d.get("flight:1").unwrap()).map(|a| a.round() as i32), age);
+            assert_eq!((d.plane_unknown(), d.stats(ME, date(2030, 12, 31), &Sieve::default()).aged.len()), (None, age.iter().len()));
+        }
     }
     #[test]
     fn months_have_their_days() { assert_eq!((length_of(2028, 2), length_of(2030, 2), length_of(2030, 12)), (29, 28, 31)) }

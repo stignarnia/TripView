@@ -41,6 +41,11 @@ const BRITISH: &[&str] = &["BA", "LS"];
 /// easyJet and TUI are both: which one depends on the code it flew under, so neither is said here.
 pub fn home(brand: &str) -> Option<&'static str> { if EUROPEAN.contains(&brand) { Some("EU") } else if BRITISH.contains(&brand) { Some("GB") } else { None } }
 
+/// Online check-in, as the airlines' own pages say (December 2026): hours before leaving that it opens, without a seat paid for, and minutes before that it closes.
+/// None is not known for sure. To and from the United States it is never open before 24 hours.
+const CHECK_IN: &[(&str, Option<i64>, Option<i64>)] = &[("FR", None, Some(120)), ("U2", Some(720), Some(120)), ("AZ", Some(48), Some(60)), ("SK", Some(30), Some(60)), ("W6", Some(24), Some(180)), ("TP", Some(36), None), ("BA", Some(24), None)];
+pub fn check_in(brand: &str) -> Option<(Option<i64>, Option<i64>)> { CHECK_IN.iter().find(|c| c.0 == brand).map(|c| (c.1, c.2)) }
+
 /// Which alliance a brand belonged to, from when, until when.
 static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
     ("SkyTeam", &[("AR", date(2012, 8, 29), None), ("AM", date(2000, 6, 22), None), ("UX", date(2007, 9, 4), None), ("AF", date(2000, 6, 22), None), ("MU", date(2011, 6, 21), None), ("DL", date(2000, 6, 22), None),
