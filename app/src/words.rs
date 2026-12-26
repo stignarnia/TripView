@@ -61,7 +61,7 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Copied", "Copiato"), ("On time", "In orario"), ("{} late", "{} in ritardo"), ("{} early", "{} in anticipo"), ("Planned", "In programma"), ("On the way", "In viaggio"), ("In the air", "In volo"), ("Arrived", "Arrivato"), ("On board", "A bordo"),
     ("{} made up on the way", "{} recuperati lungo il tragitto"), ("{} lost on the way", "{} persi lungo il tragitto"), ("The clock stays the same", "Nessun cambio di fuso orario"), ("Clocks go forward {}", "Lancette avanti di {}"), ("Clocks go back {}", "Lancette indietro di {}"),
     ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
-    ("Tail number", "Matricola"), ("You have flown on this very plane before", "Hai già volato proprio su questo aereo"), ("The plane they fly most here", "L'aereo che usano di più qui"),
+    ("Tail number", "Matricola"), ("The picture is of a similar plane", "L'immagine è di un aereo simile"), ("The picture is without its livery", "L'immagine è senza la livrea"), ("You have flown on this very plane before", "Hai già volato proprio su questo aereo"),
     ("business", "business"), ("first", "prima"), ("premium economy", "premium economy"),
     // Settings
     ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),

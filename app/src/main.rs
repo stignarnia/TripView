@@ -6,9 +6,12 @@ fn main() {
     use gpui::*;
     gpui_platform::application().with_assets(gpui_trips::Icons).run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
+        // Portable: everything is kept in the folder above the program that has the data, or beside the program. Nothing goes in the user's home.
+        let exe = std::env::current_exe().expect("the program's own path");
+        let home = exe.ancestors().skip(1).find(|f| f.join("data/tripview.db").exists()).or(exe.parent()).expect("a folder").to_path_buf();
         // TRIPVIEW_DATA: another folder, to try things without touching the real one.
-        let data = std::env::var_os("TRIPVIEW_DATA").map(Into::into).or_else(|| std::env::home_dir().map(|h| h.join(".local/share/tripview"))).expect("a home folder");
-        let cache = std::env::home_dir().map(|h| h.join(".cache/tripview/tiles"));
+        let data = std::env::var_os("TRIPVIEW_DATA").map(Into::into).unwrap_or_else(|| home.join("data"));
+        let cache = Some(home.join("cache/tiles"));
         gpui_trips::open(WindowOptions {
             // Wayland finds the icon by this name: see linux/tripview.desktop.
             app_id: Some("tripview".into()),

@@ -11,3 +11,12 @@ target/
 /app/android/local.properties
 /app/android/app/src/main/jniLibs/
 flightdiary_*.csv
+
+# Recordings of flights, and working files. Large, and not part of the app.
+!/planes/index.json
+!/planes/*.webp
+/recordings/
+/work/
+/data/
+/cache/
+/byair-apk/

@@ -1,4 +1,4 @@
-use crate::{planes, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
+use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -55,8 +55,6 @@ pub struct App_ {
     /// The trips that fit what is searched.
     found: Option<BTreeSet<String>>,
     turns: f32,
-    /// Drawings already made, by name.
-    drawn: std::cell::RefCell<BTreeMap<String, Arc<Image>>>,
     fetching: bool,
     /// What was just copied.
     copied: Option<(usize, Instant)>,
@@ -201,7 +199,7 @@ impl App_ {
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, drawn: Default::default(), fetching: false, _listening: listening,
+            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, fetching: false, _listening: listening,
             counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -638,31 +636,33 @@ impl App_ {
         self.come(n, div().pt_3().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text.into()))
     }
 
-    fn drawing(&self, name: String, make: impl FnOnce() -> String) -> Arc<Image> { self.drawn.borrow_mut().entry(name).or_insert_with(|| Arc::new(Image::from_bytes(ImageFormat::Svg, make().into_bytes()))).clone() }
-
-    /// The plane in its colours, coming in over the sky of that hour.
+    /// The plane one flew on, over the sky of that hour. Without its picture, only what is known of it in words.
     fn sky(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?; let r = d.get(item)?;
         let (plane, hour) = (d.plane(r)?, d.begins(r).map_or(12, |m| m.local.hour()));
-        let reg = plane.registration.clone().unwrap_or_default();
-        let art = self.drawing(format!("{} {} {reg} {}", plane.livery.title, plane.code, plane.livery.fin), || planes::draw(&plane.livery, &plane.code, &reg));
-        let (top, low) = match hour { 5..=7 => (0x5b7fc7, 0xffc9a3), 8..=16 => (0x4aa3ee, 0xd8efff), 17..=20 => (0x4b4a9c, 0xff9d6c), _ => (0x0a1330, 0x2c3f78) };
-        let night = !(5..=20).contains(&hour);
         let come = ease_out(self.entered.elapsed().as_secs_f32() / 1.1);
         let id = id_of(&Button::Copy("the plane".into())); let level = self.level(id);
-        let cloud = |x: f32, y: f32, w: f32, far: f32| div().absolute().left(relative(x + (1. - come) * far)).top(px(y)).w(px(w)).h(px(w * 0.2)).rounded_full().bg(white().opacity(if night { 0.07 } else { 0.42 }));
-        let star = |n: usize| div().absolute().left(relative((n * 37 % 100) as f32 / 100.)).top(px((n * 23 % 90) as f32 + 5.)).size(px(if n % 3 == 0 { 2. } else { 1.3 })).rounded_full().bg(white().opacity(0.4 + (n % 4) as f32 * 0.14));
-        let scene = div().id(id).relative().h(px(150.)).w_full().overflow_hidden().rounded(px(14.)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(low), 1.)))
-            .when(night, |e| e.children((1..26).map(star)))
-            .child(cloud(0.08, 26., 90., 0.25)).child(cloud(0.16, 18., 56., 0.25)).child(cloud(0.68, 40., 74., 0.4)).child(cloud(0.74, 32., 44., 0.4))
-            .child(div().absolute().top(px(12. - 5. * level + 16. * (1. - come))).left(relative(-0.9 * (1. - come))).w_full().h(px(126.)).px_2().child(img(art).size_full().object_fit(ObjectFit::Contain)))
-            .child(cloud(0.36, 124., 120., 0.7)).child(cloud(0.82, 112., 90., 0.7)).child(cloud(-0.06, 116., 80., 0.7))
-            .child(touchable(id, cx.entity(), 14., look.wave));
+        let near = plane.picture.as_ref().and_then(|p| match p.near { Match::Same => None, Match::Similar => Some("The picture is of a similar plane"), Match::Blank => Some("The picture is without its livery") });
+        let scene = plane.picture.map(|p| {
+            let (top, low) = match hour { 5..=8 => (0x6f8fd6, 0xffd9b8), 9..=16 => (0x3f8fe8, 0xcfe4fb), 17..=20 => (0x7a639f, 0xffc9a6), _ => (0x0d1738, 0x34467f) };
+            let wide = PANEL - 56.; let k = wide / p.wide;
+            let tail = plane.registration.clone().unwrap_or_default();
+            // The tail number, painted where this airline paints it.
+            let marks = p.marks.iter().filter(|_| !tail.is_empty()).map(|m| {
+                let text: String = if m.short { tail.chars().skip(tail.chars().count().saturating_sub(2)).collect() } else { tail.clone() };
+                let (size, room) = (m.size * k, 60.);
+                div().absolute().left(px(m.x * k - room * m.anchor)).top(px(m.y * k - size)).w(px(room)).flex().map(|e| if m.anchor == 1. { e.justify_end() } else if m.anchor == 0.5 { e.justify_center() } else { e })
+                    .text_size(px(size)).line_height(px(size * 1.2)).font_weight(FontWeight::BOLD).text_color(rgb(m.colour)).child(text)
+            }).collect::<Vec<_>>();
+            let high = p.high * k;
+            div().id(id).relative().h(px(high + 64.)).w_full().overflow_hidden().rounded(px(14.)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(low), 1.)))
+                .child(div().absolute().top(px(34. - 4. * level + 10. * (1. - come))).left(px(8. + wide * 1.05 * (1. - come))).w(px(wide)).h(px(high)).child(img(p.path).size_full()).children(marks))
+                .child(touchable(id, cx.entity(), 14., look.wave))
+        });
         let model = plane.model.clone().map(|m| self.copyable("plane model", m.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).child(m), cx));
-        let guess = plane.model.is_none().then(|| div().text_xs().text_color(look.soft).child(tr("The plane they fly most here")));
         let tail = plane.registration.map(|n| self.sign("tail", tr("Tail number").into(), n, look, cx));
         let again = (plane.flown > 0).then(|| div().text_xs().text_color(rgba(ORANGE)).child(tr("You have flown on this very plane before")));
-        Some(div().mb_3().child(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(guess).children(again)).children(tail)))
+        Some(div().mb_3().children(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(near.map(|n| div().text_xs().text_color(look.soft).child(tr(n)))).children(again)).children(tail)))
     }
 
     /// Fetches the logos still missing, once for all devices. That there is none is written down too.
@@ -708,7 +708,6 @@ impl App_ {
         let tile = div().flex_none().size(px(38.)).rounded(px(10.)).flex().items_center().justify_center().overflow_hidden();
         match d.logo(r) {
             Some(p) => tile.bg(white()).child(img(p).size(px(32.)).object_fit(ObjectFit::Contain)).into_any_element(),
-            None if let Some(f) = d.airline(r) => tile.child(img(self.drawing(format!("tile {}", f.brand.code), || planes::tile(&f.brand.livery))).size_full()).into_any_element(),
             None => tile.bg(mix(0x2563eb18, 0x6b9bff2c, look.night)).child(icon(icons::of(r.kind()), 20., mix(BLUE, 0x8db4ffff, look.night))).into_any_element(),
         }
     }

@@ -1,0 +1,36 @@
+{
+ "pictures": {
+  "I-DAWC-2007-05-23": {
+   "size": [
+    2400,
+    454
+   ],
+   "marks": [
+    {
+     "x": 1573.1,
+     "y": 394.3,
+     "size": 20.6,
+     "colour": "#17181c",
+     "anchor": "end",
+     "short": false
+    },
+    {
+     "x": 2081.2,
+     "y": 80.8,
+     "size": 17.7,
+     "colour": "#2a2b30",
+     "anchor": "start",
+     "short": true
+    }
+   ]
+  }
+ },
+ "links": [
+  {
+   "airline": "AZA",
+   "type": "MD82",
+   "from": "2001-06-01",
+   "to": "I-DAWC-2007-05-23"
+  }
+ ]
+}

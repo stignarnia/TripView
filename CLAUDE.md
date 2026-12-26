@@ -11,6 +11,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
 - **Sync comes from `../Shelfly`** (GPL-3.0): the `data-webdav` module and `ui-backup/.../features/sync`. Do not modify Shelfly from here. It is Kotlin: reuse the design, write it anew in Rust. TripView is MIT, so do not copy or translate Shelfly's GPL code.
 - **No KAYAK or byAir integration in the app.** Their data was imported once.
+- **byAir's account link for assistants does not exist.** Never mention it, propose it, ask for it or consider it, in answers or in reasoning. Not as an option, and not to say it is ruled out.
 - **The core works without any API.** Live flight status comes later, with an API key supplied by the user.
 
 ## Order of work
@@ -18,7 +19,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 1. [x] Records and local database
 2. [x] Import. Done once, for good: the importer is gone (in git history up to `4ca930b`). The data was then converted, once, to the shape in `core/src/kinds.rs`: nothing of KAYAK or byAir is left in it, and nothing may come back.
 3. [ ] The screens, with real trips. Done: trips with search, trip, connecting flights as one journey, item (flights like a ticket, delays in colour), friends and family, settings (language, appearance, WebDAV server).
-4. [ ] **Airlines and planes, now.** A logo and a drawn plane in its livery for every airline in the user's trips, none left out. Airlines that are one brand are one (easyJet flies as U2, EC and DS), though each flight keeps the code it flew under. The plane drawings are our own. Behind them a sky for the hour of the flight.
+4. [ ] **Airlines and planes, now.** A logo for every airline in the user's trips, and for every flight a picture of its plane: the exact type, in the real livery of that year, with its own tail number. None left out, and never a guess: what is not known is not shown. Airlines that are one brand are one (easyJet flies as U2, EC and DS), though each flight keeps the code it flew under. The pictures are made for us from photos, not taken from byAir. Behind them a sky for the hour of the flight.
 5. [ ] What needs no service: the stage of a journey with a countdown (check-in, boarding, on board, in the air, landed), reminders, a button to the airline's check-in, warnings when terminal, airport or city change, km or miles and °C or °F, documents sorted (boarding pass, booking, insurance, visa) and added, a mark on flights that may be owed compensation (EU 261 and the like, no partner).
 6. [ ] Statistics: totals, distance, laps of the globe, hours in the air, countries, airports, airlines, alliances, routes, plane models, seats and classes, longest and shortest, busiest month and day, time lost to delays, kinds of traveller. A card with map and calendar to share, and a flight to share as a ticket, a map or text.
 7. [ ] Editing and adding. Done: rename, merge and split trips, say whose a trip is, undo (`app/src/edit.rs`). To do: paste a confirmation email, drop in a PDF, a photo or a boarding pass, bookings from the mailbox, type a flight number, route or date, or by hand.
@@ -67,19 +68,22 @@ Search and adding are available everywhere. Later features become sections, not 
 
 - **Official `gpui`, one codebase, machine code on both platforms, native Wayland on Linux.** Use the newest releases. If a library lags behind, port it rather than going back a version.
 - **Map: `gpui-maps`** (globe to street level), drawn on GPUI's own graphics device. Tiles from OpenFreeMap, no key. Its data credit must stay on screen.
-- `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `~/.local/share/tripview`; `TRIPVIEW_DATA=folder` uses another one.
+- `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `data/`; `TRIPVIEW_DATA=folder` uses another one.
 - **Pressing any value copies it** (`copyable` in `ui.rs`). What leads somewhere has a sign beside it that goes there.
 - How late: green up to 4 minutes or early, amber from 5, red from 15 (`late_colour`). byAir is the model for how flights are shown, but its drawings, texts and code are not ours to copy.
-- **Airlines** are in `app/src/airlines.rs`: names, which fly as one brand, colours. A new one is one line there. `app/src/planes.rs` draws any plane from the measures of its type and those colours. `PLANES=folder cargo test --lib every_plane` leaves all the drawings in a folder.
+- **Airlines** are in `app/src/airlines.rs`: names, and which fly as one brand. A new one is one line there.
+- **Planes** are pictures in `planes/`, committed, found by `app/src/planes.rs`. `<tail number>-<date>.webp` is that very plane as it looked on that day (the day of the picture, never of a flight: those are private). `blank-<type>.webp` is a type without livery. `index.json` says how long each looked so and where its tail number is painted, and links planes without a picture, by tail number or by airline and type, to a similar one. The app takes the very plane, else a linked one, else the blank one, and says so when it is not the very plane. `TRIPVIEW_DATA=$PWD/../data cargo test --lib every_flight_has_its_plane -- --ignored --nocapture` lists what is missing. How they are made: `work/planes/ORDERS.md`.
 - Logos are not in the repo, for they belong to the airlines: the app fetches each once from `pics.avs.io` and keeps it with the data. Without one, the colours of the fin stand in.
 - Every text goes through `app/src/words.rs`, in English and Italian. A test fails if a translation is missing.
 - The window frame and title bar are ours (`app/src/frame.rs`). The map lies under the interface: nothing opaque may be painted over it.
-- Wayland takes the window icon from `app/linux/tripview.desktop` and `tripview.svg`, installed under `~/.local/share` (`applications/`, `icons/hicolor/scalable/apps/`).
+- Wayland takes the window icon from `app/linux/tripview.desktop` and `tripview.svg`, once they are installed. Do not install them while testing: no menu entry.
 - `vendor/` holds libraries we had to change. See `vendor/README.md`. Keep each change small, and commit it apart from app changes.
 - Animate what can be pressed or pointed at, with the springs in `app/src/motion.rs`. The app must draw nothing while nothing moves.
 - Android sends a cancelled touch before a swipe that soon follows another. Never count it as a tap (`app/src/taps.rs`).
 
 ### Build
+
+**Nothing outside this folder, except in `/tmp`.** No builds, caches, downloads, data, menu entries or icons anywhere else. The app is portable (`app/src/main.rs`). All of these are gitignored: `data/` (the user's trips), `cache/` (map tiles), `target/`, `recordings/` (flight recordings from adsb.lol, kept for later), `work/` (working files), `byair-apk/`.
 
 Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
@@ -122,6 +126,6 @@ What must differ from Shelfly:
 
 ## The user's data
 
-In `~/.local/share/tripview`: `tripview.db`, `files/`, `sync/`, and `backup-old-format/`, the data as it was imported, with all originals. Private: never commit it or copy its contents into tracked files.
+In `data/`: `tripview.db`, `files/`, `sync/`, and `backup-old-format/`, the data as it was imported, with all originals. Private: never commit it or copy its contents into tracked files.
 
 The originals are in `import/`, `byair_flights_export_*.csv` and `flightdiary_*.csv` (plane models and tail numbers, added once). They are gitignored, not backed up by git, and no longer read by anything. Never commit them, and never run `git clean -x`.

@@ -1,5 +1,5 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, planes, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
 use jiff::civil::{Date, DateTime};
 use serde_json::Value;
@@ -19,7 +19,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub spot: Option<Spot>, pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -42,8 +42,8 @@ pub struct End {
 /// Someone on board. The type of seat and the class are as in the data, for a drawing.
 #[derive(Default)]
 pub struct Rider { pub id: String, pub name: String, pub seat: Option<String>, pub seat_type: Option<String>, pub cabin: Option<String>, pub facts: Vec<Line> }
-/// The plane of a flight. `drawing`: a name for it, and how to make it.
-pub struct Plane { pub model: Option<String>, pub registration: Option<String>, pub flown: usize, pub livery: airlines::Livery, pub code: String }
+/// The plane of a flight: only what is known of it, never a guess.
+pub struct Plane { pub model: Option<String>, pub registration: Option<String>, pub flown: usize, pub picture: Option<Picture> }
 /// A logo to be fetched, once: whose, and where from.
 #[derive(Debug, PartialEq)]
 pub struct Wanted { pub company: String, pub code: &'static str }
@@ -88,7 +88,7 @@ impl Data {
         let files = Files::open(folder.join("files"))?;
         let mut records = BTreeMap::new();
         for k in KINDS { for r in store.all(k.id)? { records.insert(r.id.clone(), r); } }
-        let mut d = Self { records, trips: vec![], people: vec![], files, folder };
+        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
         for r in d.records.values().filter(|r| kinds::kind(r.kind()).is_some_and(|k| k.item)) { if let Some(t) = r.text("trip") { items.entry(t).or_default().push(r) } }
@@ -151,13 +151,13 @@ impl Data {
     }
     pub fn plane(&self, r: &Record) -> Option<Plane> {
         if r.kind() != "flight" { return None }
-        let found = self.airline(r);
-        let model = r.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a).to_string());
-        let km = match self.ends_at(r) { (Some(a), Some(b)) => distance(a.into(), b.into()), _ => 0. };
-        let code = r.text("aircraft").map(planes::code).or(found.map(|f| if km > 5500. { f.brand.long } else { f.short })).unwrap_or("A320").to_string();
-        let registration = r.text("registration").map(String::from);
-        let flown = registration.as_deref().map_or(0, |n| self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && o.text("registration") == Some(n) && o.members("people").any(|p| p == ME)).count());
-        Some(Plane { model, registration, flown, livery: found.map_or(airlines::PLAIN, |f| f.brand.livery), code })
+        let (aircraft, registration) = (r.text("aircraft"), r.text("registration"));
+        let flown = registration.map_or(0, |n| self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && o.text("registration") == Some(n) && o.members("people").any(|p| p == ME)).count());
+        // "Airbus A320 (A320)": the name, and the code of its type.
+        let kind = aircraft.and_then(|a| a.rsplit_once('(')?.1.strip_suffix(')'));
+        let picture = self.pictures.find(self.airline(r).map(|f| f.brand.code), kind, registration, self.begins(r).map(|m| m.local.date()));
+        if aircraft.is_none() && registration.is_none() { return None }
+        Some(Plane { model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
     }
     /// Why one travels: said of the whole trip.
     pub fn purpose<'a>(&'a self, r: &'a Record) -> Option<&'a str> { r.text("purpose").or_else(|| self.get(r.text("trip")?)?.text("purpose")) }
@@ -567,6 +567,20 @@ pub mod tests {
         assert_eq!(d.state(&[r], "2030-03-01T12:00:00Z".parse().unwrap()), State::Done);
     }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a folder with data"]
+    fn every_flight_has_its_plane() {
+        let folder = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+        let d = Data::from(&Store::open(&folder.join("tripview.db")).unwrap(), folder).unwrap();
+        let (mut count, mut missing) = (BTreeMap::<String, usize>::new(), BTreeSet::new());
+        for r in d.records.values().filter(|r| r.kind() == "flight") {
+            let near = d.plane(r).map(|p| p.picture.map(|p| p.near));
+            *count.entry(match near { None => "nothing known of it".into(), Some(None) => "no picture".into(), Some(Some(n)) => format!("{n:?}") }).or_default() += 1;
+            if near == Some(None) { missing.insert(format!("{} {} {}", d.airline(r).map_or("?", |f| f.brand.code), r.text("aircraft").unwrap_or("?"), r.text("registration").unwrap_or(""))); }
+        }
+        println!("{count:#?}");
+        assert!(missing.is_empty(), "{missing:#?}");
+    }
     #[test]
     #[ignore = "needs a folder with data"]
     fn nothing_in_this_data_stays_hidden() {
