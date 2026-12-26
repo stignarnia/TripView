@@ -1,0 +1,17 @@
+{
+ "airline": "AZ",
+ "type": "A319",
+ "size": [
+  1373,
+  490
+ ],
+ "from": "2026-04-01",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: photo of EI-IMW (right side, day not known) with the line of the Lufthansa Group and the mark of Star Alliance, which ITA Airways joined on 1 April 2026; the rest measured on EI-IMX"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
