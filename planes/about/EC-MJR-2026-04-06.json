@@ -1,0 +1,23 @@
+{
+ "airline": "VY",
+ "type": "A321",
+ "size": [
+  1792.0,
+  490.0
+ ],
+ "from": "2024-06-25",
+ "until": "2026-04-06",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of EC-MJR, 6 April 2026, left side, and 25 June 2024, right side",
+  "Dots, word and fin as on EC-NUO, 14 February 2026; the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012, the wing tip after drawings of Airbus."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. The A320 of the drawing lengthened by the two rings of hull that Airbus gives for the A321; doors, exits and windows set where the photos show them. The left engine had no word on 6 April 2026, the right one still had it in June 2024.",
+ "near": [
+  {
+   "tail": "EC-MJR"
+  }
+ ]
+}

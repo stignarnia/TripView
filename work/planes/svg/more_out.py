@@ -18,5 +18,9 @@ def uzbek():
 def tjo():
     import tap_free as M
     out.put('CS-TJO-2025-10-17',M.draw('CS-TJO'),'TP','A21N',L3,'measured on photos of CS-TJO, 29 August and 17 April 2023, left side; the same on photos of 4 July and 17 October 2025. Sign, fin and lettering as on CS-TVB, 8 March 2020. Name: Vieira da Silva','2023-04-17','2025-10-17',near=[{"tail":"CS-TJO"}],also='The engine and the wing tip after drawings of Airbus.',notes=B+LONG)
+def vy321():
+    import vueling321 as M; E='Dots, word and fin as on EC-NUO, 14 February 2026; the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012, the wing tip after drawings of Airbus.'
+    out.put('EC-MJR-2026-04-06',M.draw('EC-MJR'),'VY','A321',L3,'measured on photos of EC-MJR, 6 April 2026, left side, and 25 June 2024, right side','2024-06-25','2026-04-06',near=[{"tail":"EC-MJR"}],also=E,notes=B+LONG+' The left engine had no word on 6 April 2026, the right one still had it in June 2024.')
+    out.put('EC-MHB-2026-09-09',M.draw('EC-MHB'),'VY','A321',L3,'measured on photos of EC-MHB, 9 September 2026, left side, and 13 May 2025, right side. Name: Efficiency & Friendliness','2025-05-13','2026-09-09',near=[{"tail":"EC-MHB"}],also=E,notes=B+LONG)
 out.start()
 for a in A: globals()[a]()
