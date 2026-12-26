@@ -5,7 +5,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 ## Decisions
 
-- **Read `docs/PLAN.md` first:** the agreed model, screens, sync rules and order of work.
+- **This file is the plan.** `README.md` is for people and describes the finished app: keep it true to the plan, and look here for what exists.
 - **Linux only for now.** Android is proven to work and comes back later: do not build or test it until asked. Keep shared code platform-neutral.
 - **The trip is the unit, not the flight.** Friends and family are an area of their own, not a label.
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
@@ -13,6 +13,40 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 - **No KAYAK or byAir integration in the app.** Their data is imported once, from the local files below.
 - **The import keeps every rich field.** No ICS and no GDPR exports as a source. Report any source field that is not mapped.
 - **The core works without any API.** Live flight status comes later, with an API key supplied by the user.
+
+## Order of work
+
+1. [x] Records and local database
+2. [ ] Import, with a report of every field not mapped. Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
+   byAir does not say whose the 15 friends' flights are: ask in the same review.
+3. [ ] The screens, with real trips
+4. [ ] Editing and adding
+5. [ ] Sync, tested with simulated devices that go offline, conflict and delete
+6. [ ] Live flight status. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
+
+## Model
+
+Everything is a record: a trip, an item in it, a booking, a person, a place, a file, a setting, a saved API answer.
+A record is a set of fields, and each field keeps what every source said about it.
+
+- **The trip is the unit.** Every item (flight, train, bus, car, stay, activity, note) belongs to exactly one trip.
+- **A booking can cover several items**, such as a flight out and back.
+- **People are as real as trips.** Each has their own trips. A trip has any number of travellers, each with their own seat.
+- **Order of trust:** the user, then live data, then the booking (KAYAK), then byAir. Nothing is overwritten: a disagreement is shown.
+- **Kinds are described in one place** (`core/src/kinds.rs`). A new kind or field needs no change to the database or to sync.
+- **Unknown kinds and fields are kept** and passed on, so an older version cannot lose what a newer one wrote.
+- **Raw originals are kept** beside what was read from them.
+- byAir's times are local airport time (31 of the 32 flights also in KAYAK agree to the minute).
+
+## Screens
+
+1. **Trips:** the globe, the current or next trip in large, past trips by year.
+2. **Trip:** a timeline by day beside the map. Choosing in one moves the other.
+3. **Item:** what is needed now first (gate, seat, code, address), then every field in sections, with its source.
+4. **Friends and family:** who is travelling now and next, and for each person their trips, the trips taken together,
+   their flights on the map, loyalty numbers and statistics. Their trips stay out of the user's own statistics.
+
+Search and adding are available everywhere. Later features become sections, not new menus.
 
 ## UI: GPUI, in Rust
 
@@ -41,13 +75,25 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - Maps offline: only places already seen are kept. Trip areas must be downloaded in advance.
 - GPUI cannot show PDFs or HTML emails.
 
-## Sync: what must differ from Shelfly
+## Sync and API calls
 
-- Merge per field, not newest record wins, so edits to different fields of one trip on two devices both survive.
-- Use random stable IDs, except for imports, whose IDs come from the source so that importing twice changes nothing. Match duplicate flights by number, date and route.
-- Everything syncs, including every API answer: no device repeats a call another has made. No encryption, the server has its own.
-- Tell "file not found" apart from "network error" when reading this device's own sync file. Shelfly's `SyncRemoteSource.read` returns null for both, which can lose a deletion.
-- Documents (PDFs, boarding passes) need binary upload. Shelfly's client only handles text.
+- One file per device on the user's WebDAV server. A device writes only its own. Not encrypted: the server is.
+- Merge per field and source, newest stamp wins. Deleting is a write like any other. An edit made after a deletion brings the record back.
+- **Every API answer is saved as a record**, "not found" included, so no other device asks again.
+- Before a call: look in the own copy, sync, mark the call as taken, check the shared monthly budget.
+- No automatic calls while the sync server cannot be reached. The user can still force one.
+- A finished flight is never asked about again once its final times are in.
+- Files (PDFs, emails, logos, photos) are uploaded once, under the hash of their contents.
+- Not synced: map tiles (large, free, not counted), and this device's own server login.
+- To test first: whether the user's server supports conditional writes, which marking a call as taken relies on.
+- IDs are random and stable, except for imports, whose IDs come from the source so that importing twice changes nothing. Match duplicate flights by number, date and route.
+
+What must differ from Shelfly:
+
+- It merges whole records, newest wins. Here it is per field.
+- It works out deletions by comparing with its last upload. Here they are written down when they happen.
+- Its `SyncRemoteSource.read` returns null both for "file not found" and for a network error. Tell them apart.
+- Its WebDAV client only handles text. Documents need binary upload.
 
 ## Import data
 

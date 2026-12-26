@@ -1,0 +1,90 @@
+# TripView
+
+Your trips, on one beautiful map. Flights, trains, hotels, cars and everything in between, for you and the people you care about, on Linux and Android.
+
+TripView is built around the **trip**, not the flight. Open one and you see the whole story: where you land, where you sleep, what you booked, who is coming, and what happens next.
+
+## What it does
+
+### Every trip in one place
+
+- **A globe that goes down to the street.** Spin the world, tap a trip, and fly down to the 3D buildings around your hotel.
+- **A timeline beside the map.** Each day in order, with local times everywhere. Choose something in one and the other follows.
+- **What you need, when you need it.** Gate, seat, confirmation code or address at the top. Every other detail is one scroll away.
+- **All kinds of travel.** Flights, trains, buses, ferries, transfers, cars, stays, activities and notes.
+- **Your documents with it.** Tickets, boarding passes and confirmation emails sit next to the booking they belong to.
+
+### Live flights
+
+Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service. Without one, everything else still works.
+
+### Friends and family
+
+- See who is travelling now and who is next, and follow their flights on the map.
+- Each person has their own trips, seats, loyalty numbers and documents.
+- Look back at the trips you took together.
+
+### Your travel history
+
+Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers.
+
+### You can see where it comes from
+
+A booking says one thing and the airline another? TripView shows the most reliable value and keeps the rest, so you can see who said what. Whatever you type yourself always wins.
+
+## Your data stays yours
+
+There is no TripView account and no TripView server. Your devices sync through **your own WebDAV server**, such as Nextcloud.
+
+- **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
+- **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
+- **Deleted by mistake?** Restore a trip with everything that was in it.
+- **Sparing with paid services.** Every answer from a flight data service is shared between your devices, so none of them asks twice. A monthly limit keeps you within your allowance.
+
+> [!IMPORTANT]
+> The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS.
+>
+> Sync is not a backup: a deletion reaches every device. Keep backups of your server.
+
+## Getting started
+
+1. Open TripView and choose **Add**. Paste a confirmation email, drop in a PDF, type a flight number, or fill it in yourself.
+2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them.
+3. For live flights, open **Settings → Flight data** and enter your key once. Your other devices receive it through sync.
+
+### Finding your way on the map
+
+| | Mouse | Touch |
+|---|---|---|
+| Move | Drag | One finger |
+| Zoom | Scroll | Pinch, or double-tap |
+| Turn and tilt | Right-drag | Two fingers: twist to turn, slide up or down to tilt |
+| Face north again | Click the compass | Tap the compass |
+
+## Build it yourself
+
+TripView is written in Rust and runs as native code on both systems, straight on Wayland on Linux. You need a current Rust toolchain and a GPU with Vulkan or OpenGL.
+
+```sh
+cd app
+cargo run --release
+```
+
+For Android you also need the Android SDK and NDK, JDK 21, Gradle and `cargo-ndk`. The exact steps are in [CLAUDE.md](CLAUDE.md).
+
+| Folder | What is in it |
+|---|---|
+| `app/` | The app: screens, map and animations |
+| `core/` | The data: trips, people, sources and merging |
+| `vendor/` | Libraries adapted for TripView, and [why](vendor/README.md) |
+
+Run the tests with `cargo test`.
+
+## Thanks to
+
+- [GPUI](https://github.com/zed-industries/zed), the interface toolkit from the makers of Zed
+- [gpui-maps](https://github.com/swatmobility/gpui-maps), the map engine
+- [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
+- [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
+
+The libraries in `vendor/` keep their own licences.
