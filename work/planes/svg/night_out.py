@@ -41,5 +41,8 @@ def hv():
 def salmon():
     import salmon_free as M
     out.put('N559AS-2013-04-27',M.draw('N559AS'),'AS','B738',N7,'measured on photos of N559AS, 27 April and 19 July 2013, left side','2013-04-27','2013-07-19',near=[{"tail":"N559AS"}],also='The signature is set in a similar hand.')
+def hoi():
+    import ita_neo as M
+    out.put('EI-HOI-2025-01-24',M.draw('EI-HOI'),'AZ','A20N',N3,'measured on photos of EI-HOI, 24 January 2025, right side, and 19 April 2025, left side; the same on 6 May 2025','2025-01-24','2025-05-06',near=[{"tail":"EI-HOI"}],also='The engine and the wing tip after drawings of Airbus.',notes=B+' From June 2025 on it also had a picture beside the front door and the signs of the winter games behind the wing.')
 out.start()
 for a in A: globals()[a]()
