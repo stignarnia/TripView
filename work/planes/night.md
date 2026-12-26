@@ -25,6 +25,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - UK32016 (HY A320): 2021 to 2023. uzbekistan_free.py, whose swan, title and colours also serve the A321 UK32102
 - EC-MHB and EC-MJR (VY A321): vueling321.py. `CLASSIC` in it is the cabin of every A321 with four doors on each side; checked against five planes, windows keep the same places.
 - like-EW-A320, 2016: after D-AEWA. eurowings_free.py
+- OH-LZE and OH-LZS (AY A321): finnair_free.py, with `wound`, which lays a word around the hull.
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

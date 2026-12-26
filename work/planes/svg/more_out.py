@@ -22,5 +22,9 @@ def vy321():
     import vueling321 as M; E='Dots, word and fin as on EC-NUO, 14 February 2026; the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012, the wing tip after drawings of Airbus.'
     out.put('EC-MJR-2026-04-06',M.draw('EC-MJR'),'VY','A321',L3,'measured on photos of EC-MJR, 6 April 2026, left side, and 25 June 2024, right side','2024-06-25','2026-04-06',near=[{"tail":"EC-MJR"}],also=E,notes=B+LONG+' The left engine had no word on 6 April 2026, the right one still had it in June 2024.')
     out.put('EC-MHB-2026-09-09',M.draw('EC-MHB'),'VY','A321',L3,'measured on photos of EC-MHB, 9 September 2026, left side, and 13 May 2025, right side. Name: Efficiency & Friendliness','2025-05-13','2026-09-09',near=[{"tail":"EC-MHB"}],also=E,notes=B+LONG)
+def finnair():
+    import finnair_free as M; E='The word after the logo of the airline, wound around the hull.'
+    out.put('OH-LZE-2024-11-03',M.draw('OH-LZE'),'AY','A321',L3,'measured on photos of OH-LZE, 3 November 2024, left side, and 21 July 2025, right side','2024-11-03','2025-07-21',near=[{"tail":"OH-LZE"}],also=E,notes=B+LONG+' On the photo of 2025 the last two windows were closed.')
+    out.put('OH-LZS-2023-03-19',M.draw('OH-LZS'),'AY','A321',L3,'measured on photos of OH-LZS, 19 March 2023 and 8 April 2022, left side; the same on photos of 24 June 2022 and 25 January 2026, right side','2022-04-08','2026-01-25',near=[{"tail":"OH-LZS"}],also=E+' The engine after a photo of G-EUUF, 26 February 2012, the wing tip after drawings of Airbus.',notes=B+LONG)
 out.start()
 for a in A: globals()[a]()

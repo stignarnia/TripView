@@ -1,0 +1,23 @@
+{
+ "airline": "AY",
+ "type": "A321",
+ "size": [
+  1792.0,
+  490.0
+ ],
+ "from": "2022-04-08",
+ "until": "2026-01-25",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of OH-LZS, 19 March 2023 and 8 April 2022, left side; the same on photos of 24 June 2022 and 25 January 2026, right side",
+  "The word after the logo of the airline, wound around the hull. The engine after a photo of G-EUUF, 26 February 2012, the wing tip after drawings of Airbus."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. The A320 of the drawing lengthened by the two rings of hull that Airbus gives for the A321; doors, exits and windows set where the photos show them.",
+ "near": [
+  {
+   "tail": "OH-LZS"
+  }
+ ]
+}
