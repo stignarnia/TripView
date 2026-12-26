@@ -17,7 +17,7 @@ pub struct Trip {
     pub items: Vec<String>,
     /// The same, with connecting flights and trains put together.
     pub ways: Vec<Way>,
-    pub spot: Option<Spot>, pub picture: Option<PathBuf>,
+    pub picture: Option<PathBuf>,
 }
 pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures }
 
@@ -48,30 +48,17 @@ pub struct Plane { pub model: Option<String>, pub registration: Option<String>, 
 #[derive(Debug, PartialEq)]
 pub struct Wanted { pub company: String, pub code: &'static str }
 
-/// Everything counted over the flights of one person: those flown, and not those only planned.
-#[derive(Default, Debug)]
-pub struct Stats {
-    pub flights: usize, pub km: f64, pub minutes: u64,
-    /// How often each: the most frequent first. Name, and how many.
-    pub countries: Vec<(String, usize)>, pub airports: Vec<(String, usize)>, pub airlines: Vec<(String, usize)>, pub routes: Vec<(String, usize)>, pub models: Vec<(String, usize)>, pub seats: Vec<(String, usize)>, pub cabins: Vec<(String, usize)>,
-    /// The longest and the shortest by distance: which, its way, and how far.
-    pub longest: Option<(String, String, f64)>, pub shortest: Option<(String, String, f64)>,
-    pub years: Vec<(i16, usize)>, pub months: [usize; 12], pub weekdays: [usize; 7],
-    /// Minutes late on arrival, all together, and how many flights that is known of, and how many of them came on time.
-    pub late: i64, pub timed: usize, pub on_time: usize,
-}
-fn ranked(m: BTreeMap<String, usize>) -> Vec<(String, usize)> { let mut v: Vec<_> = m.into_iter().collect(); v.sort_by(|a, b| b.1.cmp(&a.1)); v }
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State { Cancelled, Planned, Moving, Done }
 
 /// What the cards of a journey show, and the lists below them do not repeat.
-const ON_CARDS: &[&str] = &["number", "service", "airline", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
+const ON_CARDS: &[&str] = &["number", "purpose", "service", "airline", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
     "arrives", "arrives_expected", "arrived", "landed", "to_gate", "to_terminal", "to_platform", "belt", "aircraft", "registration"];
 
 /// Where the European rules on passengers' rights hold, Britain aside.
 const EUROPE: &[&str] = &["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "NO", "LI", "CH", "GP", "MQ", "GF", "RE", "YT", "MF"];
 
+pub fn between_days(a: Date, b: Date) -> i32 { a.until(b).map_or(0, |s| s.get_days()) }
 /// Minutes from one to the other.
 fn between(a: &Moment, b: &Moment) -> i64 {
     match (a.instant(), b.instant()) { (Some(a), Some(b)) => b.duration_since(a).as_secs() / 60, _ => b.order().duration_since(a.order()).as_secs() / 60 }
@@ -100,6 +87,19 @@ const DRAWN: &[&str] = &["at", "zone", "logo", "colour"];
 /// Fields whose words are always the same few, so that they can be translated.
 const FIXED: &[&str] = &["seat_type", "cabin", "purpose", "added_by", "changed_by", "ways", "type", "policies", "title"];
 
+/// What a station is called, without its address and country: "Central, Oslo, Norway" is "Oslo Central".
+fn station(name: &str) -> String {
+    let (mut plain, mut deep) = (String::new(), 0);
+    for c in name.chars() { match c { '(' => deep += 1, ')' => deep -= 1, c if deep == 0 => plain.push(c), _ => {} } }
+    let mut parts: Vec<&str> = plain.split(", ").map(str::trim).filter(|p| !p.is_empty()).collect();
+    if parts.len() > 1 { parts.pop(); }
+    let first = parts.first().copied().unwrap_or(name);
+    // What has a number is a street.
+    let town = parts.iter().skip(1).rfind(|p| !p.contains(|c: char| c.is_ascii_digit())).copied().filter(|t| !first.contains(t));
+    let calm = |s: &str| if s.chars().any(char::is_lowercase) { s.to_string() } else { s.split(' ').map(|w| { let mut c = w.chars(); c.next().map_or(String::new(), |f| f.to_string() + &c.as_str().to_lowercase()) }).collect::<Vec<_>>().join(" ") };
+    town.map_or_else(|| calm(first), |t| format!("{} {}", calm(t), calm(first)))
+}
+
 impl Data {
     pub fn from(store: &Store, folder: PathBuf) -> Result<Self> {
         let files = Files::open(folder.join("files"))?;
@@ -115,10 +115,9 @@ impl Data {
             own.sort_by_key(|i| (d.begins(i).map(|m| m.order()), i.id.clone()));
             let on = |f| t.text(f).and_then(|x| x.parse::<Date>().ok());
             let (first, last) = (own.iter().filter_map(|i| d.begins(i)).map(|m| m.local.date()).min(), own.iter().filter_map(|i| d.ends(i)).map(|m| m.local.date()).max());
-            let spot = t.text("destination").and_then(|p| d.spot(p)).or_else(|| own.iter().find_map(|i| d.spot(i.text("to").or(i.text("place"))?)));
             trips.push(Trip {
                 name: t.text("name").unwrap_or("Trip").into(), start: on("start").or(first), end: on("end").or(last), owner: t.text("owner").unwrap_or(ME).into(),
-                people: t.members("people").map(Into::into).collect(), spot,
+                people: t.members("people").map(Into::into).collect(),
                 picture: t.text("cover").and_then(|f| d.path(f)).or_else(|| own.iter().find_map(|i| d.path(i.text("picture")?))),
                 items: own.iter().map(|i| i.id.clone()).collect(), ways: d.ways(&own), id: t.id.clone(),
             });
@@ -162,6 +161,8 @@ impl Data {
     fn company(&self, item: &Record) -> Option<&Record> { self.get(item.text("airline").or(item.text("company"))?) }
     /// Its name, or its code while the name is not known.
     fn called(&self, company: &Record) -> Option<String> { company.text("name").or_else(|| airlines::airline(company.id.strip_prefix("company:")?, None).map(|f| f.name)).or(company.text("code")).map(Into::into) }
+    /// The name of an airline we have no line for.
+    pub fn called_by_airline(&self, r: &Record) -> Option<String> { self.called(self.company(r)?) }
     /// What is known of the airline of a flight, on that day.
     pub fn airline(&self, r: &Record) -> Option<Found> { if r.kind() != "flight" { return None } airlines::airline(r.text("airline")?.strip_prefix("company:")?, self.begins(r).map(|m| m.local.date())) }
     /// The number as it is sold: MW 1 is FR 1, for Malta Air flies as Ryanair.
@@ -204,10 +205,16 @@ impl Data {
     /// From, to. A stay is in one place.
     pub fn ends_at(&self, r: &Record) -> (Option<Spot>, Option<Spot>) { let s = |f| r.text(f).and_then(|p| self.spot(p)); if self.shape(r) == Shape::Journey { (s("from"), s("to")) } else { (s("place"), None) } }
 
-    /// The city of an airport, or the name of any other place.
+    /// The city of an airport, or the name of any other place. Where a city has several airports, which one: "Milano Linate".
     pub fn town(&self, place: &str) -> String {
+        let city = self.city(place);
+        match self.code(place).and_then(airports::which) { Some(w) if !city.contains(w) => format!("{city} {w}"), _ => city }
+    }
+    /// The same without saying which airport.
+    pub fn city(&self, place: &str) -> String {
         let Some(p) = self.get(place) else { return "?".into() };
         let city = if p.text("code").is_some() { p.text("city") } else { None };
+        if city.is_none() && p.text("type") == Some("station") { return p.text("name").map_or("?".into(), station) }
         city.or(p.text("name")).unwrap_or("?").into()
     }
     pub fn code(&self, place: &str) -> Option<&str> { self.get(place)?.text("code") }
@@ -245,48 +252,10 @@ impl Data {
         }
         all.join(" ").to_lowercase()
     }
-    /// Flights already flown: how many, how far, and where.
-    /// The flights a person has taken, up to today.
-    fn flown<'a>(&'a self, person: &'a str, today: Date) -> impl Iterator<Item = &'a Record> {
+    /// The flights a person was to take up to today, those cancelled too.
+    pub fn flown<'a>(&'a self, person: &'a str, today: Date) -> impl Iterator<Item = &'a Record> {
         self.trips_of(person).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))
-            .filter(move |r| r.kind() == "flight" && r.get("cancelled") != Some(&Value::Bool(true)) && r.members("people").any(|p| p == person) && self.begins(r).is_some_and(|m| m.local.date() <= today))
-    }
-    pub fn stats(&self, person: &str, today: Date) -> Stats {
-        let mut s = Stats::default();
-        let mut by: [BTreeMap<String, usize>; 7] = Default::default();
-        let mut years = BTreeMap::new();
-        for f in self.flown(person, today) {
-            s.flights += 1;
-            let on = self.begins(f).unwrap().local.date();
-            *years.entry(on.year()).or_insert(0) += 1; s.months[on.month() as usize - 1] += 1; s.weekdays[on.weekday().to_monday_zero_offset() as usize] += 1;
-            if let Some(m) = self.minutes(f) { s.minutes += m }
-            let mut add = |i: usize, what: Option<String>| if let Some(w) = what { *by[i].entry(w).or_insert(0) += 1 };
-            let ends = ["from", "to"].map(|k| f.text(k));
-            let land = |p: &str| self.code(p).and_then(airports::airport).map(|a| a.country.to_string());
-            // Within one country it counts once.
-            for c in ends.iter().flatten().filter_map(|p| land(p)).collect::<BTreeSet<_>>() { add(0, Some(c)) }
-            for p in ends.iter().flatten() { add(1, Some(match self.code(p) { Some(c) => format!("{} ({c})", self.town(p)), None => self.town(p) })) }
-            add(2, self.airline(f).map(|a| a.brand.name.into()).or_else(|| self.company(f).and_then(|c| self.called(c))));
-            let short = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into);
-            if let [Some(a), Some(b)] = ends {
-                let (x, y) = (short(a), short(b));
-                // There and back is one route.
-                add(3, Some(if x < y { format!("{x} – {y}") } else { format!("{y} – {x}") }));
-                if let (Some(p), Some(q)) = self.ends_at(f) {
-                    let km = distance(p.into(), q.into()); s.km += km;
-                    let this = || Some((f.id.clone(), format!("{x} → {y}"), km));
-                    if s.longest.as_ref().is_none_or(|l| l.2 < km) { s.longest = this() }
-                    if s.shortest.as_ref().is_none_or(|l| l.2 > km) { s.shortest = this() }
-                }
-            }
-            add(4, f.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a).into()));
-            add(5, f.text(&format!("people/{person}/seat_type")).map(Into::into)); add(6, f.text(&format!("people/{person}/cabin")).map(|c| c.to_lowercase()));
-            if let Some(m) = self.end(f, false).late.filter(|_| f.moment("arrived").is_some()) { s.timed += 1; s.late += m.max(0); if m < 15 { s.on_time += 1 } }
-        }
-        let [a, b, c, d, e, f, g] = by.map(ranked);
-        (s.countries, s.airports, s.airlines, s.routes, s.models, s.seats, s.cabins) = (a, b, c, d, e, f, g);
-        s.years = years.into_iter().collect();
-        s
+            .filter(move |r| r.kind() == "flight" && r.members("people").any(|p| p == person) && self.begins(r).is_some_and(|m| m.local.date() <= today))
     }
     pub fn count(&self, person: &str, today: Date) -> Count {
         let trips = self.trips_of(person);
@@ -528,12 +497,17 @@ pub mod tests {
         Data::from(&s, dir).unwrap()
     }
     #[test]
+    fn stations_have_short_names() {
+        for (long, short) in [("Central, Oslo, Norway", "Oslo Central"), ("Bodø, Bodø, Norway", "Bodø"), ("Bergen Centrale, Norway", "Bergen Centrale"), ("ESTACION DEL SUR, CALLE MAYOR 80, TOLEDO, Spain", "Toledo Estacion Del Sur"),
+            ("Station North (Long Street 2, 1030 Town / Stad), Belgium", "Station North"), ("Utrecht - Bus (X), Some Lane 2, 5612 AB Utrecht, Netherlands", "Utrecht - Bus"), ("Oslo S", "Oslo S")] { assert_eq!(super::station(long), short) }
+    }
+    #[test]
     fn a_trip_is_put_together() {
         let d = sample();
         let t = d.trip("trip:1").unwrap();
         assert_eq!((t.items.join(" "), d.contents(t), span(t.start, t.end)), ("flight:1 stay:1".into(), "1 flight · 1 stay".into(), "1 – 9 Mar 2030".into()));
         let f = d.get("flight:1").unwrap();
-        assert_eq!((d.title(f), d.minutes(f)), ("Oslo → Tokyo".into(), Some(720))); // the clocks differ by eight hours
+        assert_eq!((d.title(f), d.minutes(f)), ("Oslo → Tokyo Narita".into(), Some(720))); // the clocks differ by eight hours
         assert_eq!(d.people, [ME, "person:bob"]);
     }
     #[test]
@@ -618,13 +592,14 @@ pub mod tests {
     }
     /// What the lists leave to the cards must be on the cards.
     #[test]
+    // The purpose is on the ticket, put there by the page itself.
     fn the_cards_show_what_the_lists_leave_out() {
         let mut s = Store::in_memory().unwrap();
         let journeys: Vec<_> = KINDS.iter().filter(|k| k.shape == Shape::Journey).collect();
         s.edit(|e| {
             e.set("company:1", "name", "The company")?;
             for (p, n) in [("place:from", "Fromtown"), ("place:to", "Totown")] { e.set(p, "name", n)? }
-            for k in &journeys { for (i, f) in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && f.key != "cancelled").enumerate() {
+            for k in &journeys { for (i, f) in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && !["cancelled", "purpose"].contains(&f.key)).enumerate() {
                 let v = match f.is { Type::Moment => json!({ "local": format!("2030-03-01T10:{i:02}"), "zone": "UTC" }), Type::Of("place") => json!(format!("place:{}", f.key)), Type::Of(_) => json!("company:1"), _ => json!(format!("<{}>", f.key)) };
                 e.set(&format!("{}:1", k.id), f.key, v)?;
             } }
@@ -635,7 +610,7 @@ pub mod tests {
             let r = d.get(&format!("{}:1", k.id)).unwrap();
             let plane = d.plane(r).map(|p| [p.model, p.registration]);
             let cards = format!("{:?} {:?} {} {plane:?}", d.end(r, true), d.end(r, false), d.called_by(r));
-            for f in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && f.key != "cancelled") {
+            for f in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && !["cancelled", "purpose"].contains(&f.key)) {
                 let want = match f.is { Type::Moment => time(r.moment(f.key).unwrap().local), Type::Of("place") => d.town(r.text(f.key).unwrap()), Type::Of(_) => "The company".into(), _ => r.text(f.key).unwrap().to_string() };
                 assert!(cards.contains(&want), "{} {}: {want}", k.id, f.key);
             }
@@ -710,17 +685,6 @@ pub mod tests {
         assert_eq!(d.trips[0].ways, vec![vec!["flight:1".to_string(), "flight:2".into()]]);
         assert_eq!(d.moved(d.get("flight:1").unwrap(), d.get("flight:2").unwrap()).unwrap().1, "MXP");
     }
-    #[test]
-    fn statistics_count_what_was_flown() {
-        let d = sample();
-        assert_eq!(d.stats(ME, date_of("2030-02-28")).flights, 0);
-        let s = d.stats(ME, date_of("2030-12-31"));
-        assert_eq!((s.flights, s.years.clone(), s.months[2], s.weekdays[4]), (1, vec![(2030, 1)], 1, 1));
-        assert_eq!((s.countries.len(), s.routes[0].0.as_str(), s.longest.as_ref().unwrap().0.as_str()), (2, "NRT – OSL", "flight:1"));
-        assert_eq!((s.minutes, s.timed), (720, 0));
-        assert_eq!(s.km.round(), d.count(ME, date_of("2030-12-31")).km.round());
-    }
-    fn date_of(s: &str) -> Date { s.parse().unwrap() }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]
     #[ignore = "needs a folder with data"]

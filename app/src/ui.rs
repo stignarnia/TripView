@@ -1,4 +1,4 @@
-use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, weekday_name}};
+use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -13,16 +13,20 @@ use serde_json::json;
 use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, sync::Arc, time::{Duration, Instant}};
 use tripview_core::{Record, Store, kinds::{ME, Shape, UNNAMED}};
 
+#[path = "stats_page.rs"]
+mod stats_page;
+use stats_page::Chosen;
+
 const ORANGE: u32 = 0xff8a00ff;
 const BLUE: u32 = 0x2563ebff;
 const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, Stats(String), Trip(String), Way(String), Item(String), Person(String) }
+pub enum Page { Trips, People, Settings, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget }
+enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget, Stat(String) }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String) }
@@ -33,7 +37,33 @@ struct Toast { text: String, undo: Vec<Step>, since: Instant }
 fn id_of(what: &impl Hash) -> usize { let mut h = DefaultHasher::new(); std::any::type_name_of_val(what).hash(&mut h); what.hash(&mut h); h.finish() as usize }
 
 struct Pin { at: Spot, name: String, go: Page, chosen: bool }
-struct Route { from: Spot, to: Spot, air: bool }
+/// `times`: how often it was travelled, in either direction.
+struct Route { from: Spot, to: Spot, air: bool, times: usize }
+
+/// Every airport or station with its code, leading to what left or landed there, and every route once. The most travelled come last, on top.
+fn network<'a>(d: &Data, journeys: impl Iterator<Item = &'a Record>) -> (Vec<Pin>, Vec<Route>) {
+    let key = |s: Spot| ((s.0 * 100.).round() as i64, (s.1 * 100.).round() as i64);
+    let (mut places, mut routes) = (BTreeMap::<_, (Spot, &str, Vec<String>)>::new(), BTreeMap::<_, Route>::new());
+    for r in journeys {
+        let (a, b) = d.ends_at(r);
+        for (at, p) in [(a, r.text("from")), (b, r.text("to"))] { if let (Some(at), Some(p)) = (at, p) { places.entry(key(at)).or_insert((at, p, vec![])).2.push(r.id.clone()) } }
+        let (Some(from), Some(to)) = (a, b) else { continue };
+        let (x, y) = (key(from), key(to));
+        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air: r.kind() == "flight", times: 0 }).times += 1 }
+    }
+    let pins = places.into_values().map(|(at, p, all)| Pin { at, name: d.code(p).map_or_else(|| d.town(p), Into::into), go: if let [one] = all.as_slice() { Page::Item(one.clone()) } else { Page::Flights(d.town(p), all) }, chosen: false }).collect();
+    let mut routes: Vec<Route> = routes.into_values().collect();
+    routes.sort_by_key(|r| r.times);
+    (pins, routes)
+}
+/// Blue for a route travelled once, towards orange the closer it comes to the most travelled one. By way of violet, for blue and orange mixed are grey.
+fn worn(times: usize, most: usize) -> [f32; 3] {
+    let (blue, violet, orange) = ([0.15, 0.39, 0.92], [0.66, 0.33, 0.78], [1., 0.54, 0.]);
+    // A few times are not many, even when nothing was travelled more.
+    let t = (times.max(1) - 1) as f32 / (most.max(8) - 1) as f32;
+    let (a, b, t) = if t < 0.5 { (blue, violet, t * 2.) } else { (violet, orange, t * 2. - 1.) };
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t.min(1.))
+}
 
 #[derive(Clone, Copy)]
 struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: Hsla, wave: Hsla }
@@ -43,6 +73,8 @@ pub struct App_ {
     store: Option<Store>,
     data: Result<Data, String>,
     ask: Option<Ask>,
+    /// The map of all trips shows trains and buses, instead of flights.
+    rails: bool,
     /// The trip is being cut in two.
     splitting: bool,
     toast: Option<Toast>,
@@ -60,6 +92,7 @@ pub struct App_ {
     copied: Option<(usize, Instant)>,
     /// A countdown is on screen.
     counting: bool,
+    chosen: Chosen,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -208,7 +241,7 @@ impl App_ {
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, fetching: false, _listening: listening,
+            folder, store, data, ask: None, rails: false, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), fetching: false, _listening: listening,
             counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -244,10 +277,15 @@ impl App_ {
     }
     fn enter(&mut self, page: Page, scroll: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         self.counting = false;
+        self.chosen.forget();
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting) = (None, false);
         self.turns += 1.;
         self.scroll.set_offset(scroll);
+        self.chart_map(window, cx);
+    }
+    /// Shows on the map what the page is about, and flies there.
+    fn chart_map(&mut self, window: &Window, cx: &mut Context<Self>) {
         let view = self.marks(window);
         self.pins_at = vec![None; self.pins.len()];
         for i in 0..self.pins.len() { self.springs.put(Kind::Pin, i, 0.); self.springs.put(Kind::Selected, i, 0.) }
@@ -265,6 +303,7 @@ impl App_ {
         keep_sync_file(s, &self.folder);
         self.data = Data::from(s, self.folder.clone()).map_err(|e| format!("{e:#}"));
         self.counts = Self::counted(&self.data, self.today);
+        self.chosen.forget();
         self.fetching = false;
         self.look_for(cx);
         if let Ok(d) = &self.data {
@@ -290,6 +329,15 @@ impl App_ {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(9)).await;
             let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.since.elapsed() >= Duration::from_secs(9)) { a.toast = None; cx.notify() });
+        }).detach();
+    }
+    /// A word at the foot of the panel, for a while.
+    fn say_so(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.toast = Some(Toast { text: text.into(), undo: vec![], since: Instant::now() });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(3)).await;
+            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.undo.is_empty() && t.since.elapsed() >= Duration::from_secs(3)) { a.toast = None; cx.notify() });
         }).detach();
     }
     fn undo(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -380,29 +428,26 @@ impl App_ {
     /// Puts the page's pins and routes on the map, and says where to look.
     fn marks(&mut self, window: &Window) -> Pose {
         let room = self.room(window);
+        let counted: Vec<String> = match self.page.clone() { Page::Stats(p) | Page::Card(p) => self.tally(&p).map(|s| s.flights.clone()).unwrap_or_default(), Page::Flights(_, f) => f, _ => vec![] };
         let (mut pins, mut routes): (Vec<Pin>, Vec<Route>) = (vec![], vec![]);
         let Ok(d) = &self.data else { return Self::world(room, &[]) };
-        let route = |i: &str| { let r = d.get(i)?; let (a, b) = d.ends_at(r); (d.shape(r) == Shape::Journey && a != b).then_some(Route { from: a?, to: b?, air: r.kind() == "flight" }) };
+        let route = |i: &str| { let r = d.get(i)?; let (a, b) = d.ends_at(r); (d.shape(r) == Shape::Journey && a != b).then_some(Route { from: a?, to: b?, air: r.kind() == "flight", times: 1 }) };
         let same = |a: Spot, b: Spot| (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3;
         let view = match &self.page {
             Page::Trips | Page::People | Page::Person(_) => {
                 let trips: Vec<&Trip> = match &self.page { Page::Trips => d.trips_of(ME), Page::Person(p) => d.trips_of(p), _ => d.trips.iter().filter(|t| t.owner != ME || t.people.iter().any(|p| p != ME)).collect() };
-                let mut seen = BTreeSet::new();
-                for t in &trips {
-                    // The newest trip to a place speaks for the others.
-                    if let Some(at) = t.spot { if !pins.iter().any(|p| (p.at.0 - at.0).abs() < 0.4 && (p.at.1 - at.1).abs() < 0.4) { pins.push(Pin { at, name: t.name.clone(), go: Page::Trip(t.id.clone()), chosen: false }) } }
-                    // Only what this person was on: others may have joined for a part.
-                    let on = |i: &&String| match &self.page { Page::Person(p) => d.get(i).is_some_and(|r| r.members("people").any(|x| x == p)), _ => true };
-                    for r in t.items.iter().filter(on).filter_map(|i| route(i)) {
-                        let k = |s: Spot| ((s.0 * 10.) as i64, (s.1 * 10.) as i64); let (a, b) = (k(r.from), k(r.to));
-                        if seen.insert((a.min(b), a.max(b))) { routes.push(r) }
-                    }
-                }
-                let mut spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
-                if matches!(self.page, Page::Person(_)) { spots.extend(routes.iter().flat_map(|r| [r.from, r.to])) }
-                match (&self.page, fit(&spots, room)) { (Page::Person(_), Some(p)) if p.zoom > 2.2 => p, (Page::Trips, _) => Self::world(room, &[]), _ => Self::world(room, &spots) }
+                // Only what this person was on: others may have joined for a part.
+                let on = |r: &&Record| match &self.page { Page::Person(p) => r.members("people").any(|x| x == p), _ => true };
+                let goes = |r: &&Record| d.shape(r) == Shape::Journey && (r.kind() != "flight") == self.rails && r.kind() != "car" && r.get("cancelled") != Some(&serde_json::Value::Bool(true));
+                (pins, routes) = network(d, trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(on).filter(goes));
+                let spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
+                match fit(&spots, room) { Some(p) if p.zoom > 2.2 && (self.rails || matches!(self.page, Page::Person(_))) => p, _ if self.page == Page::Trips => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Settings | Page::Stats(_) => Self::world(room, &[]),
+            Page::Settings => Self::world(room, &[]),
+            Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
+                (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)));
+                fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
+            }
             Page::Trip(_) | Page::Way(_) => {
                 let items: Vec<_> = match &self.page { Page::Way(w) => d.way(w), Page::Trip(t) => d.trip(t).into_iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).collect(), _ => vec![] };
                 let way = |i: &str| d.trips.iter().flat_map(|t| &t.ways).find(|w| w.len() > 1 && w.iter().any(|x| x == i)).map(|w| Page::Way(w[0].clone())).filter(|p| *p != self.page);
@@ -445,10 +490,12 @@ impl App_ {
     /// The names under the pins, which the map keeps clear of its own.
     fn labels(&mut self, cx: &mut Context<Self>) {
         let (ink, halo) = if self.dark { ("#ffffff", "#10151c") } else { ("#1b2430", "#ffffff") };
+        // Many pins are small, so that they do not hide their own names.
+        let many = self.pins.len() > 20;
         let features: Vec<_> = self.pins.iter().map(|p| {
             json!({ "type": "Feature", "geometry": { "type": "Point", "coordinates": [p.at.0, p.at.1] },
-                "properties": { "circle-radius": 1, "circle-opacity": 0, "text-field": p.name, "text-size": if p.chosen { 16 } else { 13 },
-                    "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.8, "text-anchor": "top", "text-offset": [0, 1.0] } })
+                "properties": { "circle-radius": 1, "circle-opacity": 0, "text-field": p.name, "text-size": if p.chosen { 16 } else if many { 12 } else { 13 },
+                    "text-color": ink, "text-halo-color": halo, "text-halo-width": 1.8, "text-anchor": "top", "text-offset": [0, if many { 0.5 } else { 1.0 }] } })
         }).collect();
         let labels = json!({ "type": "FeatureCollection", "features": features }).to_string();
         self.map.update(cx, |m, cx| {
@@ -460,15 +507,17 @@ impl App_ {
     /// The routes, drawn as far as `t` seconds into their animation.
     fn draw_arcs(&mut self, t: f32, cx: &mut Context<Self>) {
         let many = self.routes.len() > 20;
-        let colour = |r, g, b| pack_color(MapColour { r, g, b, a: if many { 0.6 } else { 0.95 } });
+        let most = self.routes.iter().map(|r| r.times).max().unwrap_or(1);
         let wait = (0.9 / self.routes.len().max(1) as f32).min(0.18);
         let (mut air, mut ground) = (vec![], vec![]);
         for (i, r) in self.routes.iter().enumerate() {
             let part = ease((t - i as f32 * wait) / 1.) as f64;
             if part < 0.01 { continue }
             let to = along(r.from, r.to, part);
-            let arc = ArcInstance { source: [r.from.0 as f32, r.from.1 as f32], target: [to.0 as f32, to.1 as f32], source_color: colour(0.15, 0.39, 0.92),
-                target_color: if r.air { colour(1., 0.54, 0.) } else { colour(0.1, 0.65, 0.5) }, width_px: if many { 1.6 } else { 3. }, filter: f32::NAN };
+            let [red, green, blue] = worn(r.times, most);
+            let colour = pack_color(MapColour { r: red, g: green, b: blue, a: if many { 0.7 } else { 0.95 } });
+            let arc = ArcInstance { source: [r.from.0 as f32, r.from.1 as f32], target: [to.0 as f32, to.1 as f32], source_color: colour, target_color: colour,
+                 width_px: if many { 1.6 } else { 3. }, filter: f32::NAN };
             if r.air { air.push(arc) } else { ground.push(arc) }
         }
         self.map.update(cx, |m, cx| {
@@ -539,7 +588,7 @@ impl App_ {
         if self.ripple.is_some_and(|r| r.2.elapsed().as_secs_f32() > 0.55) { self.ripple = None }
         // A finger held on a row, then lifted, reports nothing: let go of it here.
         if window.last_input_was_touch() && self.press.is_some_and(|p| p.1.elapsed().as_secs_f32() > 0.7) { self.press = None }
-        moving |= self.pulse.is_some() || self.ripple.is_some() || (self.press.is_some() && window.last_input_was_touch()) || self.entered.elapsed().as_secs_f32() < 1.3;
+        moving |= self.pulse.is_some() || self.ripple.is_some() || (self.press.is_some() && window.last_input_was_touch()) || self.entered.elapsed().as_secs_f32() < 1.3 || (matches!(self.page, Page::Stats(_)) && self.chosen.grown.elapsed().as_secs_f32() < 1.);
         if moving { window.request_animation_frame() }
         // Everything rests when nothing moves, so only frames that follow each other count.
         if gap < 0.25 { self.times.push(gap) }
@@ -615,6 +664,7 @@ impl App_ {
         let (Some(start), Ok(d)) = (self.script, &self.data) else { return };
         window.request_animation_frame();
         let t = start.elapsed().as_secs_f32();
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "stats") { return self.play_stats(t, window, cx) }
         let Some(trip) = d.trips_of(ME).into_iter().max_by_key(|t| t.items.len()) else { return };
         let (id, way) = (trip.id.clone(), trip.ways.iter().find(|w| w.len() > 1).map(|w| w[0].clone()).unwrap_or_default());
         let friend = d.trips_of(UNNAMED).first().map(|t| t.id.clone()).unwrap_or_default();
@@ -627,6 +677,25 @@ impl App_ {
         let ask = if (18. ..20.).contains(&t) { Some(Ask::Merge(id)) } else if (21. ..24.).contains(&t) { Some(Ask::Whose(friend)) } else { None };
         if ask != self.ask { self.ask = ask }
         if t > 32. { cx.quit() }
+    }
+
+    /// The statistics from top to bottom, unfolded, filtered, and in the dark.
+    fn play_stats(&mut self, t: f32, window: &mut Window, cx: &mut Context<Self>) {
+        let owed = self.data.as_ref().ok().and_then(|d| d.flown(ME, self.today).find(|r| d.owed(r).is_some()).map(|r| r.id.clone()));
+        let page = if t > 62. { Page::Trips } else if let Some(o) = owed.filter(|_| t > 59.) { Page::Item(o) } else if t > 52. { Page::Card(ME.into()) } else if (46. ..48.).contains(&t) { Page::Flights("2019".into(), self.tally(ME).map(|s| s.flights.clone()).unwrap_or_default()) } else { Page::Stats(ME.into()) };
+        if self.page != page { self.go(page, window, cx) }
+        if (t > 22.) != self.dark { self.switch_style(cx) }
+        self.chosen.unfold(t > 24.);
+        let year = (40. ..46.).contains(&t).then_some(2019);
+        if self.chosen.sieve.year != year { self.sift(|s| s.year = year, window, cx) }
+        self.chosen.sifting = t > 48.;
+        self.chosen.picking = (t > 48.).then_some((true, Date::constant(2019, 3, 1)));
+        let step = if t < 22. { (t / 2.).floor() } else if t < 40. { ((t - 24.).max(0.) / 2.).floor() } else if t < 46. { ((t - 40.) / 2.).floor() } else { 0. };
+        self.scroll.set_offset(point(px(0.), px(-step * if t > 24. && t < 40. { 900. } else { 640. })));
+        self.chosen.turned = t > 55.;
+        if (59. ..62.).contains(&t) { self.scroll.set_offset(point(px(0.), px(-560.))) }
+        if (t > 67.) != self.rails { self.rails = t > 67.; self.chart_map(window, cx) }
+        if t > 72. { cx.quit() }
     }
 
     // The panel.
@@ -786,7 +855,7 @@ impl App_ {
         }
         let (picture, dates, start, ways) = (t.picture.clone(), span(t.start, t.end), t.start, t.ways.clone());
         let can_give = edit::can_give(d, trip);
-        let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (if p == "business" { "business" } else { "leisure" }, cap(tr(p))));
+        let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, cap(tr(p))));
         let (sections, papers) = d.get(trip).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
             .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
@@ -931,7 +1000,7 @@ impl App_ {
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
-        if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_center().gap_2().text_sm().text_color(c).child(icon(i, 16., c)).child(t))))) }
+        if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
@@ -1176,60 +1245,6 @@ impl App_ {
         out
     }
 
-    /// All that can be counted over the flights of a person.
-    fn stats_page(&mut self, person: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Ok(d) = &self.data else { return vec![] };
-        let s = d.stats(person, self.today);
-        if s.flights == 0 { return vec![self.come(0, card(look).text_color(look.soft).child(tr("No flights yet.")))] }
-        let unit = if miles() { "mi" } else { "km" };
-        let big = |n: String, what: &str| div().flex_1().min_w(px(120.)).child(div().text_2xl().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what.to_string()));
-        let laps = s.km / 40_075.;
-        let head = card(look).p_4().flex().flex_wrap().gap_4()
-            .child(big(s.flights.to_string(), tr("flights"))).child(big(thousands(far(s.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" })))
-            .child(big(format!("{laps:.1}"), tr("times around the Earth"))).child(big(length(s.minutes), tr("in the air")))
-            .child(big(s.countries.len().to_string(), tr("countries"))).child(big(s.airports.len().to_string(), tr("airports")));
-        let mut out = vec![self.come(0, head)];
-        // Columns grow from the ground as the page comes in.
-        let grown = ease_out(self.entered.elapsed().as_secs_f32() / 0.9);
-        let columns = |v: Vec<(String, usize)>| {
-            let most = v.iter().map(|x| x.1).max().unwrap_or(1).max(1) as f32;
-            card(look).flex().items_end().gap_1().h(px(128.)).children(v.into_iter().map(|(name, n)| {
-                let top = n as f32 == most;
-                div().flex_1().min_w_0().flex().flex_col().items_center().justify_end().gap_1()
-                    .child(div().text_xs().text_color(if top { look.text } else { look.soft }).child(if n > 0 { n.to_string() } else { String::new() }))
-                    .child(div().w_full().max_w(px(26.)).h(px(if n > 0 { 3. + 66. * n as f32 / most * grown } else { 1. })).rounded_t(px(4.)).bg(if top { rgba(ORANGE).into() } else if n > 0 { mix(BLUE, 0x8db4ffff, look.night) } else { look.line }))
-                    .child(div().text_xs().text_color(look.soft).child(name))
-            }))
-        };
-        // Every year from the first to the last, also those spent on the ground.
-        let years: Vec<_> = match (s.years.first(), s.years.last()) { (Some(a), Some(z)) => (a.0..=z.0).map(|y| (format!("’{:02}", y % 100), s.years.iter().find(|x| x.0 == y).map_or(0, |x| x.1))).collect(), _ => vec![] };
-        for (title, v) in [("By year", years), ("By month", (0..12).map(|i| (month_name(i), s.months[i])).collect()), ("By day of the week", (0..7).map(|i| (weekday_name(i), s.weekdays[i])).collect())] {
-            let n = out.len(); out.push(self.heading(n, tr(title), look)); out.push(self.come(n + 1, columns(v)));
-        }
-        for (title, which) in [("Longest flight", &s.longest), ("Shortest flight", &s.shortest)] {
-            let Some((id, way, km)) = which.clone() else { continue };
-            let n = out.len(); out.push(self.heading(n, tr(title), look));
-            let inside = div().p_3().flex().items_center().gap_3().child(self.mark(&id, look)).child(div().flex_1().min_w_0().font_weight(FontWeight::BOLD).truncate().child(way)).child(div().flex_none().text_color(look.soft).child(format!("{} {unit}", thousands(far(km).round() as u64))));
-            out.push(self.row(n + 1, Page::Item(id), look, inside, cx));
-        }
-        if s.timed > 0 {
-            let n = out.len(); out.push(self.heading(n, tr("Delays"), look));
-            out.push(self.come(n + 1, card(look).p_4().child(div().flex().gap_4().child(big(format!("{} %", s.on_time * 100 / s.timed), tr("on time"))).child(big(length(s.late as u64), tr("lost to delays")))).child(div().pt_2().text_xs().text_color(look.soft).child(say("known for {} of {} flights", &[&s.timed.to_string(), &s.flights.to_string()])))));
-        }
-        let lands = s.countries.iter().map(|(c, n)| (format!("{}  {}", flag(c), country(c)), *n)).collect();
-        let sat = s.seats.iter().chain(&s.cabins).map(|(w, n)| (cap(tr(w)), *n)).collect();
-        for (title, v) in [("Countries", lands), ("Airports", s.airports), ("Airlines", s.airlines), ("Routes", s.routes), ("Planes", s.models), ("Seats and classes", sat)] {
-            let v: Vec<(String, usize)> = v;
-            if v.is_empty() { continue }
-            let most = v.iter().map(|x| x.1).max().unwrap_or(1) as f32; let more = v.len().saturating_sub(12);
-            let n = out.len(); out.push(self.heading(n, format!("{} · {}", tr(title), v.len()), look));
-            let rows = v.into_iter().take(12).map(|(name, k)| div().relative().px_2().py_1().rounded(px(7.)).overflow_hidden()
-                .child(div().absolute().top_0().bottom_0().left_0().w(relative(k as f32 / most * grown)).rounded(px(7.)).bg(mix(0x2563eb1c, 0x6b9bff30, look.night)))
-                .child(div().relative().flex().gap_2().text_sm().child(div().flex_1().min_w_0().truncate().child(name)).child(div().flex_none().font_weight(FontWeight::BOLD).child(k.to_string()))));
-            out.push(self.come(n + 1, card(look).p_2().flex().flex_col().gap_1().children(rows).when(more > 0, |e| e.child(div().px_2().text_xs().text_color(look.soft).child(say("and {} more", &[&more.to_string()]))))));
-        }
-        out
-    }
     fn person_page(&mut self, person: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let (together, alone): (Vec<_>, Vec<_>) = d.trips_of(person).into_iter().partition(|t| t.owner == ME || t.people.iter().any(|p| p == ME));
@@ -1382,12 +1397,12 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
                     if p > 0. && t < 3.6 { let p = p.fract(); dot(window, at, 10. + 34. * ease_out(p), mix(ORANGE, ORANGE, 0.).opacity(0.35 * (1. - p))) }
                 }
             }
-            let r = (if at_many { 6.5 } else { 8.5 } + 2.5 * chosen + 3. * level) * come.max(0.);
+            let r = (if at_many { 4.2 } else { 8.5 } + 2.5 * chosen + 3. * level) * come.max(0.);
             let at = at - point(px(0.), px(26. * (1. - come).max(0.)));
             let edge = Bounds::new(at - point(px(r), px(r)), size(px(2. * r), px(2. * r)));
             if r > 1. { window.paint_drop_shadows(edge, Corners::all(px(r)), &[BoxShadow::new(px(0.), px(2. + 2. * level.max(0.)), hsla(0., 0., 0., 0.35)).blur_radius(px(6. + 5. * level.max(0.)))]) }
             dot(window, at, r, white());
-            dot(window, at, r - if at_many { 2. } else { 2.8 }, mix(BLUE, ORANGE, chosen.max(level)));
+            dot(window, at, r - if at_many { 1.3 } else { 2.8 }, mix(BLUE, ORANGE, chosen.max(level)));
         }
         let (reveal, dark) = { let a = app.read(cx); (a.reveal, a.dark) };
         if let Some((start, covered)) = reveal {
@@ -1453,8 +1468,9 @@ impl Render for App_ {
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
         for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
         let title: SharedString = match (&page, &self.data) {
+            (Page::Card(_), _) => tr("Card to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
             (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
@@ -1528,6 +1544,21 @@ impl Render for App_ {
             dot(window, b.center(), 1.8, white());
         }).size(px(30.));
 
+        // Planes or trains, one above the other. The light slides from one to the other.
+        let modes = matches!(self.page, Page::Trips | Page::People | Page::Person(_)).then(|| {
+            let slid = self.springs.to(Kind::Selected, id_of(&"modes"), if self.rails { 1. } else { 0. });
+            let mut both = div().relative().w(px(42.)).h(px(84.)).rounded(px(21.)).bg(look.card).border_1().border_color(look.line).shadow(shade(0.4, night)).occlude()
+                .child(div().absolute().left(px(3.)).top(px(3. + 42. * slid)).size(px(34.)).rounded_full().bg(rgba(BLUE)));
+            for (i, name) in ["flight", "train"].into_iter().enumerate() {
+                let id = id_of(&Button::Choice(name)); let level = self.level(id).max(0.);
+                let lit = if i == 0 { 1. - slid } else { slid }.clamp(0., 1.);
+                both = both.child(div().id(id).absolute().left(px(-1.)).top(px(42. * i as f32 - 1.)).size(px(42.)).rounded_full().cursor_pointer().flex().items_center().justify_center().child(touchable(id, app.clone(), 21., look.wave))
+                    .child(icon(name, 20. + 3. * level, mix_h(mix_h(look.soft, rgba(ORANGE).into(), level), white(), lit)))
+                    .on_click(cx.listener(move |a, _, w, cx| if a.rails != (i == 1) { a.rails = i == 1; a.chart_map(w, cx); cx.notify() })));
+            }
+            both
+        });
+        let below = if modes.is_some() { 164. } else { 68. };
         let beside = wide(window);
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
@@ -1536,7 +1567,8 @@ impl Render for App_ {
             .child(div().absolute().size_full().child(self.map.clone()))
             .child(over_map(app.clone(), corner))
             .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| { a.switch_style(cx); a.keep_style() }))))
-            .when(north > 0.02, |d| d.child(div().absolute().top(top + px(68.) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
+            .children(modes.map(|m| div().absolute().top(top + px(68.)).right_4().child(m)))
+            .when(north > 0.02, |d| d.child(div().absolute().top(top + px(below) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
                 .child(round(compass_id, compass).child(needle).on_click(cx.listener(|a, _, w, cx| a.face_north(w, cx))))));
         let margins = frame::margins(window);
         window.set_client_inset(margins.top.max(margins.left).max(margins.bottom).max(margins.right));
@@ -1589,8 +1621,14 @@ impl Render for App_ {
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, thousands};
+    use super::{fit, thousands, worn};
     use gpui::{px, size};
+    #[test]
+    fn routes_turn_orange_the_more_they_are_travelled() {
+        assert_eq!((worn(1, 13), worn(13, 13)), ([0.15, 0.39, 0.92], [1., 0.54, 0.]));
+        assert!(worn(2, 13)[2] > worn(5, 13)[2] && worn(5, 13)[2] > worn(12, 13)[2]);
+        assert!(worn(2, 2)[2] > 0.7, "twice is not often");
+    }
     #[test]
     fn a_view_holds_every_place_even_across_the_pacific() {
         let room = size(px(800.), px(700.));

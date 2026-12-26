@@ -41,6 +41,22 @@ const BRITISH: &[&str] = &["BA", "LS"];
 /// easyJet and TUI are both: which one depends on the code it flew under, so neither is said here.
 pub fn home(brand: &str) -> Option<&'static str> { if EUROPEAN.contains(&brand) { Some("EU") } else if BRITISH.contains(&brand) { Some("GB") } else { None } }
 
+/// Which alliance a brand belonged to, from when, until when.
+static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
+    ("SkyTeam", &[("AR", date(2012, 8, 29), None), ("AM", date(2000, 6, 22), None), ("UX", date(2007, 9, 4), None), ("AF", date(2000, 6, 22), None), ("MU", date(2011, 6, 21), None), ("DL", date(2000, 6, 22), None),
+        ("GA", date(2014, 3, 5), None), ("KL", date(2004, 9, 13), None), ("KE", date(2000, 6, 22), None), ("SV", date(2012, 5, 29), None), ("SK", date(2024, 9, 1), None), ("RO", date(2010, 6, 25), None), ("VN", date(2010, 6, 10), None),
+        ("AZA", date(2001, 7, 27), Some(date(2021, 10, 14))), ("CZ", date(2007, 11, 15), Some(date(2018, 12, 31))), ("OK", date(2001, 3, 25), Some(date(2024, 10, 26))), ("AZ", date(2021, 10, 29), Some(date(2025, 4, 30)))]),
+    ("Star Alliance", &[("A3", date(2010, 6, 30), None), ("AC", date(1997, 5, 14), None), ("CA", date(2007, 12, 12), None), ("AI", date(2014, 7, 11), None), ("NZ", date(1999, 5, 3), None), ("NH", date(1999, 10, 15), None), ("OS", date(2000, 3, 26), None),
+        ("AV", date(2012, 6, 21), None), ("SN", date(2009, 12, 9), None), ("CM", date(2012, 6, 21), None), ("OU", date(2004, 11, 18), None), ("MS", date(2008, 7, 11), None), ("ET", date(2011, 12, 13), None), ("AZ", date(2026, 4, 1), None),
+        ("LO", date(2003, 10, 26), None), ("LH", date(1997, 5, 14), None), ("SQ", date(2000, 4, 1), None), ("SA", date(2006, 4, 10), None), ("LX", date(2006, 4, 1), None), ("TP", date(2005, 3, 14), None), ("TG", date(1997, 5, 14), None),
+        ("TK", date(2008, 4, 1), None), ("UA", date(1997, 5, 14), None), ("SK", date(1997, 5, 14), Some(date(2024, 8, 31)))]),
+    ("oneworld", &[("AA", date(1999, 2, 1), None), ("BA", date(1999, 2, 1), None), ("CX", date(1999, 2, 1), None), ("QF", date(1999, 2, 1), None), ("AY", date(1999, 9, 1), None), ("IB", date(1999, 9, 1), None), ("JL", date(2007, 4, 1), None),
+        ("MH", date(2013, 2, 1), None), ("QR", date(2013, 10, 30), None), ("AT", date(2020, 4, 1), None), ("AS", date(2021, 3, 31), None),
+        ("EI", date(2000, 6, 1), Some(date(2007, 3, 31))), ("AB", date(2012, 3, 20), Some(date(2017, 10, 28))), ("LA", date(2000, 6, 1), Some(date(2020, 5, 1)))]),
+];
+/// The alliance a brand was in on that day.
+pub fn alliance(brand: &str, on: Date) -> Option<&'static str> { ALLIED.iter().find(|a| a.1.iter().any(|m| m.0 == brand && m.1 <= on && m.2.is_none_or(|z| on <= z))).map(|a| a.0) }
+
 #[derive(Clone, Copy)]
 pub struct Found { pub name: &'static str, pub brand: &'static Airline }
 
@@ -58,6 +74,11 @@ mod tests {
     fn every_code_is_one_airline_and_every_part_has_its_brand() {
         let mut seen = std::collections::BTreeSet::new();
         for c in BRANDS.iter().map(|b| b.code).chain(PARTS.iter().map(|p| p.0)) { assert!(seen.insert(c), "{c} twice"); assert!(airline(c, None).is_some(), "{c}") }
+    }
+    #[test]
+    fn alliances_change_over_time() {
+        for (c, y, a) in [("SK", 2023, Some("Star Alliance")), ("SK", 2025, Some("SkyTeam")), ("AZ", 2023, Some("SkyTeam")), ("AZ", 2025, None), ("AZ", 2027, Some("Star Alliance")), ("AB", 2015, Some("oneworld")), ("FR", 2020, None)] { assert_eq!(alliance(c, date(y, 11, 1)), a, "{c} {y}") }
+        for a in ALLIED { for m in a.1 { assert!(BRANDS.iter().any(|b| b.code == m.0), "{}", m.0) } }
     }
     #[test]
     fn one_brand_and_one_code_over_time() {

@@ -2469,6 +2469,7 @@ dependencies = [
  "jiff 1.1.1",
  "log",
  "reqwest 0.13.5",
+ "resvg 0.49.0",
  "serde_json",
  "tokio",
  "tripview-core",

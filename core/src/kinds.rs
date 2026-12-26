@@ -54,7 +54,9 @@ pub static KINDS: &[Kind] = &[
             "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment, "took_off" "Took off" Moment;
         "Arrival": "to" "To" Of("place"), "to_terminal" "Terminal" Code, "to_gate" "Gate" Code, "belt" "Baggage belt" Code,
             "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "landed" "Landed" Moment, "arrived" "Actual" Moment;
-        "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text;
+        "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text,
+            // Only where it is not the purpose of the whole trip.
+            "purpose" "Purpose" Text;
         "Aircraft": "aircraft" "Aircraft" Text, "registration" "Registration" Code, "picture" "Picture" Of("file");
         "Booking": "booking" "Booking" Of("booking");
         "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");

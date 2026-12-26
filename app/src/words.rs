@@ -24,6 +24,10 @@ pub fn flag(code: &str) -> String { code.bytes().filter(u8::is_ascii_uppercase).
 pub fn month_name(m: usize) -> String { month(Date::constant(2030, m as i8 + 1, 1), false) }
 pub fn weekday_name(d: usize) -> String { weekday(Date::constant(2030, 4, 1 + d as i8), false) }
 
+/// "March", "Friday".
+pub fn whole_month(m: usize) -> String { month(Date::constant(2030, m as i8 + 1, 1), true) }
+pub fn whole_weekday(d: usize) -> String { weekday(Date::constant(2030, 4, 1 + d as i8), true) }
+
 static MILES: AtomicBool = AtomicBool::new(false);
 pub fn use_miles(yes: bool) { MILES.store(yes, Ordering::Relaxed) }
 pub fn miles() -> bool { MILES.load(Ordering::Relaxed) }
@@ -80,11 +84,23 @@ const ITALIAN: &[(&str, &str)] = &[
     ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
     ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("Lands in {}", "Atterra tra {}"), ("Arrives in {}", "Arriva tra {}"),
     ("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", "Potrebbero spettarti {} di compensazione: chiedili alla compagnia, salvo cause fuori dal suo controllo"),
-    ("Statistics", "Statistiche"), ("All your numbers", "Tutti i tuoi numeri"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
-    ("By year", "Per anno"), ("By month", "Per mese"), ("By day of the week", "Per giorno della settimana"), ("Longest flight", "Volo più lungo"), ("Shortest flight", "Volo più corto"), ("Delays", "Ritardi"), ("on time", "in orario"), ("lost to delays", "persi in ritardi"), ("known for {} of {} flights", "noto per {} voli su {}"), ("Seats and classes", "Posti e classi"), ("and {} more", "e altri {}"),
+    ("Statistics", "Statistiche"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
+    ("Delays", "Ritardi"), ("known for {} of {} flights", "noto per {} voli su {}"), ("and {} more", "e altri {}"),
     ("No flights yet.", "Ancora nessun volo."),
     ("Tail number", "Matricola"), ("The picture is of a similar plane", "L'immagine è di un aereo simile"), ("The picture is without its livery", "L'immagine è senza la livrea"), ("You have flown on this very plane before", "Hai già volato proprio su questo aereo"),
     ("business", "business"), ("first", "prima"), ("premium economy", "premium economy"),
+    // Statistics
+    ("All", "Tutti"), ("Any day", "Qualsiasi"), ("Filters", "Filtri"), ("Reset all", "Azzera"), ("from {}", "dal {}"), ("Every purpose", "Ogni motivo"),
+    ("Leisure", "Svago"), ("No flight fits these filters.", "Nessun volo corrisponde a questi filtri."), ("Domestic", "Nazionali"), ("International", "Internazionali"), ("When you fly", "Quando voli"), ("With five flights or more, this shows when you fly most.", "Da cinque voli in su, qui vedrai quando voli di più."),
+    ("Top month", "Mese preferito"), ("Top day", "Giorno preferito"), ("Busiest year", "Anno più intenso"), ("Quietest year", "Anno più tranquillo"), ("Mostly in winter", "Soprattutto d'inverno"), ("Mostly in spring", "Soprattutto in primavera"),
+    ("Mostly in summer", "Soprattutto d'estate"), ("Mostly in autumn", "Soprattutto in autunno"), ("All year round", "Tutto l'anno"), ("Mostly in the morning", "Soprattutto di mattina"), ("Mostly in the afternoon", "Soprattutto di pomeriggio"), ("Mostly in the evening and at night", "Soprattutto di sera e di notte"),
+    ("At any hour", "A qualsiasi ora"), ("Flight time", "Tempo di volo"), ("average flight", "volo medio"), ("average distance", "distanza media"), ("distance", "distanza"), ("Distance", "Distanza"),
+    ("Longest", "Il più lungo"), ("Shortest", "Il più corto"), ("{} times as far as the Moon", "{} volte la distanza dalla Luna"), ("{} of the way to the Moon", "{} della strada per la Luna"), ("of all countries", "dei paesi del mondo"), ("{} of {}", "{} su {}"),
+    ("Europe", "Europa"), ("Asia", "Asia"), ("Africa", "Africa"), ("North America", "Nord America"), ("South America", "Sud America"), ("Oceania", "Oceania"),
+    ("Alliances", "Alleanze"), ("Models", "Modelli"), ("Tail numbers", "Matricole"), ("Top plane", "Aereo più usato"), ("Top model", "Modello più usato"), ("By time", "Per durata"),
+    ("By distance", "Per distanza"), ("Seat, class and purpose", "Posto, classe e motivo"), ("delayed flights", "voli in ritardo"), ("spent in delays", "persi in ritardi"), ("Late flights", "Voli in ritardo"), ("Early", "In anticipo"),
+    ("Late", "In ritardo"), ("The worst delay", "Il ritardo peggiore"), ("Late from 15 minutes on arrival. Known for {} of {} flights.", "In ritardo da 15 minuti all'arrivo. Noto per {} voli su {}."), ("Show fewer", "Mostra meno"), ("d", "g"),
+    ("of the world", "del mondo"), ("flying since {}", "in volo dal {}"), ("Drawing…", "Disegno in corso…"), ("Travel calendar", "Calendario dei viaggi"), ("TripView · made on {}", "TripView · creata il {}"), ("Card to share", "Cartolina da condividere"), ("Copy picture", "Copia immagine"), ("Save picture", "Salva immagine"), ("Press the card to turn it", "Premi la cartolina per girarla"), ("Picture saved.", "Immagine salvata."), ("Picture copied.", "Immagine copiata."),
     // Settings
     ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),
     ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo computer."),
@@ -108,7 +124,7 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Document", "Documento"), ("Size", "Dimensione"), ("Received", "Ricevuto"), ("Subject", "Oggetto"), ("Came from", "Proviene da"), ("Attachments", "Allegati"), ("Saved answer", "Risposta salvata"), ("Answer", "Risposta"), ("Being asked by", "Chiesto da"), ("Calls made", "Chiamate fatte"), ("Calls", "Chiamate"), ("Limit", "Limite"), ("Setting", "Impostazione"), ("Value", "Valore"),
     ("Seat", "Posto"), ("Seat type", "Tipo di posto"), ("Coach", "Carrozza"), ("Ticket", "Biglietto"), ("Loyalty number", "Numero fedeltà"), ("Title on the ticket", "Titolo sul biglietto"), ("Boarding pass", "Carta d'imbarco"), ("Boarding group", "Gruppo d'imbarco"), ("Booking code", "Codice"),
     // Words found in the data
-    ("window", "finestrino"), ("middle", "centrale"), ("aisle", "corridoio"), ("economy", "economy"), ("leisure", "svago"), ("email", "email"), ("user", "utente"), ("one way", "sola andata"), ("out and back", "andata e ritorno"), ("several cities", "più città"), ("cancel", "cancellazione"), ("airport", "aeroporto"), ("station", "stazione"), ("hotel", "hotel"), ("town", "città"), ("car rental", "autonoleggio"), ("tour", "tour"), ("child", "bambino"),
+    ("window", "finestrino"), ("middle", "centrale"), ("aisle", "corridoio"), ("economy", "economy"), ("other", "altro"), ("leisure", "svago"), ("email", "email"), ("user", "utente"), ("one way", "sola andata"), ("out and back", "andata e ritorno"), ("several cities", "più città"), ("cancel", "cancellazione"), ("airport", "aeroporto"), ("station", "stazione"), ("hotel", "hotel"), ("town", "città"), ("car rental", "autonoleggio"), ("tour", "tour"), ("child", "bambino"),
 ];
 
 /// The language is one for the whole program, so tests that change it take turns.
@@ -126,7 +142,7 @@ mod tests {
         assert_eq!(known.len(), ITALIAN.len(), "a word is there twice: {:?}", ITALIAN.iter().filter(|w| ITALIAN.iter().filter(|x| x.0 == w.0).count() > 1).collect::<Vec<_>>());
         let mut said: BTreeSet<&str> = KINDS.iter().flat_map(|k| std::iter::once(k.name).chain(k.fields.iter().flat_map(|f| [f.name, f.section]))).chain(TRAVELLER.iter().map(|f| f.name)).collect();
         // Whatever stands in t("…"), say("…") or a Problem in the code itself.
-        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("frame.rs")] {
+        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("frame.rs"), include_str!("stats_page.rs"), include_str!("card.rs")] {
             let code = code.split("#[cfg(test)]").next().unwrap();
             for start in ["t(\"", "tr(\"", "say(\"", "no(\"", "Problem(\""] { for (i, _) in code.match_indices(start) {
                 if code[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') { continue }

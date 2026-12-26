@@ -48,7 +48,7 @@ pub fn split(d: &Data, trip: &str, at: usize) -> Result<(Vec<Step>, String)> {
     out.extend(go.iter().flatten().map(|i| set(i, "trip", new.clone())));
     // Named after where it goes first.
     let place = go.iter().find_map(|w| { let r = d.get(w.last()?)?; r.text("to").or(r.text("place")) });
-    if let Some(p) = place { out.push(set(&new, "name", d.town(p))); out.push(set(&new, "destination", p)) }
+    if let Some(p) = place { out.push(set(&new, "name", d.city(p))); out.push(set(&new, "destination", p)) }
     for (id, f, ways, last) in [(trip, "end", stay, true), (&new, "start", go, false), (&new, "end", go, true)] { if let Some(x) = day(ways, last) { out.push(set(id, f, x.to_string())) } }
     Ok((out, new))
 }
