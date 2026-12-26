@@ -62,5 +62,8 @@ def vy():
     import vueling_free as M; E='Letters after the logo of the airline.'; W='measured on photos of EC-NUO, 14 February 2026, both sides'
     out.put('EC-NUO-2026-02-14',M.draw('EC-NUO'),'VY','A320',N3,W,'2026-02-14','2026-05-07',near=[{"tail":"EC-NUO"}],also=E)
     out.put('like-VY-A320',M.draw('EC-NUO',plain=True),'VY','A320',N3,W+', without tail number; the same on EC-HGZ, 22 February 2015 and 27 May 2016, left side','2015-02-22',None,every=True,also=E,notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def hy():
+    import uzbekistan_free as M
+    out.put('UK32016-2023-05-28',M.draw('UK32016'),'HY','A320',N3,'measured on photos of UK32016, 31 May 2021, left side, and 28 May 2023, right side','2021-05-31','2023-05-28',near=[{"tail":"UK32016"}],also='Swan and letters after the logo of the airline.')
 out.start()
 for a in A: globals()[a]()

@@ -6,15 +6,17 @@ A320={'nose':(0,109),'d1tl':(176,26),'d1tr':(217,26),'d1bl':(176,93),'d1br':(217
 MARKS={'A320':A320}
 def flatten(photo,kind,side,marks,box,k=4,smooth=.5):
     i=Image.open(photo).convert('RGB'); P=[];Q=[]
+    T=(0,0,1,0)
     for l in marks:
-        n,x,y=l.split()[:3]; x,y=float(x),float(y); P.append((x,y)); Q.append(tuple(map(float,n[1:].split(','))) if n[0]=='@' else MARKS[kind][n])
+        if l[0]=='=': T=tuple(map(float,l[1:].split())); continue   # "= x0 y0 scale down": what follows is read off an enlarged part.
+        n,x,y=l.split()[:3]; x,y=T[0]+float(x)*T[2],T[1]+(float(y)-T[3])*T[2]; P.append((x,y)); Q.append(tuple(map(float,n[1:].split(','))) if n[0]=='@' else MARKS[kind][n])
     f=R(np.array(Q)/100,np.array(P),smoothing=smooth*1e-3,kernel='thin_plate_spline'); x0,y0,x1,y1=box; w,h=int((x1-x0)*k),int((y1-y0)*k)
     gx,gy=np.meshgrid(np.linspace(x0,x1,max(2,w//24)),np.linspace(y0,y1,max(2,h//24))); g=f(np.c_[gx.ravel(),gy.ravel()]/100).reshape(gx.shape+(2,))
     from scipy.ndimage import zoom,map_coordinates as M; m=[np.asarray(Image.fromarray(g[...,j].astype('f4')).resize((w,h),1)) for j in(0,1)]
     # Resizing samples the middles of cells: worked out anew, exactly.
     X=np.linspace(x0,x1,w); Y=np.linspace(y0,y1,h); from scipy.interpolate import RegularGridInterpolator as G; YY,XX=np.meshgrid(Y,X,indexing='ij'); m=[G((gy[:,0],gx[0]),g[...,j])((YY,XX)) for j in(0,1)]
     a=np.asarray(i).astype(float); o=np.stack([M(a[...,c],[m[1],m[0]],order=1,cval=0) for c in range(3)],-1); r=f(np.array(Q)/100)-np.array(P)
-    return Image.fromarray(o.astype('uint8')),{l.split()[0]:tuple(round(float(v),1) for v in e) for l,e in zip(marks,r)}
+    return Image.fromarray(o.astype('uint8')),{l.split()[0]:tuple(round(float(v),1) for v in e) for l,e in zip([l for l in marks if l[0]!='='],r)}
 def grid(i,box,k,st):
     d=ImageDraw.Draw(i); x0,y0,x1,y1=box
     for x in range(int(np.ceil(x0/st))*st,int(x1)+1,st):
