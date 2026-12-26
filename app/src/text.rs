@@ -20,6 +20,8 @@ impl Field {
         Self { focus: cx.focus_handle(), text: text.into(), hint: hint.to_string().into(), secret, at: text.len(), from: 0, marked: None, line: None, bounds: Bounds::default(), scroll: px(0.), dragging: false, ink: black() }
     }
     pub fn text(&self) -> &str { &self.text }
+    /// Where it was drawn last.
+    pub fn bounds(&self) -> Bounds<Pixels> { self.bounds }
     pub fn set(&mut self, text: &str, cx: &mut Context<Self>) { self.text = text.into(); (self.at, self.from, self.marked) = (text.len(), text.len(), None); cx.emit(Said::Changed); cx.notify() }
     pub fn hint(&mut self, hint: &str) { self.hint = hint.to_string().into() }
 

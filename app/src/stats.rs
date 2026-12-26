@@ -87,10 +87,10 @@ impl Data {
         let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why]: [Count; 10] = Default::default();
         let mut years: BTreeMap<i16, Flights> = BTreeMap::new();
         let (mut months, mut weekdays): ([Flights; 12], [Flights; 7]) = Default::default();
-        let mut all: Vec<_> = self.flown(person, today).map(|f| (self.begins(f).unwrap().local, f)).collect();
+        let mut all: Vec<_> = self.flown(person, today).map(|f| { let m = self.begins(f).unwrap(); (m.local, f, m.day_only) }).collect();
         all.sort_by_key(|x| x.0);
         s.all_years = all.iter().map(|x| x.0.year()).collect::<BTreeSet<_>>().into_iter().rev().collect();
-        for (at, f) in all {
+        for (at, f, day_only) in all {
             let (id, on) = (f.id.as_str(), at.date());
             if !sieve.lets(self, f, on) { continue }
             // It was booked and not flown: said among the delays, and counted nowhere else.
@@ -100,7 +100,7 @@ impl Data {
             years.entry(on.year()).or_default().push(own()); months[on.month() as usize - 1].push(own()); weekdays[on.weekday().to_monday_zero_offset() as usize].push(own());
             s.days.entry(on).or_default().push(own());
             s.seasons[(on.month() as usize % 12) / 3].push(own());
-            s.hours[match at.hour() { 5..=11 => 0, 12..=17 => 1, _ => 2 }].push(own());
+            if !day_only { s.hours[match at.hour() { 5..=11 => 0, 12..=17 => 1, _ => 2 }].push(own()) }
             if let Some(m) = self.minutes(f) { s.minutes += m; s.timed += 1; peaks(&mut s.by_time, id, m as f64) }
 
             let ends = ["from", "to"].map(|k| f.text(k));

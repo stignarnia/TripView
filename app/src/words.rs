@@ -1,5 +1,6 @@
 //! What the app says, in the user's language. English is written in the code, and is the key to the others.
-use jiff::civil::{Date, DateTime};
+use jiff::civil::Date;
+use tripview_core::Moment;
 use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicBool, AtomicU8, Ordering}}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -65,19 +66,21 @@ pub fn date(d: Date) -> String { format!("{} {}", day(d), d.year()) }
 /// "Friday 1 March"
 pub fn long_day(d: Date) -> String { let s = format!("{} {} {}", weekday(d, true), d.day(), month(d, true)); let mut c = s.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }
 /// "Fri 1 Mar, 08:00"
-pub fn short_moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), false), day(t.date()), t.strftime("%H:%M")) }
+pub fn short_moment(m: &Moment) -> String { with_hour(format!("{} {}", weekday(m.local.date(), false), day(m.local.date())), m) }
+/// The hour only where it is known.
+fn with_hour(day: String, m: &Moment) -> String { if m.day_only { day } else { format!("{day}, {}", m.local.strftime("%H:%M")) } }
 /// "Fri 1 Mar 2030, 08:00"
-pub fn moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), false), date(t.date()), t.strftime("%H:%M")) }
+pub fn moment(m: &Moment) -> String { with_hour(format!("{} {}", weekday(m.local.date(), false), date(m.local.date())), m) }
 
 const ITALIAN: &[(&str, &str)] = &[
     // Flights to come
     ("Boarding now, leaves in {}", "Imbarco in corso, parte tra {}"), ("Landed {} ago", "Atterrato {} fa"), ("Check-in opens in {}", "Il check-in apre tra {}"), ("Check-in closes in {}", "Il check-in chiude tra {}"),
     ("Average age of the planes on the day", "Età media degli aerei quel giorno"), ("Oldest plane", "Aereo più vecchio"), ("Newest plane", "Aereo più nuovo"), ("{} old on the day", "{} quel giorno"),
-    ("Flights to come", "Voli in arrivo"),
+    ("Flights to come", "Voli in arrivo"), ("Looking for the way it really flew", "Cerco la rotta che ha fatto davvero"),
     ("Height", "Quota"), ("Callsign", "Nominativo radio"), ("Position", "Posizione"), ("On the ground", "A terra"), ("Height by GPS", "Quota GPS"), ("Climb", "Salita"), ("Speed over ground", "Velocità al suolo"), ("Speed through the air", "Velocità nell'aria"), ("Indicated speed", "Velocità indicata"), ("Mach", "Mach"), ("Direction of flight", "Direzione di volo"), ("Nose points to", "Prua"), ("Magnetic heading", "Prua magnetica"), ("Bank", "Inclinazione"), ("to the right", "a destra"), ("to the left", "a sinistra"), ("Turning", "Virata"), ("Wind", "Vento"), ("from", "da"),
     ("Air outside", "Aria esterna"), ("Air on the skin", "Aria sulla fusoliera"), ("Height set", "Quota impostata"), ("Heading set", "Prua impostata"), ("Autopilot", "Pilota automatico"), ("Pressure set", "Pressione impostata"), ("Transponder code", "Codice transponder"), ("Emergency", "Emergenza"), ("Precision", "Precisione"), ("Heard by", "Ricevuto con"), ("by satellite", "via satellite"), ("W", "O"), ("SW", "SO"), ("NW", "NO"), ("{} m high", "a {} m di quota"), ("{} ft high", "a {} piedi di quota"), ("Key", "Chiave"), ("Forget this key", "Dimentica questa chiave"), ("The key is refused.", "La chiave è stata rifiutata."), ("The service says it was asked too often.", "Il servizio dice che è stato interrogato troppo spesso."),
     ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("{} of {} used this month", "{} su {} usate questo mese"), ("Up to {} a month", "Fino a {} al mese"),
-    ("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own. The free ones are enough: one or both. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da servizi in rete, con chiavi tue. Bastano quelle gratuite: una o entrambe. Senza chiave, tutto il resto funziona."),
+    ("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough: one or both. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da servizi in rete, con chiavi tue, che arrivano anche agli altri tuoi dispositivi. Bastano quelle gratuite: una o entrambe. Senza chiave, tutto il resto funziona."),
     ("The flight is cancelled", "Il volo è cancellato"), ("Terminal {}", "Terminal {}"), ("Gate {}", "Gate {}"), ("Gate {}, it was {}", "Gate {}, prima era {}"), ("Leaves at {}", "Parte alle {}"), ("Lands at {}", "Atterra alle {}"), ("Baggage belt {}", "Nastro bagagli {}"), ("Your plane is {}", "Il tuo aereo è {}"),
     // The screens
     ("Trips", "Viaggi"), ("Friends and family", "Amici e famiglia"), ("Settings", "Impostazioni"), ("Search your trips", "Cerca nei tuoi viaggi"), ("Nothing found.", "Nessun risultato."), ("No trips yet.", "Ancora nessun viaggio."),
@@ -114,13 +117,13 @@ const ITALIAN: &[(&str, &str)] = &[
     ("of the world", "del mondo"), ("flying since {}", "in volo dal {}"), ("Drawing…", "Disegno in corso…"), ("Travel calendar", "Calendario dei viaggi"), ("TripView · made on {}", "TripView · creata il {}"), ("Card to share", "Cartolina da condividere"), ("Copy picture", "Copia immagine"), ("Save picture", "Salva immagine"), ("Press the card to turn it", "Premi la cartolina per girarla"), ("Picture saved.", "Immagine salvata."), ("Picture copied.", "Immagine copiata."),
     // Settings
     ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),
-    ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo computer."),
+    ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo dispositivo."),
     ("Everything you change is there within seconds, and what your other devices change comes here within a minute.", "Tutto ciò che cambi arriva lì in pochi secondi, e ciò che cambiano gli altri dispositivi arriva qui entro un minuto."), ("Sync now", "Sincronizza ora"), ("Syncing…", "Sincronizzazione in corso…"), ("Synced at {} · {}", "Sincronizzato alle {} · {}"), ("Not in sync: {}", "Non sincronizzato: {}"), ("The password is not in the keyring: enter it again.", "La password non è nel portachiavi: inseriscila di nuovo."), ("{} could not be read or sent: {}", "Non è stato possibile leggere o inviare {}: {}"), ("A trip deleted on another device is back: something in it was changed meanwhile.", "Un viaggio eliminato su un altro dispositivo è tornato: nel frattempo qualcosa al suo interno è cambiato."),
-    ("It works, and it is saved.", "Funziona, ed è salvato."), ("It works and is saved, but this server lets two devices overwrite each other's files. Sync will have to be more careful.", "Funziona ed è salvato, ma questo server lascia che due dispositivi si sovrascrivano i file. La sincronizzazione dovrà fare più attenzione."),
+    ("It works, and it is saved.", "Funziona, ed è salvato."),
     ("Without https, the password can be read by others on the way.", "Senza https la password può essere letta da altri lungo il percorso."), ("The password could not be kept in the keyring: {}", "La password non è stata salvata nel portachiavi: {}"), ("Forgotten.", "Dimenticato."),
     ("This is not a web address.", "Questo non è un indirizzo web."), ("The server cannot be reached.", "Il server non è raggiungibile."), ("The name or the password is wrong.", "Il nome o la password sono sbagliati."), ("There is no such folder on the server.", "Questa cartella non esiste sul server."), ("The server sends us to another address: use that one.", "Il server rimanda a un altro indirizzo: usa quello."),
     ("This does not look like a WebDAV folder.", "Questa non sembra una cartella WebDAV."), ("The folder can be read but not written.", "La cartella si può leggere ma non scrivere."), ("The server does not give back what was written.", "Il server non restituisce quello che è stato scritto."), ("Files cannot be removed from the folder.", "Non si possono rimuovere file dalla cartella."),
-    ("Your data", "I tuoi dati"), ("{} on this computer", "{} su questo computer"),
+    ("Your data", "I tuoi dati"), ("{} on this device", "{} su questo dispositivo"),
     // Kinds and their fields
     ("Trip", "Viaggio"), ("Travellers", "Viaggiatori"), ("Documents", "Documenti"), ("Name", "Nome"), ("Whose trip", "Di chi è"), ("From", "Da"), ("To", "A"), ("Destination", "Destinazione"), ("Purpose", "Motivo"), ("Business", "Lavoro"), ("Notes", "Note"), ("Online", "Online"), ("Put together by the import", "Ricostruito dall'importazione"), ("Original", "Originale"),
     ("Flight", "Volo"), ("Departure", "Partenza"), ("Arrival", "Arrivo"), ("Aircraft", "Aereo"), ("Booking", "Prenotazione"), ("More", "Altro"), ("Other", "Altro"), ("Airline", "Compagnia"), ("Airline code", "Codice compagnia"), ("Operated by", "Operato da"), ("Operator code", "Codice operatore"), ("Also sold as", "Venduto anche come"), ("Status", "Stato"), ("Cancelled", "Cancellato"), ("Duration", "Durata"), ("Distance, km", "Distanza, km"),
@@ -170,7 +173,7 @@ mod tests {
         let d: Date = "2030-03-01".parse().unwrap();
         speak(Language::Italian);
         assert_eq!((date(d), long_day(d), count(1, "flight"), count(2, "stop"), say("In {} days", &["3"])), ("1 mar 2030".into(), "Venerdì 1 marzo".into(), "1 volo".into(), "2 scali".into(), "Tra 3 giorni".into()));
-        for i in 0..7 { assert!(!long_day(d.checked_add(jiff::Span::new().days(i)).unwrap()).is_empty()); short_moment(d.checked_add(jiff::Span::new().days(i)).unwrap().at(1, 2, 0, 0)); }
+        for i in 0..7 { assert!(!long_day(d.checked_add(jiff::Span::new().days(i)).unwrap()).is_empty()); short_moment(&Moment::new(d.checked_add(jiff::Span::new().days(i)).unwrap().at(1, 2, 0, 0), None)); }
         speak(Language::English);
         assert_eq!((date(d), long_day(d), count(2, "ferry")), ("1 Mar 2030".into(), "Friday 1 March".into(), "2 ferries".into()));
         assert_eq!((by_code("it_IT.UTF-8"), by_code("de_DE")), (Some(Language::Italian), None));

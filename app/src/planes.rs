@@ -27,13 +27,13 @@ struct Own { tail: String, day: Date, days: Days, picture: Picture }
 /// For one tail number, or for an airline and type.
 struct Link { tail: Option<String>, kind: Option<(String, String)>, days: Days, to: String }
 #[derive(Default)]
-pub struct Pictures { own: Vec<Own>, blank: Vec<(String, Picture)>, links: Vec<Link> }
+pub struct Pictures { own: Vec<Own>, /// An airline's type without tail number or name (`like-<airline>-<type>`): only ever linked to.
+    like: Vec<Picture>, blank: Vec<(String, Picture)>, links: Vec<Link> }
 
 impl Pictures {
     /// The folder is beside the app, or above it.
     pub fn nearby() -> Self {
-        let exe = std::env::current_exe().unwrap_or_default();
-        exe.ancestors().map(|a| a.join("planes")).find(|p| p.join("index.json").exists()).map(|p| Self::open(&p)).unwrap_or_default()
+        crate::beside("planes", "index.json").map(|p| Self::open(&p)).unwrap_or_default()
     }
     pub fn open(folder: &Path) -> Self {
         let index: Value = std::fs::read(folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("planes/index.json: {e}")).ok()).unwrap_or_default();
@@ -41,6 +41,7 @@ impl Pictures {
         for (name, about) in index["pictures"].as_object().into_iter().flatten() {
             let Some((days, picture)) = Days::of(about).zip(picture(folder, name, about)) else { log::warn!("planes: {name} is not right"); continue };
             if let Some(kind) = name.strip_prefix("blank-") { all.blank.push((kind.into(), Picture { near: Match::Blank, ..picture })) }
+            else if name.starts_with("like-") { all.like.push(picture) }
             else if let Some((tail, day)) = tail_and_day(name) { all.own.push(Own { tail: tail.into(), day, days, picture }) }
             else { log::warn!("planes: {name} is not a tail number and a date") }
         }
@@ -53,7 +54,7 @@ impl Pictures {
     }
     fn named(&self, name: &str) -> Option<&Picture> {
         let is = |p: &&Picture| p.path.file_stem().is_some_and(|s| s == name);
-        self.own.iter().map(|o| &o.picture).chain(self.blank.iter().map(|b| &b.1)).find(is)
+        self.own.iter().map(|o| &o.picture).chain(&self.like).chain(self.blank.iter().map(|b| &b.1)).find(is)
     }
     /// That very plane, from the day nearest to this one; else the similar one it is linked to; else its type without a livery.
     pub fn find(&self, airline: Option<&str>, kind: Option<&str>, tail: Option<&str>, day: Option<Date>) -> Option<Picture> {

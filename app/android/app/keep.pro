@@ -1,1 +1,2 @@
 -keep class dev.gpui.mobile.** { *; }
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

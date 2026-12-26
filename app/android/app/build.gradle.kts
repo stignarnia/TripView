@@ -16,3 +16,16 @@ android {
     lint { checkReleaseBuilds = false }
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" } }
 }
+
+// The pictures of planes and the logos come along: `unpack` in `lib.rs` takes them out.
+val packed = layout.buildDirectory.dir("packed")
+val pack = tasks.register<Sync>("pack") {
+    into(packed)
+    for (folder in listOf("planes", "logos")) from(rootDir.resolve("../../$folder")) { into(folder); include("*.svg", "*.png", "*.webp", "index.json", "LICENSE") }
+}
+android.sourceSets.getByName("main").assets.directories.add(packed.get().asFile.path)
+tasks.named("preBuild") { dependsOn(pack) }
+
+// The Java half of what checks certificates (`trust` in `lib.rs`). Its version has to be the one in Cargo.lock.
+val lock = providers.fileContents(layout.projectDirectory.file("../../../Cargo.lock")).asText
+dependencies { implementation("org.rustls:rustls-platform-verifier:" + Regex("name = \"rustls-platform-verifier-android\"\nversion = \"([^\"]+)\"").find(lock.get())!!.groupValues[1]) }

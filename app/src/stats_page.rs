@@ -340,12 +340,14 @@ impl App_ {
             }
             let whole = s.flights.len();
             let season = (0..4).max_by_key(|i| s.seasons[*i].len()).unwrap(); let hour = (0..3).max_by_key(|i| s.hours[*i].len()).unwrap();
+            // Out of the flights whose hour is known.
+            let timed: usize = s.hours.iter().map(Vec::len).sum();
             // Only a habit if it stands out: otherwise there is none, and that is said.
             let (season, some) = if s.seasons[season].len() * 100 >= whole * 35 { (["Mostly in winter", "Mostly in spring", "Mostly in summer", "Mostly in autumn"][season], s.seasons[season].clone()) } else { ("All year round", vec![]) };
-            let (hour, then) = if s.hours[hour].len() * 100 >= whole * 45 { (["Mostly in the morning", "Mostly in the afternoon", "Mostly in the evening and at night"][hour], s.hours[hour].clone()) } else { ("At any hour", vec![]) };
+            let (hour, then) = if s.hours[hour].len() * 100 >= timed.max(1) * 45 { (["Mostly in the morning", "Mostly in the afternoon", "Mostly in the evening and at night"][hour], s.hours[hour].clone()) } else { ("At any hour", vec![]) };
             let habits = [(season, some), (hour, then)].map(|(w, f)| Group { key: w.into(), name: tr(w).into(), below: String::new(), flights: f });
             let mut lines = vec![];
-            for (g, sign) in habits.iter().zip(["leisure", "clock"]) { lines.push(self.line("habit", g, icon(sign, 18., orange).into_any_element(), whole, if g.flights.is_empty() { String::new() } else { percent(g.flights.len(), whole) }, look, cx)) }
+            for ((g, sign), whole) in habits.iter().zip(["leisure", "clock"]).zip([whole, timed]) { lines.push(self.line("habit", g, icon(sign, 18., orange).into_any_element(), whole, if g.flights.is_empty() { String::new() } else { percent(g.flights.len(), whole) }, look, cx)) }
             let week = self.columns("weekday", &s.weekdays, look, cx);
             Self::figures(all).child(div().w_full().children(lines)).child(div().w_full().child(week))
         };

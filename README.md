@@ -92,4 +92,4 @@ Run the tests with `cargo test`.
 
 ## Licence
 
-[MIT](LICENSE). The libraries in `vendor/` keep their own licences.
+[MIT](LICENSE). The libraries in `vendor/` keep their own licences. The logos in `logos/` belong to their companies and are not under MIT: see [their notice](logos/LICENSE).

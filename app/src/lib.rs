@@ -1,4 +1,5 @@
 mod airlines;
+mod archive;
 mod card;
 mod planes;
 mod stats;
@@ -9,6 +10,7 @@ mod frame;
 mod fly;
 mod icons;
 mod live;
+mod logos;
 mod motion;
 mod sync;
 mod two;
@@ -23,12 +25,73 @@ use ui::App_;
 
 pub use icons::Icons;
 
+/// Where `planes/` and `logos/` were unpacked to: on Android there is nothing beside the app.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+static UNPACKED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// A folder of the repo that comes with the app: beside it, or above it. `proof` is a file in it.
+fn beside(name: &str, proof: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().unwrap_or_default();
+    UNPACKED.get().map(PathBuf::as_path).into_iter().chain(exe.ancestors()).map(|a| a.join(name)).find(|p| p.join(proof).exists())
+}
+/// Takes `planes/` and `logos/` out of the package, where only Android can read. Files that are there already stay.
+#[cfg(target_os = "android")]
+fn unpack(app: &android_activity::AndroidApp, to: PathBuf) -> std::io::Result<()> {
+    use std::{ffi::CString, io::Read};
+    let packed = app.asset_manager();
+    for folder in ["planes", "logos"] {
+        std::fs::create_dir_all(to.join(folder))?;
+        let Some(files) = packed.open_dir(&CString::new(folder)?) else { continue };
+        for name in files {
+            let Some(mut file) = packed.open(&CString::new(format!("{folder}/{}", name.to_string_lossy()))?) else { continue };
+            let path = to.join(folder).join(&*name.to_string_lossy());
+            let mut b = vec![]; file.read_to_end(&mut b)?;
+            if std::fs::read(&path).ok().as_ref() != Some(&b) { std::fs::write(path, b)? }
+        }
+    }
+    let _ = UNPACKED.set(to);
+    Ok(())
+}
+
 /// `data` is the folder that holds the user's records and files.
 pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().expect("runtime");
     let handle = runtime.handle().clone();
     std::mem::forget(runtime); // lives as long as the process
     cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();
+}
+
+/// Certificates are checked by Android itself, which has to be told who asks. Without this the first connection ends the app.
+/// How much of the window the keyboard of the phone covers, in its own pixels.
+static KEYBOARD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static KEYBOARD_WAITS: std::sync::Mutex<Option<std::task::Waker>> = std::sync::Mutex::new(None);
+pub(crate) fn keyboard() -> u32 { KEYBOARD.load(std::sync::atomic::Ordering::Acquire) }
+/// Waits until it is no longer `known`.
+pub(crate) async fn keyboard_moves(known: u32) -> u32 {
+    std::future::poll_fn(|cx| {
+        *KEYBOARD_WAITS.lock().unwrap() = Some(cx.waker().clone());
+        let now = keyboard();
+        if now == known { std::task::Poll::Pending } else { std::task::Poll::Ready(now) }
+    }).await
+}
+/// Called by `GpuiInputActivity`.
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeKeyboard(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void, high: i32) {
+    KEYBOARD.store(high.max(0) as u32, std::sync::atomic::Ordering::Release);
+    if let Some(w) = KEYBOARD_WAITS.lock().unwrap().take() { w.wake() }
+}
+
+#[cfg(target_os = "android")]
+fn trust(app: &android_activity::AndroidApp) -> jni::errors::Result<()> {
+    use jni::{JavaVM, jni_sig, jni_str, objects::JObject};
+    // Safe: both pointers are Android's own, and live as long as `app`.
+    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
+    vm.attach_current_thread(|env| {
+        let activity = std::mem::ManuallyDrop::new(unsafe { JObject::from_raw(env, app.activity_as_ptr().cast()) });
+        // The app's own context, for the activity may go before the process does.
+        let context = env.call_method(&*activity, jni_str!("getApplicationContext"), jni_sig!("()Landroid/content/Context;"), &[])?.l()?;
+        rustls_platform_verifier::android::init_with_env(env, context)
+    })
 }
 
 #[cfg(target_os = "android")]
@@ -40,7 +103,13 @@ fn android_main(app: android_activity::AndroidApp) {
     jni::install_panic_hook();
     let cache = app.internal_data_path().map(|p| p.join("tiles"));
     let data = app.internal_data_path().unwrap_or_default().join("data");
+    if let Err(e) = unpack(&app, app.internal_data_path().unwrap_or_default().join("packed")) { log::error!("planes and logos: {e}") }
+    if let Err(e) = trust(&app) { return log::error!("no way to check certificates: {e}") }
     let _platform = jni::init_platform(&app);
     let Some(shared) = jni::shared_platform() else { return log::error!("no platform") };
     Application::with_platform(shared.into_rc()).with_assets(Icons).run(|cx: &mut App| open(WindowOptions::default(), data, cache, cx));
+    // The activity is gone, but Android may keep the process and start another activity in it, on another thread.
+    // GPUI and its platform belong to the first thread, so the process ends too. Everything is saved when it is changed.
+    unsafe extern "C" { fn _exit(code: i32) -> !; }
+    unsafe { _exit(0) }
 }

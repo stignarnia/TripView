@@ -1,7 +1,7 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, live, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, archive, live, logos::Logos, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::Date;
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::PathBuf};
 use tripview_core::{Files, Moment, Record, Store, airports::{self, distance}, kinds::{self, KINDS, ME, Shape, TRAVELLER, Type}};
@@ -19,7 +19,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -44,9 +44,6 @@ pub struct End {
 pub struct Rider { pub id: String, pub name: String, pub seat: Option<String>, pub seat_type: Option<String>, pub cabin: Option<String>, pub facts: Vec<Line> }
 /// The plane of a flight: only what is known of it, never a guess.
 pub struct Plane { /** In years, on the day of the flight. */ pub age: Option<f64>, pub model: Option<String>, pub registration: Option<String>, pub flown: usize, pub picture: Option<Picture> }
-/// A logo to be fetched, once: whose, and where from.
-#[derive(Debug, PartialEq)]
-pub struct Wanted { pub company: String, pub code: &'static str }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State { Cancelled, Planned, Moving, Done }
@@ -74,7 +71,8 @@ pub fn span(a: Option<Date>, b: Option<Date>) -> String {
         (a, b) => a.or(b).map_or(t("No date").into(), date),
     }
 }
-pub fn time(t: DateTime) -> String { t.strftime("%H:%M").to_string() }
+/// "08:00", or nothing where only the day is known.
+pub fn time(m: &Moment) -> String { if m.day_only { String::new() } else { m.local.strftime("%H:%M").to_string() } }
 pub fn length(m: u64) -> String { match (m / 60, m % 60) { (0, m) => format!("{m} min"), (h, 0) => format!("{h} h"), (h, m) => format!("{h} h {m:02}") } }
 /// "UTC+2"
 fn offset(m: &Moment) -> Option<String> {
@@ -107,8 +105,10 @@ impl Data {
         for k in KINDS { for r in store.all(k.id)? { records.insert(r.id.clone(), r); } }
         // What a service said of a flight, where the user has said nothing.
         let said: Vec<_> = records.values().filter(|r| r.kind() == "flight").flat_map(|r| live::SERVICES.iter().filter_map(|s| Some((r.id.clone(), records.get(&live::answer_id(&r.id, s))?.clone())))).collect();
+        // And what its track shows, where neither has.
+        let said: Vec<_> = said.into_iter().chain(records.values().filter(|r| r.kind() == "flight").filter_map(|r| Some((r.id.clone(), records.get(&track::id(&r.id))?.clone())))).collect();
         for (id, a) in said { if let Some((r, f)) = records.get_mut(&id).zip(a.get("answer").and_then(|v| v["fields"].as_object())) { r.fill(&a, f) } }
-        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), folder };
+        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), logos: Logos::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
         for r in d.records.values().filter(|r| kinds::kind(r.kind()).is_some_and(|k| k.item)) { if let Some(t) = r.text("trip") { items.entry(t).or_default().push(r) } }
@@ -150,7 +150,7 @@ impl Data {
         out.into_iter().map(|w| w.into_iter().map(|r| r.id.clone()).collect()).collect()
     }
     /// Minutes between arriving and leaving again.
-    pub fn wait(&self, a: &Record, b: &Record) -> Option<u64> { u64::try_from(self.begins(b)?.order().duration_since(self.ends(a)?.order()).as_secs() / 60).ok() }
+    pub fn wait(&self, a: &Record, b: &Record) -> Option<u64> { let known = |m: &Moment| !m.day_only; u64::try_from(self.begins(b).filter(known)?.order().duration_since(self.ends(a).filter(known)?.order()).as_secs() / 60).ok() }
     pub fn way(&self, first: &str) -> Vec<&Record> { self.trips.iter().flat_map(|t| &t.ways).find(|w| w[0] == first).into_iter().flatten().filter_map(|i| self.get(i)).collect() }
     /// The whole of it, with the time spent changing.
     pub fn way_minutes(&self, way: &[&Record]) -> Option<u64> { let (a, b) = (self.begins(way.first()?)?.instant()?, self.ends(way.last()?)?.instant()?); u64::try_from(b.duration_since(a).as_secs() / 60).ok() }
@@ -198,7 +198,7 @@ impl Data {
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
     pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
-            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id, shop.service)), now, shop.today).is_some_and(|t| t <= now)).min_by_key(|r| self.begins(r).map(|m| m.order()))
+            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id, shop.service)), now, shop.today).is_some_and(|t| t <= now)).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
@@ -216,6 +216,8 @@ impl Data {
         let (from, to) = self.ends_at(r);
         Some(track::Leg { tail: r.text("registration")?.into(), from: from?, to: to?, leaves, lands: at(["arrived", "arrives_expected", "arrives"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
     }
+    /// The time zones where it leaves and lands.
+    pub fn zones(&self, r: &Record) -> [Option<&str>; 2] { ["from", "to"].map(|k| self.get(r.text(k)?)?.text("zone")) }
     /// The same if the track can be asked for now, and whether the plane is still flying.
     pub fn leg(&self, r: &Record, now: jiff::Timestamp) -> Option<(track::Leg, bool)> {
         if r.kind() != "flight" { return None }
@@ -230,6 +232,14 @@ impl Data {
         }
         Some((leg, flying))
     }
+    /// A flight that is long over and has no track, for the archive: the one on the page first, then the last flown. Each is looked for once, unless its plane or its time was corrected since.
+    pub fn to_dig(&self, page: Option<&str>, now: jiff::Timestamp) -> impl Iterator<Item = (&Record, track::Leg)> {
+        let now_s = now.as_second() as f64;
+        let mut all: Vec<_> = self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()) && self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r)?)))
+            .filter(|(r, l)| l.leaves > archive::SINCE && l.lands + archive::PUBLISHED < now_s && self.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string() && a["archive"].as_str() != Some(&l.sought()))).collect();
+        all.sort_by(|a, b| (Some(b.0.id.as_str()) == page).cmp(&(Some(a.0.id.as_str()) == page)).then(b.1.leaves.total_cmp(&a.1.leaves)));
+        all.into_iter()
+    }
     /// The numbers to ask about it under.
     pub fn known_as(&self, r: &Record, shop: &live::Shop) -> Vec<String> {
         let known = self.get(&live::answer_id(&r.id, shop.service)).and_then(|a| a.get("answer")?["as"].as_str());
@@ -242,16 +252,9 @@ impl Data {
     }
     /// Why one travels: said of the whole trip.
     pub fn purpose<'a>(&'a self, r: &'a Record) -> Option<&'a str> { r.text("purpose").or_else(|| self.get(r.text("trip")?)?.text("purpose")) }
-    /// Logos of the airlines in the trips that nobody has fetched yet, each brand once.
-    pub fn logos_wanted(&self) -> Vec<Wanted> {
-        let brands: BTreeSet<&'static str> = self.records.values().filter_map(|r| self.airline(r)).map(|f| f.brand.code).collect();
-        // Three letters are ours, or of who has no other: no one has a logo for them. AB is another airline today.
-        brands.into_iter().filter(|c| c.len() == 2 && *c != "AB").filter(|c| self.get(&format!("company:{c}")).is_none_or(|r| r.text("logo").is_none()) && self.get(&format!("answer:logo-{c}")).is_none())
-            .map(|code| Wanted { company: format!("company:{code}"), code }).collect()
-    }
     pub fn logo(&self, item: &Record) -> Option<PathBuf> {
-        let company = match self.airline(item) { Some(f) => self.get(&format!("company:{}", f.brand.code))?, None => self.company(item)? };
-        self.path(company.text("logo")?)
+        // From `logos/`. A company that is not there has its own in the data.
+        match self.airline(item) { Some(f) => self.logos.find(f.brand.code, self.begins(item).map(|m| m.local.date())), None => { let c = self.company(item)?; c.text("name").and_then(|n| self.logos.on_the_ground(n)).or_else(|| self.path(c.text("logo")?)) } }
     }
     pub fn person(&self, id: &str) -> String {
         if id == kinds::UNNAMED { return t("Unnamed friend").into() }
@@ -284,9 +287,9 @@ impl Data {
     }
     pub fn subtitle(&self, r: &Record) -> String {
         let words: Vec<String> = match r.kind() {
-            "stay" => vec![self.nights(r).map(|n| count(n, "night")), self.ends(r).map(|m| say("until {}", &[&short_moment(m.local)]))],
-            "car" => vec![r.text("car_type").or(r.text("details")).map(Into::into), self.ends(r).map(|m| say("until {}", &[&short_moment(m.local)]))],
-            "activity" | "note" => vec![r.text("place").map(|p| self.town(p)), self.ends(r).map(|m| say("until {}", &[&short_moment(m.local)]))],
+            "stay" => vec![self.nights(r).map(|n| count(n, "night")), self.ends(r).map(|m| say("until {}", &[&short_moment(&m)]))],
+            "car" => vec![r.text("car_type").or(r.text("details")).map(Into::into), self.ends(r).map(|m| say("until {}", &[&short_moment(&m)]))],
+            "activity" | "note" => vec![r.text("place").map(|p| self.town(p)), self.ends(r).map(|m| say("until {}", &[&short_moment(&m)]))],
             _ => vec![Some(self.called_by(r)).filter(|n| !n.is_empty()), r.text("number").filter(|n| self.number(r).as_deref() != Some(n)).map(Into::into), self.minutes(r).map(length)],
         }.into_iter().flatten().collect();
         words.join(" · ")
@@ -332,7 +335,7 @@ impl Data {
     fn write(&self, v: &Value, is: Type, fixed: bool) -> Option<String> {
         Some(match (is, v) {
             (Type::Set(_), _) => return None,
-            (Type::Moment, v) => { let m = serde_json::from_value::<Moment>(v.clone()).ok()?; [Some(moment(m.local)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ") }
+            (Type::Moment, v) => { let m = serde_json::from_value::<Moment>(v.clone()).ok()?; [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ") }
             (Type::Point, v) => format!("{:.4}, {:.4}", v.get(1)?.as_f64()?, v.get(0)?.as_f64()?),
             (Type::Link, Value::String(s)) if !s.is_empty() => { let bare = s.split("://").last()?.trim_start_matches("www.").trim_end_matches('/'); if bare.contains('/') { t("Open the page").into() } else { bare.into() } }
             (Type::Of("person"), Value::String(p)) => self.person(p),
@@ -402,10 +405,10 @@ impl Data {
     pub fn end(&self, r: &Record, leaving: bool) -> End {
         let k = if leaving { ["from", "departs", "departs_expected", "departed", "took_off", "boarding"] } else { ["to", "arrives", "arrives_expected", "arrived", "landed", ""] };
         let [plan, expected, actual, wheels, boarding] = [1, 2, 3, 4, 5].map(|i| r.moment(k[i]));
-        let late = |m: &Option<Moment>| Some(between(plan.as_ref()?, m.as_ref()?));
+        let late = |m: &Option<Moment>| Some(between(plan.as_ref().filter(|p| !p.day_only)?, m.as_ref().filter(|m| !m.day_only)?));
         let known = if actual.is_some() { &actual } else { &expected };
         // A time on another day than planned says so.
-        let clock = |m: &Moment| { let days = plan.as_ref().and_then(|p| p.local.date().until(m.local.date()).ok()).map_or(0, |s| s.get_days()); if days == 0 { time(m.local) } else { format!("{} {days:+}", time(m.local)) } };
+        let clock = |m: &Moment| { let days = plan.as_ref().and_then(|p| p.local.date().until(m.local.date()).ok()).map_or(0, |s| s.get_days()); if days == 0 { time(m) } else { format!("{} {days:+}", time(m)) } };
         let mut steps = vec![];
         if let Some(b) = &boarding { steps.push((t("Boarding").to_string(), clock(b), None)) }
         if let Some(e) = expected.as_ref().filter(|_| actual.is_some()) { steps.push((t("Expected").to_string(), clock(e), late(&expected))) }
@@ -415,7 +418,7 @@ impl Data {
         End {
             code: place.and_then(|p| self.code(p)).map(Into::into), town: place.map(|p| self.town(p)).unwrap_or_default(),
             date: plan.as_ref().map(|p| [Some(date(p.local.date())), offset(p)].into_iter().flatten().collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
-            planned: plan.as_ref().map(clock), real: known.as_ref().map(clock), late: late(known), steps,
+            planned: plan.as_ref().filter(|p| !p.day_only).map(clock), real: known.as_ref().filter(|m| !m.day_only).map(clock), late: late(known), steps,
             signs: signs.iter().filter_map(|(k, n)| Some((*k, t(n).to_string(), r.text(k)?.to_string()))).collect(),
         }
     }
@@ -539,7 +542,7 @@ impl Data {
         let what = match mime { "application/pdf" => "PDF", "text/html" => t("Email"), "text/calendar" => t("Calendar"), m if m.starts_with("image/") => t("Picture"), "" => t("Document"), m => m };
         let name = r.text("name").unwrap_or(what);
         let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
-        let words = [Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(m.local)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
+        let words = [Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
         Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
     }
     /// A copy under a name that other programs understand.
@@ -642,7 +645,52 @@ pub mod tests {
     }
     /// One of every kind, with every field it can have.
     #[test]
+    fn a_flight_with_only_its_day_shows_no_hour() {
+        let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("tripview-day-{}", std::process::id()));
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            e.set("trip:1", "name", "Lisbon")?;
+            for (i, at) in [("flight:1", "2030-03-01"), ("flight:2", "2030-03-01T00:00:00")] {
+                e.set(i, "trip", "trip:1")?; e.set(i, "from", "place:LIS")?; e.set(i, "to", "place:OPO")?;
+                for k in ["departs", "arrives"] { e.set(i, k, serde_json::json!({ "local": at, "zone": "Europe/Lisbon" }))? }
+            }
+            e.set("flight:1", "took_off", serde_json::json!({ "local": "2030-03-01T09:10:00", "zone": "Europe/Lisbon" }))
+        }).unwrap();
+        let d = Data::from(&s, dir).unwrap();
+        let (day, night) = (d.get("flight:1").unwrap(), d.get("flight:2").unwrap());
+        let (a, b) = (d.end(day, true), d.end(night, true));
+        assert_eq!((a.planned, a.date.as_str(), a.late), (None, "1 Mar 2030", None));
+        assert_eq!((b.planned.as_deref(), d.minutes(day), d.wait(day, night)), (Some("00:00"), None, None));
+    }
+    #[test]
+    fn a_flight_added_late_is_looked_for_once() {
+        let dir = std::env::temp_dir().join(format!("tripview-dig-{}", std::process::id()));
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            e.set("trip:1", "name", "Lisbon")?;
+            for (p, at) in [("place:LIS", [-9.13, 38.77]), ("place:OPO", [-8.68, 41.24])] { e.set(p, "at", serde_json::json!(at))? }
+            // Too old, two that fit, one of today, and one without a plane.
+            for (i, day, tail) in [("flight:1", "2022-03-01", "XX-AAA"), ("flight:2", "2028-03-01", "XX-BBB"), ("flight:3", "2029-03-01", "XX-CCC"), ("flight:4", "2030-03-01", "XX-DDD"), ("flight:5", "2029-04-01", "")] {
+                e.set(i, "trip", "trip:1")?; e.set(i, "from", "place:LIS")?; e.set(i, "to", "place:OPO")?;
+                if !tail.is_empty() { e.set(i, "registration", tail)? }
+                for (k, h) in [("departs", "10"), ("arrives", "11")] { e.set(i, k, serde_json::json!({ "local": format!("{day}T{h}:00:00"), "zone": "Europe/Lisbon" }))? }
+            }
+            Ok(())
+        }).unwrap();
+        let now = "2030-03-01T18:00:00Z".parse().unwrap();
+        let dig = |s: &Store, page: Option<&str>| Data::from(s, dir.clone()).unwrap().to_dig(page, now).map(|(r, _)| r.id.clone()).collect::<Vec<_>>();
+        assert_eq!((dig(&s, None), dig(&s, Some("flight:2"))), (vec!["flight:3".into(), "flight:2".to_string()], vec!["flight:2".into(), "flight:3".to_string()]));
+        // Nobody heard it: never again, until its plane is corrected.
+        let sought = { let d = Data::from(&s, dir.clone()).unwrap(); d.way_of(d.get("flight:3").unwrap()).unwrap().sought() };
+        s.edit(|e| e.set("answer:track-3", "answer", serde_json::json!({ "file": null, "archive": sought, "fields": {} }))).unwrap();
+        assert_eq!(dig(&s, None), ["flight:2"]);
+        s.edit(|e| e.set("flight:3", "registration", "XX-EEE")).unwrap();
+        assert_eq!(dig(&s, None), ["flight:3", "flight:2"]);
+    }
+    #[test]
     fn no_field_of_any_kind_stays_hidden() {
+        let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("tripview-all-{}", std::process::id()));
         let picture = Files::open(dir.join("files")).unwrap().put(b"picture").unwrap();
         let mut s = Store::in_memory().unwrap();
@@ -689,7 +737,7 @@ pub mod tests {
             let plane = d.plane(r).map(|p| [p.model, p.registration]);
             let cards = format!("{:?} {:?} {} {plane:?}", d.end(r, true), d.end(r, false), d.called_by(r));
             for f in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && !["cancelled", "purpose"].contains(&f.key)) {
-                let want = match f.is { Type::Moment => time(r.moment(f.key).unwrap().local), Type::Of("place") => d.town(r.text(f.key).unwrap()), Type::Of(_) => "The company".into(), _ => r.text(f.key).unwrap().to_string() };
+                let want = match f.is { Type::Moment => time(&r.moment(f.key).unwrap()), Type::Of("place") => d.town(r.text(f.key).unwrap()), Type::Of(_) => "The company".into(), _ => r.text(f.key).unwrap().to_string() };
                 assert!(cards.contains(&want), "{} {}: {want}", k.id, f.key);
             }
         }
@@ -708,7 +756,8 @@ pub mod tests {
         let by = |i: usize| d.called_by(d.get(&format!("flight:{i}")).unwrap());
         assert_eq!([1, 2, 3, 4, 5, 6].map(by), ["U21 · easyJet", "U22 · easyJet", "FR3 · Ryanair", "AZ4 · Alitalia", "AZ5 · ITA Airways", "ZZ6 · ZZ"]);
         assert_eq!(d.count(ME, "2031-01-01".parse().unwrap()).airlines, 5);
-        assert_eq!(d.logos_wanted().iter().map(|w| w.code).collect::<Vec<_>>(), ["AZ", "FR", "U2"]);
+        let logo = |i: usize| d.logo(d.get(&format!("flight:{i}")).unwrap()).map(|p| p.file_name().unwrap().to_str().unwrap().to_string());
+        assert_eq!([1, 2, 3, 4, 5, 6].map(logo), ["U2.png", "U2.png", "FR.png", "AZA-2015-06.png", "AZ.png", ""].map(|n| Some(n.to_string()).filter(|n| !n.is_empty())));
         let f = d.get("flight:2").unwrap();
         assert_eq!((d.plane(f).unwrap().flown, d.purpose(f)), (5, Some("leisure")));
     }
@@ -781,6 +830,7 @@ pub mod tests {
     #[test]
     #[ignore = "needs a folder with data"]
     fn nothing_in_this_data_stays_hidden() {
+        let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let f = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
         let d = Data::from(&Store::open(&f.join("tripview.db")).unwrap(), f).unwrap();
         let u = unseen(&d); for x in u.iter().take(80) { println!("{x}") }

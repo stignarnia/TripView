@@ -9,6 +9,12 @@ gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
 opt-level = 3
 debug = false
 strip = true
+# To try things on the phone: only what was changed is built again. `small` is for giving it away.
+[profile.phone]
+inherits = "release"
+opt-level = 2
+incremental = true
+panic = "abort"
 [profile.small]
 inherits = "release"
 lto = "thin"

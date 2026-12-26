@@ -1,4 +1,4 @@
-use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -26,7 +26,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, Stat(String) }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, Stat(String) }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String) }
@@ -37,14 +37,14 @@ struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed
     good: Option<(Instant, String)>, devices: usize, bad: Option<String>, /// Questions taken, to be given back once every device has the answer.
     taken: Vec<(String, Instant)> }
 
-enum Server { Unasked, Asking, Good(String), Bad(String) }
+enum Server { Unasked, Asking, /** Said in English here, and translated when it is shown. */ Good(&'static str), Bad(String) }
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The point under the pointer. */ at: Option<usize>,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -88,6 +88,10 @@ pub struct App_ {
     store: Option<Store>,
     data: Result<Data, String>,
     ask: Option<Ask>,
+    /// The last question, still drawn while its sheet slides away, how far it is pulled down, and since when.
+    asked: Option<Ask>, ask_down: f32, ask_held: Option<(Pixels, Instant)>,
+    /// The page that has the keys, and what is being typed in, how high the keyboard is, and since when: until it is in view.
+    facing: f32, typing: (Option<FocusHandle>, u32, Option<Instant>),
     /// The map of all trips shows trains and buses, instead of flights.
     rails: bool,
     /// The trip is being cut in two.
@@ -104,7 +108,6 @@ pub struct App_ {
     /// The trips that fit what is searched.
     found: Option<BTreeSet<String>>,
     turns: f32,
-    fetching: bool,
     /// What was just copied.
     copied: Option<(usize, Instant)>,
     /// A countdown is on screen.
@@ -121,6 +124,14 @@ pub struct App_ {
     map: Entity<MapView>,
     /// Where the map is on the screen.
     area: Bounds<Pixels>,
+    /// With the panel under the map: which of its three places it is at, how high the map is now, and the hand that pulls it.
+    sheet: usize,
+    sheet_at: f32,
+    /// The sync sign goes round since then.
+    turning: Option<Instant>,
+    /// How high the cards are that grow.
+    tall: std::collections::HashMap<usize, f32>,
+    grip: Option<Grip>,
     pins: Vec<Pin>,
     routes: Vec<Route>,
     runtime: tokio::runtime::Handle,
@@ -222,7 +233,7 @@ fn when(trip: &Trip, today: Date) -> Option<String> {
 }
 
 fn listening_key(key: &Entity<Field>, window: &mut Window, cx: &mut Context<App_>) -> Subscription {
-    cx.subscribe_in(key, window, |a, _, e: &Said, w, cx| match e { Said::Enter => a.check_key(cx), Said::Escape => { w.focus(&a.focus, cx); cx.notify() } _ => {} })
+    cx.subscribe_in(key, window, |a, _, e: &Said, w, cx| match e { Said::Enter => a.check_key(w, cx), Said::Escape => { w.focus(&a.focus, cx); cx.notify() } _ => {} })
 }
 /// Says it on the desktop, for when the app is behind other windows.
 fn tell(title: String, text: String) {
@@ -266,30 +277,39 @@ impl App_ {
         });
         if let Some(s) = b.sprite { basemaps::spawn_sprites(map.downgrade(), s, None, runtime.clone(), cx) }
         // A countdown on screen moves once a minute. Without one, nothing is drawn.
+        cx.spawn(async move |this, cx| { let mut known = 0; loop { known = crate::keyboard_moves(known).await; if this.update(cx, |_, cx| cx.notify()).is_err() { break } } }).detach();
         cx.spawn(async move |this, cx| loop {
             let to = 60 - jiff::Timestamp::now().as_second().rem_euclid(60) as u64;
             cx.background_executor().timer(Duration::from_secs(to)).await;
             if this.update(cx, |a: &mut Self, cx| if a.counting { cx.notify() }).is_err() { break }
         }).detach();
-        // The keys are in the keyring. Then, twice a minute, whatever is due is asked.
+        // The keys are with the data. Then, twice a minute, whatever is due is asked.
         cx.spawn_in(window, async move |this, cx| {
+            let _ = this.update(cx, |a: &mut Self, cx| a.take_keys(cx));
             // Keys handed over in a file, once: `TRIP_KEY=file`, as `{"aviationstack": "…", "RapidAPI": "…"}`.
             let given = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
             for (name, k) in given.as_ref().and_then(|g| g.as_object()).into_iter().flatten() {
                 let (Some(shop), Some(k)) = (live::SHOPS.iter().find(|s| s.name == name), k.as_str()) else { continue };
-                if let Ok(write) = cx.update(|_, cx| cx.write_credentials(&live::key_name(shop.service), shop.name, k.as_bytes())) && let Err(e) = write.await { log::warn!("the keyring: {e:#}") }
+                let _ = this.update_in(cx, |a, w, cx| a.keep_key(shop, Some(k), w, cx));
             }
             for service in live::SERVICES {
                 let Ok(read) = cx.update(|_, cx| cx.read_credentials(&live::key_name(service))) else { break };
                 let Ok(Some((name, key))) = read.await else { continue };
                 let (Some(shop), Ok(key)) = (live::SHOPS.iter().position(|s| s.name == name), String::from_utf8(key)) else { continue };
-                let _ = this.update(cx, |a: &mut Self, _| a.live.keys.push(live::Key { shop, key }));
+                // They used to be in the keyring of each device. Now they are with the data, so that every device has them.
+                let kept = this.update_in(cx, |a, w, cx| a.live.keys.iter().any(|k| k.shop().service == service) || a.keep_key(&live::SHOPS[shop], Some(&key), w, cx)).unwrap_or(false);
+                if kept && let Ok(gone) = cx.update(|_, cx| cx.delete_credentials(&live::key_name(service))) && let Err(e) = gone.await { log::warn!("the keyring: {e:#}") }
             }
             let _ = this.update(cx, |a, cx| { if let Some(k) = a.live.keys.first() { a.live.shop = k.shop } a.show_key(cx) });
-            // `TRIP_DAV=file`, as `{"address": "…", "user": "…", "password": "…"}`: a server for this run only, to try things. Nothing of it is kept.
+            // `TRIP_DAV=file`, as `{"address": "…", "user": "…", "password": "…"}`: a server for this run only, to try things. Nothing of it is kept, unless it says `"keep": true`.
             let given = std::env::var_os("TRIP_DAV").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
             let login = match given {
-                Some(g) => { let _ = this.update_in(cx, |a, w, cx| a.go(Page::Settings, w, cx)); let [at, user, password] = ["address", "user", "password"].map(|k| g[k].as_str().unwrap_or_default().to_string()); Some((at, user, password)) }
+                Some(g) => { let _ = this.update_in(cx, |a, w, cx| a.go(Page::Settings, w, cx)); let [at, user, password] = ["address", "user", "password"].map(|k| g[k].as_str().unwrap_or_default().to_string());
+                    if g["keep"] == true {
+                        // As if typed into the settings and checked there.
+                        let _ = this.update_in(cx, |a, w, cx| { for (f, t) in [(&a.address, &at), (&a.user, &user), (&a.password, &password)] { f.update(cx, |f, cx| f.set(t, cx)) } a.check(w, cx) });
+                        None
+                    } else { Some((at, user, password)) } }
                 None => {
                     let saved = this.update(cx, |a, _| { let kept = |k: &str| a.store.as_ref()?.here(k).ok()?.filter(|t| !t.is_empty()); Some((kept("dav_address")?, kept("dav_user").unwrap_or_default())) }).ok().flatten();
                     match saved { Some((at, user)) => { let read = cx.update(|_, cx| cx.read_credentials(&at)); let password = match read { Ok(r) => r.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()), Err(_) => return }; let _ = this.update(cx, |a, _| if password.is_none() { a.sync.bad = Some(tr("The password is not in the keyring: enter it again.").into()) }); password.map(|p| (at, user, p)) } None => None }
@@ -301,7 +321,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => a.sync.server = Some(s), Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();
@@ -311,19 +331,61 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            folder, store, data, ask: None, rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), fetching: false, _listening: listening,
+            folder, store, data, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, Page::Item), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
-            pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
+            sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
             live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None }, key, open: None,
         }
     }
 
+    /// How high the map can be when the panel is under it.
+    fn stops(window: &Window) -> [f32; 3] {
+        let (m, [top, bottom]) = (frame::margins(window), insets());
+        stops(f32::from(window.viewport_size().height - m.top - m.bottom) - if frame::ours(window) { BAR } else { 0. }, top.into(), bottom.into())
+    }
+    fn take_hold(&mut self, y: Pixels, cx: &mut Context<Self>) { let high = self.sheet_at; self.grip = Some(Grip { from: y, high, at: y, when: Instant::now(), speed: 0., far: 0. }); cx.notify() }
+    fn pull(&mut self, y: Pixels, window: &Window, cx: &mut Context<Self>) {
+        let Some(g) = &mut self.grip else { return };
+        let (now, stops) = (Instant::now(), Self::stops(window));
+        let took = (now - g.when).as_secs_f32();
+        if took > 0.004 { g.speed = 0.5 * g.speed + 0.5 * f32::from(y - g.at) / took; (g.at, g.when) = (y, now) }
+        g.far = g.far.max(f32::from(y - g.from).abs());
+        self.sheet_at = (g.high + f32::from(y - g.from)).clamp(stops[0], stops[2]);
+        self.springs.put(Kind::Sheet, 0, self.sheet_at);
+        cx.notify();
+    }
+    fn let_go(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(g) = self.grip.take() else { return };
+        let speed = if g.when.elapsed().as_secs_f32() < 0.1 { g.speed } else { 0. };
+        // Only pressed: up from the bottom, else down to give the map its room.
+        self.sheet = if g.far < 6. { if self.sheet == 2 { 1 } else { self.sheet + 1 } } else { rest(Self::stops(window), self.sheet_at, speed) };
+        if self.sheet > 0 { let view = self.marks(window); self.fly(view, window, cx) }
+        cx.notify();
+    }
+
+    /// The sheet with a question is pulled down to be rid of it.
+    fn hold_ask(&mut self, y: Pixels, cx: &mut Context<Self>) { self.ask_held = Some((y - px(self.ask_down), Instant::now())); cx.notify() }
+    fn pull_ask(&mut self, y: Pixels, cx: &mut Context<Self>) {
+        let Some((from, _)) = self.ask_held else { return };
+        self.ask_down = f32::from(y - from).max(0.);
+        self.springs.put(Kind::Sheet, id_of(&"pulled"), self.ask_down);
+        cx.notify();
+    }
+    fn drop_ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, when)) = self.ask_held.take() else { return };
+        // Far enough, or quick.
+        if self.ask_down > 90. || self.ask_down > 24. && self.ask_down / when.elapsed().as_secs_f32().max(0.01) > 500. { self.leave_ask(window, cx) }
+        self.ask_down = 0.;
+        cx.notify();
+    }
+    fn leave_ask(&mut self, window: &mut Window, cx: &mut Context<Self>) { self.ask = None; window.focus(&self.focus, cx); cx.notify() }
+
     fn room(&self, window: &Window) -> Size<Pixels> {
         let (s, m) = (window.viewport_size(), frame::margins(window));
         let s = size(s.width - m.left - m.right, s.height - m.top - m.bottom);
-        if wide(window) { size(s.width - px(PANEL + GAP), s.height - px(BAR + GAP)) } else { size(s.width - px(2. * GAP), (s.height - px(BAR)) * 0.42) }
+        if wide(window) { size(s.width - px(PANEL + GAP), s.height - px(BAR + GAP)) } else { size(s.width - if frame::ours(window) { px(2. * GAP) } else { px(0.) }, px(Self::stops(window)[self.sheet.max(1)])) }
     }
 
     fn pose(&self, cx: &App) -> Pose {
@@ -353,6 +415,8 @@ impl App_ {
         (self.ask, self.splitting) = (None, false);
         self.turns += 1.;
         self.scroll.set_offset(scroll);
+        // What was chosen on the map has to be seen.
+        if self.sheet == 2 { self.sheet = 1 }
         self.chart_map(window, cx);
     }
     /// Shows on the map what the page is about, and flies there.
@@ -385,6 +449,19 @@ impl App_ {
         }).detach();
     }
 
+    /// Two arrows in a ring: they go round while the devices meet, always to the end of a turn, and are red when that failed.
+    fn meeting(&mut self, level: f32, look: Look, window: &Window) -> Svg {
+        let angle = self.turning.map_or(0., |t| {
+            let turns = t.elapsed().as_secs_f32() / 0.9;
+            // The last turn ends where it began.
+            if !self.sync.busy && turns.fract() > 0.9 || turns > 60. { self.turning = None; 0. } else { window.request_animation_frame(); -turns.fract() * std::f32::consts::TAU }
+        });
+        let colour = if self.sync.bad.is_some() { rgb(0xe11d48).into() } else { look.soft };
+        icon("sync", 22., mix_h(colour, rgba(ORANGE).into(), level.max(0.))).with_transformation(Transformation::rotate(radians(angle)))
+    }
+    /// Pressed: they meet now. Without a server, it leads to where one is entered.
+    fn meet(&mut self, window: &Window, cx: &mut Context<Self>) { if self.sync.server.is_some() { self.sync_now(window, cx); cx.notify() } else { self.go(Page::Settings, window, cx) } }
+
     /// Takes in what the other devices changed, and sends what changed here.
     fn sync_now(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs meets nobody. While busy, what is new waits for the end of this round.
@@ -393,6 +470,7 @@ impl App_ {
         let url = server.url().to_string();
         let seen = sync::Seen::load(store, &url).unwrap_or_default();
         (self.sync.busy, self.sync.tried) = (true, Some(Instant::now()));
+        self.turning.get_or_insert(Instant::now());
         if self.page == Page::Settings { cx.notify() }
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -460,8 +538,8 @@ impl App_ {
         self.data = Data::from(s, self.folder.clone()).map_err(|e| format!("{e:#}"));
         self.counts = Self::counted(&self.data, self.today);
         self.chosen.forget();
-        self.fetching = false;
         self.look_for(cx);
+        self.take_keys(cx);
         if let Ok(d) = &self.data {
             let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) => d.get(p).is_some(), _ => true };
             self.past.retain(|p| there(&p.0));
@@ -552,12 +630,12 @@ impl App_ {
             let _ = this.update_in(cx, |a, w, cx| {
                 let mut found = None;
                 a.server = match answer {
-                    Ok(Ok(works)) => {
+                    Ok(Ok(_)) => {
                         let saved = a.store.as_ref().map(|s| s.set_here("dav_address", url.as_str()).and_then(|_| s.set_here("dav_user", &user)));
                         match (saved, kept) {
                             (Some(Err(e)), _) => Server::Bad(say("That did not work: {}", &[&format!("{e:#}")])),
                             (_, Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
-                            _ => { found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good(if works.careful { tr("It works, and it is saved.") } else { tr("It works and is saved, but this server lets two devices overwrite each other's files. Sync will have to be more careful.") }.into()) }
+                            _ => { found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good("It works, and it is saved.") }
                         }
                     }
                     Ok(Err(p)) => Server::Bad(if p.1.is_empty() { tr(p.0).into() } else { format!("{} ({})", tr(p.0), p.1) }),
@@ -574,7 +652,7 @@ impl App_ {
         for k in ["dav_address", "dav_user"] { if let Err(e) = s.set_here(k, "") { log::error!("{e:#}") } }
         for f in [&self.address, &self.user, &self.password] { f.update(cx, |f, cx| f.set("", cx)) }
         self.sync = Sync { busy: self.sync.busy, dirty: true, ..Default::default() };
-        self.server = Server::Good(tr("Forgotten.").into());
+        self.server = Server::Good("Forgotten.");
         cx.notify();
     }
 
@@ -853,7 +931,7 @@ impl App_ {
             // Along its track, as if pointed at.
             if let Some(k) = &self.shown.track && t > 3. {
                 let p = &k.points[((t - 3.) / 9. * k.points.len() as f32) as usize % k.points.len()];
-                self.shown.at = self.map.read(cx).screen_projector().project(p.lon, p.lat).and_then(|(x, y)| self.track_near(self.area.origin + point(px(x), px(y + 6.)), cx));
+                self.shown.at = self.map.read(cx).screen_projector().project(p.lon, p.lat).and_then(|(x, y)| self.track_near(self.area.origin + point(px(x), px(y + 6.)), 16., cx));
             }
             if (t > 6.) != self.dark { self.switch_style(cx) }
             if t > 12. { cx.quit() }
@@ -918,7 +996,7 @@ impl App_ {
     /// The plane one flew on, over the sky of that hour. Without its picture, only what is known of it in words.
     fn sky(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?; let r = d.get(item)?;
-        let (plane, hour) = (d.plane(r)?, d.begins(r).map_or(12, |m| m.local.hour()));
+        let (plane, hour) = (d.plane(r)?, d.begins(r).filter(|m| !m.day_only).map_or(12, |m| m.local.hour()));
         let come = ease_out(self.entered.elapsed().as_secs_f32() / 1.1);
         let id = id_of(&Button::Copy("the plane".into())); let level = self.level(id);
         let near = plane.picture.as_ref().and_then(|p| match p.near { Match::Same => None, Match::Similar => Some("The picture is of a similar plane"), Match::Blank => Some("The picture is without its livery") });
@@ -959,7 +1037,9 @@ impl App_ {
         let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
             let (f, (spent, limit)) = (d.to_ask(now, k.shop())?, d.spent(k.shop(), &month));
             let numbers = d.known_as(f, k.shop());
-            (spent + k.shop().cost * numbers.len() as u64 <= limit).then(|| (k.clone(), f, numbers))
+            // A third of the month is left to the flights still to come.
+            let room = if live::late(f, now) { limit - limit / 3 } else { limit };
+            (spent + k.shop().cost * numbers.len() as u64 <= room).then(|| (k.clone(), f, numbers))
         });
         let Some((key, f, numbers)) = due else {
             // Nothing is due: since when does a plane fly? Once for each, and only while plenty is left for the flights.
@@ -1084,6 +1164,7 @@ impl App_ {
                 }
                 let Some(s) = &mut a.store else { return };
                 let folder = a.folder.join("files");
+                let times = file.as_ref().and_then(|b| { let d = a.data.as_ref().ok()?; Some(Track::open(b)?.times(&leg, d.zones(d.get(&flight)?))) }).unwrap_or_else(|| json!({}));
                 let write = || -> anyhow::Result<bool> {
                     let news = known.is_none() && hex.is_some();
                     if flying && !news { return Ok(false) }
@@ -1092,7 +1173,7 @@ impl App_ {
                         if news { e.set(&track::hex_id(&leg.tail), "answer", json!({ "asked": now.to_string(), "hex": hex }))? }
                         if flying { return Ok(()) }
                         if let Some((f, n)) = &id { e.set(f, "name", format!("Track {} {}", leg.tail, now.strftime("%Y-%m-%d")))?; e.set(f, "type", "application/gzip")?; e.set(f, "bytes", *n)? }
-                        e.set(&track::id(&flight), "answer", json!({ "asked": now.to_string(), "by": "adsb.lol", "file": id.map(|i| i.0) }))
+                        e.set(&track::id(&flight), "answer", json!({ "asked": now.to_string(), "by": "adsb.lol", "file": id.map(|i| i.0), "fields": times }))
                     })?;
                     Ok(true)
                 };
@@ -1104,32 +1185,134 @@ impl App_ {
             });
         }).detach();
     }
+    /// Looks in the archive for the track of a flight that was added late, one at a time, and each once for all devices.
+    fn dig(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.digging.is_some() || self.script.is_some() { return }
+        // Another device may have it already, as with the questions about flights.
+        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
+        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        let Ok(d) = &self.data else { return };
+        let now = jiff::Timestamp::now();
+        let page = match &self.page { Page::Item(i) => Some(i.as_str()), _ => None };
+        let Some((flight, leg)) = d.to_dig(page, now).find(|(r, _)| self.shown.rest.get(&r.id).is_none_or(|t| *t < Instant::now())).map(|(r, l)| (r.id.clone(), l)) else { return };
+        let known = d.get(&track::hex_id(&leg.tail)).and_then(|a| a.get("answer")?["hex"].as_str().map(String::from));
+        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        self.shown.digging = Some(flight.clone()); cx.notify();
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let (l, k) = (leg.clone(), known.clone());
+            if let Some((server, device)) = meet {
+                let question = format!("archive {flight} {}", leg.sought());
+                let took = runtime.spawn(async move { sync::take(&server, &question, &device, now).await }).await;
+                let mine = this.update(cx, |a, _| match took {
+                    Ok(Ok(Some(path))) => { a.sync.taken.push((path, Instant::now())); true }
+                    other => { if !matches!(other, Ok(Ok(None))) { log::warn!("taking a track: {other:?}") } a.shown.digging = None; a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(900)); false }
+                });
+                if !matches!(mine, Ok(true)) { return }
+            }
+            let got: Result<(Option<String>, archive::Found), String> = runtime.spawn(async move {
+                let Some(h) = (match k { Some(h) => Some(h), None => track::hex(&l.tail).await? }) else { return Ok((None, archive::Found::Nothing)) };
+                let found = archive::fetch(&h, &l).await?;
+                Ok((Some(h), found))
+            }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.digging = None; cx.notify();
+                let wait = |a: &mut Self, hours: u64| { a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(hours * 3600)); };
+                let (hex, found) = match got { Ok(g) => g, Err(e) => { log::warn!("the archive: {e}"); return wait(a, 1) } };
+                // A day may be published late. After two weeks it will not be.
+                if found == archive::Found::NotThere && now.as_second() as f64 - leg.lands < 14. * 86400. { return wait(a, 6) }
+                let file = match &found { archive::Found::Days(days) => track::finish(days, &leg), _ => None };
+                let times = file.as_ref().and_then(|b| { let d = a.data.as_ref().ok()?; Some(Track::open(b)?.times(&leg, d.zones(d.get(&flight)?))) });
+                let folder = a.folder.join("files");
+                let Some(s) = &mut a.store else { return };
+                let write = || -> anyhow::Result<()> {
+                    let id = file.as_ref().map(|b| tripview_core::Files::open(folder)?.put(b).map(|f| (f, b.len()))).transpose()?;
+                    // What another source said of it stays, where the track says nothing.
+                    let mut answer = s.get(&track::id(&flight))?.and_then(|r| r.get("answer").cloned()).filter(|a| a.is_object()).unwrap_or_else(|| json!({ "by": "adsb.lol", "file": null, "fields": {} }));
+                    answer["asked"] = now.to_string().into(); answer["archive"] = leg.sought().into();
+                    if let Some((f, _)) = &id { answer["file"] = f.as_str().into(); answer["by"] = "adsb.lol".into() }
+                    if !answer["fields"].is_object() { answer["fields"] = json!({}) }
+                    for (k, v) in times.as_ref().and_then(|t| t.as_object()).into_iter().flatten() { answer["fields"][k] = v.clone() }
+                    s.edit(|e| {
+                        if known.is_none() && let Some(h) = &hex { e.set(&track::hex_id(&leg.tail), "answer", json!({ "asked": now.to_string(), "hex": h }))? }
+                        if let Some((f, n)) = &id { let day = jiff::Timestamp::from_second(leg.leaves as i64)?.strftime("%Y-%m-%d"); e.set(f, "name", format!("Track {} {day}", leg.tail))?; e.set(f, "type", "application/gzip")?; e.set(f, "bytes", *n)? }
+                        e.set(&track::id(&flight), "answer", answer)
+                    })
+                };
+                match write() {
+                    Ok(()) => { a.reload(window, cx); if file.is_some() && matches!(&a.page, Page::Item(i) if *i == flight) { a.chart_map(window, cx) } }
+                    Err(e) => { log::error!("a track from the archive: {e:#}"); wait(a, 1) }
+                }
+            });
+        }).detach();
+    }
     /// The point of the track under the pointer.
-    fn track_near(&self, at: Point<Pixels>, cx: &App) -> Option<usize> {
+    fn track_near(&self, at: Point<Pixels>, reach: f32, cx: &App) -> Option<usize> {
         let t = self.shown.track.as_ref()?;
         let (p, at) = (self.map.read(cx).screen_projector(), at - self.area.origin);
-        t.points.iter().enumerate().filter_map(|(i, x)| { let (a, b) = p.project(x.lon, x.lat)?; Some((i, (a - f32::from(at.x)).hypot(b - f32::from(at.y)))) }).filter(|x| x.1 < 16.).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+        t.points.iter().enumerate().filter_map(|(i, x)| { let (a, b) = p.project(x.lon, x.lat)?; Some((i, (a - f32::from(at.x)).hypot(b - f32::from(at.y)))) }).filter(|x| x.1 < reach).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
-    /// What the plane said there, beside the point.
+    /// What the plane said at a point: its colour and the time, and below it all the rest, in cells as wide as `cell`.
+    fn said_there(&self, i: usize, cell: f32, look: Look) -> Option<(Div, usize)> {
+        let t = self.shown.track.as_ref()?;
+        let [r, g, b] = track::colour(t.points.get(i)?);
+        let zone = self.data.as_ref().ok().and_then(|d| d.get(&self.shown.flight)?.moment("departs")?.zone);
+        let (time, all) = t.told(i, zone.as_deref());
+        let many = all.len();
+        let cell = |(k, v): (&'static str, String)| div().w(px(cell)).h(px(36.)).pt(px(5.)).child(div().text_size(px(10.)).line_height(px(13.)).text_color(look.soft).truncate().child(k)).child(div().text_xs().line_height(px(16.)).font_weight(FontWeight::BOLD).truncate().child(v));
+        Some((div().text_color(look.text)
+            .child(div().pb_1().flex().items_center().gap_2().child(div().size(px(9.)).rounded_full().bg(Rgba { r, g, b, a: 1. })).child(div().flex_1().text_sm().font_weight(FontWeight::BOLD).child(time)).child(div().text_size(px(10.)).text_color(look.soft).child("adsb.lol")))
+            .child(div().flex().flex_wrap().children(all.into_iter().map(cell))), many))
+    }
+    /// Beside the point, over the map.
     fn told(&self, look: Look, cx: &App) -> Option<Div> {
         let (t, i) = (self.shown.track.as_ref()?, self.shown.at?);
         let p = t.points.get(i)?;
         let (x, y) = self.map.read(cx).screen_projector().project(p.lon, p.lat)?;
-        let zone = self.data.as_ref().ok().and_then(|d| d.get(&self.shown.flight)?.moment("departs")?.zone);
-        let (time, all) = t.told(i, zone.as_deref());
         let (w, h) = (f32::from(self.area.size.width), f32::from(self.area.size.height));
         let wide = 2. * 212. + 28.;
         let two = w > wide + 40.;
         let width = if two { wide } else { 240. };
-        let tall = 58. + 36. * if two { all.len().div_ceil(2) } else { all.len() } as f32;
+        let (inside, many) = self.said_there(i, 212., look)?;
+        let tall = 58. + 36. * if two { many.div_ceil(2) } else { many } as f32;
         // Beside the point where there is room, and never past the edge of the map.
         let left = if x + 26. + width < w { x + 26. } else if x - 26. - width > 0. { x - 26. - width } else { (w - width) / 2. }.min(w - width - 8.).max(8.);
         let top = (y - tall / 2.).clamp(8., (h - tall - 8.).max(8.));
-        let [r, g, b] = track::colour(p);
-        let cell = |(k, v): (&'static str, String)| div().w(px(212.)).h(px(36.)).pt(px(5.)).child(div().text_size(px(10.)).line_height(px(13.)).text_color(look.soft).truncate().child(k)).child(div().text_xs().line_height(px(16.)).font_weight(FontWeight::BOLD).truncate().child(v));
-        Some(div().absolute().left(px(left)).top(px(top)).w(px(width)).p_3().rounded(px(14.)).bg(look.card).border_1().border_color(look.line).shadow(shade(1., look.night)).text_color(look.text)
-            .child(div().pb_1().flex().items_center().gap_2().child(div().size(px(9.)).rounded_full().bg(Rgba { r, g, b, a: 1. })).child(div().flex_1().text_sm().font_weight(FontWeight::BOLD).child(time)).child(div().text_size(px(10.)).text_color(look.soft).child("adsb.lol")))
-            .child(div().flex().flex_wrap().children(all.into_iter().map(cell))))
+        Some(div().absolute().left(px(left)).top(px(top)).w(px(width)).p_3().rounded(px(14.)).bg(look.card).border_1().border_color(look.line).shadow(shade(1., look.night)).child(inside))
+    }
+    /// On a phone the map is too small for it: there it unfolds at the top of the panel.
+    fn told_below(&mut self, look: Look, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
+        let id = id_of(&("tall", "told"));
+        if self.shown.at.is_some() { self.shown.was = self.shown.at }
+        let cell = (f32::from(window.viewport_size().width) - 32. - 26.) / 2.;
+        let high = self.springs.to(Kind::Sheet, id, if self.shown.at.is_some() { self.tall.get(&id).copied().unwrap_or(0.) } else { 0. });
+        if self.shown.at.is_none() {
+            self.tall.insert(id, 0.);
+            if high < 1. { self.shown.was = None; return None }
+            // It folds up again, with what it said last.
+            window.request_animation_frame();
+            let (inside, _) = self.said_there(self.shown.was?, cell, look)?;
+            return Some(card(look).p_0().h(px(high)).overflow_hidden().child(div().p_3().child(inside)))
+        }
+        if !self.tall.contains_key(&id) { self.tall.insert(id, 0.); self.springs.put(Kind::Sheet, id, 0.) }
+        let (inside, _) = self.said_there(self.shown.at?, cell, look)?;
+        if high != self.tall[&id] { window.request_animation_frame() }
+        Some(self.growing("told", true, inside, look, cx))
+    }
+    /// Moves the page while the keyboard comes, so that the field typed in can be seen.
+    fn keep_in_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (now, high) = (window.focused(cx), crate::keyboard());
+        if self.typing.0 != now || self.typing.1 != high { self.typing = (now, high, Some(Instant::now())) }
+        if high == 0 || !self.typing.2.is_some_and(|t| t.elapsed() < Duration::from_millis(900)) { return }
+        let typed = [&self.address, &self.user, &self.password, &self.key].into_iter().map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
+        if let Some(b) = typed {
+            let seen = self.scroll.bounds();
+            // Room for the button below it, too.
+            let (below, above) = (b.bottom() + px(64.) - seen.bottom(), seen.top() + px(34.) - b.top());
+            let by = if below > px(0.) { -below } else if above > px(0.) { above } else { px(0.) };
+            if by != px(0.) { let at = self.scroll.offset(); self.scroll.set_offset(point(at.x, (at.y + by).min(px(0.)))) }
+        }
+        window.request_animation_frame();
     }
     /// Follows the plane while it flies. Costs nothing and needs no key.
     fn watch_plane(&mut self, cx: &mut Context<Self>) {
@@ -1163,66 +1346,48 @@ impl App_ {
         self.key.update(cx, |f, cx| f.set(&key, cx)); cx.notify();
     }
 
-    fn check_key(&mut self, cx: &mut Context<Self>) {
+    /// Takes the keys out of the data: they may have come from another device.
+    fn take_keys(&mut self, cx: &mut Context<Self>) {
+        let Ok(d) = &self.data else { return };
+        let keys: Vec<_> = live::SERVICES.iter().filter_map(|s| live::Key::read(d.get(&live::key_id(s))?.text("value")?)).collect();
+        if keys == self.live.keys { return }
+        let none = self.live.keys.is_empty();
+        self.live.keys = keys;
+        self.live.rest.clear();
+        if none && let Some(k) = self.live.keys.first() { self.live.shop = k.shop }
+        self.show_key(cx);
+    }
+    /// Writes a key into the data, or takes it away. True if that worked.
+    fn keep_key(&mut self, shop: &live::Shop, key: Option<&str>, window: &Window, cx: &mut Context<Self>) -> bool {
+        let id = live::key_id(shop.service);
+        let step = match key { Some(k) => Step::Set(id, "value".into(), format!("{} {k}", shop.name).into()), None => Step::Delete(id) };
+        let Some(s) = &mut self.store else { return false };
+        if let Err(e) = edit::apply(s, &[step]) { log::error!("a key: {e:#}"); return false }
+        self.reload(window, cx);
+        true
+    }
+
+    fn check_key(&mut self, window: &Window, cx: &mut Context<Self>) {
         if matches!(self.live.tried, Server::Asking) { return }
         let typed = self.key.read(cx).text().trim().to_string();
         if typed.is_empty() { return }
         let key = live::Key { shop: self.live.shop, key: typed };
         self.live.tried = Server::Asking; cx.notify();
         let runtime = self.runtime.clone();
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let answer = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
-            let kept = if answer.is_ok() { let write = cx.update(|cx| cx.write_credentials(&live::key_name(key.shop().service), key.shop().name, key.key.as_bytes())); write.await } else { Ok(()) };
-            let _ = this.update(cx, |a, cx| {
-                a.live.tried = match (answer, kept) {
-                    (Ok(()), Ok(())) => { a.live.keys.retain(|k| k.shop().service != key.shop().service); a.live.keys.push(key); a.live.keys.sort_by_key(|k| k.shop); a.live.rest.clear(); Server::Good(tr("It works, and it is saved.").into()) }
-                    (Ok(()), Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
-                    (Err(live::Trouble::Key), _) => Server::Bad(tr("The key is refused.").into()),
-                    (Err(live::Trouble::Enough), _) => Server::Bad(tr("The service says it was asked too often.").into()),
-                    (Err(live::Trouble::Other(e)), _) => Server::Bad(say("The service cannot be reached: {}", &[&e])),
+            let _ = this.update_in(cx, |a, w, cx| {
+                a.live.tried = match answer {
+                    Ok(()) => if a.keep_key(key.shop(), Some(&key.key), w, cx) { Server::Good("It works, and it is saved.") } else { Server::Bad(say("That did not work: {}", &[""])) },
+                    Err(live::Trouble::Key) => Server::Bad(tr("The key is refused.").into()),
+                    Err(live::Trouble::Enough) => Server::Bad(tr("The service says it was asked too often.").into()),
+                    Err(live::Trouble::Other(e)) => Server::Bad(say("The service cannot be reached: {}", &[&e])),
                 };
                 cx.notify();
             });
         }).detach();
     }
 
-    /// Fetches the logos still missing, once for all devices. That there is none is written down too.
-    fn fetch_logos(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Ok(d) = &self.data else { return };
-        let wanted = d.logos_wanted();
-        if wanted.is_empty() { return }
-        let runtime = self.runtime.clone();
-        cx.spawn_in(window, async move |this, cx| {
-            let got = runtime.spawn(async move {
-                let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().ok()?;
-                let mut got = vec![];
-                for w in wanted {
-                    let Ok(r) = client.get(format!("https://pics.avs.io/200/200/{}@2x.png", w.code)).send().await else { continue };
-                    if r.status() == reqwest::StatusCode::NOT_FOUND { got.push((w, None)); continue }
-                    if !r.status().is_success() { continue }
-                    if let Ok(b) = r.bytes().await && b.starts_with(b"\x89PNG") && b.len() < 1 << 20 { got.push((w, Some(b))) }
-                }
-                Some(got)
-            }).await.ok().flatten().unwrap_or_default();
-            let _ = this.update_in(cx, |a, window, cx| {
-                if got.is_empty() { return }
-                let done = a.keep_logos(got);
-                if let Err(e) = done { log::error!("logos: {e:#}") }
-                a.reload(window, cx);
-                a.fetching = true; // what failed is tried again after the next change, or when the app opens
-            });
-        }).detach();
-    }
-    fn keep_logos<B: AsRef<[u8]>>(&mut self, got: Vec<(crate::data::Wanted, Option<B>)>) -> anyhow::Result<()> {
-        let Some(s) = &mut self.store else { return Ok(()) };
-        let files = tripview_core::Files::open(self.folder.join("files"))?;
-        s.edit(|e| got.iter().try_for_each(|(w, b)| {
-            let Some(b) = b else { return e.set(&format!("answer:logo-{}", w.code), "answer", "none") };
-            let file = files.put(b.as_ref())?;
-            e.set(&file, "name", format!("Logo {}", w.code))?; e.set(&file, "type", "image/png")?; e.set(&file, "bytes", b.as_ref().len())?;
-            e.set(&w.company, "code", w.code)?; e.set(&w.company, "logo", file)
-        }))
-    }
     fn mark(&self, item: &str, look: Look) -> AnyElement {
         let Ok(d) = &self.data else { return div().into_any_element() };
         let Some(r) = d.get(item) else { return div().into_any_element() };
@@ -1258,7 +1423,7 @@ impl App_ {
         if mine.is_empty() { return vec![div().p_6().text_color(look.soft).child(tr("No trips yet.")).into_any_element()] }
         let next = mine.iter().rev().filter(|_| self.found.is_none()).find(|t| t.2.or(t.1).is_some_and(|e| e >= self.today)).map(|t| t.0.clone());
         if let Some(t) = next.as_ref().and_then(|t| d.trip(t)) {
-            let start = t.items.iter().find_map(|i| { let r = d.get(i)?; Some(format!("{} · {}", time(d.begins(r)?.local), d.title(r))) }).unwrap_or_default();
+            let start = t.items.iter().find_map(|i| { let r = d.get(i)?; Some([time(&d.begins(r)?), d.title(r)].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ")) }).unwrap_or_default();
             let (tag, name, dates, pic) = (when(t, self.today).unwrap_or_default(), t.name.clone(), span(t.start, t.end), t.picture.clone());
             let inside = div().relative().h(px(170.)).rounded(px(13.)).bg(linear_gradient(135., linear_color_stop(rgb(0x1e40af), 0.), linear_color_stop(rgb(0x0ea5e9), 1.)))
                 .children(pic.map(|p| img(p).absolute().size_full().rounded(px(13.)).object_fit(ObjectFit::Cover)))
@@ -1300,18 +1465,21 @@ impl App_ {
         if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
-        if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; cx.notify() }, cx)) }
+        if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
+        let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
         for (day, rows) in days {
             let n = out.len();
             let title = day.map_or(tr("No date").to_string(), |x| match start.and_then(|s| x.since(s).ok()) { Some(s) if s.get_days() >= 0 => say("{} · day {}", &[&long_day(x), &(s.get_days() + 1).to_string()]), _ => long_day(x) });
             out.push(self.heading(n, title, look));
             for w in rows {
-                if self.splitting && w > 0 {
+                if cut > 0.01 && w > 0 {
                     let id = trip.to_string();
+                    let open = cut.clamp(0., 1.);
                     let cut = self.pill(Button::SplitAt(w), tr("Split here"), true, look, move |a, win, cx| if let Ok(d) = &a.data { match edit::split(d, &id, w) { Ok((steps, _)) => a.change(tr("Trip split.").into(), steps, win, cx), Err(e) => log::error!("{e:#}") } }, cx);
                     let dash = || div().flex_1().h(px(0.)).border_t_1().border_dashed().border_color(rgba(ORANGE));
-                    out.push(div().flex().items_center().gap_2().child(dash()).child(cut).child(dash()).into_any_element());
+                    // It unfolds, and takes the gap between the rows with it.
+                    out.push(div().h(px(38. * open)).mt(px(-8. * (1. - open))).opacity(open).overflow_hidden().flex().items_center().gap_2().child(dash()).child(cut).child(dash()).into_any_element());
                 }
                 out.push(self.way_row(n + 1, &ways[w], look, cx));
             }
@@ -1331,12 +1499,12 @@ impl App_ {
         let mut inside = if d.shape(first) == Shape::Journey { div().p_3().child(self.ticket(&legs, look, false)) } else {
             div().p_3().child(div().flex().items_center().gap_3().child(self.mark(&way[0], look))
                 .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(d.title(first))).child(div().text_xs().text_color(look.soft).truncate().child(d.subtitle(first))))
-                .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(d.begins(first).map(|m| time(m.local)).unwrap_or_default())))
+                .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(d.begins(first).map(|m| time(&m)).unwrap_or_default())))
         };
         if several {
             // A line of stops: where, when in, how long there, when out.
             let place = |r: &Record, f: &str| r.text(f).map(|p| d.code(p).map(String::from).unwrap_or(d.town(p))).unwrap_or_default();
-            let at = |m: Option<tripview_core::Moment>| m.map(|m| time(m.local)).unwrap_or_default();
+            let at = |m: Option<tripview_core::Moment>| m.map(|m| time(&m)).unwrap_or_default();
             let ink = mix(BLUE, 0x8db4ffff, look.night);
             let stop = |colour: Hsla, bold: bool, left: String, right: String| div().flex().items_center().gap_3().h(px(18.)).child(div().w(px(38.)).flex_none().flex().justify_center().child(div().size(px(9.)).rounded_full().border_2().border_color(colour).bg(if bold { colour } else { look.card })))
                 .child(div().w(px(42.)).flex_none().child(left)).child(div().flex_1().min_w_0().truncate().when(bold, |e| e.font_weight(FontWeight::BOLD)).child(right));
@@ -1441,6 +1609,7 @@ impl App_ {
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
+        if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
@@ -1522,9 +1691,27 @@ impl App_ {
         let id = id_of(&what);
         let level = self.level(id);
         let ink = if strong { white() } else { look.text };
-        div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().text_sm().font_weight(FontWeight::BOLD).text_color(ink)
+        div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().justify_center().text_sm().font_weight(FontWeight::BOLD).text_color(ink)
             .bg(if strong { mix_h(rgba(BLUE).into(), rgba(ORANGE).into(), 0.25 * level.max(0.)) } else { look.card }).border_1().border_color(if strong { transparent_black() } else { mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)) }).shadow(shade(level - 0.7, look.night))
             .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(text.to_string())).on_click(cx.listener(move |a, _, w, cx| on(a, w, cx))).into_any_element()
+    }
+
+    /// A card that grows and shrinks smoothly when what is in it does. `clip`: nothing unfolds out of it right now.
+    fn growing(&mut self, name: &'static str, clip: bool, inside: Div, look: Look, cx: &mut Context<Self>) -> Div {
+        let (id, app) = (id_of(&("tall", name)), cx.entity());
+        let tall = self.tall.get(&id).copied();
+        let measure = canvas(move |b, _, cx| {
+            let now = f32::from(b.size.height);
+            if app.read(cx).tall.get(&id).is_some_and(|t| (t - now).abs() < 0.5) { return }
+            let app = app.clone();
+            cx.defer(move |cx| app.update(cx, |a, cx| {
+                if a.tall.insert(id, now).is_none() { a.springs.put(Kind::Sheet, id, now) } else { a.springs.to(Kind::Sheet, id, now); }
+                cx.notify();
+            }));
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+        let inside = div().relative().w_full().p_3().child(inside).child(measure);
+        let shell = card(look).p_0().relative();
+        match tall { None => shell.child(inside), Some(t) => { let at = self.springs.to(Kind::Sheet, id, t); shell.h(px(at + 2.)).when(clip, |e| e.overflow_hidden()).child(div().absolute().top_0().left_0().right_0().child(inside)) } }
     }
 
     /// Two or more, of which one is on.
@@ -1561,7 +1748,7 @@ impl App_ {
             }
             // A press anywhere else, or scrolling, folds it up.
             let around = div().absolute().left(px(-5000.)).top(px(-5000.)).size(px(10000.)).occlude()
-                .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, cx| { a.open = None; cx.notify() })).on_scroll_wheel(cx.listener(|a, _, _, cx| { a.open = None; cx.notify() }));
+                .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, cx| { a.open = None; cx.notify() })).on_scroll(cx.listener(|a, _, _, cx| { a.open = None; cx.notify() }));
             out = out.child(deferred(div().absolute().left_0().w_full().top(px(44.)).child(around).child(list)));
         }
         out
@@ -1583,35 +1770,40 @@ impl App_ {
         let asking = matches!(self.server, Server::Asking);
         let mut buttons = vec![self.pill(Button::Check, if asking { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check(w, cx), cx)];
         if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.sync_now(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
-        let answer = match &self.server { Server::Good(s) => Some((s.clone(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
+        let answer = match &self.server { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let state = match &self.sync { s if s.bad.is_some() => s.bad.as_ref().map(|e| (say("Not in sync: {}", &[e]), rgb(0xe11d48))), s if s.good.is_some() => s.good.as_ref().map(|g| (say("Synced at {} · {}", &[&g.1, &count(s.devices.max(1), "device")]), rgb(0x16a34a))), s if s.busy => Some((tr("Syncing…").into(), rgb(0x64748b))), _ => None };
-        let sync = card(look).text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.")))
+        let sync = div().text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring.")))
             .child(self.input(tr("Address of the WebDAV folder"), &self.address, look)).child(self.input(tr("User name"), &self.user, look)).child(self.input(tr("Password"), &self.password, look))
             .when(plain, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("Without https, the password can be read by others on the way."))))
-            .child(div().pt_3().flex().flex_wrap().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
+            .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Everything you change is there within seconds, and what your other devices change comes here within a minute.")));
         let shops = self.dropdown("Service", live::SHOPS.iter().map(|s| s.name).collect(), self.live.shop, look, |a, i, _, cx| if a.live.shop != i { a.live.shop = i; a.live.tried = Server::Unasked; a.show_key(cx) }, cx);
         let trying = matches!(self.live.tried, Server::Asking);
-        let mut keys = vec![self.pill(Button::KeyCheck, if trying { tr("Checking…") } else { tr("Check and save") }, true, look, |a, _, cx| a.check_key(cx), cx)];
-        let (shop, service) = (self.live.shop, live::SHOPS[self.live.shop].service);
+        let mut keys = vec![self.pill(Button::KeyCheck, if trying { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check_key(w, cx), cx)];
+        let shop = self.live.shop;
         let mine = self.live.keys.iter().any(|k| k.shop == shop);
-        if mine { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, _, cx| { cx.delete_credentials(&live::key_name(service)).detach_and_log_err(cx); a.live.keys.retain(|k| k.shop != shop); a.live.tried = Server::Good(tr("Forgotten.").into()); a.show_key(cx) }, cx)) }
-        let tried = match &self.live.tried { Server::Good(s) => Some((s.clone(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
+        if mine { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, w, cx| { a.keep_key(&live::SHOPS[shop], None, w, cx); a.live.tried = Server::Good("Forgotten."); a.show_key(cx) }, cx)) }
+        let tried = match &self.live.tried { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
         // Only of the chosen one, and what was spent only where its own key spent it.
         let (spent, of) = self.data.as_ref().map(|d| d.spent(&live::SHOPS[shop], &month)).unwrap_or((0, live::SHOPS[shop].month));
         let limit = if mine { say("{} of {} used this month", &[&spent.to_string(), &of.to_string()]) } else { say("Up to {} a month", &[&live::SHOPS[shop].month.to_string()]) };
-        let flights = card(look).text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own. The free ones are enough: one or both. Without a key, everything else works.")))
-            .child(div().pt_3().child(shops)).child(div().pt_2().text_xs().text_color(look.soft).child(limit)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_wrap().gap_2().children(keys))
+        let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough: one or both. Without a key, everything else works.")))
+            .child(div().pt_3().child(shops)).child(div().pt_2().text_xs().text_color(look.soft).child(limit)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
             .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s)));
-        let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this computer", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
+        let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));
+        let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
         vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("Your data").to_string(), look), self.come(11, card(look).text_sm().child(here))]
     }
 
     /// What is being asked, over the panel.
-    fn asked(&mut self, look: Look, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let ask = self.ask.clone()?;
+    fn asked(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let open = if self.ask.is_some() { 1. } else { 0. };
+        let (come, down) = (self.springs.to(Kind::Sheet, id_of(&"asked"), open), if self.ask_held.is_some() { self.ask_down } else { self.springs.to(Kind::Sheet, id_of(&"pulled"), 0.) });
+        if come != open || self.ask_held.is_none() && down != 0. { window.request_animation_frame() }
+        if self.ask.is_some() { self.asked = self.ask.clone() } else if come < 0.02 { self.asked = None }
+        let ask = self.asked.clone()?;
         let Ok(d) = &self.data else { return None };
         let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
         let (title, note, typed) = match &ask {
@@ -1642,10 +1834,15 @@ impl App_ {
             }), cx));
         }
         let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| a.save_name(w, cx), cx));
-        let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| { a.ask = None; w.focus(&a.focus, cx); cx.notify() }, cx);
+        let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| a.leave_ask(w, cx), cx);
         let field = typed.map(|t| self.input(t, &self.name, look));
-        Some(div().absolute().inset_0().occlude().bg(look.back.opacity(0.75)).flex().flex_col().justify_end().p_3()
-            .child(card(look).p_4().rounded(px(18.)).shadow(shade(1., look.night)).max_h(relative(0.9)).flex().flex_col().gap_2()
+        let high = self.tall.get(&id_of(&("tall", "asked"))).copied().unwrap_or(700.);
+        let app = cx.entity();
+        let measure = canvas({ let app = app.clone(); move |b, _, cx| app.update(cx, |a, _| { a.tall.insert(id_of(&("tall", "asked")), b.size.height.into()); }) }, |_, _, _, _| ()).absolute().size_full();
+        Some(div().absolute().inset_0().occlude().flex().flex_col().justify_end().p_3()
+            .child(div().id("beside").absolute().inset_0().bg(look.back.opacity(0.75 * come.clamp(0., 1.))).on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx))))
+            .child(card(look).relative().top(px((1. - come) * (high + 24.) + down)).occlude().p_4().pt_0().rounded(px(18.)).shadow(shade(1., look.night)).max_h(relative(0.9)).flex().flex_col().gap_2()
+                .child(measure).child(grip(app, look, true))
                 .child(div().text_lg().font_weight(FontWeight::BOLD).child(title.to_string())).children(note.map(|n| div().text_sm().text_color(look.soft).child(n.to_string())))
                 .when(!list.is_empty(), |e| e.child(div().id("picks").flex_1().min_h_0().overflow_y_scroll().p_1().flex().flex_col().gap_2().children(list)))
                 .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
@@ -1750,7 +1947,7 @@ impl App_ {
 }
 /// One end of a stay: the hour, then the day.
 fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
-    div().flex_1().min_w_0().child(div().text_xs().text_color(look.soft).child(name.to_string())).child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.as_ref().map(|t| time(t.local)).unwrap_or_default())).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
+    div().flex_1().min_w_0().child(div().text_xs().text_color(look.soft).child(name.to_string())).child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.as_ref().map(time).unwrap_or_default())).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
 }
 /// Green on time or early, amber from 5 minutes, red from 15, where airlines too begin to count.
 fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
@@ -1813,12 +2010,48 @@ fn face(id: &str, name: &str, size: f32) -> Div {
     div().flex_none().size(px(size)).rounded_full().bg(hsla(hue, 0.55, 0.45, 1.)).flex().items_center().justify_center().text_color(white()).text_size(px(size * 0.38)).font_weight(FontWeight::BOLD).child(letters)
 }
 
+/// Under the map, where the panel can be pulled up and down: how high the map is at each of its places.
+fn stops(high: f32, top: f32, bottom: f32) -> [f32; 3] { [top, high * 0.42, (high - bottom - 92.).max(high * 0.42)] }
+/// The place it goes to when let go at `at` with a speed, in pixels a second.
+fn rest(stops: [f32; 3], at: f32, speed: f32) -> usize {
+    let to = at + speed * 0.18;
+    (0..3).min_by(|a, b| (stops[*a] - to).abs().total_cmp(&(stops[*b] - to).abs())).unwrap_or(1)
+}
+/// The panel in someone's hand.
+#[derive(Clone, Copy)]
+struct Grip { from: Pixels, high: f32, at: Pixels, when: Instant, speed: f32, far: f32 }
+
+/// The bar to pull the panel by, with a finger or the mouse. Pressed, it gives the room to the other one.
+fn grip(app: Entity<App_>, look: Look, asked: bool) -> impl IntoElement {
+    div().relative().flex_none().h(px(26.)).w_full().flex().items_center().justify_center()
+        .child(div().w(px(40.)).h(px(5.)).rounded_full().bg(look.soft.opacity(0.45)))
+        .child(canvas(|b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal), move |_, hitbox, window, _| {
+            window.set_cursor_style(CursorStyle::ResizeUpDown, &hitbox);
+            window.on_mouse_event({ let (app, hitbox) = (app.clone(), hitbox.clone()); move |e: &TouchDragEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble { return }
+                match e.phase {
+                    TouchPhase::Started => if hitbox.is_hovered(window) { window.prevent_default(); app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, cx) }) },
+                    TouchPhase::Moved => app.update(cx, |a, cx| if asked { a.pull_ask(e.position.y, cx) } else { a.pull(e.position.y, window, cx) }),
+                    _ => app.update(cx, |a, cx| if asked { a.drop_ask(window, cx) } else { a.let_go(window, cx) }),
+                }
+            }});
+            window.on_mouse_event({ let (app, hitbox) = (app.clone(), hitbox.clone()); move |e: &MouseDownEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) { app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, cx) }) }
+            }});
+            window.on_mouse_event({ let app = app.clone(); move |e: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture && e.pressed_button == Some(MouseButton::Left) { app.update(cx, |a, cx| if asked { a.pull_ask(e.position.y, cx) } else { a.pull(e.position.y, window, cx) }) }
+            }});
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| if phase == DispatchPhase::Capture { app.update(cx, |a, cx| if asked { a.drop_ask(window, cx) } else { a.let_go(window, cx) }) });
+        }).absolute().size_full())
+}
+
 /// Space taken by the status and navigation bars: top, bottom.
 fn insets() -> [Pixels; 2] {
     #[cfg(target_os = "android")]
     if let Some(w) = gpui_mobile::android::jni::platform().and_then(|p| p.primary_window()) {
         let i = w.safe_area_insets_logical();
-        return [px(i.top), px(i.bottom)];
+        // The keyboard may be counted as the bar below. It has its own way: `keyboard`.
+        return [px(i.top), px(i.bottom.min(64.))];
     }
     [px(0.); 2]
 }
@@ -1930,7 +2163,7 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
             app.update(cx, |a, cx| {
                 let pin = a.pin_near(e.position).filter(|_| over).map(|i| id_of(&a.pins[i].go));
                 if pin.is_some() && (pin != a.hover || !a.hover_pin) || pin.is_none() && a.hover_pin { (a.hover, a.hover_pin) = (pin, pin.is_some()); cx.notify() }
-                let at = if over && pin.is_none() { a.track_near(e.position, cx) } else { None };
+                let at = if over && pin.is_none() { a.track_near(e.position, 16., cx) } else { None };
                 if at != a.shown.at { a.shown.at = at; cx.notify() }
             });
         }});
@@ -1948,7 +2181,11 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
                 a.press = None;
                 let (from, ignore) = (a.down_at.take(), std::mem::take(&mut a.ignore_up));
                 if from.is_some_and(|f| !ignore && (f - e.position).magnitude() < 8.) {
-                    if let Some(i) = a.pin_near(e.position) { a.go(a.pins[i].go.clone(), window, cx) }
+                    match a.pin_near(e.position) {
+                        Some(i) => a.go(a.pins[i].go.clone(), window, cx),
+                        // A finger does not hover: it presses the line.
+                        None => a.shown.at = a.track_near(e.position, if cfg!(target_os = "android") { 32. } else { 16. }, cx),
+                    }
                 }
                 cx.notify();
             });
@@ -1958,10 +2195,15 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
 
 impl Render for App_ {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !std::mem::replace(&mut self.fetching, true) { self.fetch_logos(window, cx) }
         self.play(window, cx);
         self.step(window, cx);
+        // A field that is gone with its page would keep the keys, and the back button with them.
+        if self.facing != self.turns { self.facing = self.turns; if self.page != Page::Trips || !self.search.read(cx).focus.is_focused(window) { window.focus(&self.focus, cx) } }
         let [top, bottom] = insets();
+        let covered = crate::keyboard() as f32 / window.scale_factor();
+        let keys = self.springs.to(Kind::Sheet, id_of(&"keyboard"), covered).max(0.);
+        if keys != covered { window.request_animation_frame() }
+        self.keep_in_view(window, cx);
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
@@ -1988,7 +2230,13 @@ impl Render for App_ {
                     .bg(mix_h(look.card.opacity(0.), look.card, (lit + 0.4 * level.max(0.)).min(1.))).text_color(mix_h(look.soft, look.text, lit)).when(lit > 0.5, |e| e.shadow(shade(-0.4, night)))
                     .child(touchable(id, app.clone(), 19., look.wave)).child(div().relative().child(name)).on_click(cx.listener(move |a, _, w, cx| a.go(go.clone(), w, cx))));
             }
-            div().p_1().rounded(px(23.)).bg(mix(0x0000000d, 0xffffff14, night)).flex().gap_1().children(tabs)
+            let tabs = div().flex_1().min_w_0().p_1().rounded(px(23.)).bg(mix(0x0000000d, 0xffffff14, night)).flex().gap_1().children(tabs);
+            // Without a title bar of ours, the way to the settings is here.
+            let gear = (!frame::ours(window)).then(|| { let id = id_of(&Button::Settings); let level = self.level(id);
+                div().relative().flex_none().size(px(42.)).child(round(id, level).child(icon("settings", 22., mix_h(look.soft, rgba(ORANGE).into(), level.max(0.)))).on_click(cx.listener(|a, _, w, cx| a.go(Page::Settings, w, cx)))) });
+            let meet = (!frame::ours(window)).then(|| { let id = id_of(&Button::Meet); let level = self.level(id); let sign = self.meeting(level, look, window);
+                div().relative().flex_none().size(px(42.)).child(round(id, level).child(sign).on_click(cx.listener(|a, _, w, cx| a.meet(w, cx)))) });
+            div().flex().items_center().gap_2().child(tabs).children(meet).children(gear)
         } else {
             let id = id_of(&Button::Back);
             let level = self.level(id);
@@ -1996,7 +2244,7 @@ impl Render for App_ {
                 .child(div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| a.back(w, cx)))))
                 .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
         };
-        let asked = self.asked(look, cx);
+        let mut asked = self.asked(look, window, cx);
         let toast = self.toast.as_ref().map(|t| (t.text.clone(), !t.undo.is_empty(), t.since));
         let toast = toast.map(|(text, can, since)| {
             let undo = can.then(|| self.pill(Button::Undo, tr("Undo"), true, look, |a, w, cx| a.undo(w, cx), cx));
@@ -2004,12 +2252,23 @@ impl Render for App_ {
             if come < 1. { window.request_animation_frame() }
             div().absolute().bottom(px(14. - 30. * (1. - come))).left_4().right_4().opacity(come).occlude().child(card(look).shadow(shade(1.2, night)).flex().items_center().gap_3().child(div().flex_1().min_w_0().text_sm().child(text)).children(undo))
         });
-        let panel = div().relative().flex().flex_col().pt(top)
+        let beside = wide(window);
+        let whole = !frame::ours(window) && !beside;
+        let below = if whole { self.told_below(look, window, cx) } else { None };
+        // Typing on a phone: the map makes room for the keyboard.
+        let sheet = Self::stops(window)[if whole && covered > 0. && self.ask.is_none() { 0 } else { self.sheet }];
+        if self.grip.is_none() {
+            // It goes there by a spring, but stands there at once when the window is new or changes.
+            self.sheet_at = if self.sheet_at == 0. { self.springs.put(Kind::Sheet, 0, sheet); sheet } else { self.springs.to(Kind::Sheet, 0, sheet) };
+            if self.sheet_at != sheet && !beside { window.request_animation_frame() }
+        }
+        let panel = div().relative().flex().flex_col().when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
             .child(div().flex_none().px_4().pt_1().pb_2().child(header))
+            .children(below.map(|b| div().flex_none().px_4().pb_2().child(b)))
             .child(div().id("rows").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).px_4().pb(bottom + px(24.))
                 .children(problem.map(|p| card(look).child(tr("Your trips could not be opened.")).child(div().text_sm().text_color(look.soft).child(p))))
                 .child(div().flex().flex_col().gap_2().children(rows)))
-            .children(asked).children(toast);
+            .when(!whole, |e| e.children(asked.take())).children(toast);
 
         let (style_id, compass_id) = (id_of(&Button::Style), id_of(&Button::Compass));
         let style = self.level(style_id);
@@ -2058,18 +2317,25 @@ impl Render for App_ {
             both
         });
         let below = if modes.is_some() { 164. } else { 68. };
-        let beside = wide(window);
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))
             .on_scroll(cx.listener(|a, _, _, _| a.flight = None))
             .child(div().absolute().size_full().child(self.map.clone()))
             .child(over_map(app.clone(), corner))
-            .children(self.told(look, cx))
+            .children(if whole { None } else { self.told(look, cx) })
             .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| { a.switch_style(cx); a.keep_style() }))))
             .children(modes.map(|m| div().absolute().top(top + px(68.)).right_4().child(m)))
+            .when(!whole && self.ask.is_some(), |d| d.child(div().id("outside").absolute().size_full().occlude().on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx)))))
             .when(north > 0.02, |d| d.child(div().absolute().top(top + px(below) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
                 .child(round(compass_id, compass).child(needle).on_click(cx.listener(|a, _, w, cx| a.face_north(w, cx))))));
+        // The clock and the signs of the phone lie on the map: dark on a light map, white on a dark one and before the black sky.
+        #[cfg(target_os = "android")]
+        {
+            use gpui_mobile::StatusBarContentStyle::{Dark, Light};
+            let ground = gpui_maps::render::globe::unproject_to_world_on_globe(self.map.read(cx).camera(), true, 40., f32::from(top) / 2.).is_some();
+            gpui_mobile::set_system_chrome(&gpui_mobile::SystemChromeStyle { status_bar_style: if ground && !self.dark { Dark } else { Light }, ..Default::default() });
+        }
         let margins = frame::margins(window);
         window.set_client_inset(margins.top.max(margins.left).max(margins.bottom).max(margins.right));
         let ours = frame::ours(window);
@@ -2079,6 +2345,7 @@ impl Render for App_ {
             let extra = if self.hover == Some(planet) { 1. } else { 0. };
             let turns = self.springs.to(Kind::Orbit, 0, self.turns + extra);
             let gear_level = self.level(gear);
+            let meet = id_of(&Button::Meet); let meet_level = self.level(meet); let sign = self.meeting(meet_level, look, window);
             let ids = [Control::Small, Control::Large, Control::Close].map(|c| (c, id_of(&Button::Window(c))));
             let near = self.springs.to(Kind::Level, id_of(&"controls"), if ids.iter().any(|i| self.hover == Some(i.1)) { 1. } else { 0. });
             let maximized = window.is_maximized();
@@ -2092,6 +2359,7 @@ impl Render for App_ {
                 .on_mouse_down(MouseButton::Right, |e, window, _| window.show_window_menu(e.position))
                 .child(div().id(planet).relative().flex().items_center().gap_2().child(touchable(planet, app.clone(), 12., transparent_black())).child(frame::planet(turns, night)).child(div().relative().font_weight(FontWeight::BOLD).child("TripView")))
                 .child(div().flex_1())
+                .child(div().id(meet).relative().size(px(32.)).rounded_full().flex().items_center().justify_center().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(touchable(meet, app.clone(), 16., look.wave)).child(sign).on_click(cx.listener(|a, _, w, cx| a.meet(w, cx))))
                 .child(div().id(gear).relative().size(px(32.)).rounded_full().flex().items_center().justify_center().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(touchable(gear, app.clone(), 16., look.wave))
                     // One tooth further, so that it ends upright.
                     .child(icon("settings", 22., mix_h(look.soft, rgba(ORANGE).into(), gear_level.max(0.))).with_transformation(Transformation::rotate(radians(gear_level * std::f32::consts::FRAC_PI_4))))
@@ -2101,33 +2369,47 @@ impl Render for App_ {
         let inside = window.viewport_size();
         let inside = size(inside.width - margins.left - margins.right, inside.height - margins.top - margins.bottom);
         let head = px(if ours { BAR } else { 0. });
+        // On a phone the map reaches the edges, and the panel brings its own ground.
+        let gap = if ours { GAP } else { 0. };
         let hole = if beside { Bounds::new(point(margins.left + px(PANEL), margins.top + head), size(inside.width - px(PANEL + GAP), inside.height - head - px(GAP))) }
-            else { Bounds::new(point(margins.left + px(GAP), margins.top + head), size(inside.width - px(2. * GAP), (inside.height - head) * 0.42)) };
+            else { Bounds::new(point(margins.left + px(gap), margins.top + head), size(inside.width - px(2. * gap), px(self.sheet_at))) };
         let body = div().flex_1().min_h_0().w_full().flex();
         let body = if beside { body.pb(px(0.)).child(panel.flex_none().w(px(PANEL)).h_full()).child(div().flex_1().min_w_0().flex().pr(px(GAP)).pb(px(GAP)).child(map)) }
-            else { body.flex_col().child(div().flex_none().h(hole.size.height).flex().px(px(GAP)).child(map)).child(panel.flex_1().min_h_0().w_full()) };
+            else { body.flex_col().child(div().flex_none().h(hole.size.height).flex().px(px(gap)).child(map)).child(panel.flex_1().min_h_0().w_full().when(whole, |e| e.bg(look.back).shadow(shade(1., night)))) };
         div().size_full().relative().text_color(look.text).font_family("Inter").track_focus(&self.focus)
             .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
-                "escape" => if a.ask.take().is_some() || std::mem::take(&mut a.splitting) { cx.notify() } else { a.back(w, cx) },
+                // Also the back button of Android, which closes the app unless told that something came of it.
+                "escape" => {
+                    let open = a.ask.take().is_some() || std::mem::take(&mut a.splitting) || a.shown.at.take().is_some();
+                    if open { cx.notify() } else if a.past.is_empty() { return } else { a.back(w, cx) }
+                    cx.stop_propagation();
+                }
                 "f" if e.keystroke.modifiers.secondary(cx) => { a.go(Page::Trips, w, cx); a.scroll.set_offset(Point::default()); w.focus(&a.search.read(cx).focus.clone(), cx) }
                 "z" if e.keystroke.modifiers.secondary(cx) => a.undo(w, cx),
                 _ => {}
             }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|a, _, w, cx| a.back(w, cx)))
-            .child(frame::outside(margins))
-            .child(div().absolute().top(margins.top).left(margins.left).w(inside.width).h(inside.height).occlude().child(frame::around(margins, hole, look.back)).child(div().size_full().flex().flex_col().children(bar).child(body)))
+            .when(ours, |e| e.child(frame::outside(margins)))
+            .child(div().absolute().top(margins.top).left(margins.left).w(inside.width).h(inside.height).occlude().when(!whole, |e| e.child(frame::around(margins, hole, look.back))).child(div().size_full().flex().flex_col().pb(px(keys)).children(bar).child(body)))
+            .children(asked.map(|a| div().absolute().top_0().left_0().right_0().bottom(px(keys)).child(a)))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, thousands, worn};
+    use super::{fit, rest, stops, thousands, worn};
     use gpui::{px, size};
     #[test]
     fn routes_turn_orange_the_more_they_are_travelled() {
         assert_eq!((worn(1, 13), worn(13, 13)), ([0.15, 0.39, 0.92], [1., 0.54, 0.]));
         assert!(worn(2, 13)[2] > worn(5, 13)[2] && worn(5, 13)[2] > worn(12, 13)[2]);
         assert!(worn(2, 2)[2] > 0.7, "twice is not often");
+    }
+    #[test]
+    fn the_panel_rests_where_it_is_thrown() {
+        let s = stops(900., 30., 20.);
+        assert!(s[0] < s[1] && s[1] < s[2] && s[2] < 900. - 20. - 80.);
+        assert_eq!((rest(s, 380., 0.), rest(s, 380., 2500.), rest(s, 380., -2500.), rest(s, 760., 0.)), (1, 2, 0, 2));
     }
     #[test]
     fn a_view_holds_every_place_even_across_the_pacific() {

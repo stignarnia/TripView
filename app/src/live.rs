@@ -7,7 +7,9 @@ use tripview_core::{Moment, Record};
 
 /// The services, the first believed most: where both say something, it is live and the other is often only the timetable.
 pub const SERVICES: [&str; 2] = ["aviationstack", "aerodatabox"];
-/// The name of a service's key in the keyring.
+/// Where the key of a service is, in the data: every device of the user has it.
+pub fn key_id(service: &str) -> String { format!("setting:key-{service}") }
+/// The name it used to have in the keyring.
 pub fn key_name(service: &str) -> String { format!("https://{service}.tripview") }
 
 /// Who sells answers. `cost` and `month` are in its own units. `today`: it knows only the flights of today, and little is free.
@@ -20,7 +22,11 @@ pub const SHOPS: [Shop; 4] = [
 ];
 #[derive(Clone, PartialEq)]
 pub struct Key { pub shop: usize, pub key: String }
-impl Key { pub fn shop(&self) -> &'static Shop { &SHOPS[self.shop.min(SHOPS.len() - 1)] } }
+impl Key {
+    /// From "RapidAPI 12ab…".
+    pub fn read(text: &str) -> Option<Self> { let (name, key) = text.split_once(' ')?; Some(Self { shop: SHOPS.iter().position(|s| s.name == name)?, key: key.to_string() }) }
+    pub fn shop(&self) -> &'static Shop { &SHOPS[self.shop.min(SHOPS.len() - 1)] }
+}
 /// `month`: "2030-03".
 pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.service) }
 
@@ -164,6 +170,11 @@ fn good_for(to_go: i64, since_landing: i64, today: bool) -> Option<i64> {
     })
 }
 
+/// Over for more than a day, and not for more than the year a service remembers.
+pub fn late(flight: &Record, now: Timestamp) -> bool {
+    ["arrives_expected", "arrives"].iter().find_map(|k| flight.moment(k)?.instant()).is_some_and(|t| (24 * HOUR..360 * 24 * HOUR).contains(&now.duration_since(t).as_secs()))
+}
+
 /// When this flight should be asked about next. A time that is past means now. None: never again.
 pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, today: bool) -> Option<Timestamp> {
     if flight.text("number").is_none() || flight.get("cancelled") == Some(&Value::Bool(true)) { return None }
@@ -178,6 +189,8 @@ pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, t
         let begins = jiff::tz::TimeZone::get(m.zone.as_deref()?).ok()?.to_timestamp(m.local.date().at(0, 5, 0, 0)).ok()?;
         if now < begins { return Some(begins) }
     }
+    // Added long after it was flown: one question, for what the service still knows of the last year.
+    if !today && late(flight, now) { return known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|a| a < lands).then_some(now) }
     let wait = good_for(leaves.duration_since(now).as_secs(), now.duration_since(lands).as_secs(), today)?;
     let asked = known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok());
     Some(asked.map_or(now, |a| a + jiff::SignedDuration::from_secs(wait)))
@@ -336,6 +349,13 @@ mod tests {
         assert_eq!((after("2030-03-01T14:30:00Z", true), after("2030-03-03T14:30:00Z", false)), (None, None));
         let now = at("2030-02-01T09:00:00Z");
         assert_eq!(next_question(&f, None, now, false), Some(now));
+        // Added late: once, within the year, and only where the past is known.
+        let (week, years) = (at("2030-03-08T09:00:00Z"), at("2031-03-08T09:00:00Z"));
+        assert_eq!((next_question(&f, None, week, false), next_question(&f, None, week, true), next_question(&f, None, years, false)), (Some(week), None, None));
+        for (asked, again) in [("2030-02-20T09:00:00Z", Some(week)), ("2030-03-07T09:00:00Z", None)] {
+            s.edit(|e| e.set("answer:live-1", "answer", json!({ "asked": asked, "final": false }))).unwrap();
+            assert_eq!(next_question(&f, s.get("answer:live-1").unwrap().as_ref(), week, false), again);
+        }
     }
     #[test]
     fn a_whole_flight_costs_little() { for (today, most) in [(false, 20..=32), (true, 6..=11)] {
@@ -393,6 +413,12 @@ mod tests {
         let c = kept(&a, json!({ "status": "Expected", "hex": null, "fields": { "from_terminal": "2", "registration": "XX-ABD" } }));
         assert_eq!((&c["fields"], &c["hex"]), (&json!({ "from_terminal": "2", "belt": "4", "registration": "XX-ABD" }), &Value::Null));
         assert_eq!(kept(&nothing(Timestamp::UNIX_EPOCH), a.clone())["fields"], a["fields"]);
+    }
+    #[test]
+    fn a_key_is_read_back_as_it_was_written() {
+        let k = Key::read("RapidAPI ab 12").unwrap();
+        assert_eq!((k.shop().service, k.key.as_str()), ("aerodatabox", "ab 12"));
+        assert!(Key::read("Nobody ab12").is_none() && Key::read("RapidAPI").is_none());
     }
     #[test]
     fn a_plane_in_the_air_is_read() {

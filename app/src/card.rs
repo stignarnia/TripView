@@ -2,7 +2,7 @@
 //! Drawn once as SVG, so that what is seen in the app is what is saved.
 use crate::{fly::along, words::{flag, say, t}};
 use resvg::{tiny_skia, usvg};
-use std::{collections::BTreeSet, fmt::Write, sync::{Arc, LazyLock}};
+use std::{collections::BTreeSet, fmt::Write, sync::LazyLock};
 
 pub const WIDE: f32 = 1080.;
 pub const HIGH: f32 = 1520.;
@@ -123,8 +123,8 @@ impl Card {
 /// The pixels of a drawing, as PNG.
 pub fn png(svg: &str) -> anyhow::Result<Vec<u8>> {
     // Reading the system's fonts takes a while: once is enough.
-    static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| { let mut f = usvg::fontdb::Database::new(); f.load_system_fonts(); Arc::new(f) });
-    let tree = usvg::Tree::from_str(svg, &usvg::Options { fontdb: FONTS.clone(), ..Default::default() })?;
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers { font: &*FONTS, ..Default::default() })?;
     let mut pixels = tiny_skia::Pixmap::new(WIDE as u32, HIGH as u32).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
     resvg::render(&tree, Default::default(), &mut pixels.as_mut());
     Ok(pixels.encode_png()?)

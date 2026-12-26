@@ -2,8 +2,11 @@
 package dev.gpui.mobile;
 
 import android.app.NativeActivity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.Selection;
@@ -12,6 +15,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
@@ -34,7 +38,16 @@ public class GpuiInputActivity extends NativeActivity {
     private final AccessibilityManager.AccessibilityStateChangeListener a11yListener =
             enabled -> nativeA11yClients(enabled);
 
+    /** Changed for TripView: whether this process already had an activity. The native side can only be started once. */
+    private static boolean started;
+
     @Override protected void onCreate(Bundle state) {
+        if (started) {
+            // Android may open a second one before it has closed the first. The app starts again in a new process.
+            startActivity(new Intent(this, GpuiRestart.class).putExtra("process", Process.myPid()));
+            Process.killProcess(Process.myPid());
+        }
+        started = true;
         // NativeActivity's dlopen alone does not register JNI native methods.
         try {
             String library = getPackageManager().getActivityInfo(getComponentName(),
@@ -44,6 +57,11 @@ public class GpuiInputActivity extends NativeActivity {
             throw new IllegalStateException(error);
         }
         super.onCreate(state);
+        // Changed for TripView: tells the app how much of the window the keyboard covers.
+        if (Build.VERSION.SDK_INT >= 30) getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
+            nativeKeyboard(insets.getInsets(WindowInsets.Type.ime()).bottom);
+            return view.onApplyWindowInsets(insets);
+        });
         AccessibilityManager manager = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
         if (manager != null) manager.addAccessibilityStateChangeListener(a11yListener);
     }
@@ -309,6 +327,8 @@ public class GpuiInputActivity extends NativeActivity {
     }
 
     private static native void nativeIme(long session, int kind, String text, int start, int end);
+
+    private static native void nativeKeyboard(int high);
 
     private static native void nativeA11yClients(boolean connected);
 

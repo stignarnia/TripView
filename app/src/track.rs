@@ -1,7 +1,7 @@
 //! The way a plane really flew, point by point, as adsb.lol heard it (its data is under the ODbL, and it is named beside it).
 //! It is cut to the flight, and kept as a file as it was received, with everything the plane said.
 //! Their API is free without a key for 500 questions a day, and knows about the last day. Never ask their website instead: it is for people, and it refuses programs.
-//! Older flights are in the archive they publish, whole days of all planes: `days_of_recordings` takes them from there.
+//! Older flights are in the archive they publish, whole days of all planes: see `archive.rs`.
 use crate::words::{miles, t};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use jiff::{Timestamp, tz::TimeZone};
@@ -29,6 +29,11 @@ pub struct Track { pub points: Vec<Point> }
 #[derive(Clone, Debug)]
 pub struct Leg { pub tail: String, pub from: Spot, pub to: Spot, pub leaves: f64, pub lands: f64 }
 
+impl Leg {
+    /// What was looked for: with another plane or hour it is worth another look.
+    pub fn sought(&self) -> String { format!("{} {}", self.tail, self.leaves as i64) }
+}
+
 /// Where it is written down which file holds the track of a flight, and under which code a plane sends.
 pub fn id(flight: &str) -> String { format!("answer:track-{}", flight.trim_start_matches("flight:")) }
 pub fn hex_id(tail: &str) -> String { format!("answer:hex-{tail}") }
@@ -39,7 +44,7 @@ const API: &str = "https://api.adsb.lol";
 fn plain(s: &str) -> String { s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_uppercase() }
 fn km(p: &Point, at: Spot) -> f64 { distance([p.lon, p.lat], [at.0, at.1]) }
 
-fn unpack(bytes: &[u8]) -> Option<Value> {
+pub fn unpack(bytes: &[u8]) -> Option<Value> {
     if !bytes.starts_with(&[0x1f, 0x8b]) { return serde_json::from_slice(bytes).ok() }
     let mut out = vec![]; GzDecoder::new(bytes).take(200 << 20).read_to_end(&mut out).ok()?;
     serde_json::from_slice(&out).ok()
@@ -61,30 +66,33 @@ fn points(v: &Value) -> Vec<Point> {
     }).collect()
 }
 
-/// The part of all that this plane did which is this flight. None if it cannot be said for sure: the plane must have been where the flight was, when it was.
-fn part(p: &[Point], leg: &Leg) -> Option<Range<usize>> {
+/// The part of all that this plane did which is this flight. `over`: it has landed. None if it cannot be said for sure: the plane must have been where the flight was, when it was.
+fn part(p: &[Point], leg: &Leg, over: bool) -> Option<Range<usize>> {
     // Each time in the air.
     let mut runs: Vec<Range<usize>> = vec![];
     let mut flying = false;
     for (i, x) in p.iter().enumerate() {
         if x.ground { flying = false; continue }
-        if flying && !x.new_leg { runs.last_mut()?.end = i + 1 } else { runs.push(i..i + 1); flying = true }
+        // In a long silence it may have landed and left again: the two are only joined below, where they fit.
+        if flying && !x.new_leg && x.at - p[i - 1].at < 1500. { runs.last_mut()?.end = i + 1 } else { runs.push(i..i + 1); flying = true }
     }
     // High up at its end, it was only no longer heard.
     let high = |x: &Point| x.feet.or(x.gps).is_none_or(|f| f > 8000.);
-    let starts = |r: &Range<usize>| km(&p[r.start], leg.from) < 60.;
-    let ends = |r: &Range<usize>| km(&p[r.end - 1], leg.to) < 60.;
+    // Near the airport, or a little further off and still climbing away from it, or already coming down to it.
+    let starts = |r: &Range<usize>| { let x = &p[r.start]; km(x, leg.from) < 60. || km(x, leg.from) < 120. && x.climb.is_some_and(|c| c > 500.) && x.feet.is_some_and(|f| f < 28000.) };
+    let ends = |r: &Range<usize>| { let x = &p[r.end - 1]; km(x, leg.to) < 60. || km(x, leg.to) < 120. && x.climb.is_some_and(|c| c < -500.) && x.feet.is_some_and(|f| f < 28000.) };
     let about = |a: f64, b: f64| (a - b).abs() < 5. * HOUR;
     let fits = |(i, r): (usize, &Range<usize>)| {
         let (a, z) = (&p[r.start], &p[r.end - 1]);
         let whole = starts(r) && ends(r) && about(a.at, leg.leaves);
-        // Lost over the sea and heard again on the other side.
-        let next = runs.get(i + 1).filter(|n| starts(r) && !ends(r) && high(z) && high(&p[n.start]) && ends(n) && p[n.start].at - z.at < 12. * HOUR);
+        // Lost over the sea and heard again further on, perhaps more than once, but never low on the way.
+        let next = runs[i + 1..].iter().zip(&runs[i..]).take_while(|(n, b)| high(&p[b.end - 1]) && high(&p[n.start]) && !ends(b) && p[n.start].at - p[b.end - 1].at < 12. * HOUR).map(|x| x.0).find(|n| ends(n)).filter(|_| starts(r));
         if let Some(n) = next.filter(|_| about(a.at, leg.leaves)) { return Some((r.start..n.end, (a.at - leg.leaves).abs())) }
         let begun = starts(r) && high(z) && about(a.at, leg.leaves);
         let ended = ends(r) && high(a) && about(z.at, leg.lands);
-        // Still climbing or on its way elsewhere: only if it left at the very time.
-        let same = starts(r) && (a.at - leg.leaves).abs() < 1.5 * HOUR;
+        // Still climbing, or lost on the way: only if it left at the very time.
+        // Once it is over, one that came down elsewhere was another flight, or a diversion: nobody can tell.
+        let same = starts(r) && (a.at - leg.leaves).abs() < 1.5 * HOUR && !(over && !high(z));
         (whole || begun || same).then_some((r.clone(), (a.at - leg.leaves).abs() + if whole { 0. } else { 6. * HOUR })).or(ended.then_some((r.clone(), (z.at - leg.lands).abs() + 6. * HOUR)))
     };
     let mut r = runs.iter().enumerate().filter_map(fits).min_by(|a, b| a.1.total_cmp(&b.1))?.0;
@@ -96,7 +104,7 @@ fn part(p: &[Point], leg: &Leg) -> Option<Range<usize>> {
 }
 
 /// Cuts the flight out of whole days of its plane, still as they were received.
-fn cut(days: &[Value], leg: &Leg) -> Option<Value> {
+fn cut(days: &[Value], leg: &Leg, over: bool) -> Option<Value> {
     // The code may have belonged to another plane.
     let days: Vec<&Value> = days.iter().filter(|d| d["r"].as_str().is_some_and(|r| plain(r) == plain(&leg.tail))).collect();
     let first = days.first()?;
@@ -108,11 +116,14 @@ fn cut(days: &[Value], leg: &Leg) -> Option<Value> {
         rows.extend(d["trace"].as_array()?.iter().filter_map(|r| { let at = r.get(0)?.as_f64()? + shift; (at > last && r.get(1)?.is_number() && r.get(2)?.is_number()).then(|| { let mut r = r.clone(); r[0] = json!((at * 100.).round() / 100.); r }) }));
     }
     let mut all = json!({ "from": "adsb.lol", "icao": first["icao"], "r": first["r"], "t": first["t"], "desc": first["desc"], "timestamp": start, "trace": rows });
-    let r = part(&points(&all), leg)?;
+    let r = part(&points(&all), leg, over)?;
     let kept = all["trace"].as_array_mut()?.drain(r).collect::<Vec<_>>();
     all["trace"] = kept.into();
     Some(all)
 }
+
+/// The flight out of whole days of its plane, as a file to keep, once it is over.
+pub fn finish(days: &[Value], leg: &Leg) -> Option<Vec<u8>> { cut(days, leg, true).map(|v| pack(&v)) }
 
 /// As it goes into a file: a fifth of its size.
 fn pack(v: &Value) -> Vec<u8> { let mut z = GzEncoder::new(vec![], Compression::best()); let _ = z.write_all(v.to_string().as_bytes()); z.finish().unwrap_or_default() }
@@ -135,7 +146,7 @@ pub async fn hex(tail: &str) -> Result<Option<String>, String> {
 
 /// The whole track of a flight that has landed, as a file to keep. None: nobody heard it, or it is not surely this flight.
 pub async fn fetch(hex: &str, leg: &Leg) -> Result<Option<Vec<u8>>, String> {
-    Ok(get(&format!("{API}/1/trace/full/{hex}")).await?.and_then(|b| unpack(&b)).and_then(|v| cut(&[v], leg)).map(|v| pack(&v)))
+    Ok(get(&format!("{API}/1/trace/full/{hex}")).await?.and_then(|b| unpack(&b)).and_then(|v| finish(&[v], leg)))
 }
 
 /// While it flies: all so far, or with `recent` only the last minutes, which are much less to fetch.
@@ -143,7 +154,7 @@ pub async fn follow(hex: &str, leg: &Leg, recent: bool) -> Result<Option<Track>,
     let kind = if recent { "recent" } else { "full" };
     let Some(v) = get(&format!("{API}/1/trace/{kind}/{hex}")).await?.and_then(|b| unpack(&b)) else { return Ok(None) };
     if recent { return Ok(v["r"].as_str().filter(|r| plain(r) == plain(&leg.tail)).map(|_| Track { points: points(&v) })) }
-    Ok(cut(&[v], leg).map(|v| Track { points: points(&v) }))
+    Ok(cut(&[v], leg, false).map(|v| Track { points: points(&v) }))
 }
 
 fn thousands(n: f64) -> String {
@@ -165,6 +176,35 @@ impl Track {
     }
     /// Whether the plane was heard all the way from this point to the next.
     pub fn heard(&self, i: usize) -> bool { self.points.get(i + 1).is_some_and(|n| n.at - self.points[i].at < 300. || distance([n.lon, n.lat], [self.points[i].lon, self.points[i].lat]) < 3.) }
+
+    /// The times the track itself shows, to the minute: off the runway and on it, and at the gate only where the plane was heard standing there before it moved, or after.
+    pub fn times(&self, leg: &Leg, zones: [Option<&str>; 2]) -> Value {
+        let p = &self.points;
+        let mut out = serde_json::Map::new();
+        let mut put = |k: &str, at: f64, zone: Option<&str>| if let Some(z) = zone && let Ok(tz) = TimeZone::get(z) && let Ok(t) = Timestamp::from_second(at as i64) {
+            out.insert(k.into(), json!({ "local": t.to_zoned_datetime(tz).strftime("%Y-%m-%dT%H:%M:00").to_string(), "zone": z }));
+        };
+        let (Some(up), Some(last)) = (p.iter().position(|x| !x.ground), p.iter().rposition(|x| !x.ground)) else { return json!({}) };
+        let close = |a: usize, b: usize| p[b].at - p[a].at < 90.;
+        let metres = |a: &Point, b: &Point| distance([a.lon, a.lat], [b.lon, b.lat]) * 1000.;
+        // Not heard on the ground, but already in the air right beside the airport: it left the runway less than a minute before.
+        let low = |x: &Point| x.feet.or(x.gps).is_some_and(|f| f < 3000.);
+        if up == 0 && km(&p[0], leg.from) < 4. && low(&p[0]) { put("took_off", p[0].at - 20., zones[0]) }
+        if last + 1 == p.len() && km(&p[last], leg.to) < 4. && low(&p[last]) { put("landed", p[last].at + 20., zones[1]) }
+        if up > 0 && close(up - 1, up) && km(&p[up], leg.from) < 10. {
+            put("took_off", p[up].at, zones[0]);
+            // It stood still for two minutes, and then went.
+            let go = (0..up).find(|i| metres(&p[*i], &p[0]) > 60.);
+            if let Some(i) = go.filter(|i| *i > 0 && p[*i].at - p[0].at > 120. && p[*i].at - p[i - 1].at < 120.) { put("departed", p[i - 1].at, zones[0]) }
+        }
+        if last + 1 < p.len() && close(last, last + 1) && km(&p[last + 1], leg.to) < 10. {
+            put("landed", p[last + 1].at, zones[1]);
+            let end = &p[p.len() - 1];
+            let stop = (last + 1..p.len()).rev().find(|i| metres(&p[*i], end) > 60.);
+            if let Some(i) = stop.filter(|i| i + 1 < p.len() && end.at - p[i + 1].at > 120. && p[i + 1].at - p[*i].at < 120.) { put("arrived", p[i + 1].at, zones[1]) }
+        }
+        out.into()
+    }
 
     /// Everything the plane said at one point: what it is, and the value. `zone`: that of the airport it left from.
     pub fn told(&self, i: usize, zone: Option<&str>) -> (String, Vec<(&'static str, String)>) {
@@ -247,13 +287,13 @@ mod tests {
     fn a_flight_is_cut_out_of_the_day_of_its_plane() {
         // A to B, B to C, C to B, B to A: leaving after 30, 121, 212 and 303 minutes.
         let d = [day(T, &[A, B, C, B, A], 0..0)];
-        assert_eq!(ends(&cut(&d, &leg(A, B, 30.))), Some((0., 105., 106)));
+        assert_eq!(ends(&cut(&d, &leg(A, B, 30.), true)), Some((0., 105., 106)));
         // From the middle of the stop before, to the middle of the one after, even when it is two hours late.
-        assert_eq!(ends(&cut(&d, &leg(B, C, 0.))), Some((106., 196., 91)));
-        assert_eq!(ends(&cut(&d, &leg(B, A, 303.))).unwrap().0, 288.);
+        assert_eq!(ends(&cut(&d, &leg(B, C, 0.), true)), Some((106., 196., 91)));
+        assert_eq!(ends(&cut(&d, &leg(B, A, 303.), true)).unwrap().0, 288.);
         // It never flew this, or not then, or it is another plane.
-        assert!(cut(&d, &leg(A, C, 900.)).is_none() && cut(&d, &leg((50., 10.), (60., 10.), 30.)).is_none() && cut(&d, &leg(A, B, 900.)).is_none());
-        assert!(cut(&d, &Leg { tail: "XX-ABD".into(), ..leg(A, B, 30.) }).is_none() && cut(&[], &leg(A, B, 30.)).is_none());
+        assert!(cut(&d, &leg(A, C, 900.), true).is_none() && cut(&d, &leg((50., 10.), (60., 10.), 30.), true).is_none() && cut(&d, &leg(A, B, 900.), true).is_none());
+        assert!(cut(&d, &Leg { tail: "XX-ABD".into(), ..leg(A, B, 30.) }, true).is_none() && cut(&[], &leg(A, B, 30.), true).is_none());
     }
     #[test]
     fn a_flight_over_midnight_or_with_a_silence_is_whole() {
@@ -261,15 +301,27 @@ mod tests {
         let rows = whole["trace"].as_array().unwrap();
         let later: Vec<Value> = rows[50..].iter().map(|r| { let mut r = r.clone(); r[0] = json!(r[0].as_f64().unwrap() - 3000.); r }).collect();
         let two = [json!({ "r": "XX-ABC", "timestamp": T, "trace": rows[..50] }), json!({ "r": "XXABC", "timestamp": T + 3000., "trace": later })];
-        assert_eq!(ends(&cut(&two, &leg(A, B, 30.))), ends(&cut(&[whole.clone()], &leg(A, B, 30.))));
-        let gap = cut(&[day(T, &[A, B], 25..40)], &leg(A, B, 30.)).unwrap();
+        assert_eq!(ends(&cut(&two, &leg(A, B, 30.), true)), ends(&cut(&[whole.clone()], &leg(A, B, 30.), true)));
+        let gap = cut(&[day(T, &[A, B], 25..40)], &leg(A, B, 30.), true).unwrap();
         let track = Track::open(&pack(&gap)).unwrap();
         assert_eq!((0..track.points.len() - 1).filter(|i| !track.heard(*i)).count(), 1);
     }
     #[test]
+    fn a_plane_back_from_where_nobody_heard_it_is_two_flights() {
+        // A to C and back to A; from the middle of the way there to the middle of the way back, nobody hears it.
+        let mut v = day(T, &[A, C, A], 0..0);
+        v["trace"].as_array_mut().unwrap().retain(|r| !(3600. ..9000.).contains(&r[0].as_f64().unwrap()));
+        let there = cut(&[v.clone()], &leg(A, C, 30.), true);
+        assert_eq!(ends(&there), Some((0., 59., 60)));
+        assert_eq!(ends(&cut(&[v], &leg(C, A, 121.), true)).map(|e| e.0), Some(150.));
+        // It says when it left the runway, and not when it came down.
+        let t = Track { points: points(&there.unwrap()) }.times(&leg(A, C, 30.), [Some("UTC"); 2]);
+        assert!(t["took_off"]["local"].is_string() && t.get("landed").is_none());
+    }
+    #[test]
     fn everything_the_plane_said_is_told() {
         let _turn = crate::words::TURN.lock().unwrap();
-        let track = Track::open(&pack(&cut(&[day(T, &[A, B], 0..0)], &leg(A, B, 30.)).unwrap())).unwrap();
+        let track = Track::open(&pack(&cut(&[day(T, &[A, B], 0..0)], &leg(A, B, 30.), true).unwrap())).unwrap();
         let (time, all) = track.told(60, Some("Europe/Rome"));
         assert_eq!(time.len(), "10:00:00 · 09:00:00 UTC".len());
         let get = |k: &str| all.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
@@ -314,7 +366,7 @@ mod tests {
             if let Some(tail) = head.split("\"r\":\"").nth(1).and_then(|r| r.split('"').next()) { days.entry(plain(tail)).or_default().push(f.path()) }
         }
         let d = Data::from(&s, folder.clone()).unwrap();
-        let flights: Vec<(String, Leg)> = d.trips.iter().flat_map(|t| &t.items).filter_map(|i| { let r = d.get(i)?; (r.kind() == "flight" && d.get(&id(i)).and_then(|a| a.get("answer")?["file"].as_str()).is_none()).then_some((i.clone(), d.way_of(r)?)) }).collect();
+        let flights: Vec<(String, Leg)> = d.trips.iter().flat_map(|t| &t.items).filter_map(|i| { let r = d.get(i)?; (r.kind() == "flight" && d.get(&id(i)).and_then(|a| a.get("answer")?["file"].as_str()).is_none() || d.get(&id(i)).is_some_and(|a| a.get("answer").is_some_and(|a| a["fields"].is_null()))).then_some((i.clone(), d.way_of(r)?)) }).collect();
         let (mut asked, mut found) = (0, 0);
         for (flight, leg) in flights {
             let day = |t: f64| Timestamp::from_second(t as i64).unwrap().strftime("%Y.%m.%d").to_string();
@@ -323,12 +375,95 @@ mod tests {
             if of.is_empty() { continue }
             of.sort(); asked += 1;
             let whole: Vec<Value> = of.iter().filter_map(|p| unpack(&std::fs::read(p).ok()?)).collect();
-            let Some(v) = cut(&whole, &leg) else { println!("not surely this flight: {} {}", leg.tail, near[0]); continue };
+            let Some(v) = cut(&whole, &leg, true) else { println!("not surely this flight: {} {}", leg.tail, near[0]); continue };
             let (bytes, points) = (pack(&v), points(&v)); let f = files.put(&bytes).unwrap(); found += 1;
             println!("{} {}: {} points, {} silences, {} kB, {:.0} km from the first airport, {:.0} km from the last", leg.tail, near[0], points.len(), { let t = Track { points: points.clone() }; (0..points.len() - 1).filter(|i| !t.heard(*i)).count() }, bytes.len() / 1024, km(&points[0], leg.from), km(points.last().unwrap(), leg.to));
-            s.edit(|e| { e.set(&f, "name", format!("Track {} {}", leg.tail, near[0]))?; e.set(&f, "type", "application/gzip")?; e.set(&f, "bytes", bytes.len())?; e.set(&id(&flight), "answer", json!({ "asked": Timestamp::now().to_string(), "by": "adsb.lol", "file": f })) }).unwrap();
+            // Cut better than before: the earlier file goes.
+            let before = d.get(&id(&flight)).and_then(|a| a.get("answer")?["file"].as_str().map(String::from)).filter(|b| *b != f);
+            s.edit(|e| { if let Some(b) = &before { e.delete(b)? } e.set(&f, "name", format!("Track {} {}", leg.tail, near[0]))?; e.set(&f, "type", "application/gzip")?; e.set(&f, "bytes", bytes.len())?; e.set(&id(&flight), "answer", json!({ "asked": Timestamp::now().to_string(), "by": "adsb.lol", "file": f, "fields": Track { points }.times(&leg, d.zones(d.get(&flight).unwrap())) })) }).unwrap();
         }
         println!("{found} of {asked}");
+    }
+    /// Puts answers fetched by hand into the data, as if the app had asked: `ANSWERS=folder` with `aero/<number>-<day>.json` of AeroDataBox,
+    /// and `old.json` of OpenSky: `{"flight:…": {"took_off": seconds, "landed": seconds}}`, only what is sure.
+    #[test]
+    #[ignore = "writes into the folder of data it is given"]
+    fn answers_fetched_by_hand() {
+        use {crate::{data::Data, live}, std::{collections::BTreeMap, path::PathBuf}, tripview_core::Store};
+        let (folder, from) = (PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap()), PathBuf::from(std::env::var("ANSWERS").unwrap()));
+        let mut s = Store::open(&folder.join("tripview.db")).unwrap(); let d = Data::from(&s, folder.clone()).unwrap(); let now = Timestamp::now();
+        let flights: Vec<_> = d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|r| r.kind() == "flight").collect();
+        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+        for f in std::fs::read_dir(from.join("aero")).unwrap().flatten().filter(|f| !f.file_name().to_string_lossy().starts_with("reg-")) {
+            let v: Value = serde_json::from_slice(&std::fs::read(f.path()).unwrap()).unwrap();
+            let name = f.file_name().to_string_lossy().into_owned(); let number: String = name.split('-').next().unwrap().chars().filter(char::is_ascii_digit).collect();
+            for r in flights.iter().filter(|r| r.text("number").is_some_and(|n| n.ends_with(&number)) && r.moment("departs").is_some_and(|m| name.contains(&m.local.date().to_string()))) {
+                let Some(mut a) = live::read(&v, r, now) else { continue };
+                a["final"] = json!(true); a["as"] = json!(name.split('-').next());
+                // Two that name different planes are not of the same mind: the plane stays out.
+                if let (Some(x), Some(y)) = (r.text("registration"), a["fields"]["registration"].as_str()) && plain(x) != plain(y) { println!("another plane: {name} {x} {y}"); let f = a["fields"].as_object_mut().unwrap(); f.remove("registration"); f.remove("aircraft"); a["hex"] = Value::Null }
+                for k in a["fields"].as_object().unwrap().keys().filter(|k| r.get(k).is_none()) { *counts.entry(k.clone()).or_default() += 1 }
+                s.edit(|e| e.set(&live::answer_id(&r.id, "aerodatabox"), "answer", a.clone())).unwrap();
+            }
+        }
+        println!("new from AeroDataBox: {counts:?}"); counts.clear();
+        let old: BTreeMap<String, Value> = std::fs::read(from.join("old.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        for (i, o) in old {
+            let Some(r) = d.get(&i) else { continue };
+            let mut f = serde_json::Map::new(); let zones = d.zones(r);
+            for (k, at, z) in [("took_off", &o["took_off"], zones[0]), ("landed", &o["landed"], zones[1])] {
+                let (Some(at), Some(z)) = (at.as_i64(), z) else { continue };
+                f.insert(k.into(), json!({ "local": Timestamp::from_second(at).unwrap().to_zoned_datetime(TimeZone::get(z).unwrap()).strftime("%Y-%m-%dT%H:%M:00").to_string(), "zone": z })); *counts.entry(k.into()).or_default() += 1;
+            }
+            if !f.is_empty() { s.edit(|e| e.set(&id(&i), "answer", json!({ "asked": now.to_string(), "by": "OpenSky", "file": null, "fields": f }))).unwrap() }
+        }
+        println!("new from OpenSky: {counts:?}"); counts.clear();
+        // Found one by one. Never in the place of something that is there.
+        let one: Value = std::fs::read(from.join("found.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        for (i, f) in one["records"].as_object().into_iter().flatten() {
+            let r = s.get(i).unwrap().expect("a record that is there");
+            for (k, v) in f["set"].as_object().into_iter().flatten().filter(|(k, _)| r.get(k).is_none()) { s.edit(|e| e.set(i, k, v.clone())).unwrap(); *counts.entry(k.clone()).or_default() += 1 }
+            // What the user has said is wrong: `{"field": ["as it is", "as it should be"]}`.
+            for (k, v) in f["correct"].as_object().into_iter().flatten().filter(|(k, v)| r.get(k) == Some(&v[0])) { s.edit(|e| e.set(i, k, v[1].clone())).unwrap(); *counts.entry(format!("corrected {k}")).or_default() += 1 }
+            if f["times"].is_object() { s.edit(|e| e.set(&id(i), "answer", json!({ "asked": now.to_string(), "by": "US BTS", "file": null, "fields": f["times"] }))).unwrap(); *counts.entry("times".into()).or_default() += 1 }
+        }
+        // Records the user has said are none. Only once nothing points at them.
+        for i in one["delete"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if s.get(i).unwrap().is_none() { continue }
+            let d = Data::from(&s, folder.clone()).unwrap();
+            assert!(!d.trips.iter().any(|t| [&t.id].into_iter().chain(&t.items).filter_map(|x| d.get(x)).any(|r| r.fields().any(|k| r.text(k) == Some(i)))), "{i} is still in use");
+            s.edit(|e| e.delete(i)).unwrap(); *counts.entry("deleted".into()).or_default() += 1
+        }
+        for (t, a) in one["planes"].as_object().into_iter().flatten() {
+            if s.get(&live::plane_id(t)).unwrap().is_some_and(|r| r.get("answer").is_some_and(|a| a["since"].is_string())) { continue }
+            s.edit(|e| e.set(&live::plane_id(t), "answer", json!({ "asked": now.to_string(), "since": a["since"], "by": a["by"] }))).unwrap(); *counts.entry("age".into()).or_default() += 1
+        }
+        println!("found one by one: {counts:?}");
+    }
+    /// How near the times of the tracks come to those that are known. Changes nothing.
+    #[test]
+    #[ignore = "needs a folder of data, and TRACKS"]
+    fn times_are_near_the_known_ones() {
+        use {crate::data::Data, tripview_core::Store, std::path::PathBuf};
+        let folder = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+        let s = Store::open(&folder.join("tripview.db")).unwrap(); let d = Data::from(&s, folder).unwrap();
+        let mut off: std::collections::BTreeMap<&str, Vec<i64>> = Default::default();
+        for r in d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|r| r.kind() == "flight") {
+            let Some(leg) = d.way_of(r) else { continue };
+            let day = |t: f64| Timestamp::from_second(t as i64).unwrap().strftime("%Y.%m.%d").to_string();
+            let days: std::collections::BTreeSet<String> = [leg.leaves - HOUR, leg.lands + 3. * HOUR].map(day).into();
+            let whole: Vec<Value> = std::fs::read_dir(std::env::var("TRACKS").unwrap()).unwrap().flatten().filter(|f| days.iter().any(|d| f.file_name().to_string_lossy().starts_with(d.as_str())))
+                .filter_map(|f| { let b = std::fs::read(f.path()).ok()?; String::from_utf8_lossy(&b[..200.min(b.len())]).contains(&leg.tail).then(|| unpack(&b))? }).collect();
+            let Some(t) = cut(&whole, &leg, true).map(|v| Track { points: points(&v) }) else { continue };
+            let of = t.times(&leg, [Some("UTC"); 2]);
+            let (u, l) = (t.points.iter().position(|x| !x.ground).unwrap(), t.points.iter().rposition(|x| !x.ground).unwrap());
+            println!("{} {}: ground rows {} before, {} after; first in the air {:?} ft {:.0} km, gap {:.0} s; last {:?} ft {:.0} km, gap {:.0} s", leg.tail, day(leg.leaves), u, t.points.len() - 1 - l, t.points[u].feet, km(&t.points[u], leg.from), if u > 0 { t.points[u].at - t.points[u - 1].at } else { -1. }, t.points[l].feet, km(&t.points[l], leg.to), t.points.get(l + 1).map_or(-1., |n| n.at - t.points[l].at));
+            for (k, known) in [("departed", "departed"), ("took_off", "departed"), ("landed", "arrived"), ("arrived", "arrived")] {
+                let Some(m) = of[k]["local"].as_str() else { continue };
+                off.entry(k).or_default().push(r.moment(known).and_then(|m| m.instant()).map_or(9999, |x| (format!("{m}Z").parse::<Timestamp>().unwrap().as_second() - x.as_second()) / 60));
+            }
+        }
+        for (k, mut v) in off { v.sort(); println!("{k}: {} known: {:?}", v.len(), v) }
     }
     /// On real days of real planes: each time a plane flew between two places, asking for that finds just that.
     #[test]
@@ -343,7 +478,7 @@ mod tests {
                 if p[z].at - p[a].at < 1500. || p[a + 2..z].iter().any(|x| x.new_leg) { continue }
                 let leg = Leg { tail: tail.into(), from: (p[a].lon, p[a].lat), to: (p[z].lon, p[z].lat), leaves: p[a].at - 600., lands: p[z].at };
                 flights += 1;
-                if let Some(c) = cut(std::slice::from_ref(&v), &leg) { let c = points(&c); if c.iter().any(|x| (x.at - p[a + 1].at).abs() < 0.1) && c.iter().any(|x| (x.at - p[z - 1].at).abs() < 0.1) { same += 1; continue } }
+                if let Some(c) = cut(std::slice::from_ref(&v), &leg, true) { let c = points(&c); if c.iter().any(|x| (x.at - p[a + 1].at).abs() < 0.1) && c.iter().any(|x| (x.at - p[z - 1].at).abs() < 0.1) { same += 1; continue } }
                 println!("{} {:.0}..{:.0}: {:.0} min, {:.0} km", f.path().display(), p[a].at, p[z].at, (p[z].at - p[a].at) / 60., distance([leg.from.0, leg.from.1], [leg.to.0, leg.to.1]));
             }
         }

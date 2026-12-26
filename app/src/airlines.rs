@@ -62,6 +62,9 @@ static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
 /// The alliance a brand was in on that day.
 pub fn alliance(brand: &str, on: Date) -> Option<&'static str> { ALLIED.iter().find(|a| a.1.iter().any(|m| m.0 == brand && m.1 <= on && m.2.is_none_or(|z| on <= z))).map(|a| a.0) }
 
+#[cfg(test)]
+pub fn brands() -> impl Iterator<Item = &'static str> { BRANDS.iter().map(|b| b.code) }
+
 #[derive(Clone, Copy)]
 pub struct Found { pub name: &'static str, pub brand: &'static Airline }
 
