@@ -1,0 +1,18 @@
+{
+ "airline": "W6",
+ "type": "A320",
+ "size": [
+  1519.0,
+  490.0
+ ],
+ "from": "2021-01-02",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of HA-LWB, 2 January and 17 June 2021, both sides, and HA-LJD, 29 August 2020, left side, without tail number",
+  "The outline of the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. Stands for planes of this airline and type that have no picture of their own. In 2021 some A320s, such as HA-LPM, still had the livery before this one."
+}

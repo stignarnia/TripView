@@ -55,5 +55,8 @@ def avianca():
 def ljd():
     import wizz320 as M
     out.put('HA-LJD-2020-08-29',M.draw('HA-LJD'),'W6','A20N',N3,'measured on photos of HA-LJD, 29 August 2020, left side, and 27 September 2020, right side','2020-08-29','2022-11-17',near=[{"tail":"HA-LJD"}],also='The outline of the word after the logo of the airline. The engine and the wing tip after drawings of Airbus.')
+def w6():
+    import wizz320 as M
+    out.put('like-W6-A320',M.old('HA-LWB',plain=True),'W6','A320',N3,'measured on photos of HA-LWB, 2 January and 17 June 2021, both sides, and HA-LJD, 29 August 2020, left side, without tail number','2021-01-02',None,every=True,also='The outline of the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012.',notes=B+' Stands for planes of this airline and type that have no picture of their own. In 2021 some A320s, such as HA-LPM, still had the livery before this one.')
 out.start()
 for a in A: globals()[a]()

@@ -100,7 +100,8 @@
   "like-U2-A319": {"size": [1373.0, 490.0], "from": "2016-01-01"},
   "like-U2-A320": {"size": [1519.0, 490.0], "from": "2016-01-01"},
   "like-UX-B738": {"size": [1600.0, 480.0], "from": "2015-04-01"},
-  "like-W6-A21N": {"size": [1792.0, 490.0], "from": "2019-08-17"}
+  "like-W6-A21N": {"size": [1792.0, 490.0], "from": "2019-08-17"},
+  "like-W6-A320": {"size": [1519.0, 490.0], "from": "2021-01-02"}
  },
  "links": [
   {"tail": "9H-QAD", "to": "9H-QAD-2022-11-10"},
@@ -181,6 +182,7 @@
   {"airline": "U2", "type": "A319", "from": "2016-01-01", "to": "like-U2-A319"},
   {"airline": "U2", "type": "A320", "from": "2016-01-01", "to": "like-U2-A320"},
   {"airline": "UX", "type": "B738", "from": "2015-04-01", "to": "like-UX-B738"},
-  {"airline": "W6", "type": "A21N", "from": "2019-08-17", "to": "like-W6-A21N"}
+  {"airline": "W6", "type": "A21N", "from": "2019-08-17", "to": "like-W6-A21N"},
+  {"airline": "W6", "type": "A320", "from": "2021-01-02", "to": "like-W6-A320"}
  ]
 }

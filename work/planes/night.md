@@ -18,6 +18,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - N750AV (AV A320): 20 January 2026. N411AV: 2020 to March 2024 with the old word, August 2026 with the new one; in between it is not known. avianca_free.py
 - HA-LJD (W6 A320neo): 2020 to 2022. wizz320.py
 - HA-LZR (W6 A321neo) and like-W6-A21N, which stands for 2021 and 2023.
+- like-W6-A320, 2021: after HA-LWB. wizz320.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
