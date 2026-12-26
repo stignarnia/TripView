@@ -1,0 +1,15 @@
+[package]
+name = "tripview-importer"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+default-run = "tripview-importer"
+
+[dependencies]
+anyhow = "1.0.105"
+csv = "1.4.0"
+jiff = "1.1.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tripview-core = { version = "0.1.0", path = "../core" }
+tzf-rs = "2.3.1"

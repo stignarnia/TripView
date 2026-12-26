@@ -17,7 +17,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 ## Order of work
 
 1. [x] Records and local database
-2. [ ] Import, with a report of every field not mapped. Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
+2. [ ] Import, with a report of every field not mapped (done: `importer/`). Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
    byAir does not say whose the 15 friends' flights are: ask in the same review.
 3. [ ] The screens, with real trips
 4. [ ] Editing and adding: paste a confirmation email, drop in a PDF, type a flight number, or by hand
@@ -25,6 +25,8 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
 7. [ ] Statistics: distance, hours in the air, airports, airlines, countries
 8. [ ] Offline maps, downloaded per trip
+
+Before the first release: a screen in the app with the licences of everything built into it (they ask for it), made from `cargo tree`.
 
 ## Model
 
@@ -61,7 +63,7 @@ Search and adding are available everywhere. Later features become sections, not 
 
 ### Build
 
-Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
+Run in `app/`. `core/` is the data: `cargo test -p tripview-core`. `importer/` brings in the old data, once: see its `src/main.rs`.
 
 - Linux: `cargo run --release`. Prefix `env -u DISPLAY` to prove it is native Wayland.
 - Tests: `cargo test --lib`

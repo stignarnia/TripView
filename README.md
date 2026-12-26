@@ -86,6 +86,7 @@ Run the tests with `cargo test`.
 - [gpui-maps](https://github.com/swatmobility/gpui-maps), the map engine
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
+- [OurAirports](https://ourairports.com/data/), for the airports, and [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), for their time zones (from OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/))
 
 ## Licence
 
