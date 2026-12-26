@@ -1,0 +1,18 @@
+{
+ "airline": "SK",
+ "type": "A20N",
+ "size": [
+  1519.0,
+  490.0
+ ],
+ "from": "2019-09-19",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: as SE-ROZ, without tail number, name and alliance sign",
+  "The engine after Airbus, A320 Aircraft Characteristics, figure 2-12-0-991-055."
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}
