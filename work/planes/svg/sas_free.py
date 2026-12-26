@@ -4,7 +4,7 @@ from fontTools.ttLib import TTFont; from fontTools.pens.svgPathPen import SVGPat
 F={}
 def text(t,x,y,em,colour,face='Regular',width=None,arc=None):
     """Letters as shapes. y: the line they stand on. arc: (x, y, radius, first and last angle) to set them on a circle."""
-    f=F.get(face) or F.setdefault(face,TTFont(H.parent/f'refs/fonts/OpenSans-{face}.ttf')); g=f.getGlyphSet(); c=f.getBestCmap(); k=em/f['head'].unitsPerEm; p=SVGPathPen(g,ntos=lambda v:f'{v:.2f}'.rstrip('0').rstrip('.')); X=0; full=sum(g[c[ord(a)]].width for a in t)*k; q=(width/full if width else 1)
+    f=F.get(face) or F.setdefault(face,TTFont(H.parent/f'refs/fonts/{face if "-" in face else "OpenSans-"+face}.ttf')); g=f.getGlyphSet(); c=f.getBestCmap(); k=em/f['head'].unitsPerEm; p=SVGPathPen(g,ntos=lambda v:f'{v:.2f}'.rstrip('0').rstrip('.')); X=0; full=sum(g[c[ord(a)]].width for a in t)*k; q=(width/full if width else 1)
     for n,a in enumerate(t):
         w=g[c[ord(a)]].width
         if arc: cx,cy,r,a0,a1=arc; th=math.radians(a0+(a1-a0)*n/(len(t)-1)); s,o=math.sin(th),math.cos(th); m=(k*s,-k*o*-1,k*o,-k*s,0,0); m=(k*s,k*o,k*o,-k*s,cx+r*o-w/2*k*s,cy-r*s-w/2*k*o)

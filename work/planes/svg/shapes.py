@@ -9,7 +9,7 @@ KIND={
    erase=[(1316,533,1442,575),(1319,593,1334,619),(1358,575,1442,620.2),(1347,618.6,1360,620.2),(1354,613,1360,620.2)],drop=[(455,530,575,625),(1316,522,1445,632)],bridge=[(1316,1336,564,602),(1316,1332,617,643)])}
 class Shape:
     def __init__(s,name):
-        kind=name[:4]; more=name[4:]; k=dict(KIND[kind]); n,t=k['n'],k['t']; s.kind=kind; s.n,s.t=n,t; s.E=-n/2*1.2985; s.T=(t-n)/2*1.2985; s.W=round(1373+s.T)
+        long=name[:4]=='A321'; name='A320'+name[4:] if long else name; kind=name[:4]; more=name[4:]; k=dict(KIND[kind]); s.plugs=(); n,t=k['n'],k['t']; s.kind=kind; s.n,s.t=n,t; s.E=-n/2*1.2985; s.T=(t-n)/2*1.2985; s.W=round(1373+s.T)
         P=s.P=Parts(H.parent/f'refs/free/Airbus_{kind}_v1.0.png',(40,40,k['x1'],412),1.2985,51.5+n/2,191.5,
           erase=[h(*e) for e in [(0,712,2560,744),(330+n,624.5,412+n,744),(1044,643,1190,744),(1106,601,1190,744),(1042,618,1190,636.5),(365+n,406,476+n,421.5),(1630+t,403,1718+t,421.5),(1701+t,403,1720+t,424.5)]+k['erase']],drop=[h(*d) for d in k['drop']],lines=[h(1036,637,1242,640)])
         for b in k['bridge']: P.bridge(*h(*b))
@@ -25,6 +25,20 @@ class Shape:
         s.body=~N.binary_dilation(at((1185,310),(700,700)),iterations=3)&~N.binary_dilation(s.fin|s.aerials,iterations=3)
         tips=[(1367,466),(1267,463)] if s.tall else [(1277,464),(1309,464)] if kind=='A319' else [(1267,463.5),(1299,462.5),(1369,474)]
         s.win=at(*[(x,471) for x in k['front']+k['mid']+k['rear']]+tips); s.glass=at((213+n,468),(254+n,469),(297+n,468)); s.ink=N.binary_erosion(P.ink,iterations=2)
+        if long: s.lengthen()
+    def lengthen(s):
+        """The A321 is the A320 with two rings of even hull more: 4.27 metres before the wing and 2.67 behind it (Airbus, A321 Aircraft Characteristics). Its windows and exits differ from plane to plane: the livery names them, see cabin in kit.py."""
+        k=1.2985; s.kind='A321'; s.plugs=((320,168.1),(960,105.1)); s.front=168.1; s.E+=168.1; s.T+=273.2; s.W=round(1373+s.T)
+        s.ink=s.ink&~N.binary_dilation(s.win&(np.arange(s.ink.shape[0])[:,None]<258*4),iterations=9)
+        exits=np.zeros_like(s.door)
+        for a,b in KIND['A320']['exits']: exits[446*2:508*2,a*2:b*2]=True
+        s.ink&=~exits; s.door&=~exits
+        at=s.P.at; s.short=lambda *p:at(*[h(*q) for q in p])
+        for n in ('ink','door','fin','aerials','body','glass'): setattr(s,n,s.grow(getattr(s,n)))
+        s.win=np.zeros_like(s.ink); s.at=lambda *p:s.grow(s.short(*p))
+    def grow(s,m):
+        for x,more in s.plugs[::-1]: c=int((x/1.2985+51.5+s.n/2)*4); m=np.concatenate([m[:,:c],np.repeat(m[:,c:c+1],round(more/1.2985*4),axis=1),m[:,c:]],axis=1)
+        return m
     def sharklet(s,P,again):
         """The tall wing tip, out of the maker's drawing (Airbus, A320 Airplane Characteristics), in place of the small one."""
         import shape as O; from svgpathtools import parse_path; from PIL import Image,ImageDraw
@@ -47,7 +61,7 @@ class Shape:
         """Wing, engine and tailplane. c: colours of what a livery may change."""
         t=s.t; L=[(((987,581),),'#8d969e'),(((1034,551),(1147,531),(1249,496)),'#c3cad0'),(((1210,544),) if s.tall else ((1297,494),(1210,544)),'#aab3ba'),(((995,533),(1069,519),(1144,504),(1218,489)),'#e9edf0'),(((1238,526),(1152,556),(1161,593)),c.get('pod','#b3bcc3')),(((1310,485),) if s.tall else ((1350,470),),'#c3cad0' if s.tall else c.get('fence','#eef1f3')),(((1383,383),) if s.tall else ((1350,470),),c.get('fence','#eef1f3')),(((826,640),),c.get('cowl','url(#nac)')),(((724,638),),'#aeb7be'),(((975,638),),'url(#hot)'),(((1934+t,447),),'#c3cad0'),(((2035+t,443),),'#aab3ba'),(((1890+t,489),),c.get('root','#d5dade')),(((2151+t,432),),'#59626a')]
         if c.get('engine')==0: L=[l for l in L if l[0][0] not in((826,640),(724,638),(975,638))]   # Drawn by the livery: another kind of engine.
-        return ''.join(f'<path d="{s.d(s.at(*p))}" fill="{k}"/>\n' for p,k in L)+(f'<path d="{s.edge}" fill="#cfd6db"/>' if s.tall else '')
+        return ''.join(f'<path d="{s.d(s.at(*p))}" fill="{k}"/>\n' for p,k in L)+((f'<path transform="translate({s.front},0)"' if s.plugs else '<path')+f' d="{s.edge}" fill="#cfd6db"/>' if s.tall else '')
 _c={}
 def shape(kind):
     if kind not in _c: _c[kind]=Shape(kind)
