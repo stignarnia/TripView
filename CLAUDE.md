@@ -44,7 +44,7 @@ A record is a set of fields, and each field keeps what every source said about i
 
 1. **Trips:** the globe, the current or next trip in large, past trips by year.
 2. **Trip:** a timeline by day beside the map. Choosing in one moves the other.
-3. **Item:** what is needed now first (gate, seat, code, address), then every field in sections, with its source.
+3. **Item:** what is needed now first (gate, seat, code, address), then every useful field in sections. Where the data came from is never shown, only a second value if there is a disagreement. What stays hidden is listed in `UNSEEN` (`app/src/data.rs`), and a test fails if anything else does.
 4. **Friends and family:** who is travelling now and next, and for each person their trips, the trips taken together,
    their flights on the map, loyalty numbers and statistics. Their trips stay out of the user's own statistics.
 

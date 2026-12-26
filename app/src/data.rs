@@ -17,11 +17,15 @@ pub struct Trip {
     pub items: Vec<String>,
     /// The same, with connecting flights and trains put together.
     pub ways: Vec<Way>,
-    pub guessed: bool, pub spot: Option<Spot>, pub picture: Option<PathBuf>,
+    pub spot: Option<Spot>, pub picture: Option<PathBuf>,
 }
 pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, logos: BTreeMap<String, String> }
 
-pub struct Line { pub name: String, pub value: String, pub source: String, pub others: Vec<(String, String)>, pub link: Option<String> }
+/// `of`: the fields this line shows, so that a test can tell whether any is missing.
+#[derive(Default)]
+pub struct Line { pub name: String, pub value: String, pub others: Vec<String>, pub link: Option<String>, pub picture: Option<PathBuf>, pub of: Vec<(String, String)> }
+/// A document, or what came attached to the one above it.
+pub struct Paper { pub id: String, pub name: String, pub about: String, pub attached: bool, pub picture: Option<PathBuf> }
 pub struct Section { pub name: String, pub lines: Vec<Line> }
 #[derive(Default, Debug, PartialEq)]
 pub struct Count { pub trips: usize, pub flights: usize, pub km: f64, pub airports: usize, pub airlines: usize }
@@ -38,7 +42,16 @@ pub fn span(a: Option<Date>, b: Option<Date>) -> String {
 }
 pub fn time(t: DateTime) -> String { t.strftime("%H:%M").to_string() }
 pub fn length(m: u64) -> String { match (m / 60, m % 60) { (0, m) => format!("{m} min"), (h, 0) => format!("{h} h"), (h, m) => format!("{h} h {m:02}") } }
-fn source(s: &str) -> String { match s { "me" => t("You").into(), "kayak" => "KAYAK".into(), "byair" => "byAir".into(), "guess" => t("Worked out").into(), "airports" => "OurAirports".into(), s => s.strip_prefix("live:").unwrap_or(s).into() } }
+/// "UTC+2"
+fn offset(m: &Moment) -> Option<String> {
+    let there = jiff::tz::Offset::UTC.to_timestamp(m.local).ok()?.duration_since(m.instant()?).as_secs() / 60;
+    let (sign, h, min) = (if there < 0 { '-' } else { '+' }, there.abs() / 60, there.abs() % 60);
+    Some(if min == 0 { format!("UTC{sign}{h}") } else { format!("UTC{sign}{h}:{min:02}") })
+}
+/// Kept, but of no use to a reader: codes for computers, who typed a booking in, and names said again in other words.
+/// Everything else in the data must be on some page: a test sees to it.
+const UNSEEN: &[&str] = &["raw", "guessed", "link", "byair_codeshare", "airline_code", "operator_code", "company_code", "site_code", "city_code", "logo", "operator_logo",
+    "added", "added_by", "changed", "changed_by", "full_name", "city_name", "town_name", "short_address", "nearest_airport_name", "at", "zone", "colour"];
 /// Fields whose words are always the same few, so that they can be translated.
 const FIXED: &[&str] = &["seat_type", "cabin", "purpose", "added_by", "changed_by", "ways", "type", "policies", "title"];
 
@@ -61,7 +74,7 @@ impl Data {
             let spot = t.text("destination").and_then(|p| d.spot(p)).or_else(|| own.iter().find_map(|i| d.spot(i.text("to").or(i.text("place"))?)));
             trips.push(Trip {
                 name: t.text("name").unwrap_or("Trip").into(), start: on("start").or(first), end: on("end").or(last), owner: t.text("owner").unwrap_or(ME).into(),
-                people: t.members("people").map(Into::into).collect(), guessed: t.get("guessed") == Some(&Value::Bool(true)), spot,
+                people: t.members("people").map(Into::into).collect(), spot,
                 picture: t.text("cover").and_then(|f| d.path(f)).or_else(|| own.iter().find_map(|i| d.path(i.text("picture")?))),
                 items: own.iter().map(|i| i.id.clone()).collect(), ways: d.ways(&own), id: t.id.clone(),
             });
@@ -96,7 +109,7 @@ impl Data {
     pub fn spot(&self, place: &str) -> Option<Spot> { let at = self.get(place)?.get("at")?.as_array()?; Some((at.first()?.as_f64()?, at.get(1)?.as_f64()?)) }
     /// Where a file lies on this device, if it does.
     pub fn path(&self, file: &str) -> Option<PathBuf> { let p = self.folder.join("files").join(file.strip_prefix("file:")?); p.exists().then_some(p) }
-    /// The mark of the airline or company. byAir has none, so another flight of the same airline lends its own.
+    /// The mark of the airline or company. Many flights have none, so another flight of the same airline lends its own.
     pub fn logo(&self, item: &Record) -> Option<PathBuf> { self.path(item.text("logo").or_else(|| self.logos.get(item.text("airline_code")?).map(String::as_str))?) }
     pub fn person(&self, id: &str) -> String {
         if id == kinds::UNNAMED { return t("Unnamed friend").into() }
@@ -165,8 +178,11 @@ impl Data {
 
     fn write(&self, v: &Value, is: Type, fixed: bool) -> Option<String> {
         Some(match (is, v) {
-            (Type::Raw | Type::Point | Type::Set(_), _) => return None,
-            (Type::Moment, v) => moment(serde_json::from_value::<Moment>(v.clone()).ok()?.local),
+            (Type::Raw | Type::Set(_), _) => return None,
+            (Type::Moment, v) => { let m = serde_json::from_value::<Moment>(v.clone()).ok()?; [Some(moment(m.local)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ") }
+            (Type::Point, v) => format!("{:.4}, {:.4}", v.get(1)?.as_f64()?, v.get(0)?.as_f64()?),
+            (Type::Link, Value::String(s)) if !s.is_empty() => { let bare = s.split("://").last()?.trim_start_matches("www.").trim_end_matches('/'); if bare.contains('/') { t("Open the page").into() } else { bare.into() } }
+            (Type::Of("person"), Value::String(p)) => self.person(p),
             (Type::Date, Value::String(s)) => s.parse().map_or(s.clone(), date),
             (Type::Minutes, v) => length(v.as_u64()?),
             (Type::Money, v) => format!("{} {}", v["amount"], v["currency"].as_str()?),
@@ -181,37 +197,81 @@ impl Data {
     }
     fn line(&self, r: &Record, key: &str, name: &str, is: Type) -> Option<Line> {
         let fixed = FIXED.contains(&key.rsplit('/').next().unwrap_or_default());
-        let value = self.write(r.get(key)?, is, fixed)?;
-        let link = match is { Type::Link => Some(value.clone()).filter(|v| v.starts_with("https://") || v.starts_with("http://")), Type::Phone => Some(format!("tel:{}", value.replace(' ', ""))), Type::Email => Some(format!("mailto:{value}")), _ => None };
-        let mut others: Vec<(String, String)> = r.disputed(key).iter().filter_map(|s| Some((source(&s.source.0), self.write(&s.value, is, fixed)?))).filter(|o| o.1 != value).collect(); others.dedup();
-        Some(Line { name: t(name).into(), value, source: source(&r.said(key)[0].source.0), others, link })
+        let v = r.get(key)?;
+        let (name, of) = (t(name).to_string(), vec![(r.id.clone(), key.to_string())]);
+        if is == Type::Of("file") { return Some(Line { name, picture: Some(self.path(v.as_str()?)?), of, ..Default::default() }) }
+        let value = self.write(v, is, fixed)?;
+        let link = match is { Type::Link => v.as_str().filter(|v| v.starts_with("https://") || v.starts_with("http://")).map(Into::into), Type::Phone => Some(format!("tel:{}", value.replace(' ', ""))), Type::Email => Some(format!("mailto:{value}")), _ => None };
+        let mut others: Vec<String> = r.disputed(key).iter().filter_map(|s| self.write(&s.value, is, fixed)).filter(|o| *o != value).collect(); others.dedup();
+        Some(Line { name, value, others, link, of, ..Default::default() })
     }
     /// Everything known about a record, in the order its kind gives. What no kind describes comes last.
     pub fn sections(&self, r: &Record) -> Vec<Section> {
         let Some(kind) = kinds::kind(r.kind()) else { return vec![] };
         let mut out: Vec<Section> = Vec::new();
         let mut add = |section: &str, line: Line| match out.iter_mut().find(|s| s.name == t(section)) { Some(s) => s.lines.push(line), None => out.push(Section { name: t(section).into(), lines: vec![line] }) };
-        for f in kind.fields.iter().filter(|f| !matches!(f.is, Type::Of("trip" | "booking"))) {
+        for f in kind.fields.iter().filter(|f| !matches!(f.is, Type::Of("trip" | "booking")) && !UNSEEN.contains(&f.key)) {
             if f.is == Type::Set("person") {
                 for p in r.members("people") {
-                    let facts: Vec<Line> = TRAVELLER.iter().filter_map(|t| self.line(r, &format!("people/{p}/{}", t.key), t.name, t.is)).collect();
-                    add(f.section, Line { name: self.person(p), value: facts.iter().map(|l| format!("{} {}", l.name.to_lowercase(), l.value)).collect::<Vec<_>>().join(" · "), source: String::new(), others: facts.into_iter().flat_map(|l| l.others).collect(), link: None })
+                    let under = format!("people/{p}/");
+                    let facts: Vec<Line> = r.fields().filter_map(|k| Some((k, k.strip_prefix(&under)?))).filter_map(|(k, short)| match TRAVELLER.iter().find(|t| t.key == short) { Some(t) => self.line(r, k, t.name, t.is), None => self.line(r, k, short, Type::Text) }).collect();
+                    let say = |l: &Line, v: &str| format!("{} {v}", l.name.to_lowercase());
+                    let mut of = vec![(r.id.clone(), format!("people/{p}"))]; of.extend(facts.iter().flat_map(|l| l.of.clone()));
+                    add(f.section, Line { name: self.person(p), value: facts.iter().filter(|l| l.picture.is_none()).map(|l| say(l, &l.value)).collect::<Vec<_>>().join(" · "), others: facts.iter().flat_map(|l| l.others.iter().map(|o| say(l, o))).collect(), picture: facts.iter().find_map(|l| l.picture.clone()), of, ..Default::default() })
                 }
             } else if let Some(l) = self.line(r, f.key, f.name, f.is) { add(f.section, l) }
         }
-        for k in r.fields().filter(|k| !k.contains('/') && !kind.fields.iter().any(|f| f.key == *k)) { if let Some(l) = self.line(r, k, k, Type::Text) { add("Other", l) } }
-        for n in r.fields().filter_map(|k| Some((k, k.strip_prefix("loyalty/")?))) { if let Some(l) = self.line(r, n.0, n.1, Type::Code) { add("Loyalty", l) } }
+        for k in r.fields().filter(|k| !["people/", "files/", "loyalty/"].iter().any(|s| k.starts_with(s)) && !kind.fields.iter().any(|f| f.key == *k)) { if let Some(l) = self.line(r, k, k, Type::Text) { add("Other", l) } }
+        for (k, code) in r.fields().filter_map(|k| Some((k, k.strip_prefix("loyalty/")?))) {
+            let airline = self.records.values().find(|r| r.text("airline_code") == Some(code)).and_then(|r| r.text("airline")).map_or(code.into(), |a| format!("{a} ({code})"));
+            if let Some(l) = self.line(r, k, &airline, Type::Code) { add("Loyalty", l) }
+        }
         out
     }
-    /// Emails and papers of an item and its booking: id, name.
-    pub fn papers(&self, r: &Record) -> Vec<(String, String)> {
-        let booking = r.text("booking").and_then(|b| self.get(b));
-        [Some(r), booking].into_iter().flatten().flat_map(|r| r.members("files")).collect::<BTreeSet<_>>().into_iter().filter_map(|f| { let r = self.get(f)?; Some((f.to_string(), r.text("name").unwrap_or(t("Document")).to_string())) }).collect()
+    /// A record with all that belongs to it and has no page of its own: its places and its booking.
+    pub fn about(&self, r: &Record) -> Vec<Section> {
+        let mut out = self.sections(r);
+        let Some(kind) = kinds::kind(r.kind()) else { return out };
+        let mut seen = BTreeSet::new();
+        for f in kind.fields.iter().filter(|f| f.is == Type::Of("place")) {
+            // Sources may name a place each, such as an airport and its town.
+            let mut places: Vec<String> = r.said(f.key).iter().filter_map(|s| s.value.as_str().map(String::from)).collect();
+            places.extend(places.clone().iter().filter_map(|p| Some(format!("place:airport-{}", self.get(p)?.text("nearest_airport")?))));
+            for p in places { if let Some(place) = self.get(&p).filter(|_| seen.insert(p.clone())) {
+                let lines = self.sections(place).into_iter().flat_map(|s| s.lines).collect();
+                out.push(Section { name: format!("{} · {}", t(f.name), self.town(&p)), lines })
+            } }
+        }
+        for b in r.said("booking").iter().filter_map(|s| self.get(s.value.as_str()?)) {
+            if seen.insert(b.id.clone()) { out.extend(self.sections(b).into_iter().map(|mut s| { if s.name == t("More") { s.name = t("Booking, more").into() } s })) }
+        }
+        out
+    }
+    /// Emails and papers of a record and its booking, each followed by what was attached to it.
+    pub fn papers(&self, r: &Record) -> Vec<Paper> {
+        // Emails bring along logos and buttons.
+        fn letterhead(d: &Data, f: &str) -> bool { d.get(f).and_then(|f| f.text("type")).is_some_and(|t| t.starts_with("image/")) }
+        let bookings: Vec<&Record> = r.said("booking").iter().filter_map(|s| self.get(s.value.as_str()?)).collect();
+        let mut top: Vec<&str> = std::iter::once(r).chain(bookings).flat_map(|r| r.members("files")).collect();
+        top.sort(); top.dedup();
+        let attached: BTreeSet<&str> = top.iter().filter_map(|f| self.get(f)).flat_map(|f| f.members("files")).collect();
+        top.retain(|f| !attached.contains(f));
+        top.sort_by_key(|f| self.get(f).map(|f| (f.text("from").is_none(), f.moment("received").map(|m| m.order()))));
+        top.into_iter().flat_map(|f| std::iter::once((f, false)).chain(self.get(f).into_iter().flat_map(|r| r.members("files")).filter(|a| !letterhead(self, a)).map(|a| (a, true)))).filter_map(|(f, attached)| self.paper(f, attached)).collect()
+    }
+    fn paper(&self, file: &str, attached: bool) -> Option<Paper> {
+        let r = self.get(file)?;
+        let mime = r.text("type").unwrap_or_default();
+        let what = match mime { "application/pdf" => "PDF", "text/html" => t("Email"), "text/calendar" => t("Calendar"), m if m.starts_with("image/") => t("Picture"), "" => t("Document"), m => m };
+        let name = r.text("name").unwrap_or(what);
+        let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
+        let words = [Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(m.local)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("source").map(Into::into), r.text("note").map(Into::into)];
+        Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
     }
     /// A copy under a name that other programs understand.
     pub fn open(&self, file: &str) -> Result<Option<PathBuf>> {
         let Some(bytes) = self.files.get(file)? else { return Ok(None) };
-        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", _ => "bin" };
+        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", Some("image/gif") => "gif", _ => "bin" };
         let folder = self.folder.join("opened"); std::fs::create_dir_all(&folder)?;
         let path = folder.join(format!("{}.{end}", &file[5..21])); std::fs::write(&path, bytes)?;
         Ok(Some(path))
@@ -266,13 +326,87 @@ pub mod tests {
         let w = d.way("flight:1");
         assert_eq!((d.wait(w[0], w[1]), d.way_minutes(&w)), (Some(150), Some(600)));
     }
+    /// Every value in the data that no page shows, as "record field: value".
+    fn unseen(d: &Data) -> Vec<String> {
+        let mut shown: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+        let mut papers: BTreeMap<String, String> = BTreeMap::new();
+        let items = d.trips.iter().flat_map(|t| std::iter::once(&t.id).chain(&t.items));
+        for r in items.chain(&d.people).filter_map(|i| d.get(i)) {
+            for l in d.about(r).into_iter().flat_map(|s| s.lines) { for of in l.of { let v = shown.entry(of).or_default(); v.push(l.value.clone()); v.extend(l.others.clone()); if let Some(p) = &l.picture { v.push(p.display().to_string()) } } }
+            for p in d.papers(r) { papers.insert(p.id, format!("{} {}", p.name, p.about)); }
+        }
+        let mut out = vec![];
+        for r in d.records.values().filter(|r| !["setting", "answer", "budget"].contains(&r.kind())) {
+            let is = |k: &str| { let last = k.rsplit('/').next().unwrap(); kinds::kind(r.kind()).unwrap().fields.iter().find(|f| f.key == k).or(TRAVELLER.iter().find(|f| k.starts_with("people/") && f.key == last)).map_or(Type::Text, |f| f.is) };
+            let picture = r.text("type").is_some_and(|t| t.starts_with("image/"));
+            for k in r.fields().filter(|k| !UNSEEN.contains(k)) { for s in r.said(k) {
+                let ok = match k {
+                    _ if s.value.is_null() || s.value == json!("") || s.value == json!(false) && k.starts_with("people/") => true,
+                    "trip" => d.trip(s.value.as_str().unwrap()).is_some_and(|t| t.items.contains(&r.id)) || s.source != r.said(k)[0].source,
+                    "booking" => d.get(s.value.as_str().unwrap()).is_some(),
+                    k if k.starts_with("files/") => papers.contains_key(&k[6..]) || r.kind() == "file" && d.get(&k[6..]).and_then(|f| f.text("type")).is_some_and(|t| t.starts_with("image/")),
+                    // Pictures are shown as such, or are the letterheads of emails.
+                    "bytes" | "type" if picture => true,
+                    _ if r.kind() == "file" => papers.get(&r.id).is_some_and(|p| match k { "bytes" => p.contains(" B") || p.contains(" kB"), "type" => true, "received" => p.contains(&d.write(&s.value, Type::Moment, false).unwrap()), _ => p.contains(s.value.as_str().unwrap()) }),
+                    _ => shown.get(&(r.id.clone(), k.to_string())).is_some_and(|v| match is(k) {
+                        Type::Of("file") => d.path(s.value.as_str().unwrap()).is_some_and(|p| v.contains(&p.display().to_string())),
+                        Type::Set(_) => true,
+                        _ if k.starts_with("people/") && k.matches('/').count() == 1 => true,
+                        x => d.write(&s.value, x, FIXED.contains(&k.rsplit('/').next().unwrap())).is_some_and(|w| v.iter().any(|v| *v == w || k.starts_with("people/") && v.contains(&w))),
+                    }),
+                };
+                if !ok { out.push(format!("{} {k}: {}", r.id, s.value)) }
+            } }
+        }
+        out
+    }
+    /// One of every kind, with every field it can have, said by two sources that disagree.
     #[test]
-    fn every_field_is_shown_with_its_source_and_what_others_say() {
+    fn no_field_of_any_kind_stays_hidden() {
+        let dir = std::env::temp_dir().join(format!("tripview-all-{}", std::process::id()));
+        let picture = Files::open(dir.join("files")).unwrap().put(b"picture").unwrap();
+        let mut s = Store::in_memory().unwrap();
+        for (source, n) in [(Source::kayak(), 1u64), (Source::byair(), 2)] { s.edit(&source, |e| {
+            for k in KINDS.iter().filter(|k| !["setting", "answer", "budget"].contains(&k.id)) {
+                let id = if k.id == "file" { picture.clone() } else if k.id == "person" { ME.into() } else { format!("{}:1", k.id) };
+                for f in k.fields {
+                    let v = match f.is {
+                        Type::Set("person") => { e.set(&id, &format!("people/{ME}"), true)?; for t in TRAVELLER.iter().filter(|t| t.is != Type::Of("file")) { e.set(&id, &format!("people/{ME}/{}", t.key), format!("{}{n}", t.key))? } continue }
+                        Type::Set(_) => { if k.id != "file" { e.set(&id, &format!("files/{picture}"), true)? } continue }
+                        Type::Of("file") => json!(picture), Type::Of("person") => json!(ME), Type::Of(o) => json!(format!("{o}:1")),
+                        Type::Number | Type::Minutes => json!(n * 61), Type::Yes => json!(n == 1), Type::Money => json!({ "amount": n, "currency": "EUR" }), Type::Date => json!(format!("2030-03-0{n}")),
+                        Type::Moment => json!({ "local": format!("2030-03-0{n}T10:00"), "zone": "Asia/Kolkata" }), Type::Point => json!([n, 5]), Type::Link => json!(format!("https://example{n}.org")), Type::Raw => json!({}),
+                        _ => json!(format!("{} {n}", f.key)),
+                    };
+                    // A document has one source: its own contents.
+                    if k.id == "file" && n == 2 { continue }
+                    e.set(&id, f.key, v)?;
+                }
+                if k.id != "file" { e.set(&id, "from_the_future", format!("new {n}"))? }
+            }
+            e.set(ME, "loyalty/XX", format!("{n}23"))
+        }).unwrap(); }
+        let d = Data::from(&s, dir).unwrap();
+        assert_eq!(unseen(&d), Vec::<String>::new());
+        assert!(d.about(d.get("flight:1").unwrap()).iter().flat_map(|s| &s.lines).any(|l| l.value.ends_with("UTC+5:30")));
+    }
+    /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a folder with data"]
+    fn nothing_in_this_data_stays_hidden() {
+        let f = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+        let d = Data::from(&Store::open(&f.join("tripview.db")).unwrap(), f).unwrap();
+        let facts: usize = d.records.values().map(|r| r.fields().map(|k| r.said(k).len()).sum::<usize>()).sum();
+        let u = unseen(&d); for x in u.iter().take(80) { println!("{x}") }
+        println!("{} of {facts} are hidden", u.len());
+    }
+    #[test]
+    fn every_field_is_shown_with_what_others_say() {
         let d = sample();
         let s = d.sections(d.get("flight:1").unwrap());
         let find = |n: &str| s.iter().flat_map(|s| &s.lines).find(|l| l.name == n).unwrap();
         let n = find("Flight");
-        assert_eq!((n.value.as_str(), n.source.as_str(), &n.others[..]), ("XX 1", "KAYAK", &[("byAir".to_string(), "XX 9".to_string())][..]));
+        assert_eq!((n.value.as_str(), &n.others[..]), ("XX 1", &["XX 9".to_string()][..]));
         assert_eq!((find("Ann Reed").value.as_str(), find("later").value.as_str()), ("seat 1A", "new"));
     }
     #[test]

@@ -60,7 +60,7 @@ pub static KINDS: &[Kind] = &[
         "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text, "cabin" "Class" Text, "purpose" "Purpose" Text;
         "Aircraft": "aircraft" "Aircraft" Text, "registration" "Registration" Code, "picture" "Picture" Of("file");
         "Booking": "booking" "Booking" Of("booking"), "phone" "Airline phone" Phone;
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "logo" "Logo" Of("file"), "operator_logo" "Operator's logo" Of("file"), "trip" "Trip" Of("trip"), "byair_codeshare" "byAir codeshare number" Code, "raw" "Original" Raw;
+        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "logo" "Logo" Of("file"), "operator_logo" "Operator's logo" Of("file"), "trip" "Trip" Of("trip"), "byair_codeshare" "Codeshare number" Code, "raw" "Original" Raw;
     } },
     Kind { id: "train", name: "Train", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "bus", name: "Bus", item: true, shape: Shape::Journey, fields: GROUND },

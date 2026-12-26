@@ -1,4 +1,4 @@
-use crate::{data::{Count, Data, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
+use crate::{data::{Count, Data, Paper, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -678,11 +678,11 @@ impl App_ {
             let day = d.get(&w[0]).and_then(|r| d.begins(r)).map(|m| m.local.date());
             match days.last_mut() { Some(l) if l.0 == day => l.1.push(n), _ => days.push((day, vec![n])) }
         }
-        let (picture, dates, guessed, start, ways) = (t.picture.clone(), span(t.start, t.end), t.guessed, t.start, t.ways.clone());
+        let (picture, dates, start, ways) = (t.picture.clone(), span(t.start, t.end), t.start, t.ways.clone());
         let can_give = edit::can_give(d, trip);
+        let (sections, papers) = d.get(trip).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
-            .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
-                .when(guessed, |e| e.child(div().text_xs().child(tr("Put together from your flights"))))))];
+            .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))))];
         let mut buttons = vec![];
         let id = trip.to_string();
         if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
@@ -704,6 +704,8 @@ impl App_ {
                 out.push(self.way_row(n + 1, &ways[w], look, cx));
             }
         }
+        self.papers(papers, &mut out, look, cx);
+        self.all(sections, &mut out, look, cx);
         out
     }
 
@@ -875,23 +877,31 @@ impl App_ {
                 .child(middle(r.kind(), took, look)).child(side(d, r.text("to").filter(|_| journey), d.ends(r), "Check-out", look).text_right()))
             .children(address.map(|a| div().pt_2().text_sm().child(a)))
             .when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips.into_iter().map(|(k, v)| div().px_3().py_1().rounded(px(10.)).bg(mix(0x2563eb14, 0x6b9bff26, look.night)).child(div().text_xs().text_color(look.soft).child(k)).child(div().font_weight(FontWeight::BOLD).child(v))))));
-        let (sections, papers) = (d.sections(r), d.papers(r));
-        let more: Vec<_> = booking.map(|b| d.sections(b)).unwrap_or_default().into_iter().map(|mut s| { if s.name == tr("More") { s.name = tr("Booking, more").into() } s }).collect();
-        let place = if journey { vec![] } else { r.text("place").and_then(|p| d.get(p)).map(|p| d.sections(p)).unwrap_or_default() };
+        let (sections, papers) = (d.about(r), d.papers(r));
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
-        if !papers.is_empty() {
-            out.push(self.heading(1, tr("Documents"), look));
-            for (id, name) in papers {
-                let n = out.len();
-                let inside = div().p_3().flex().items_center().gap_3().child(icon("file", 18., rgba(BLUE).into())).child(div().flex_1().min_w_0().truncate().text_sm().child(name));
-                out.push(self.press_row(n, id_of(&Button::Paper(id.clone())), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx));
-            }
-        }
-        for s in sections.into_iter().chain(place).chain(more) { let n = out.len(); out.push(self.heading(n, s.name.clone(), look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
+        self.papers(papers, &mut out, look, cx);
+        self.all(sections, &mut out, look, cx);
         out
     }
 
-    /// Fields, each with who said it. A source that disagrees has its say below.
+    /// Emails and papers: a press opens them.
+    fn papers(&mut self, papers: Vec<Paper>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
+        if papers.is_empty() { return }
+        out.push(self.heading(out.len(), tr("Documents"), look));
+        for p in papers {
+            let (n, id) = (out.len(), p.id);
+            let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
+            let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about)));
+            // Two emails may bring the same picture, so the place in the list is part of the name.
+            let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx);
+            out.push(if p.attached { div().pl_6().child(row).into_any_element() } else { row });
+        }
+    }
+    fn all(&mut self, sections: Vec<Section>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
+        for s in sections { let n = out.len(); out.push(self.heading(n, s.name, look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
+    }
+
+    /// Fields. Where the data disagrees, the other value is below.
     fn facts(&mut self, lines: Vec<crate::data::Line>, look: Look, cx: &mut Context<Self>) -> Div {
         let mut out = card(look).py_1();
         for (i, l) in lines.into_iter().enumerate() {
@@ -899,9 +909,9 @@ impl App_ {
             let mut value = div().min_w_0().text_sm().child(l.value.clone());
             if !long { value = value.flex_1().text_right() }
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
-            let names = div().flex_none().max_w(px(170.)).child(div().text_sm().text_color(look.soft).child(l.name)).when(!l.source.is_empty(), |e| e.child(div().text_xs().text_color(look.soft.opacity(0.7)).child(l.source)));
-            let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value))
-                .children(l.others.into_iter().map(|(who, what)| div().text_xs().text_right().text_color(rgba(ORANGE)).child(format!("{who}: {what}"))));
+            let names = div().flex_none().max_w(px(170.)).child(div().text_sm().text_color(look.soft).child(l.name));
+            let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value).children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)))))
+                .children(l.others.into_iter().map(|o| div().text_xs().text_right().text_color(rgba(ORANGE)).child(say("or {}", &[&o]))));
             out = out.child(match l.link { Some(u) => row.id(id_of(&Button::Link(u.clone()))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| cx.open_url(&u))).into_any_element(), None => row.into_any_element() });
         }
         out
@@ -931,17 +941,18 @@ impl App_ {
         let Ok(d) = &self.data else { return vec![] };
         let (together, alone): (Vec<_>, Vec<_>) = d.trips_of(person).into_iter().partition(|t| t.owner == ME || t.people.iter().any(|p| p == ME));
         let (together, alone): (Vec<_>, Vec<_>) = (together.iter().map(|t| t.id.clone()).collect(), alone.iter().map(|t| t.id.clone()).collect());
-        let sections = d.get(person).map(|r| d.sections(r)).unwrap_or_default();
+        let (sections, papers) = d.get(person).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
         if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); out.push(self.come(1, div().flex().justify_center().child(b))) }
-        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Flights byAir marks as a friend's, without saying whose. Open a trip to say who it was.")))) }
+        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("A friend's flights, without a name yet. Open a trip to say whose it was.")))) }
         if let Some(c) = self.counts.get(person) { out.push(self.come(1, numbers(c, look))) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
             if trips.is_empty() { continue }
             let n = out.len(); out.push(self.heading(n, title, look));
             for t in trips { let n = out.len(); out.push(self.trip_row(n, &t, look, cx)) }
         }
-        for s in sections { let n = out.len(); out.push(self.heading(n, s.name.clone(), look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
+        self.papers(papers, &mut out, look, cx);
+        self.all(sections, &mut out, look, cx);
         out
     }
 }
