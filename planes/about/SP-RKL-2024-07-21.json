@@ -1,0 +1,23 @@
+{
+ "airline": "FR",
+ "type": "B738",
+ "size": [
+  1600,
+  480
+ ],
+ "from": "2022-08-02",
+ "until": "2024-07-21",
+ "for": false,
+ "near": [
+  {
+   "tail": "SP-RKL"
+  }
+ ],
+ "sources": [
+  "Shape: Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on a photo of SP-RSF, 16 October 2025, left side",
+  "Wing tips: plain, with the name, on a photo of SP-RKL, 2024-07-21, Wikimedia Commons"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. Outside the days given, the wing tips are not known for sure.",
+ "licence": "CC BY-SA 3.0"
+}
