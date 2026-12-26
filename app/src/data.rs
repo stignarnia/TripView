@@ -120,10 +120,15 @@ impl Data {
     /// and does not go back to where one has been.
     fn ways(&self, items: &[&Record]) -> Vec<Way> {
         let mut out: Vec<Vec<&Record>> = vec![];
+        // The same place, or for flights another airport of the same area, such as Malpensa and Linate.
+        let meet = |a: &Record, b: &Record| match (a.text("to"), b.text("from")) {
+            (Some(x), Some(y)) => x == y || a.kind() == "flight" && self.spot(x).zip(self.spot(y)).is_some_and(|(x, y)| distance(x.into(), y.into()) < 120.),
+            _ => false,
+        };
         for r in items {
             let moves = self.shape(r) == Shape::Journey && r.kind() != "car";
             let before = if moves { out.iter_mut().rfind(|w| self.shape(w[0]) == Shape::Journey && w[0].kind() != "car") } else { None };
-            let goes_on = |w: &Vec<&Record>| { let l = w[w.len() - 1]; l.kind() == r.kind() && l.text("to").is_some() && l.text("to") == r.text("from") && w.iter().all(|x| x.text("from") != r.text("to")) && self.wait(l, r).is_some_and(|m| m < 24 * 60) };
+            let goes_on = |w: &Vec<&Record>| { let l = w[w.len() - 1]; l.kind() == r.kind() && meet(l, r) && w.iter().all(|x| x.text("from") != r.text("to")) && self.wait(l, r).is_some_and(|m| m < 24 * 60) };
             match before { Some(w) if goes_on(w) => w.push(r), _ => out.push(vec![r]) }
         }
         out.into_iter().map(|w| w.into_iter().map(|r| r.id.clone()).collect()).collect()
@@ -384,6 +389,13 @@ impl Data {
         let sum = if rules == "GB" { [220, 350, 520][step] } else { [250, 400, 600][step] };
         Some((if rules == "GB" { "£" } else { "€" }, if half { sum / 2 } else { sum }))
     }
+    /// That one leaves from another airport, station or terminal than one came to: which, from, to.
+    pub fn moved(&self, a: &Record, b: &Record) -> Option<(&'static str, String, String)> {
+        let (x, y) = (a.text("to")?, b.text("from")?);
+        if x != y { let name = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into); return Some(("Another airport or station: {} → {}", name(x), name(y))) }
+        let (x, y) = (a.text("to_terminal")?, b.text("from_terminal")?);
+        (!x.trim().eq_ignore_ascii_case(y.trim())).then(|| ("Another terminal: {} → {}", x.into(), y.into()))
+    }
     /// Minutes for changing: as it went if that is known, else as planned.
     pub fn change(&self, a: &Record, b: &Record) -> Option<(i64, bool)> {
         match (a.moment("arrived"), b.moment("departed")) { (Some(x), Some(y)) => Some((between(&x, &y), true)), _ => Some((self.wait(a, b)? as i64, false)) }
@@ -621,8 +633,26 @@ pub mod tests {
         let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-owed-{}", std::process::id()))).unwrap();
         let owed = |id: &str| d.owed(d.get(&format!("flight:{id}")).unwrap());
         assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some(("€", 250)), None, Some(("€", 300)), Some(("£", 520)), Some(("€", 600)), None]);
+        let (a, f) = (d.get("flight:a").unwrap(), d.get("flight:f").unwrap());
+        assert_eq!(d.moved(a, f), Some(("Another airport or station: {} → {}", "LHR".into(), "MXP".into())));
+        assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
         let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
         assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Leaves in {}", 30)), Some(("Lands in {}", 45)), None]);
+    }
+    #[test]
+    fn another_airport_of_the_same_city_is_a_change_too() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (c, x, y) in [("MXP", 8.73, 45.63), ("LIN", 9.28, 45.45), ("BRI", 16.76, 41.14), ("OSL", 11.1, 60.2)] { e.set(&format!("place:{c}"), "code", c)?; e.set(&format!("place:{c}"), "at", json!([x, y]))? }
+            for (id, from, to, a, b) in [("1", "OSL", "MXP", "08:00", "11:00"), ("2", "LIN", "BRI", "15:00", "16:30")] {
+                let id = format!("flight:{id}");
+                for (k, v) in [("trip", json!("trip:1")), ("from", json!(format!("place:{from}"))), ("to", json!(format!("place:{to}"))), ("departs", json!({ "local": format!("2030-03-01T{a}"), "zone": "Europe/Rome" })), ("arrives", json!({ "local": format!("2030-03-01T{b}"), "zone": "Europe/Rome" }))] { e.set(&id, k, v)? }
+            }
+            e.set("trip:1", "name", "South")
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-moved-{}", std::process::id()))).unwrap();
+        assert_eq!(d.trips[0].ways, vec![vec!["flight:1".to_string(), "flight:2".into()]]);
+        assert_eq!(d.moved(d.get("flight:1").unwrap(), d.get("flight:2").unwrap()).unwrap().1, "MXP");
     }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]

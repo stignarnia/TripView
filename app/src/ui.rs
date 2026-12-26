@@ -1224,6 +1224,7 @@ fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
     let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
     let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
     card(look).mx_4().border_dashed().border_color(colour).child(div().flex().items_center().gap_2().child(div().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("As it went")))))
+        .children(d.moved(a, b).map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if w.contains("airport") { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
         .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
 }
 /// Half a row of seats beside the window, with one's own lit. Pointed at, it hops.
