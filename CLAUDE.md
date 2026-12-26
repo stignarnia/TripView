@@ -5,7 +5,9 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 ## Decisions
 
-- **Linux desktop first, for faster iteration. Then the same code goes to Android.** Keep shared code platform-neutral and check every change on Linux first.
+- **Read `docs/PLAN.md` first:** the agreed model, screens, sync rules and order of work.
+- **Linux only for now.** Android is proven to work and comes back later: do not build or test it until asked. Keep shared code platform-neutral.
+- **The trip is the unit, not the flight.** Friends and family are an area of their own, not a label.
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
 - **Sync comes from `../Shelfly`** (GPL-3.0): the `data-webdav` module and `ui-backup/.../features/sync`. Do not modify Shelfly from here. It is Kotlin: reuse the design, rewrite it in Rust.
 - **No KAYAK or byAir integration in the app.** Their data is imported once, from the local files below.
@@ -23,12 +25,12 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 ### Build
 
-Run in `app/`.
+Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
 - Linux: `cargo run --release`. Prefix `env -u DISPLAY` to prove it is native Wayland.
 - Tests: `cargo test --lib`
 - Android needs the NDK, `cargo-ndk`, and `app/android/local.properties` with `sdk.dir`:
-  1. `ANDROID_NDK_HOME=/opt/android-ndk RUST_FONTCONFIG_DLOPEN=on cargo ndk -t arm64-v8a --platform 26 build --profile small --lib`, then copy only `target/aarch64-linux-android/small/libgpui_trips.so` to `android/app/src/main/jniLibs/arm64-v8a/`.
+  1. `ANDROID_NDK_HOME=/opt/android-ndk RUST_FONTCONFIG_DLOPEN=on cargo ndk -t arm64-v8a --platform 26 build --profile small --lib`, then copy only `../target/aarch64-linux-android/small/libgpui_trips.so` to `android/app/src/main/jniLibs/arm64-v8a/`.
   2. In `app/android/`: Gradle 9.9.3 on JDK 21, `assembleRelease`. Signed with the debug key for now.
 - `GPUI_SHOT=/path/name`: create `/path/name.want` and the app saves its next frame there as raw pixels. `TRIP_SCRIPT=1` plays a fixed tour and quits.
 
@@ -42,7 +44,8 @@ Run in `app/`.
 ## Sync: what must differ from Shelfly
 
 - Merge per field, not newest record wins, so edits to different fields of one trip on two devices both survive.
-- Use random stable IDs. Match duplicate flights by number, date and route.
+- Use random stable IDs, except for imports, whose IDs come from the source so that importing twice changes nothing. Match duplicate flights by number, date and route.
+- Everything syncs, including every API answer: no device repeats a call another has made. No encryption, the server has its own.
 - Tell "file not found" apart from "network error" when reading this device's own sync file. Shelfly's `SyncRemoteSource.read` returns null for both, which can lose a deletion.
 - Documents (PDFs, boarding passes) need binary upload. Shelfly's client only handles text.
 

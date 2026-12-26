@@ -17,13 +17,3 @@ gpui_platform = { version = "=0.3.0", features = ["wayland"] }
 gpui-mobile = { path = "../vendor/gpui-mobile", default-features = false }
 android_logger = "0.15"
 android-activity = { version = "0.6.1", features = ["native-activity"] }
-[patch.crates-io]
-gpui_renderer_wgpu = { path = "../vendor/gpui_renderer_wgpu" }
-[profile.release]
-opt-level = 3
-debug = false
-strip = true
-[profile.small]
-inherits = "release"
-lto = "thin"
-panic = "abort"

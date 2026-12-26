@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["app", "core"]
+exclude = ["vendor"]
+
+[patch.crates-io]
+gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
+[profile.release]
+opt-level = 3
+debug = false
+strip = true
+[profile.small]
+inherits = "release"
+lto = "thin"
+panic = "abort"
