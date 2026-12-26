@@ -52,5 +52,8 @@ def avianca():
     out.put('N750AV-2026-01-20',M.draw('N750AV',True),'AV','A320',N3,'measured on photos of N750AV, 7 December 2019, left side, and 20 January 2026, right side','2026-01-20','2026-01-20',near=[{"tail":"N750AV"}],also=E+' The wing tip after drawings of Airbus.',notes=B+' On 25 July 2022 it still had the older word with a capital A.')
     out.put('N411AV-2024-03-18',M.draw('N411AV'),'AV','A320',N3,'measured on photos of N411AV, 21 January 2020, 2 January and 18 March 2024, and N750AV, 7 December 2019, left side','2020-01-21','2024-03-18',near=[{"tail":"N411AV","until":"2025-05-31"}],also=E)
     out.put('N411AV-2026-08-12',M.draw('N411AV',True),'AV','A320',N3,'measured on photos of N411AV, 12 August 2026, right side, and N750AV, 7 December 2019, left side','2026-08-12','2026-08-12',near=[{"tail":"N411AV","from":"2025-06-01"}],also=E,notes=B+' When it got the new word, between March 2024 and August 2026, is not known.')
+def ljd():
+    import wizz320 as M
+    out.put('HA-LJD-2020-08-29',M.draw('HA-LJD'),'W6','A20N',N3,'measured on photos of HA-LJD, 29 August 2020, left side, and 27 September 2020, right side','2020-08-29','2022-11-17',near=[{"tail":"HA-LJD"}],also='The outline of the word after the logo of the airline. The engine and the wing tip after drawings of Airbus.')
 out.start()
 for a in A: globals()[a]()
