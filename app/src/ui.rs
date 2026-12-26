@@ -58,6 +58,8 @@ pub struct App_ {
     fetching: bool,
     /// What was just copied.
     copied: Option<(usize, Instant)>,
+    /// A countdown is on screen.
+    counting: bool,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -195,11 +197,17 @@ impl App_ {
             m
         });
         if let Some(s) = b.sprite { basemaps::spawn_sprites(map.downgrade(), s, None, runtime.clone(), cx) }
+        // A countdown on screen moves once a minute. Without one, nothing is drawn.
+        cx.spawn(async move |this, cx| loop {
+            let to = 60 - jiff::Timestamp::now().as_second().rem_euclid(60) as u64;
+            cx.background_executor().timer(Duration::from_secs(to)).await;
+            if this.update(cx, |a: &mut Self, cx| if a.counting { cx.notify() }).is_err() { break }
+        }).detach();
         let now = Instant::now();
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, fetching: false, _listening: listening,
+            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, fetching: false, _listening: listening,
             counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -234,6 +242,7 @@ impl App_ {
         if let Some((page, at)) = self.past.pop() { self.enter(page, at, window, cx) }
     }
     fn enter(&mut self, page: Page, scroll: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        self.counting = false;
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting) = (None, false);
         self.turns += 1.;
@@ -656,6 +665,7 @@ impl App_ {
             }).collect::<Vec<_>>();
             let high = p.high * k;
             div().id(id).relative().h(px(high + 64.)).w_full().overflow_hidden().rounded(px(14.)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(low), 1.)))
+                .children((!(5..=20).contains(&hour)).then(|| div().absolute().inset_0().children(stars(wide + 20., (high + 64.) / 2.))))
                 .child(div().absolute().top(px(34. - 4. * level + 10. * (1. - come))).left(px(8. + wide * 1.05 * (1. - come))).w(px(wide)).h(px(high)).child(img(p.path).size_full()).children(marks))
                 .child(touchable(id, cx.entity(), 14., look.wave))
         });
@@ -888,6 +898,9 @@ impl App_ {
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let flight = r.kind() == "flight";
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
+        let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
+        let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
+        self.counting = next.is_some();
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
         let mut stub = vec![];
@@ -897,7 +910,8 @@ impl App_ {
         if let Some(c) = coach.or(mine.and_then(|m| m.facts.iter().find(|l| l.of[0].1.ends_with("/coach")).map(|l| l.value.clone()))) { stub.push(self.sign("coach", tr("Coach").into(), c, look, cx)) }
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
-        let head = card(look).p_4().child(head).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let next = next.map(|n| div().mt_3().flex().justify_center().text_lg().font_weight(FontWeight::BOLD).text_color(mix(BLUE, 0x8db4ffff, look.night)).child(n));
+        let head = card(look).p_4().child(head).children(next).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
@@ -907,6 +921,7 @@ impl App_ {
             let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
         }
         let mut notes = vec![];
+        if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_center().gap_2().text_sm().text_color(c).child(icon(i, 16., c)).child(t))))) }
@@ -1180,6 +1195,17 @@ fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
 fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
 fn cap(w: &str) -> String { let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() }
 fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }
+/// Stars for flights by night: always the same ones, some larger and brighter.
+fn stars(wide: f32, high: f32) -> Vec<Div> {
+    let mut n = 0x9e37_79b9u32;
+    let mut some = || { n ^= n << 13; n ^= n >> 17; n ^= n << 5; (n >> 8) as f32 / 16_777_216. };
+    (0..46).map(|_| {
+        let (x, y, k) = (some(), some(), some().powi(3));
+        let size = 0.9 + 1.5 * k;
+        // Fewer and fainter towards the horizon.
+        div().absolute().left(px(x * wide)).top(px(4. + y * y * (high - 8.))).size(px(size)).rounded_full().bg(white().opacity((0.35 + 0.6 * k) * (1. - 0.6 * y)))
+    }).collect()
+}
 fn late_chip(m: i64, look: Look) -> Div { let c = late_colour(m, look); div().flex().items_center().gap_1().px_2().rounded(px(8.)).bg(c.opacity(0.13)).text_xs().font_weight(FontWeight::BOLD).text_color(c).child(div().size(px(5.)).rounded_full().bg(c)).child(late_words(m)) }
 /// An end on the ticket: the code large, the town, and the time in the colour of how it went.
 fn corner(e: &End, right: bool, large: bool, look: Look) -> Div {

@@ -4,7 +4,7 @@ use anyhow::Result;
 use jiff::civil::{Date, DateTime};
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::PathBuf};
-use tripview_core::{Files, Moment, Record, Store, airports::distance, kinds::{self, KINDS, ME, Shape, TRAVELLER, Type}};
+use tripview_core::{Files, Moment, Record, Store, airports::{self, distance}, kinds::{self, KINDS, ME, Shape, TRAVELLER, Type}};
 
 pub type Spot = (f64, f64);
 
@@ -54,6 +54,9 @@ pub enum State { Cancelled, Planned, Moving, Done }
 /// What the cards of a journey show, and the lists below them do not repeat.
 const ON_CARDS: &[&str] = &["number", "service", "airline", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
     "arrives", "arrives_expected", "arrived", "landed", "to_gate", "to_terminal", "to_platform", "belt", "aircraft", "registration"];
+
+/// Where the European rules on passengers' rights hold, Britain aside.
+const EUROPE: &[&str] = &["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "NO", "LI", "CH", "GP", "MQ", "GF", "RE", "YT", "MF"];
 
 /// Minutes from one to the other.
 fn between(a: &Moment, b: &Moment) -> i64 {
@@ -345,6 +348,42 @@ impl Data {
         else if a.moment("departed").is_some() || at(a, ["departed", "departs_expected", "departs"]).is_some_and(|t| t <= now) { State::Moving }
         else { State::Planned }
     }
+    /// What comes next, and when: only from times that are known.
+    pub fn next(&self, r: &Record, now: jiff::Timestamp) -> Option<(&'static str, i64)> {
+        if r.get("cancelled") == Some(&Value::Bool(true)) { return None }
+        let left = |keys: &[&str]| { let at = keys.iter().find_map(|k| r.moment(k))?.instant()?; Some(at.duration_since(now).as_secs().div_euclid(60)) };
+        let flight = r.kind() == "flight";
+        // Whatever has happened is behind, even if it happened early.
+        let (gone, there) = (r.moment("departed").is_some() || r.moment("took_off").is_some(), r.moment("arrived").is_some() || r.moment("landed").is_some());
+        let steps = [
+            ("Boarding in {}", left(&["boarding"]).filter(|_| !gone && !there)),
+            ("Leaves in {}", left(&["departs_expected", "departs"]).filter(|_| !gone && !there)),
+            (if flight { "Lands in {}" } else { "Arrives in {}" }, left(&["arrives_expected", "arrives"]).filter(|_| !there)),
+        ];
+        steps.into_iter().find_map(|(w, m)| Some((w, m.filter(|m| *m > 0)?)))
+    }
+    /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
+    /// The reason decides, and that is not known here.
+    pub fn owed(&self, r: &Record) -> Option<(&'static str, u32)> {
+        if r.kind() != "flight" { return None }
+        let late = self.end(r, false).late.filter(|_| r.moment("arrived").is_some());
+        let cancelled = r.get("cancelled") == Some(&Value::Bool(true));
+        if !cancelled && late.is_none_or(|m| m < 180) { return None }
+        let port = |k: &str| airports::airport(self.code(r.text(k)?)?);
+        let (a, b) = (port("from")?, port("to")?);
+        let apart = self.begins(r)?.local.date() >= jiff::civil::date(2021, 1, 1);
+        let zone = |c: &str| if c == "GB" { Some(if apart { "GB" } else { "EU" }) } else { EUROPE.contains(&c).then_some("EU") };
+        let home = self.airline(r).and_then(|f| airlines::home(f.brand.code)).map(|h| if apart { h } else { "EU" });
+        // From there with anyone; to there with an airline of theirs. The British accept European ones too.
+        let rules = zone(a.country).or_else(|| zone(b.country).filter(|z| home.is_some_and(|h| h == *z || *z == "GB")))?;
+        let km = distance([a.lon, a.lat], [b.lon, b.lat]);
+        let inside = zone(a.country) == Some("EU") && zone(b.country) == Some("EU") && rules == "EU";
+        let step = if km <= 1500. { 0 } else if km <= 3500. || inside { 1 } else { 2 };
+        // The longest ones, three hours late but not four, are owed half.
+        let half = step == 2 && !cancelled && late.is_some_and(|m| m < 240);
+        let sum = if rules == "GB" { [220, 350, 520][step] } else { [250, 400, 600][step] };
+        Some((if rules == "GB" { "£" } else { "€" }, if half { sum / 2 } else { sum }))
+    }
     /// Minutes for changing: as it went if that is known, else as planned.
     pub fn change(&self, a: &Record, b: &Record) -> Option<(i64, bool)> {
         match (a.moment("arrived"), b.moment("departed")) { (Some(x), Some(y)) => Some((between(&x, &y), true)), _ => Some((self.wait(a, b)? as i64, false)) }
@@ -565,6 +604,25 @@ pub mod tests {
         assert_eq!((a.late, a.real.as_deref(), z.late), (Some(30), Some("00:20 +1"), Some(-12)));
         assert_eq!(d.clock_change(r), Some(480));
         assert_eq!(d.state(&[r], "2030-03-01T12:00:00Z".parse().unwrap()), State::Done);
+    }
+    #[test]
+    fn what_comes_next_and_what_may_be_owed() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for c in ["MXP", "LHR", "JFK", "FCO"] { e.set(&format!("place:{c}"), "code", c)? }
+            let at = |t: &str, z: &str| json!({ "local": t, "zone": z });
+            for (id, who, from, to, day, arrived) in [("a", "FR", "MXP", "LHR", "2024-03-01", "15:10"), ("b", "DL", "JFK", "MXP", "2024-03-01", "18:00"), ("c", "AZ", "JFK", "FCO", "2024-03-01", "15:30"), ("d", "BA", "LHR", "JFK", "2024-03-01", "18:00"), ("e", "BA", "LHR", "JFK", "2019-03-01", "18:00"), ("f", "FR", "MXP", "FCO", "2024-03-01", "14:59")] {
+                let id = format!("flight:{id}");
+                for (k, v) in [("airline", json!(format!("company:{who}"))), ("from", json!(format!("place:{from}"))), ("to", json!(format!("place:{to}"))), ("departs", at(&format!("{day}T10:00"), "UTC")), ("arrives", at(&format!("{day}T12:00"), "UTC")), ("arrived", at(&format!("{day}T{arrived}"), "UTC"))] { e.set(&id, k, v)? }
+            }
+            for (k, t) in [("boarding", "09:20"), ("departs", "10:00"), ("arrives", "12:00")] { e.set("flight:n", k, at(&format!("2030-01-01T{t}"), "UTC"))? }
+            Ok(())
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-owed-{}", std::process::id()))).unwrap();
+        let owed = |id: &str| d.owed(d.get(&format!("flight:{id}")).unwrap());
+        assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some(("€", 250)), None, Some(("€", 300)), Some(("£", 520)), Some(("€", 600)), None]);
+        let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
+        assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Leaves in {}", 30)), Some(("Lands in {}", 45)), None]);
     }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]

@@ -28,7 +28,7 @@ type Pair = (&'static str, &'static str);
 const COUNTED: &[(&str, Pair, Pair)] = &[
     ("trip", ("trip", "trips"), ("viaggio", "viaggi")), ("flight", ("flight", "flights"), ("volo", "voli")), ("train", ("train", "trains"), ("treno", "treni")), ("bus", ("bus", "buses"), ("autobus", "autobus")),
     ("ferry", ("ferry", "ferries"), ("traghetto", "traghetti")), ("transfer", ("transfer", "transfers"), ("trasferimento", "trasferimenti")), ("car", ("car", "cars"), ("auto", "auto")), ("stay", ("stay", "stays"), ("alloggio", "alloggi")),
-    ("activity", ("activity", "activities"), ("attività", "attività")), ("note", ("note", "notes"), ("nota", "note")), ("night", ("night", "nights"), ("notte", "notti")), ("stop", ("stop", "stops"), ("scalo", "scali")), ("change", ("change", "changes"), ("cambio", "cambi")),
+    ("activity", ("activity", "activities"), ("attività", "attività")), ("note", ("note", "notes"), ("nota", "note")), ("day", ("day", "days"), ("giorno", "giorni")), ("night", ("night", "nights"), ("notte", "notti")), ("stop", ("stop", "stops"), ("scalo", "scali")), ("change", ("change", "changes"), ("cambio", "cambi")),
 ];
 
 const MONTHS: [&str; 12] = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -61,6 +61,8 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Copied", "Copiato"), ("On time", "In orario"), ("{} late", "{} in ritardo"), ("{} early", "{} in anticipo"), ("Planned", "In programma"), ("On the way", "In viaggio"), ("In the air", "In volo"), ("Arrived", "Arrivato"), ("On board", "A bordo"),
     ("{} made up on the way", "{} recuperati lungo il tragitto"), ("{} lost on the way", "{} persi lungo il tragitto"), ("The clock stays the same", "Nessun cambio di fuso orario"), ("Clocks go forward {}", "Lancette avanti di {}"), ("Clocks go back {}", "Lancette indietro di {}"),
     ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
+    ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("Lands in {}", "Atterra tra {}"), ("Arrives in {}", "Arriva tra {}"),
+    ("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", "Potrebbero spettarti {} di compensazione: chiedili alla compagnia, salvo cause fuori dal suo controllo"),
     ("Tail number", "Matricola"), ("The picture is of a similar plane", "L'immagine è di un aereo simile"), ("The picture is without its livery", "L'immagine è senza la livrea"), ("You have flown on this very plane before", "Hai già volato proprio su questo aereo"),
     ("business", "business"), ("first", "prima"), ("premium economy", "premium economy"),
     // Settings

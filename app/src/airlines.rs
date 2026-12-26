@@ -35,6 +35,12 @@ static PARTS: &[(&str, &str, &str)] = &[
     ("FD", "Thai AirAsia", "AK"), ("QZ", "Indonesia AirAsia", "AK"), ("VOE", "Volotea", "V7"), ("ITY", "ITA Airways", "AZ"),
 ];
 
+/// Whose home is where the European rules on passengers' rights hold (EU, Iceland, Norway, Switzerland), by brand, and who is British.
+const EUROPEAN: &[&str] = &["FR", "AZ", "AZA", "SK", "W6", "TP", "AF", "VY", "AY", "AB", "UX", "A3", "EW", "IB", "HV", "BT", "WX", "LID", "LH", "BPA", "KL", "LX", "OS", "SN", "EN", "EI", "DY", "V7", "LO", "OK", "RO", "FB", "OU", "KM", "FI", "DE"];
+const BRITISH: &[&str] = &["BA", "LS"];
+/// easyJet and TUI are both: which one depends on the code it flew under, so neither is said here.
+pub fn home(brand: &str) -> Option<&'static str> { if EUROPEAN.contains(&brand) { Some("EU") } else if BRITISH.contains(&brand) { Some("GB") } else { None } }
+
 #[derive(Clone, Copy)]
 pub struct Found { pub name: &'static str, pub brand: &'static Airline }
 
