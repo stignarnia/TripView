@@ -6,10 +6,18 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - Wikimedia Commons: its search interface refuses nearly everything from here (429). The pages answer: `svg/cats.py` lists categories, `svg/take.py` fetches photos in full size with day and licence. Six seconds between requests.
 - Flickr's public feed (`svg/feed.py`): 20 photos for a tag, with the day; 1024 wide.
 - airplane-pictures.net refuses its photos to programs (403): only its captions (`/registration.php?p=<tail number>`) serve, as proof of a day and livery.
+- `Category:<tail> (aircraft)` through the interface does answer, days included, if one waits as long as `retry-after` says; only the search is too busy. Flickr's search page (`/search/?text=`) names more photos than the feed; the page of a photo tells its day.
 - Not used: planespotters.net and airport-data.com (they ask for proof of being human).
 
 ## Done
 - EI-HOI (AZ A320neo): the state of January to May 2025. ita_neo.py
+- HP-1523CMP (P5 737-800), in Wingo's livery, with the blade below the wing tip: photos of 2021 and 2026. wingo_free.py, more_out.py
+
+## Who does what
+Two sessions run at once since 26 December 2026. To not draw a plane twice:
+- Session A (it did EI-HOI): all that the kits can draw (A319, A320, A320neo, 737-800), then the types smaller than those (ATR, Embraer, CRJ, A220, 717, MD-82, 737-300 and -400, AW139).
+- Session B (it did HP-1523CMP): A321, A321neo and A321LR, then the 737 MAX, then the wide ones (A330, A340, A350, A380, 747, 777, 787).
+Pull before each plane. Whoever ends first writes here what it takes next.
 
 ## Not possible, and why
 
