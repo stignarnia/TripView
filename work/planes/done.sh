@@ -9,7 +9,7 @@ cd ../..; python3 -I planes/index.py work/planes/ready
 import sys; p='work/planes/night.md'; s=open(p).read(); s=s.replace('\n## Not possible','- '+sys.argv[1]+'\n\n## Not possible',1).replace('\n\n- ','\n- '); open(p,'w').write(s)
 P
 git add planes; git add -f work/planes/night.md work/planes/done.sh work/planes/svg/*.py; git add -f work/planes/refs/logos work/planes/refs/free 2>/dev/null || true
-git commit -qm "$2
+git add -u planes work; git commit -qm "$2
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01EoKn3QWxunKryhMTYeiQx7"; for i in 1 2 3; do git push -q origin main && break; sleep 5; done; git status -sb | head -3
+Claude-Session: https://claude.ai/code/session_01EoKn3QWxunKryhMTYeiQx7"; for i in 1 2 3; do git push -q origin main && break; sleep 3; git pull -q --rebase origin main; done; git status -sb | head -3

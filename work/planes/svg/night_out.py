@@ -44,5 +44,8 @@ def salmon():
 def hoi():
     import ita_neo as M
     out.put('EI-HOI-2025-01-24',M.draw('EI-HOI'),'AZ','A20N',N3,'measured on photos of EI-HOI, 24 January 2025, right side, and 19 April 2025, left side; the same on 6 May 2025','2025-01-24','2025-05-06',near=[{"tail":"EI-HOI"}],also='The engine and the wing tip after drawings of Airbus.',notes=B+' From June 2025 on it also had a picture beside the front door and the signs of the winter games behind the wing.')
+def spirit():
+    import spirit_free as M
+    out.put('N640NK-2017-03-09',M.draw('N640NK'),'NK','A320',N3,'measured on photos of N640NK, 9 March 2017 and 1 December 2021, left side','2017-03-09','2017-03-09',near=[{"tail":"N640NK"}],also='Letters after the logo of the airline. The wing tip after drawings of Airbus.',notes=B+' By December 2021 it also had a yellow dome on the roof.')
 out.start()
 for a in A: globals()[a]()

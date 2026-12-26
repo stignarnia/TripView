@@ -29,6 +29,7 @@ def plane(kind,hull='',tail='',top='',under='',defs='',colours=WHITE,parts={},ne
     if s.tall and strip:   # The front of the wing tip in another colour.
         ys=np.flatnonzero(m.any(1)); t,b=ys[0],ys[-1]; a=[];z=[]
         for r in range(b,t+int(.12*(b-t)),-6): c=np.flatnonzero(m[r]); u=(b-r)/(b-t); w=c[-1]-c[0]; a.append((ix(c[0])-1,iy(r))); z.append((ix(c[0]+w*(.40-.22*u)),iy(r)))
+        a.insert(0,(min(p[0] for p in a),iy(b)+2)); z=[(max(q[0] for q in z[:6]),y) if i<5 else (x,y) for i,(x,y) in enumerate(z)]; z.insert(0,(z[0][0],iy(b)+2))
         A(f'<clipPath id="tip"><path d="{s.d(m,0)}"/></clipPath><path clip-path="url(#tip)" d="M'+'L'.join(f'{x:.1f},{y:.1f}' for x,y in a+z[::-1])+f'z" fill="{strip}"/>')
     if cowl: c=s.at((826,640)); ys,xs=np.nonzero(c); A(cowl(ix(xs.min()),iy(ys.min()),ix(xs.max()),iy(ys.max())))
     d=s.d(s.ink&s.door,0); A(f'<path d="{d}" fill="{door}" fill-rule="evenodd"/>'+(f'<g clip-path="url(#p)"><path d="{d}" fill="#f6f8f9" stroke="#f6f8f9" stroke-width=".9" fill-rule="evenodd"/></g>' if white_doors else ''))
