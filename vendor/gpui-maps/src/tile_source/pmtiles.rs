@@ -57,7 +57,7 @@ struct LeafDirectoryCache {
     /// `Mutex` rather than `RwLock`: every read is also a write (an LRU hit
     /// reorders the list), so a reader-writer lock would take the write path
     /// on every lookup anyway and only add the cost of deciding not to.
-    directories: Mutex<LruCache<usize, Directory>>,
+    directories: Mutex<LruCache<u64, Directory>>,
 }
 
 impl LeafDirectoryCache {
@@ -81,7 +81,7 @@ impl DirectoryCache for LeafDirectoryCache {
     /// funnelling the whole tile pipeline through a single lock.
     async fn get_dir_entry_or_insert(
         &self,
-        offset: usize,
+        offset: u64,
         tile_id: ::pmtiles::TileId,
         fetcher: impl Future<Output = PmtResult<Directory>> + Send,
     ) -> PmtResult<Option<DirEntry>> {
@@ -154,7 +154,7 @@ impl PmtilesSource {
     /// over a missing string would break every archive that has none.
     pub async fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let reader =
-            AsyncPmTilesReader::new_with_cached_path(LeafDirectoryCache::new(), path).await?;
+            AsyncPmTilesReader::new_with_mmap_path_and_cache(path, LeafDirectoryCache::new()).await?;
         let (attribution, max_zoom, layer_min_zooms) = describe(&reader).await;
         Ok(Self {
             archive: Archive::Local(reader),
@@ -191,11 +191,7 @@ impl PmtilesSource {
     /// file is rejected at open with `RangeRequestsUnsupported`, rather than
     /// silently downloading gigabytes to read a header.
     pub async fn open_url(url: impl AsRef<str>) -> anyhow::Result<Self> {
-        let reader = AsyncPmTilesReader::new_with_cached_url(
-            LeafDirectoryCache::new(),
-            pmtiles_client(),
-            url.as_ref(),
-        )
+        let reader = AsyncPmTilesReader::new_with_url_and_cache(pmtiles_client(), url.as_ref(), LeafDirectoryCache::new())
         .await
         // pmtiles' reqwest error prints the URL, which may carry a token.
         .map_err(|e| anyhow::anyhow!("{}", crate::sprite::redact_access_token(&e.to_string())))?;

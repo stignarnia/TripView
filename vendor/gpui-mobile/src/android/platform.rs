@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 //! Android platform implementation for GPUI.
 //!
 //! `AndroidPlatform` is the top-level struct that ties together all Android-
@@ -91,36 +92,88 @@ impl AndroidClipboard {
     }
 }
 
-// ── stub: credential store ────────────────────────────────────────────────────
+// ── credential store ──────────────────────────────────────────────────────────
 
-/// Android credential store backed by the Android Keystore system.
-///
-/// Stubbed with an in-memory map; replace with a real JNI implementation.
+/// Passwords, in `GpuiKeeper.java`: enciphered with a key of the Android Keystore.
+/// One for each service, with the name of the user in front of it.
+/// Without an activity (tests) they are only kept in memory.
 #[derive(Default)]
 pub struct AndroidCredentialStore {
-    store: std::collections::HashMap<(String, String), Vec<u8>>,
+    memory: std::collections::HashMap<String, Vec<u8>>,
 }
 
 impl AndroidCredentialStore {
+    fn put(&mut self, service: &str, secret: Option<&[u8]>) -> Result<()> {
+        if super::jni::activity_as_ptr().is_null() {
+            match secret {
+                Some(s) => self.memory.insert(service.to_string(), s.to_vec()),
+                None => self.memory.remove(service),
+            };
+            return Ok(());
+        }
+        super::jni::with_env(|env| {
+            let class = super::jni::find_app_class(env, "dev.gpui.mobile.GpuiKeeper")?;
+            let activity = super::jni::activity(env)?;
+            let name = env.new_string(service).map_err(|e| e.to_string())?;
+            let secret = match secret {
+                Some(s) => env.byte_array_from_slice(s).map_err(|e| e.to_string())?.into(),
+                None => ::jni::objects::JObject::null(),
+            };
+            env.call_static_method(
+                &class,
+                ::jni::jni_str!("write"),
+                ::jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;[B)V"),
+                &[(&activity).into(), (&name).into(), (&secret).into()],
+            )
+            .map(|_| ())
+            .map_err(|e| { env.exception_clear(); e.to_string() })
+        })
+        .map_err(|e| anyhow::anyhow!(e))
+    }
+
+    fn get(&self, service: &str) -> Result<Option<Vec<u8>>> {
+        if super::jni::activity_as_ptr().is_null() {
+            return Ok(self.memory.get(service).cloned());
+        }
+        super::jni::with_env(|env| {
+            let class = super::jni::find_app_class(env, "dev.gpui.mobile.GpuiKeeper")?;
+            let activity = super::jni::activity(env)?;
+            let name = env.new_string(service).map_err(|e| e.to_string())?;
+            let found = env.call_static_method(
+                &class,
+                ::jni::jni_str!("read"),
+                ::jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)[B"),
+                &[(&activity).into(), (&name).into()],
+            )
+            .and_then(|v| v.l())
+            .map_err(|e| { env.exception_clear(); e.to_string() })?;
+            if found.is_null() {
+                return Ok(None);
+            }
+            let bytes = env.cast_local::<::jni::objects::JByteArray>(found).map_err(|e| e.to_string())?;
+            env.convert_byte_array(&bytes).map(Some).map_err(|e| e.to_string())
+        })
+        .map_err(|e| anyhow::anyhow!(e))
+    }
+
     pub fn write(&mut self, service: &str, username: &str, password: &[u8]) -> Result<()> {
-        self.store.insert(
-            (service.to_string(), username.to_string()),
-            password.to_vec(),
-        );
-        Ok(())
+        self.put(service, Some(&[username.as_bytes(), b"\0", password].concat()))
+    }
+
+    /// The user and the password.
+    pub fn find(&self, service: &str) -> Result<Option<(String, Vec<u8>)>> {
+        Ok(self.get(service)?.and_then(|b| {
+            let end = b.iter().position(|c| *c == 0)?;
+            Some((String::from_utf8(b[..end].to_vec()).ok()?, b[end + 1..].to_vec()))
+        }))
     }
 
     pub fn read(&self, service: &str, username: &str) -> Result<Option<Vec<u8>>> {
-        Ok(self
-            .store
-            .get(&(service.to_string(), username.to_string()))
-            .cloned())
+        Ok(self.find(service)?.filter(|f| f.0 == username).map(|f| f.1))
     }
 
-    pub fn delete(&mut self, service: &str, username: &str) -> Result<()> {
-        self.store
-            .remove(&(service.to_string(), username.to_string()));
-        Ok(())
+    pub fn delete(&mut self, service: &str) -> Result<()> {
+        self.put(service, None)
     }
 }
 
@@ -730,8 +783,8 @@ impl AndroidPlatform {
     }
 
     /// Delete credentials from the Android Keystore.
-    pub fn delete_credentials(&self, service: &str, username: &str) -> Result<()> {
-        self.state.lock().credentials.delete(service, username)
+    pub fn delete_credentials(&self, service: &str, _username: &str) -> Result<()> {
+        self.state.lock().credentials.delete(service)
     }
 
     // ── misc platform queries ─────────────────────────────────────────────────
@@ -1333,19 +1386,12 @@ impl Platform for AndroidPlatform {
     }
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
-        // The credential store is keyed by (service, username) but the
-        // Platform trait only provides `url`.  Use a fixed username for now.
-        let result = self
-            .state
-            .lock()
-            .credentials
-            .read(url, "default")
-            .map(|opt| opt.map(|pw| ("default".to_string(), pw)));
+        let result = self.state.lock().credentials.find(url);
         Task::ready(result)
     }
 
     fn delete_credentials(&self, url: &str) -> Task<Result<()>> {
-        let result = self.state.lock().credentials.delete(url, "default");
+        let result = self.state.lock().credentials.delete(url);
         Task::ready(result)
     }
 

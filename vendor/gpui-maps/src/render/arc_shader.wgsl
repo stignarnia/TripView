@@ -109,7 +109,9 @@ fn flat_clip(p: vec3<f32>) -> vec4<f32> {
 fn globe_point(ps: vec3<f32>, pt: vec3<f32>, omega: f32, r: f32) -> vec3<f32> {
     var p = normalize(mix(ps, pt, r));
     if (omega > 1e-4) {
-        p = (sin((1.0 - r) * omega) * ps + sin(r * omega) * pt) / sin(omega);
+        // Changed for TripView: normalised. The sine of a phone's graphics chip is
+        // coarse, and a line without height sank below the ground and was hidden.
+        p = normalize((sin((1.0 - r) * omega) * ps + sin(r * omega) * pt) / sin(omega));
     }
     return p * (1.0 + lift(r) * omega);
 }

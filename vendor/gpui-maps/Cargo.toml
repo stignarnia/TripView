@@ -188,7 +188,7 @@ type_complexity = "allow"
 
 [dependencies]
 # H3 cell indexing for `ClusterMode::H3`, behind the `h3` feature. BSD-3.
-h3o = { version = "0.11", optional = true }
+h3o = { version = "0.12", optional = true }
 # glTF 2.0 / GLB parsing for `model_gltf`, behind `models`. MIT/Apache-2.0.
 gltf = { version = "1.4", default-features = false, features = ["utils", "names"], optional = true }
 # gpui-pre: the weekly crates.io snapshot of Zed's gpui, renamed so every
@@ -200,7 +200,7 @@ anyhow = "1"
 gpui_wgpu = { package = "gpui_renderer_wgpu", version = "=0.3.0" }
 geo-types = "0.7"
 glyphon = { path = "../glyphon" }
-lru = "0.18"
+lru = "0.19"
 async-trait = "0.1"
 # `tile_source::wms` reads GetCapabilities. Already in the graph (usvg).
 roxmltree = "0.21"
@@ -233,13 +233,13 @@ roxmltree = "0.21"
 # writer in practice emits, but that is a statement about today's tools, and
 # the wrong way to be wrong about it is expensive.
 bytes = "1"
-glam = { version = "0.33", features = ["bytemuck", "f64"] }
+glam = { version = "0.34", features = ["bytemuck", "f64"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 lyon = "1.0"
 wgpu = "=31.0.1"
 pollster = "1.0"
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 image = "0.25"
 # The story image cache writes through a uniquely named temp file
 # (`image_cache::write`). Already in the lockfile (a dev-dependency and a
@@ -251,17 +251,17 @@ tempfile = "3"
 # (no `<text>`, no embedded bitmaps), so no font database is needed. Native
 # only in effect: web/ and ios/ reach `src/story` by `#[path]` and do not
 # include `validate.rs`.
-resvg = { version = "0.45", default-features = false }
+resvg = { version = "0.51", default-features = false }
 # `color-theme`'s LUT arrives as a base64 PNG inside the style document
 # (`style_spec::lut`). Already in the dependency graph transitively; naming
 # it here only makes it directly usable.
-base64 = "0.22"
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 # `ZoomValue::stops`: a constant (1 stop) or a from/to pair (2 stops) covers
 # ~85% of every stop list this crate builds from the vendored styles (see
 # the OMIM optimization plan, Task 1) -- inline storage for those keeps
 # `ZoomValue::constant` from heap-allocating at all.
-smallvec = "1"
+smallvec = "2"
 # `overlay::dotgrid::codec`: gzip for count tiles. Default features, which
 # means the pure-Rust `miniz_oxide` backend, not a C `zlib`. Web and iOS
 # both include the whole `src/overlay` module (so `dotgrid` compiles there,
@@ -279,7 +279,7 @@ flate2 = "1"
 # it makes it directly usable. The `tiff` crate was weighed and not used:
 # its decoder wants `Read + Seek` over the whole file, which a range reader
 # in a browser cannot be, so the IFDs are read by `cog::tiff` instead.
-weezl = "0.1.12"
+weezl = "0.2"
 # `font_fallback`: implementing cosmic-text's `Fallback` trait means naming
 # the `unicode_script::Script` in its signature, and replacing
 # `FontSystem::new()` means reading the system locale it would have read.
@@ -301,7 +301,7 @@ unicode-segmentation = "1.13.3"
 # Ferrostar releases weekly before 1.0, and `src/nav/route_source.rs` is the
 # one place its OSRM adapter is touched. `default-features = false` drops
 # `uniffi` (the Swift/Kotlin bindings); `std` is all the Rust core needs.
-ferrostar = { version = "=0.57.0", default-features = false, features = ["std"] }
+ferrostar = { version = "=0.61.0", default-features = false, features = ["std"] }
 # The ETA is read in local time, and std cannot say what that is: `nav`
 # takes the offset as `format::WallClock::utc_offset_min`, and native reads
 # it from `chrono::Local`. chrono is already in the graph (Ferrostar's).
@@ -333,16 +333,16 @@ arrow-ipc = { version = "60", optional = true }
 # size a writer may have used), and an MBTiles reader that fails on a real
 # file costs more than the C. Not reachable on wasm32 (see the feature).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "http2", "charset"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "http2", "charset"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-pmtiles = { version = "0.23", default-features = false, features = [
+pmtiles = { version = "0.28", default-features = false, features = [
     "mmap-async-tokio",
     "http-async",
     "reqwest-rustls",
     "brotli",
     "zstd",
 ] }
-rusqlite = { version = "0.41", features = ["bundled"], optional = true }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 
 # Turn-by-turn voice: `src/speech.rs`'s one `AVSpeechSynthesizer`, shared
 # with the iOS shell. `AVAudioSession*` is for the phone's ducking session;
@@ -361,8 +361,8 @@ rusqlite = { version = "0.41", features = ["bundled"], optional = true }
 wgpu = { version = "=31.0.1", features = ["webgl"] }
 # Ferrostar stamps locations with web-time's SystemTime in a browser, the type
 # `nav::time` names there.
-ferrostar = { version = "=0.57.0", default-features = false, features = ["std", "wasm_js"] }
-reqwest = { version = "0.12", default-features = false }
+ferrostar = { version = "=0.61.0", default-features = false, features = ["std", "wasm_js"] }
+reqwest = { version = "0.13", default-features = false }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 wasm-bindgen-futures = "0.4"
 web-time = "1"
@@ -375,7 +375,7 @@ getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
 # The engine's own browser fetch paths (`*/fetch_web.rs`, `timing`,
 # `render::solar`), the same set the web shell names. `wasm-bindgen` is
 # pinned to the CLI version, as there.
-wasm-bindgen = "=0.2.127"
+wasm-bindgen = "=0.2.131"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = ["Window", "Performance", "Request", "RequestInit", "RequestMode", "Response", "Headers", "AbortController", "AbortSignal", "ReadableStream", "ReadableStreamDefaultReader", "console", "Worker", "WorkerOptions", "WorkerType", "MessageEvent", "Event", "Document", "Element", "Node", "HtmlElement", "HtmlCanvasElement", "CssStyleDeclaration", "DomRect"] }
 # `web_layer`: gpui's canvas, from the window's raw handle.

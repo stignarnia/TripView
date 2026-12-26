@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use smallvec::{smallvec, SmallVec};
+use smallvec::SmallVec;
 
 use crate::mvt::{DecodedTile, TagLookup, TagValue};
 
@@ -259,7 +259,7 @@ pub struct ZoomValue<T> {
     /// spills to the heap exactly as the old `Vec` always did; N=2 buys the
     /// common case nothing more spills for, and buys nothing chasing the
     /// tail since it heap-allocates regardless of N.
-    pub stops: SmallVec<[(u8, T); 2]>,
+    pub stops: SmallVec<(u8, T), 2>,
     /// `None` means step (hard-cutoff) behavior; `Some` means linear
     /// interpolation between bracketing stops using this function.
     ///
@@ -287,7 +287,7 @@ impl<T: Clone> ZoomValue<T> {
     /// crate builds, measured across the vendored styles). With inline
     /// capacity 2 this allocates nothing.
     pub fn constant(value: T) -> Self {
-        Self { stops: smallvec![(0, value)], interpolator: None, off_grid: None }
+        Self { stops: SmallVec::from([(0, value)]), interpolator: None, off_grid: None }
     }
 
     /// Explicit multi-stop, hard-cutoff-at-each-stop constructor (the

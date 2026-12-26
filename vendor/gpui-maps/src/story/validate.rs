@@ -508,7 +508,7 @@ pub fn load_wordmark(path: &Path) -> anyhow::Result<image::RgbaImage> {
 
 fn rasterise_svg(bytes: &[u8]) -> anyhow::Result<image::RgbaImage> {
     use resvg::{tiny_skia, usvg};
-    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default())?;
+    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default(), &usvg::Resolvers::default())?;
     let size = tree.size();
     anyhow::ensure!(size.width() > 0.0 && size.height() > 0.0, "the SVG has no size");
     let scale = (WORDMARK_SVG_HEIGHT_PX / size.height()).min(WORDMARK_SVG_MAX_WIDTH_PX / size.width());
