@@ -24,8 +24,14 @@ pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub p
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
 pub struct Line { pub name: String, pub value: String, pub link: Option<String>, pub picture: Option<PathBuf>, pub of: Vec<(String, String)> }
+/// What a document can be, in the order they are shown: how it is kept, and its name.
+pub const SORTS: &[(&str, &str)] = &[("boarding", "Boarding pass"), ("booking", "Booking"), ("insurance", "Insurance"), ("visa", "Visa"), ("other", "Something else")];
+/// What to be reminded of: `key` is the same for the same thing, so that it is said once.
+#[derive(Debug, PartialEq)]
+pub struct Reminder { pub key: String, pub item: String, pub text: &'static str, pub minutes: i64 }
 /// A document, or what came attached to the one above it.
-pub struct Paper { pub id: String, pub name: String, pub about: String, pub attached: bool, pub picture: Option<PathBuf> }
+pub struct Paper { pub id: String, pub name: String, pub about: String, pub attached: bool, /// Sorted by the user, or an email.
+    #[cfg_attr(not(test), allow(dead_code))] pub sort: Option<&'static str>, pub picture: Option<PathBuf> }
 pub struct Section { pub name: String, pub lines: Vec<Line> }
 #[derive(Default, Debug, PartialEq)]
 pub struct Count { pub trips: usize, pub flights: usize, pub km: f64, pub airports: usize, pub airlines: usize }
@@ -456,20 +462,51 @@ impl Data {
         steps.into_iter().find_map(|(w, m)| Some((w, m.filter(|m| *m > 0)?)))
             .or_else(|| Some(("Landed {} ago", -left(&["landed", "arrived"]).filter(|m| flight && (-180..0).contains(m))?)))
     }
-    /// When online check-in opens, or closes if it is open. Only for airlines whose rule is known.
-    pub fn check_in(&self, r: &Record, now: jiff::Timestamp) -> Option<(&'static str, i64)> {
+    /// Online check-in, in minutes before leaving: when it opens and when it closes, as far as known. And how many minutes are left.
+    fn check_in_hours(&self, r: &Record, now: jiff::Timestamp) -> Option<(Option<i64>, Option<i64>, i64)> {
         if r.kind() != "flight" || r.get("cancelled") == Some(&Value::Bool(true)) || r.moment("departed").is_some() { return None }
         let (opens, closes) = airlines::check_in(self.airline(r)?.brand.code)?;
         let states = ["from", "to"].iter().any(|k| r.text(k).and_then(|p| self.code(p)).and_then(airports::airport).is_some_and(|a| a.country == "US"));
         // By the timetable: a delay does not move it.
         let left = r.moment("departs")?.instant()?.duration_since(now).as_secs().div_euclid(60);
-        let opens = opens.map(|h| if states { h.min(24) } else { h } * 60);
-        match (opens, closes) {
-            (Some(o), _) if left > o => Some(("Check-in opens in {}", left - o)),
+        Some((opens.map(|h| if states { h.min(24) } else { h } * 60), closes, left))
+    }
+    /// When online check-in opens, or closes if it is open. Only for airlines whose rule is known.
+    pub fn check_in(&self, r: &Record, now: jiff::Timestamp) -> Option<(&'static str, i64)> {
+        match self.check_in_hours(r, now)? {
+            (Some(o), _, left) if left > o => Some(("Check-in opens in {}", left - o)),
             // Where the opening is not known, nothing is said until the last day.
-            (o, Some(c)) if left > c && (o.is_some() || left <= 1440) => Some(("Check-in closes in {}", left - c)),
+            (o, Some(c), left) if left > c && (o.is_some() || left <= 1440) => Some(("Check-in closes in {}", left - c)),
             _ => None,
         }
+    }
+    /// The airline's page for it, while it is open.
+    pub fn check_in_page(&self, r: &Record, now: jiff::Timestamp) -> Option<&'static str> {
+        let (opens, closes, left) = self.check_in_hours(r, now)?;
+        airlines::check_in_page(self.airline(r)?.brand.code).filter(|_| left > closes.unwrap_or(0) && left <= opens.unwrap_or(1440))
+    }
+    /// What the user should be told of now, on their own trips. Said late rather than not at all, if the app was not running, but never once it is over.
+    pub fn reminders(&self, now: jiff::Timestamp) -> Vec<Reminder> {
+        let mut out = vec![];
+        for r in self.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| self.get(i)) {
+            if self.shape(r) != Shape::Journey || r.get("cancelled") == Some(&Value::Bool(true)) || r.get(&format!("people/{ME}")) == Some(&Value::Bool(false)) { continue }
+            let mut add = |what: &str, text, minutes| out.push(Reminder { key: format!("{} {what}", r.id), item: r.id.clone(), text, minutes });
+            // Who has the boarding pass has checked in.
+            let ready = r.members("files").filter_map(|f| self.get(f)).any(|f| f.text("sort") == Some("boarding")) || r.text(&format!("people/{ME}/boarding_pass")).is_some();
+            if let Some((opens, closes, left)) = self.check_in_hours(r, now).filter(|_| !ready) {
+                let closes = closes.unwrap_or(60);
+                // Two days are early enough, even where it opens a month before.
+                if left > closes + 180 && left <= opens.unwrap_or(1440).min(2880) { add("open", "Check-in is open, leaves in {}", left) }
+                else if left > closes && left <= closes + 180 { add("closes", "Check-in closes in {}", left - closes) }
+            }
+            let Some((text, left)) = self.next(r, now) else { continue };
+            match text {
+                "Boarding in {}" if left <= 30 => add("boarding", text, left),
+                "Leaves in {}" if left <= if r.kind() == "flight" { 180 } else { 60 } => add("leaves", text, left),
+                _ => {}
+            }
+        }
+        out
     }
     /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
     /// The reason decides, and that is not known here.
@@ -533,8 +570,12 @@ impl Data {
         top.sort(); top.dedup();
         let attached: BTreeSet<&str> = top.iter().filter_map(|f| self.get(f)).flat_map(|f| f.members("files")).collect();
         top.retain(|f| !attached.contains(f));
-        top.sort_by_key(|f| self.get(f).map(|f| (f.text("from").is_none(), f.moment("received").map(|m| m.order()))));
+        top.sort_by_key(|f| self.get(f).map(|f| (Self::sort(f).map_or(SORTS.len(), |s| SORTS.iter().position(|x| x.0 == s).unwrap_or(SORTS.len())), f.text("from").is_none(), f.moment("received").map(|m| m.order()))));
         top.into_iter().flat_map(|f| std::iter::once((f, false)).chain(self.get(f).into_iter().flat_map(|r| r.members("files")).map(|a| (a, true)))).filter_map(|(f, attached)| self.paper(f, attached)).collect()
+    }
+    /// What the user said it is. An email that is not sorted is about the booking.
+    fn sort(r: &Record) -> Option<&'static str> {
+        match r.text("sort") { Some(s) => SORTS.iter().find(|x| x.0 == s).map(|x| x.0), None => (r.text("type") == Some("text/html") && r.text("from").is_some()).then_some("booking") }
     }
     fn paper(&self, file: &str, attached: bool) -> Option<Paper> {
         let r = self.get(file)?;
@@ -542,9 +583,12 @@ impl Data {
         let what = match mime { "application/pdf" => "PDF", "text/html" => t("Email"), "text/calendar" => t("Calendar"), m if m.starts_with("image/") => t("Picture"), "" => t("Document"), m => m };
         let name = r.text("name").unwrap_or(what);
         let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
-        let words = [Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
-        Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
+        let sort = Self::sort(r).filter(|_| !attached);
+        let words = [sort.or(r.text("sort")).map(|s| SORTS.iter().find(|x| x.0 == s).map_or(s, |x| t(x.1)).to_string()), Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
+        Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, sort, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
     }
+    /// Keeps a document. Returns its id.
+    pub fn keep(&self, bytes: &[u8]) -> Result<String> { self.files.put(bytes) }
     /// A copy under a name that other programs understand.
     pub fn open(&self, file: &str) -> Result<Option<PathBuf>> {
         let Some(bytes) = self.files.get(file)? else { return Ok(None) };
@@ -844,6 +888,30 @@ pub mod tests {
         let find = |n: &str| s.iter().flat_map(|s| &s.lines).find(|l| l.name == n).unwrap().value.as_str();
         assert_eq!((find("Flight"), find("Ann Reed"), find("later")), ("XX 1", "seat 1A", "new"));
         assert_eq!(d.subtitle(d.get("stay:1").unwrap()).split(" · ").next(), Some("7 nights"));
+    }
+    #[test]
+    fn it_reminds_once_each_and_never_late() {
+        let at = |t: &str, z: &str| json!({ "local": t, "zone": z });
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            e.set("trip:n", "owner", ME)?; e.set("trip:n", &format!("people/{ME}"), true)?; e.set("company:AZ", "code", "AZ")?;
+            for (f, no) in [("flight:n", "AZ 1"), ("flight:c", "AZ 2")] { e.set(f, "trip", "trip:n")?; e.set(f, "number", no)?; e.set(f, "airline", "company:AZ")?; e.set(f, "departs", at("2030-01-05T10:00", "UTC"))?; e.set(f, "arrives", at("2030-01-05T12:00", "UTC"))?; }
+            e.set("flight:n", "boarding", at("2030-01-05T09:20", "UTC"))?; e.set("flight:c", "cancelled", true)?;
+            e.set("bus:n", "trip", "trip:n")?; e.set("bus:n", "departs", at("2030-01-06T10:00", "UTC"))?; e.set("bus:n", "arrives", at("2030-01-06T12:00", "UTC"))?;
+            e.set("trip:f", "owner", "person:x")?; e.set("trip:f", "people/person:x", true)?; e.set("bus:f", "trip", "trip:f")?; e.set("bus:f", "departs", at("2030-01-06T10:00", "UTC"))?;
+            Ok(())
+        }).unwrap();
+        let due = |s: &Store, t: &str| Data::from(s, std::env::temp_dir().join(format!("tripview-remind-{}", std::process::id()))).unwrap().reminders(format!("2030-01-{t}:00Z").parse().unwrap()).into_iter().map(|r| (r.key, r.minutes)).collect::<Vec<_>>();
+        let one = |k: &str, m| vec![(k.to_string(), m)];
+        assert_eq!(due(&s, "03T09:00"), vec![]);
+        assert_eq!(due(&s, "03T10:00"), one("flight:n open", 2880));
+        assert_eq!(due(&s, "05T06:30"), one("flight:n closes", 150));
+        assert_eq!(due(&s, "05T08:55"), [one("flight:n closes", 5), one("flight:n boarding", 25)].concat());
+        assert_eq!(due(&s, "05T10:01"), vec![]);
+        assert_eq!((due(&s, "06T08:59"), due(&s, "06T09:15"), due(&s, "06T10:00")), (vec![], one("bus:n leaves", 45), vec![]));
+        // With the boarding pass there is nothing left to check in for.
+        s.edit(|e| { e.set("file:b", "sort", "boarding")?; e.set("flight:n", "files/file:b", true) }).unwrap();
+        assert_eq!((due(&s, "03T10:00"), due(&s, "05T08:55")), (vec![], one("flight:n boarding", 25)));
     }
     #[test]
     fn only_flights_already_flown_count_and_only_for_who_was_on_them() {

@@ -67,6 +67,34 @@ pub fn give_new(d: &Data, trip: &str, name: &str) -> Result<Vec<Step>> {
     out.extend(give(d, trip, &who));
     Ok(out)
 }
+/// A document that is in the files already, put with a record.
+pub fn add_paper(d: &Data, to: &str, file: &str, name: &str, bytes: &[u8]) -> Vec<Step> {
+    let mut out = vec![];
+    // One that is known keeps its name.
+    if d.get(file).is_none() { out.extend([Create(file.into()), set(file, "name", name), set(file, "type", what_is(bytes, name)), set(file, "bytes", bytes.len() as u64)]) }
+    out.push(set(to, &format!("files/{file}"), true));
+    out
+}
+pub fn sort_paper(file: &str, sort: &str) -> Vec<Step> { vec![set(file, "sort", sort)] }
+/// Takes it away from the record, or from its booking. The document itself stays, for it may be elsewhere too.
+pub fn drop_paper(d: &Data, from: &str, file: &str) -> Vec<Step> {
+    let booking = d.get(from).and_then(|r| r.text("booking"));
+    [Some(from), booking].into_iter().flatten().filter(|r| d.get(r).is_some_and(|r| r.members("files").any(|f| f == file))).map(|r| set(r, &format!("files/{file}"), false)).collect()
+}
+/// By what is in it, then by its name.
+fn what_is(bytes: &[u8], name: &str) -> &'static str {
+    let end = name.rsplit_once('.').map(|e| e.1.to_lowercase()).unwrap_or_default();
+    match bytes {
+        b if b.starts_with(b"%PDF-") => "application/pdf",
+        b if b.starts_with(b"\x89PNG") => "image/png",
+        b if b.starts_with(b"\xff\xd8\xff") => "image/jpeg",
+        b if b.starts_with(b"GIF8") => "image/gif",
+        b if b.starts_with(b"BEGIN:VCALENDAR") => "text/calendar",
+        _ if end == "html" || end == "htm" => "text/html",
+        _ => "",
+    }
+}
+
 /// Only a friend's trip may change hands: the user's own has the user's seats and bookings in it.
 pub fn can_give(d: &Data, trip: &str) -> bool { d.trip(trip).is_some_and(|t| t.owner != tripview_core::kinds::ME) }
 
@@ -91,6 +119,25 @@ mod tests {
     }
     fn data(s: &Store) -> Data { Data::from(s, std::env::temp_dir().join(format!("tripview-edit-{}", std::process::id()))).unwrap() }
     fn shape(s: &Store) -> Vec<String> { data(s).trips.iter().map(|t| format!("{} {} {:?} {:?} {} {:?}", t.name, t.owner, t.start, t.end, t.items.join(","), t.people)).collect() }
+
+    #[test]
+    fn a_document_is_added_sorted_and_taken_away() {
+        let mut s = store();
+        s.edit(|e| { e.set("flight:1", "booking", "booking:1")?; e.set("booking:1", "files/file:mail", true)?; e.set("file:mail", "type", "text/html")?; e.set("file:mail", "from", "x")?; e.set("file:mail", "name", "Mail") }).unwrap();
+        let papers = |s: &Store| { let d = data(s); d.papers(d.get("flight:1").unwrap()).into_iter().map(|p| (p.name, p.sort)).collect::<Vec<_>>() };
+        let id = tripview_core::Files::id_of(b"%PDF-1");
+        let undo = { let steps = add_paper(&data(&s), "flight:1", &id, "Pass.pdf", b"%PDF-1"); apply(&mut s, &steps).unwrap() };
+        assert_eq!(data(&s).get(&id).unwrap().text("type"), Some("application/pdf"));
+        assert_eq!(papers(&s), [("Mail".into(), Some("booking")), ("Pass.pdf".into(), None)]);
+        apply(&mut s, &sort_paper(&id, "boarding")).unwrap();
+        assert_eq!(papers(&s), [("Pass.pdf".into(), Some("boarding")), ("Mail".into(), Some("booking"))]);
+        // One that hangs on the booking goes from there, and comes back.
+        let back = { let steps = drop_paper(&data(&s), "flight:1", "file:mail"); apply(&mut s, &steps).unwrap() };
+        assert_eq!(papers(&s).len(), 1); apply(&mut s, &back).unwrap(); assert_eq!(papers(&s).len(), 2);
+        apply(&mut s, &undo).unwrap();
+        assert_eq!(papers(&s), [("Mail".into(), Some("booking"))]);
+        assert!(data(&s).get(&id).is_none());
+    }
 
     /// Does it, looks, undoes it, and wants everything back as it was.
     fn there_and_back(steps: impl Fn(&Data) -> Vec<Step>, look: impl Fn(&Data)) {

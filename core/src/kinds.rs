@@ -113,7 +113,7 @@ pub static KINDS: &[Kind] = &[
     } },
     // The id is the hash of the contents, so the same file is kept and uploaded once.
     Kind { id: "file", name: "Document", item: false, shape: Shape::None, fields: fields! {
-        "Document": "name" "Name" Text, "type" "Type" Text, "bytes" "Size" Number, "from" "From" Text, "received" "Received" Moment, "subject" "Subject" Text, "files" "Attachments" Set("file");
+        "Document": "name" "Name" Text, "type" "Type" Text, "sort" "Sort of document" Text, "bytes" "Size" Number, "from" "From" Text, "received" "Received" Moment, "subject" "Subject" Text, "files" "Attachments" Set("file");
     } },
     // One per question put to an online service, so that no device asks it again. Its answer is one field, never half of one.
     Kind { id: "answer", name: "Saved answer", item: false, shape: Shape::None, fields: fields! { "Answer": "answer" "Answer" Long, "taken" "Being asked by" Text; } },

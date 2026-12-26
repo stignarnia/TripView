@@ -1,4 +1,4 @@
-use crate::{archive, planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -26,10 +26,10 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, Stat(String) }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, Stat(String), AddPaper, SortPaper(String), CheckIn }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
-enum Ask { Name(String), Merge(String), Whose(String) }
+enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String) }
 /// Meeting the other devices on the user's server.
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
@@ -281,7 +281,7 @@ impl App_ {
         cx.spawn(async move |this, cx| loop {
             let to = 60 - jiff::Timestamp::now().as_second().rem_euclid(60) as u64;
             cx.background_executor().timer(Duration::from_secs(to)).await;
-            if this.update(cx, |a: &mut Self, cx| if a.counting { cx.notify() }).is_err() { break }
+            if this.update(cx, |a: &mut Self, cx| { if a.counting { cx.notify() } a.remind(cx) }).is_err() { break }
         }).detach();
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
         cx.spawn_in(window, async move |this, cx| {
@@ -925,9 +925,21 @@ impl App_ {
             if t > 12. { cx.quit() }
             return
         }
+        // Everything that is asked, on the first trip that can be split.
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "asks") {
+            let Some(trip) = d.trips.iter().find(|t| t.ways.len() > 1).map(|t| t.id.clone()) else { return cx.quit() };
+            let want = match t { t if t < 3. => None, t if t < 5. => Some(Ask::Name(trip.clone())), t if t < 7. => None, t if t < 9. => Some(Ask::Merge(trip.clone())), _ => None };
+            if self.page != Page::Trip(trip.clone()) { self.go(Page::Trip(trip), window, cx) }
+            if want != self.ask { match want { Some(w) => self.ask(w, window, cx), None => self.leave_ask(window, cx) } }
+            self.splitting = (11. ..13.).contains(&t);
+            if t > 14. { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y)) }
+            if t > 17. { cx.quit() }
+            return
+        }
         // One item by its id, by day and in the dark.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| d.get(s).is_some()) {
             if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) }
+            if t > 8. { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 8.) / 3.).min(1.))) }
             // Along its track, as if pointed at.
             if let Some(k) = &self.shown.track && t > 3. {
                 let p = &k.points[((t - 3.) / 9. * k.points.len() as f32) as usize % k.points.len()];
@@ -1477,14 +1489,14 @@ impl App_ {
                     let id = trip.to_string();
                     let open = cut.clamp(0., 1.);
                     let cut = self.pill(Button::SplitAt(w), tr("Split here"), true, look, move |a, win, cx| if let Ok(d) = &a.data { match edit::split(d, &id, w) { Ok((steps, _)) => a.change(tr("Trip split.").into(), steps, win, cx), Err(e) => log::error!("{e:#}") } }, cx);
-                    let dash = || div().flex_1().h(px(0.)).border_t_1().border_dashed().border_color(rgba(ORANGE));
+                    let dash = || div().flex_1().h(px(2.)).border_t_1().border_dashed().border_color(rgba(ORANGE));
                     // It unfolds, and takes the gap between the rows with it.
                     out.push(div().h(px(38. * open)).mt(px(-8. * (1. - open))).opacity(open).overflow_hidden().flex().items_center().gap_2().child(dash()).child(cut).child(dash()).into_any_element());
                 }
                 out.push(self.way_row(n + 1, &ways[w], look, cx));
             }
         }
-        self.papers(papers, &mut out, look, cx);
+        self.papers(trip, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
     }
@@ -1581,6 +1593,8 @@ impl App_ {
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
+        let page = d.check_in_page(r, jiff::Timestamp::now());
+        let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Go to check-in"), true, look, move |_, _, cx| cx.open_url(u), cx)));
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
         let mut stub = vec![];
@@ -1596,7 +1610,7 @@ impl App_ {
             let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
             div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         });
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
@@ -1615,7 +1629,7 @@ impl App_ {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
         }
-        self.papers(papers, &mut out, look, cx);
+        self.papers(item, papers, &mut out, look, cx);
         self.all(rest, &mut out, look, cx);
         out
     }
@@ -1816,6 +1830,12 @@ impl App_ {
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
                 (tr("Merge with which trip?"), Some(tr("Everything in it moves here.")), None)
             }
+            Ask::Paper(_, file) => {
+                let is = d.get(file).and_then(|f| f.text("sort"));
+                picks.extend(SORTS.iter().map(|(id, name)| (id.to_string(), tr(name).to_string(), if is == Some(id) { tr("As it is now").to_string() } else { String::new() })));
+                picks.push(("away".into(), tr("Take it away from here").into(), String::new()));
+                (tr("What is it?"), None, None)
+            }
             Ask::Whose(trip) => {
                 let this = d.trip(trip)?;
                 picks.extend(d.people.iter().filter(|p| **p != this.owner && *p != ME).map(|p| (p.clone(), d.person(p), String::new())));
@@ -1829,7 +1849,8 @@ impl App_ {
             let ask = ask.clone();
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
                 let Ok(d) = &a.data else { return };
-                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)), Ask::Name(_) => return };
+                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)),
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return };
                 a.change(text, steps, w, cx)
             }), cx));
         }
@@ -1862,23 +1883,68 @@ impl App_ {
         let chips: Vec<_> = chips.into_iter().map(|(k, n, v)| self.sign(k, n.into(), v, look, cx)).collect();
         let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
-        self.papers(papers, &mut out, look, cx);
+        self.papers(item, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
     }
 
     /// Emails and papers: a press opens them.
-    fn papers(&mut self, papers: Vec<Paper>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
-        if papers.is_empty() { return }
+    fn papers(&mut self, of: &str, papers: Vec<Paper>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
         out.push(self.heading(out.len(), tr("Documents"), look));
         for p in papers {
             let (n, id) = (out.len(), p.id);
+            let (whose, sorted) = (of.to_string(), id.clone());
             let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
             let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about)));
             // Two emails may bring the same picture, so the place in the list is part of the name.
             let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx);
-            out.push(if p.attached { div().pl_6().child(row).into_any_element() } else { row });
+            out.push(if p.attached { div().pl_6().child(row).into_any_element() } else {
+                let id = id_of(&Button::SortPaper(sorted.clone())); let level = self.level(id).max(0.);
+                let sort = div().id(id).relative().flex_none().size(px(32.)).rounded_full().flex().items_center().justify_center().cursor_pointer().child(touchable(id, cx.entity(), 16., look.wave))
+                    .child(icon("more", 20. + 2. * level, mix_h(look.soft, rgba(ORANGE).into(), level))).on_click(cx.listener(move |a, _, w, cx| a.ask(Ask::Paper(whose.clone(), sorted.clone()), w, cx)));
+                div().flex().items_center().gap_1().child(div().flex_1().min_w_0().child(row)).child(sort).into_any_element()
+            });
         }
+        let to = of.to_string();
+        let add = self.pill(Button::AddPaper, tr("Add a document"), false, look, move |a, w, cx| a.pick_papers(to.clone(), w, cx), cx);
+        out.push(self.come(out.len(), div().flex().child(add)));
+    }
+    fn pick_papers(&mut self, to: String, window: &mut Window, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: None });
+        cx.spawn_in(window, async move |this, cx| {
+            let paths = match picked.await { Ok(Ok(Some(p))) => p, Ok(Err(e)) => { log::error!("choosing a document: {e:#}"); return } _ => return };
+            let _ = this.update_in(cx, |a, w, cx| a.add_papers(&to, &paths, w, cx));
+        }).detach();
+    }
+    /// Copies them into the data. The place they came from is no longer needed.
+    fn add_papers(&mut self, to: &str, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+        const MOST: u64 = 50 << 20;
+        let Ok(d) = &self.data else { return };
+        let (mut steps, mut added, mut bad) = (vec![], vec![], None);
+        for p in paths {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let done = std::fs::metadata(p).map_err(anyhow::Error::from).and_then(|m| { anyhow::ensure!(m.is_file() && m.len() <= MOST, "{}", tr("Only files of up to 50 MB.")); let b = std::fs::read(p)?; Ok((d.keep(&b)?, b)) });
+            match done { Ok((id, b)) => { if !added.contains(&id) { steps.extend(edit::add_paper(d, to, &id, &name, &b)); added.push(id) } } Err(e) => bad = Some(format!("{name}: {e:#}")) }
+        }
+        let text = if added.len() == 1 { tr("Document added.").to_string() } else { say("{} documents added.", &[&added.len().to_string()]) };
+        self.change(text, steps, window, cx);
+        if let Some(b) = bad { self.say_so(&b, cx) }
+        // A single one is sorted at once.
+        else if let [one] = added.as_slice() { self.ask(Ask::Paper(to.into(), one.clone()), window, cx) }
+    }
+    /// Says what is due, each thing once on each device.
+    fn remind(&mut self, cx: &mut Context<Self>) {
+        if self.script.is_some() { return }
+        let (Ok(d), Some(s)) = (&self.data, &self.store) else { return };
+        let mut said: Vec<String> = s.here("reminded").ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let due: Vec<_> = d.reminders(jiff::Timestamp::now()).into_iter().filter(|r| !said.contains(&r.key)).collect();
+        if due.is_empty() { return }
+        // Those of long ago are never due again.
+        said.extend(due.iter().map(|r| r.key.clone())); let old = said.len().saturating_sub(200); said.drain(..old);
+        if let Err(e) = s.set_here("reminded", &serde_json::to_string(&said).unwrap_or_default()) { return log::error!("{e:#}") }
+        let all: Vec<_> = due.iter().filter_map(|r| Some((d.title(d.get(&r.item)?), say(r.text, &[&length(r.minutes as u64)])))).collect();
+        self.say_so(&all.iter().map(|(a, b)| format!("{a}\n{b}")).collect::<Vec<_>>().join("\n"), cx);
+        for (title, text) in all { tell(title, text) }
     }
     fn all(&mut self, sections: Vec<Section>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
         for s in sections { let n = out.len(); out.push(self.heading(n, s.name, look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
@@ -1940,7 +2006,7 @@ impl App_ {
             let n = out.len(); out.push(self.heading(n, title, look));
             for t in trips { let n = out.len(); out.push(self.trip_row(n, &t, look, cx)) }
         }
-        self.papers(papers, &mut out, look, cx);
+        self.papers(person, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
     }
@@ -2262,7 +2328,8 @@ impl Render for App_ {
             self.sheet_at = if self.sheet_at == 0. { self.springs.put(Kind::Sheet, 0, sheet); sheet } else { self.springs.to(Kind::Sheet, 0, sheet) };
             if self.sheet_at != sheet && !beside { window.request_animation_frame() }
         }
-        let panel = div().relative().flex().flex_col().when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
+        let onto = match &self.page { Page::Trip(i) | Page::Item(i) => Some(i.clone()), _ => None };
+        let panel = div().relative().flex().flex_col().when_some(onto, |e, to| e.on_drop(cx.listener(move |a, p: &ExternalPaths, w, cx| a.add_papers(&to, p.paths(), w, cx)))).when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
             .child(div().flex_none().px_4().pt_1().pb_2().child(header))
             .children(below.map(|b| div().flex_none().px_4().pb_2().child(b)))
             .child(div().id("rows").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).px_4().pb(bottom + px(24.))
