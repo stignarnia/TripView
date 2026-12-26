@@ -1,0 +1,17 @@
+{
+ "airline": "U2",
+ "type": "A319",
+ "size": [
+  1373,
+  490
+ ],
+ "from": "2018-04-23",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: photo of OE-LQC, 23 April 2018; measured on OE-LQQ, which looks the same"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
