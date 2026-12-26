@@ -192,6 +192,8 @@ impl App_ {
         let v = self.chosen.sieve.clone();
         let mut chips = vec![(None, tr("All").to_string())]; chips.extend(s.all_years.iter().map(|y| (Some(*y), y.to_string())));
         let mut years = div().id("years").flex().gap_1().overflow_x_scroll();
+        // A finger that goes up or down there is for the page. The wheel of a mouse knows only up and down.
+        if cfg!(target_os = "android") { years = years.restrict_scroll_to_axis() }
         for (year, name) in chips {
             let id = id_of(&("year", year)); let level = self.level(id); let on = v.year == year;
             let lit = self.springs.to(Kind::Selected, id, if on { 1. } else { 0. }).clamp(0., 1.);
@@ -495,23 +497,11 @@ impl App_ {
             .on_click(cx.listener(|a, _, _, cx| { a.chosen.turned = !a.chosen.turned; cx.notify() })));
         let mut out = vec![self.come(0, shown), self.come(1, div().flex().justify_center().text_xs().text_color(look.soft).child(tr("Press the card to turn it")))];
         if self.chosen.card.is_some() {
-            let copy = self.pill(Button::Stat("copy card".into()), tr("Copy picture"), true, look, |a, _, cx| { if let Some(c) = &a.chosen.card { cx.write_to_clipboard(ClipboardItem::new_image(&c[usize::from(a.chosen.turned)])); a.say_so(tr("Picture copied."), cx) } }, cx);
-            let save = self.pill(Button::Stat("save card".into()), tr("Save picture"), false, look, |a, _, cx| a.save_card(cx), cx);
-            out.push(self.come(2, div().pt_2().flex().justify_center().gap_2().child(copy).child(save)));
+            let pills = self.picture_pills(|a| Some((a.chosen.card.as_ref()?[usize::from(a.chosen.turned)].clone(), if a.chosen.turned { "tripview-calendar.png" } else { "tripview.png" })), look, cx);
+            out.push(self.come(2, pills));
         }
         out
     }
-    fn save_card(&mut self, cx: &mut Context<Self>) {
-        let Some(c) = &self.chosen.card else { return };
-        let bytes = c[usize::from(self.chosen.turned)].bytes().to_vec();
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let to = cx.prompt_for_new_path(&home, Some("tripview.png"));
-        cx.spawn(async move |this, cx| {
-            let said = match to.await { Ok(Ok(Some(p))) => std::fs::write(&p, bytes).map(|_| tr("Picture saved.").to_string()).map_err(|e| e.to_string()), Ok(Err(e)) => Err(format!("{e:#}")), _ => return };
-            let _ = this.update(cx, |a, cx| a.say_so(&said.unwrap_or_else(|e| say("That did not work: {}", &[&e])), cx));
-        }).detach();
-    }
-
     /// The flights behind a number, the newest first.
     pub(super) fn flights_page(&mut self, flights: &[String], look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
@@ -530,7 +520,7 @@ impl App_ {
         out
     }
 }
-fn distance_words(km: f64) -> String { format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" }) }
+pub(super) fn distance_words(km: f64) -> String { format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" }) }
 
 #[cfg(test)]
 mod tests {

@@ -18,6 +18,38 @@ static ALL: LazyLock<HashMap<&'static str, Airport>> = LazyLock::new(|| {
 });
 
 pub fn airport(code: &str) -> Option<&'static Airport> { ALL.get(code) }
+/// The time zone of a place far from any airport we know of: that of its city, or of its country if that has only one.
+pub fn zone_of(country: &str, city: &str) -> Option<&'static str> {
+    let of = |all: Vec<&'static str>| all.first().copied().filter(|z| all.iter().all(|x| x == z));
+    let there: Vec<&Airport> = ALL.values().filter(|a| a.country == country).collect();
+    of(there.iter().map(|a| a.zone).collect()).or_else(|| of(there.iter().filter(|a| a.city.to_lowercase() == city.to_lowercase()).map(|a| a.zone).collect()))
+}
+/// All the words by which each may be called. The list is in English: these are the names on Italian and other tickets.
+static NAMES: LazyLock<Vec<(Vec<String>, &'static Airport)>> = LazyLock::new(|| {
+    const ALSO: &[(&str, &str)] = &[("milan", "milano"), ("rome", "roma"), ("venice", "venezia"), ("naples", "napoli"), ("turin", "torino"), ("florence", "firenze"), ("genoa", "genova"), ("lisbon", "lisbona"), ("lisbon", "lisboa"), ("paris", "parigi"), ("london", "londra"), ("barcelona", "barcellona"), ("seville", "siviglia"), ("seville", "sevilla"),
+        ("marrakesh", "marrakech"), ("prague", "praga"), ("brussels", "bruxelles"), ("copenhagen", "copenaghen"), ("stockholm", "stoccolma"), ("athens", "atene"), ("berlin", "berlino"), ("munich", "monaco"), ("cologne", "colonia"), ("zurich", "zurigo"), ("geneva", "ginevra"), ("nice", "nizza"), ("marseille", "marsiglia"), ("warsaw", "varsavia"), ("krakow", "cracovia"), ("bucharest", "bucarest"), ("dublin", "dublino"), ("edinburgh", "edimburgo"), ("tokyo", "tokio"), ("beijing", "pechino")];
+    ALL.values().map(|a| {
+        let mut w: Vec<String> = format!("{} {}", a.city, a.name).to_lowercase().split([' ', '-', '–', '/', '(', ')']).filter(|w| !w.is_empty()).map(String::from).collect();
+        for (en, other) in ALSO { if w.iter().any(|x| x == en) { w.push((*other).into()) } }
+        (w, a)
+    }).collect()
+});
+/// The word, in small letters, is in the name of this airport or of its city.
+pub fn is_called(code: &str, word: &str) -> bool { NAMES.iter().any(|n| n.1.code == code && n.0.iter().any(|x| x == word)) }
+/// The one airport whose name and city have all these words, in small letters: "milano linate", "casablanca mohammed v". None if several do.
+pub fn by_words(words: &[String]) -> Option<&'static Airport> {
+    const COMMON: &[&str] = &["airport", "arpt", "apt", "aeroporto", "international", "intl"];
+    let words: Vec<&str> = words.iter().map(String::as_str).filter(|w| !COMMON.contains(w)).collect();
+    if words.is_empty() { return None }
+    let mut all = NAMES.iter().filter(|n| words.iter().all(|w| n.0.iter().any(|x| x == w))).map(|n| n.1);
+    all.next().filter(|_| all.next().is_none())
+}
+/// The airport of a city, by its name in English. None if there is none, or more than one.
+pub fn only_one_in(city: &str) -> Option<&'static Airport> {
+    let city = city.to_lowercase();
+    let mut all = ALL.values().filter(|a| !city.is_empty() && a.city.to_lowercase() == city);
+    all.next().filter(|_| all.next().is_none())
+}
 
 /// Kilometres over the surface, from `[longitude, latitude]` to another.
 pub fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {

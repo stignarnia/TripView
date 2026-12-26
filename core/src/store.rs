@@ -1,6 +1,6 @@
 use crate::{Fact, Record, Stamp, record::{DELETED, kind_of}, stamp::Clock};
 use anyhow::{Context, Result, ensure};
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
@@ -16,6 +16,15 @@ const VERSION: i64 = 2;
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> { Self::with(Connection::open(path).with_context(|| format!("opening {}", path.display()))?) }
+    /// Only to read, beside an app that may be writing. Any change fails.
+    pub fn look(path: &Path) -> Result<Self> {
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).with_context(|| format!("opening {}", path.display()))?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        ensure!(version == VERSION, "this data is of another version of TripView");
+        let device: String = db.query_row("SELECT value FROM here WHERE name = 'device'", [], |r| r.get(0))?;
+        Ok(Self { db, clock: Clock::new(device.clone()), device })
+    }
     pub fn in_memory() -> Result<Self> { Self::with(Connection::open_in_memory()?) }
 
     fn with(mut db: Connection) -> Result<Self> {
@@ -203,6 +212,19 @@ mod tests {
     fn say(s: &mut Store, r: &str, f: &str, v: impl Into<Value>) { s.edit(|e| e.set(r, f, v)).unwrap() }
     fn swap(a: &mut Store, b: &mut Store) { let (x, y) = (a.entries().unwrap(), b.entries().unwrap()); a.merge(&y).unwrap(); b.merge(&x).unwrap(); assert_eq!(a.entries().unwrap(), b.entries().unwrap()) }
 
+    #[test]
+    fn looking_changes_nothing() {
+        let to = std::env::temp_dir().join(format!("tripview-look-{}.db", std::process::id()));
+        let mut own = Store::open(&to).unwrap(); own.edit(|e| e.set("trip:1", "name", "Oslo")).unwrap();
+        let mut look = Store::look(&to).unwrap();
+        assert_eq!(look.get("trip:1").unwrap().unwrap().text("name"), Some("Oslo"));
+        assert!(look.edit(|e| e.set("trip:1", "name", "Bergen")).is_err());
+        // What is written meanwhile is seen.
+        own.edit(|e| e.set("trip:1", "name", "Bodø")).unwrap();
+        assert_eq!(look.get("trip:1").unwrap().unwrap().text("name"), Some("Bodø"));
+        assert!(Store::look(&to.with_extension("none")).is_err());
+        drop((own, look)); for e in ["db", "db-wal", "db-shm"] { let _ = std::fs::remove_file(to.with_extension(e)); }
+    }
     #[test]
     fn edits_to_different_fields_on_two_devices_both_survive() {
         let ((mut a, _), (mut b, _)) = (device(100), device(100));

@@ -28,9 +28,13 @@ Delays, gates, terminals, baggage belts and actual times, with an alert when som
 
 Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers.
 
-### You can see where it comes from
+### What you say wins
 
-A booking says one thing and the airline another? TripView shows the most reliable value and keeps the rest, so you can see who said what. Whatever you type yourself always wins.
+What a flight service answers is shown only where you have said nothing. Whatever you type yourself always stays.
+
+### Ask an assistant
+
+On the desktop, an assistant of your choice can read your trips and answer questions about them: `gpui-trips mcp` speaks the Model Context Protocol. It opens no port and can change nothing. Booking codes, tickets and door codes are told only when they are asked for. What it reads goes to the assistant you connect.
 
 ## Your data stays yours
 
@@ -39,6 +43,7 @@ There is no TripView account and no TripView server. Your devices sync through *
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
 - **Deleted by mistake?** Restore a trip with everything that was in it.
+- **New stations and hotels** are looked up once at OpenStreetMap to put them on the map: the name, and for a hotel the address. Never whose trip it is, nor when. You can turn this off in the settings.
 - **Sparing with paid services.** Every answer from a flight data service is shared between your devices, so none of them asks twice. A monthly limit keeps you within your allowance.
 
 > [!IMPORTANT]
@@ -48,7 +53,7 @@ There is no TripView account and no TripView server. Your devices sync through *
 
 ## Getting started
 
-1. Open TripView and choose **Add**. Paste a confirmation email, drop in a PDF, type a flight number, or fill it in yourself.
+1. Open TripView and choose **Add**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
 2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them.
 3. For live flights, open **Settings → Flight data** and enter your key once. Your other devices receive it through sync.
 
@@ -70,7 +75,7 @@ cd app
 cargo run --release
 ```
 
-For Android you also need the Android SDK and NDK, JDK 21, Gradle and `cargo-ndk`. The exact steps are in [CLAUDE.md](CLAUDE.md).
+For Android you also need the Android SDK and NDK, a current JDK, Gradle and `cargo-ndk`. The exact steps are in [CLAUDE.md](CLAUDE.md).
 
 | Folder | What is in it |
 |---|---|
@@ -86,6 +91,8 @@ Run the tests with `cargo test`.
 - [gpui-maps](https://github.com/swatmobility/gpui-maps), the map engine
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
+- [Nominatim](https://nominatim.org), OpenStreetMap's search, for where stations and hotels lie ([its rules](https://operations.osmfoundation.org/policies/nominatim/))
+- [rxing](https://github.com/rxing-core/rxing), for bar codes, Apache-2.0, and [pdf-extract](https://github.com/jrmuizel/pdf-extract), for the words in PDFs, MIT
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
 - [OurAirports](https://ourairports.com/data/), for the airports, and [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), for their time zones (from OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/))

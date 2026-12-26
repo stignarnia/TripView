@@ -18,8 +18,14 @@ unicode-segmentation = "1"
 serde_json = "1"
 log = "0.4"
 resvg = "0.51"
+pdf-extract = { path = "../vendor/pdf-extract" }
+# The bar codes of boarding passes: Aztec, PDF417, QR and Data Matrix.
+rxing = { version = "0.9.4", default-features = false, features = ["aztec", "pdf417", "qrcode", "datamatrix", "decoders", "multi_barcode_readers", "encoding_rs"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 roxmltree = "0.21"
 flate2 = "1"
+[dev-dependencies]
+rxing = { version = "0.9.4", default-features = false, features = ["encoders"] }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 notify-rust = "4.19.1"
 gpui_platform = { version = "=0.3.0", features = ["wayland"] }

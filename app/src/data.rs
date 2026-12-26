@@ -1,5 +1,5 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, archive, live, logos::Logos, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, archive, live, logos::Logos, places, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
 use jiff::civil::Date;
 use serde_json::Value;
@@ -117,6 +117,9 @@ impl Data {
         // And what its track shows, where neither has.
         let said: Vec<_> = said.into_iter().chain(records.values().filter(|r| r.kind() == "flight").filter_map(|r| Some((r.id.clone(), records.get(&track::id(&r.id))?.clone())))).collect();
         for (id, a) in said { if let Some((r, f)) = records.get_mut(&id).zip(a.get("answer").and_then(|v| v["fields"].as_object())) { r.fill(&a, f) } }
+        // And where a station or hotel was found, as long as it is called what was asked for.
+        let found: Vec<_> = records.values().filter(|r| r.kind() == "place" && r.get("at").is_none()).filter_map(|r| Some((r.id.clone(), records.get(&places::answer_id(&r.id))?.clone()))).collect();
+        for (id, a) in found { if let Some((r, v)) = records.get_mut(&id).zip(a.get("answer")) && v["for"] == places::words(r).as_str() && let Some(f) = v["fields"].as_object() { r.fill(&a, f) } }
         let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), logos: Logos::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
@@ -289,6 +292,10 @@ impl Data {
         if id == kinds::UNNAMED { return t("Unnamed friend").into() }
         self.get(id).and_then(|r| r.text("name")).unwrap_or(t("Someone")).into() }
     pub fn trips_of<'a>(&'a self, person: &'a str) -> Vec<&'a Trip> { self.trips.iter().filter(|t| t.owner == person || t.people.iter().any(|p| p == person)).collect() }
+    /// A station by its name, however long it was written.
+    pub fn station_called(&self, name: &str) -> Option<&Record> { let short = |n: &str| station(n).to_lowercase(); self.records.values().find(|r| r.kind() == "place" && r.text("type") == Some("station") && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name) || short(n) == short(&format!("{name}, x")) )) }
+    pub fn company_called(&self, name: &str) -> Option<&Record> { self.records.values().find(|r| r.kind() == "company" && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name))) }
+    pub fn town_or(&self, place: &str, name: &str) -> String { if self.get(place).is_some() { self.town(place) } else { name.into() } }
     pub fn shape(&self, r: &Record) -> Shape { kinds::kind(r.kind()).map_or(Shape::None, |k| k.shape) }
     pub fn begins(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "departs" } else { "arrives" }) }
     pub fn ends(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "arrives" } else { "departs" }) }
@@ -615,7 +622,7 @@ impl Data {
     /// A copy under a name that other programs understand.
     pub fn open(&self, file: &str) -> Result<Option<PathBuf>> {
         let Some(bytes) = self.files.get(file)? else { return Ok(None) };
-        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", Some("image/gif") => "gif", _ => "bin" };
+        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", Some("image/gif") => "gif", Some("message/rfc822") => "eml", _ => "bin" };
         let folder = self.folder.join("opened"); std::fs::create_dir_all(&folder)?;
         let path = folder.join(format!("{}.{end}", &file[5..21])); std::fs::write(&path, bytes)?;
         Ok(Some(path))

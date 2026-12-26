@@ -8,7 +8,7 @@ pub const WIDE: f32 = 1080.;
 pub const HIGH: f32 = 1520.;
 
 /// Outlines of the continents from Natural Earth, which gives them to everyone: "lon lat lon lat…", a line each.
-const LAND: &str = include_str!("land.txt");
+pub(crate) const LAND: &str = include_str!("land.txt");
 
 #[derive(Clone, Default)]
 pub struct Card {
@@ -27,17 +27,17 @@ const TOP: f64 = 190.;
 /// Where a place lies on the flat map of the card.
 fn at((lon, lat): (f64, f64)) -> (f64, f64) { (LEFT + (lon + 180.) / 360. * 1000., TOP + (80. - lat) / 360. * 1000. * 1.12) }
 
-fn text(out: &mut String, x: f32, y: f32, size: f32, bold: bool, colour: &str, anchor: &str, words: &str) {
+pub(crate) fn text(out: &mut String, x: f32, y: f32, size: f32, bold: bool, colour: &str, anchor: &str, words: &str) {
     let _ = write!(out, r#"<text x="{x}" y="{y}" font-size="{size}" font-weight="{}" fill="{colour}" text-anchor="{anchor}">{}</text>"#, if bold { 700 } else { 500 }, clean(words));
 }
-fn frame(back: (&str, &str), inside: &str) -> String {
+pub(crate) fn frame(back: (&str, &str), inside: &str) -> String {
     format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDE}" height="{HIGH}" viewBox="0 0 {WIDE} {HIGH}" font-family="Inter, Inter Variable, sans-serif"><defs>
 <linearGradient id="back" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient>
 <linearGradient id="land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93b4ff"/><stop offset="1" stop-color="#4f7ff0"/></linearGradient>
 <clipPath id="card"><rect width="{WIDE}" height="{HIGH}" rx="64"/></clipPath></defs><g clip-path="url(#card)"><rect width="{WIDE}" height="{HIGH}" fill="url(#back)"/>{inside}</g></svg>"##, back.0, back.1)
 }
 /// The planet with its ring and the plane going round it, as in the title bar.
-fn sign(out: &mut String, x: f32, y: f32, ring: &str) {
+pub(crate) fn sign(out: &mut String, x: f32, y: f32, ring: &str) {
     let _ = write!(out, r##"<g transform="translate({x} {y})"><circle r="21" fill="#2563eb"/><circle cx="-7" cy="-7" r="8" fill="#ffffff" opacity="0.25"/><ellipse rx="34" ry="11" transform="rotate(-24)" fill="none" stroke="{ring}" stroke-width="4"/><circle cx="31" cy="-14" r="6.5" fill="#ff8a00"/></g>"##);
 }
 
@@ -123,7 +123,13 @@ impl Card {
 /// The pixels of a drawing, as PNG.
 pub fn png(svg: &str) -> anyhow::Result<Vec<u8>> {
     // Reading the system's fonts takes a while: once is enough.
-    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| usvg::FontdbResolver::new(|| {
+        let mut all = usvg::fontdb::Database::new();
+        all.load_system_fonts();
+        // On Android it knows of no fonts, and the card would have no words at all.
+        if cfg!(target_os = "android") { all.load_fonts_dir("/system/fonts"); all.set_sans_serif_family("Roboto") }
+        all
+    }));
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers { font: &*FONTS, ..Default::default() })?;
     let mut pixels = tiny_skia::Pixmap::new(WIDE as u32, HIGH as u32).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
     resvg::render(&tree, Default::default(), &mut pixels.as_mut());

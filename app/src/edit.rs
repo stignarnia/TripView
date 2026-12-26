@@ -90,6 +90,7 @@ fn what_is(bytes: &[u8], name: &str) -> &'static str {
         b if b.starts_with(b"\xff\xd8\xff") => "image/jpeg",
         b if b.starts_with(b"GIF8") => "image/gif",
         b if b.starts_with(b"BEGIN:VCALENDAR") => "text/calendar",
+        _ if end == "eml" => "message/rfc822",
         _ if end == "html" || end == "htm" => "text/html",
         _ => "",
     }
