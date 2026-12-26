@@ -13,5 +13,11 @@
   "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
   "Livery: photo of EI-IMW (right side, day not known) with the line of the Lufthansa Group and the mark of Star Alliance, which ITA Airways joined on 1 April 2026; the rest measured on EI-IMX"
  ],
- "notes": "Landing gear and cargo doors of the drawing left out."
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "EI-IMW",
+   "until": "2026-03-31"
+  }
+ ]
 }
