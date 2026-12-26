@@ -71,5 +71,8 @@ def ew():
 def ab():
     import airberlin_free as M
     out.put('like-AB-A320',M.draw('D-ABNF',plain=True),'AB','A320',N3,'measured on photos of D-ABNF, 24 July 2016, left side, and 8 September 2016, right side, without tail number','2016-05-30','2017-10-27',every=True,also='Letters and sign after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def u2old():
+    import easyold_free as M
+    out.put('like-U2-A320-old',M.draw('G-EZUL',plain=True),'U2','A320',N3,'measured on photos of G-EZUL, 8 August 2013, left side, and compared with G-EZUN, 28 November 2013, and HB-JZZ, 4 December 2014, right side, without tail number; the same livery on A319s from 24 July 2007 on','2007-07-24','2014-12-31',every=True,also='Letters after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own. In 2007 there was also a small slogan below the address. The A320s taken over from GB Airways in 2008 flew with a blue belly at first.')
 out.start()
 for a in A: globals()[a]()

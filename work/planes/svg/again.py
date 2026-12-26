@@ -10,14 +10,14 @@ def of_a319(t): return AP.draw(t)
 jobs=[]
 for f in sorted(G.glob('*.svg')):
     k=f.stem; t=re.sub(r'-\d{4}-\d\d-\d\d$','',k); like=k.startswith('like-'); y=k[-10:-6]
-    if like: al,ty=k.split('-')[1:]
+    if like: al,ty=k.split('-')[1:3]
     else:
         al=next((a for a,m in (('TP',TP),('UX',UX),('HV',HV),('FR',FR)) if t in m.PLANES),None); ty=''
         if not al and t in U2.PLANES: al,ty='U2','A319' if U2.PLANES[t][:4]=='A319' else 'A320'
         if not al and t in AB.PLANES and y<'2021': al,ty='AZA','A320'
         if not al and t in ('EI-IME','EI-IMG','EI-IMJ'): al,ty='AZA','A319'
     M={'TP':TP,'UX':UX,'HV':HV,'FR':FR}.get(al) or (U2 if al=='U2' and ty=='A319' else AB if al=='AZA' and ty=='A320' else AP if al=='AZA' and ty=='A319' else None)
-    if not M or ty=='MD82': continue
+    if not M or ty=='MD82' or k.endswith('-old'): continue
     if ONLY and al!=ONLY: continue
     src={'like-FR-B738':'SP-RSF','like-U2-A319':'OE-LQQ','like-AZA-A319':'EI-IME','like-AZA-A320':'EI-DTN','like-TP-A20N':'CS-TVB','like-TP-A320':'CS-TNL','like-UX-B738':'EC-MUZ','like-HV-B738':'PH-HSC'}.get(k) or 'SP-RSF'
     jobs.append((f,k,M,src if like else t,like))
