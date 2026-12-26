@@ -1,0 +1,23 @@
+{
+ "airline": "4U",
+ "type": "A319",
+ "size": [
+  1373.0,
+  490.0
+ ],
+ "from": "2017-09-01",
+ "until": "2019-06-03",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of D-AGWG, 1 September 2017, left side, and 3 June 2019",
+  "Word and sign after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "D-AGWG"
+  }
+ ]
+}
