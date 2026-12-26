@@ -1,6 +1,6 @@
 # Logos
 
-One picture for each airline in `app/src/airlines.rs`, 400 × 400 and transparent, named by its code there: `FR.png`.
+One picture for each airline in `app/src/airlines.rs`, and for those parts of a brand that have a logo of their own (Malta Air, Buzz), 400 × 400 and transparent, named by its code there: `FR.png`.
 Railways and buses are named as in `GROUND` in `app/src/logos.rs`: `trenitalia.png`.
 Where a logo changed, `AZA-2005.png` or `AZA-2015-06.png` is how it looked from that year or month on, and the plain name how it looked before.
 Whose they are and what they may be used for is in `LICENSE`.
@@ -8,6 +8,7 @@ Whose they are and what they may be used for is in `LICENSE`.
 | Files | From |
 |---|---|
 | All airlines not named below | `pics.avs.io`, fetched once on 2026-12-26 |
+| `MW`, Malta Air | `pics.avs.io`, as `AL`: under `MW` they have another airline |
 | `AZA`, Alitalia until 2004 | https://it.wikipedia.org/wiki/File:Alitalia_logo.svg |
 | `AZA-2005`, Alitalia from 2005 (the month is not known) | https://it.wikipedia.org/wiki/File:Alitalia_logo_new.svg |
 | `AZA-2015-06`, Alitalia from June 2015 | https://it.wikipedia.org/wiki/File:Alitalia_logo_2015.svg |

@@ -28,7 +28,7 @@ pub struct Chosen {
 impl Default for Chosen { fn default() -> Self { Self { sieve: Sieve::default(), counted: None, grown: Instant::now(), unfolded: BTreeSet::new(), sifting: false, picking: None, tails: false, far: false, card: None, drawing: false, turned: false, turn: 0 } } }
 impl Chosen {
     /// For the tour: every list open, or none.
-    pub fn unfold(&mut self, all: bool) { if !all { self.unfolded.clear() } else { self.unfolded.extend(["country", "airport", "route", "airline", "alliance", "model"].map(|k| id_of(&("fold", k)))) } }
+    pub fn unfold(&mut self, all: bool) { if !all { self.unfolded.clear() } else { self.unfolded.extend(["country", "airport", "route", "airline", "operator", "alliance", "model"].map(|k| id_of(&("fold", k)))) } }
     pub fn forget(&mut self) { (self.counted, self.grown, self.card, self.drawing) = (None, Instant::now(), None, false); self.turn += 1 }
 }
 
@@ -140,8 +140,8 @@ impl App_ {
                     .child(div().flex_none().text_size(px(14. + 2. * level)).font_weight(FontWeight::BOLD).child(right)))).into_any_element()
     }
     /// The logo of the airline of a flight, small.
-    fn small_logo(&self, flight: &str, look: Look) -> AnyElement {
-        let logo = self.data.as_ref().ok().and_then(|d| d.logo(d.get(flight)?));
+    fn small_logo(&self, flight: &str, flew: bool, look: Look) -> AnyElement {
+        let logo = self.data.as_ref().ok().and_then(|d| { let r = d.get(flight)?; match d.operated_by(r).filter(|_| flew) { Some(o) => o.1, None => d.logo(r) } });
         match logo {
             Some(p) => div().size(px(28.)).rounded(px(8.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(img(p).size(px(24.)).object_fit(ObjectFit::Contain)).into_any_element(),
             None => icon("flight", 18., mix(BLUE, 0x8db4ffff, look.night)).into_any_element(),
@@ -384,13 +384,13 @@ impl App_ {
             let rows = self.fold("country", rows, look, cx);
             block(self, tr("Countries").into(), div().child(Self::figures(head)).child(lands).child(rows));
         }
-        for (key, title, all) in [("airport", "Airports", &s.airports), ("route", "Routes", &s.routes), ("airline", "Airlines", &s.airlines), ("alliance", "Alliances", &s.alliances)] {
+        for (key, title, all) in [("airport", "Airports", &s.airports), ("route", "Routes", &s.routes), ("airline", "Airlines", &s.airlines), ("operator", "Operated by", &s.operators), ("alliance", "Alliances", &s.alliances)] {
             if all.is_empty() { continue }
             let most = all[0].flights.len(); let mut rows = vec![];
             for g in all {
                 let sign = match key {
                     "airport" => div().text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(blue).child(g.below.clone()).into_any_element(),
-                    "airline" => self.small_logo(&g.flights[0], look),
+                    "airline" | "operator" => self.small_logo(&g.flights[0], key == "operator", look),
                     k => icon(if k == "route" { "flight" } else { "star" }, 17., blue).into_any_element(),
                 };
                 let g = if key == "airport" { let land = self.data.as_ref().ok().and_then(|d| tripview_core::airports::airport(d.code(&g.key)?)).map(|a| format!("{} {}", flag(a.country), a.name)); Group { below: land.unwrap_or_default(), ..g.clone() } } else { g.clone() };

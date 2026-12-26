@@ -136,7 +136,7 @@ fn same_words(reply: &Value) -> Value {
     };
     reply["data"].as_array().into_iter().flatten().map(|f| json!({
         "status": match f["flight_status"].as_str().unwrap_or_default() { "scheduled" => "Expected", "active" => "EnRoute", "landed" => "Arrived", "cancelled" => "Canceled", "diverted" => "Diverted", _ => "Unknown" },
-        "callSign": Value::Null, "departure": end(&f["departure"], false), "arrival": end(&f["arrival"], true),
+        "operator": f["flight"]["codeshared"]["airline_iata"].as_str().map(str::to_uppercase), "callSign": Value::Null, "departure": end(&f["departure"], false), "arrival": end(&f["arrival"], true),
         "aircraft": { "reg": f["aircraft"]["registration"], "modeS": f["aircraft"]["icao24"], "model": f["aircraft"]["icao"].as_str().map_or(Value::Null, named) },
     })).collect()
 }
@@ -233,6 +233,9 @@ pub fn read(reply: &Value, flight: &Record, now: Timestamp) -> Option<Value> {
     put("belt", Some(leg["arrival"]["baggageBelt"].clone()));
     put("aircraft", Some(leg["aircraft"]["model"].clone()));
     put("registration", Some(leg["aircraft"]["reg"].clone()));
+    // Who flies it for the one that sold it: they say so, or the callsign does.
+    let flew = leg["operator"].as_str().filter(|c| crate::airlines::airline(c, None).is_some()).or_else(|| crate::airlines::by_callsign(leg["callSign"].as_str()?));
+    put("operator", flew.map(|c| json!(format!("company:{c}"))));
     // "Perhaps cancelled" is not cancelled.
     if status == "Canceled" { put("cancelled", Some(json!(true))) }
     let landed = flight.moment("arrives").and_then(|m| m.instant()).is_some_and(|t| now.duration_since(t).as_secs() > HOUR);
@@ -247,7 +250,7 @@ pub fn kept(before: &Value, mut after: Value) -> Value {
         // Not cancelled any more, if the flight is spoken of again.
         "cancelled" => after["status"] != "Unknown" && after["status"] != "none",
         // Of another terminal, or of another plane.
-        "from_gate" | "check_in" => other("from_terminal"), "to_gate" | "belt" => other("to_terminal"), "aircraft" => other("registration"),
+        "from_gate" | "check_in" => other("from_terminal"), "to_gate" | "belt" => other("to_terminal"), "aircraft" | "operator" => other("registration"),
         _ => false,
     };
     let mut all = new.clone();

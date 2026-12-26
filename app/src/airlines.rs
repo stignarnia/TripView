@@ -20,13 +20,14 @@ static BRANDS: &[Airline] = &[
     a("JL", "Japan Airlines"), a("KE", "Korean Air"), a("SQ", "Singapore Airlines"), a("TG", "Thai Airways"), a("CX", "Cathay Pacific"), a("CA", "Air China"),
     a("MU", "China Eastern"), a("CZ", "China Southern"), a("AI", "Air India"), a("6E", "IndiGo"), a("AK", "AirAsia"), a("VJ", "VietJet"), a("QF", "Qantas"),
     a("NZ", "Air New Zealand"), a("MH", "Malaysia Airlines"), a("GA", "Garuda Indonesia"),
+    a("V3", "Carpatair"), a("KF", "Air Belgium"), a("TF", "Braathens Regional Airlines"),
 ];
 
 /// Flies as another: code, name, whose brand.
 static PARTS: &[(&str, &str, &str)] = &[
     ("RK", "Ryanair UK", "FR"), ("MW", "Malta Air", "FR"), ("AL", "Malta Air", "FR"), ("RR", "Buzz", "FR"), ("OE", "Lauda Europe", "FR"),
     ("EC", "easyJet Europe", "U2"), ("DS", "easyJet Switzerland", "U2"), ("EJU", "easyJet Europe", "U2"), ("EZY", "easyJet", "U2"), ("EZS", "easyJet Switzerland", "U2"),
-    ("SVS", "SAS Connect", "SK"), ("SL", "SAS Connect", "SK"),
+    ("SL", "SAS Connect", "SK"), ("SZS", "SAS Connect", "SK"), ("SVS", "SAS Link", "SK"), ("N7", "Norra", "AY"), ("CT", "Alitalia CityLiner", "AZA"),
     ("W4", "Wizz Air Malta", "W6"), ("W9", "Wizz Air UK", "W6"), ("5W", "Wizz Air Abu Dhabi", "W6"),
     ("NI", "Portugália", "TP"), ("CJ", "BA CityFlyer", "BA"), ("CL", "Lufthansa CityLine", "LH"), ("VL", "Lufthansa City Airlines", "LH"),
     ("WA", "KLM Cityhopper", "KL"), ("A5", "HOP!", "AF"), ("I2", "Iberia Express", "IB"), ("YW", "Air Nostrum", "IB"),
@@ -36,10 +37,37 @@ static PARTS: &[(&str, &str, &str)] = &[
 ];
 
 /// Whose home is where the European rules on passengers' rights hold (EU, Iceland, Norway, Switzerland), by brand, and who is British.
-const EUROPEAN: &[&str] = &["FR", "AZ", "AZA", "SK", "W6", "TP", "AF", "VY", "AY", "AB", "UX", "A3", "EW", "IB", "HV", "BT", "WX", "LID", "LH", "BPA", "KL", "LX", "OS", "SN", "EN", "EI", "DY", "V7", "LO", "OK", "RO", "FB", "OU", "KM", "FI", "DE"];
+const EUROPEAN: &[&str] = &["FR", "AZ", "AZA", "SK", "W6", "TP", "AF", "VY", "AY", "AB", "UX", "A3", "EW", "IB", "HV", "BT", "WX", "LID", "LH", "BPA", "KL", "LX", "OS", "SN", "EN", "EI", "DY", "V7", "LO", "OK", "RO", "FB", "OU", "KM", "FI", "DE", "V3", "KF", "TF"];
 const BRITISH: &[&str] = &["BA", "LS"];
-/// easyJet and TUI are both: which one depends on the code it flew under, so neither is said here.
-pub fn home(brand: &str) -> Option<&'static str> { if EUROPEAN.contains(&brand) { Some("EU") } else if BRITISH.contains(&brand) { Some("GB") } else { None } }
+/// easyJet and TUI are both: only their parts say which.
+pub fn home(f: Found) -> Option<&'static str> {
+    match f.code { "EZY" | "RK" | "W9" | "CJ" | "BY" => Some("GB"), "EC" | "DS" | "TB" | "OR" => Some("EU"), "5W" => None, _ if EUROPEAN.contains(&f.brand.code) => Some("EU"), _ if BRITISH.contains(&f.brand.code) => Some("GB"), _ => None }
+}
+
+/// Which part of a brand a plane belongs to, by the country it is registered in: each part is an airline of its own, with planes of its own.
+/// Brand, how the tail number begins, code, and since when.
+const REGISTERED: &[(&str, &str, &str, Date)] = &[
+    ("FR", "EI-", "FR", date(1985, 1, 1)), ("FR", "9H-", "MW", date(2019, 6, 1)), ("FR", "SP-", "RR", date(2020, 1, 1)), ("FR", "G-", "RK", date(2019, 1, 1)),
+    ("U2", "OE-", "EC", date(2017, 7, 1)), ("U2", "G-", "EZY", date(1995, 1, 1)), ("U2", "HB-", "DS", date(1999, 1, 1)),
+    ("W6", "9H-", "W4", date(2022, 10, 1)), ("W6", "G-", "W9", date(2018, 5, 1)), ("W6", "HA-", "W6", date(2004, 1, 1)),
+];
+/// `kind`: the code of the type. The A320s that fly for Ryanair are those of Lauda, wherever they are registered.
+pub fn by_tail(brand: &str, tail: &str, kind: Option<&str>, on: Date) -> Option<Found> {
+    let code = if brand == "FR" && kind == Some("A320") { "OE" } else { REGISTERED.iter().find(|r| r.0 == brand && tail.starts_with(r.1) && r.3 <= on)?.2 };
+    airline(code, Some(on))
+}
+/// Who flies, by the first three letters of what the pilots say on the radio. Only those that tell: Ryanair, SAS, TAP and Finnair lend theirs to whoever flies for them.
+const CALLSIGNS: &[(&str, &str)] = &[
+    ("MAY", "MW"), ("RYS", "RR"), ("RUK", "RK"), ("LDA", "OE"), ("EJU", "EC"), ("EZS", "DS"), ("WMT", "W4"), ("WUK", "W9"), ("CLH", "CL"), ("CFE", "CJ"), ("PGA", "NI"), ("IBS", "I2"), ("ANE", "YW"), ("ITY", "AZ"),
+    ("AFR", "AF"), ("KLM", "KL"), ("DLH", "LH"), ("BAW", "BA"), ("IBE", "IB"), ("SWR", "LX"), ("AUA", "OS"), ("DAL", "DL"), ("AAL", "AA"), ("UAL", "UA"), ("AEA", "UX"), ("VLG", "VY"), ("THY", "TK"), ("QTR", "QR"), ("UAE", "EK"), ("BTI", "BT"), ("AEE", "A3"), ("HVN", "VN"),
+];
+pub fn by_callsign(said: &str) -> Option<&'static str> { CALLSIGNS.iter().find(|c| said.len() > 3 && said.starts_with(c.0)).map(|c| c.1) }
+/// The airline of that name, as it is written in full: the longest that the text begins with, and its code.
+pub fn named(text: &str) -> Option<&'static str> {
+    let text = text.trim_start().to_lowercase();
+    let whole = |n: &str| text.strip_prefix(&n.to_lowercase()).is_some_and(|r| !r.starts_with(char::is_alphanumeric));
+    PARTS.iter().map(|p| (p.1, p.0)).chain(BRANDS.iter().map(|b| (b.name, b.code))).filter(|n| whole(n.0)).max_by_key(|n| n.0.len()).and_then(|n| airline(n.1, None)).map(|f| f.code).or_else(|| (whole("ITA")).then_some("AZ"))
+}
 
 /// Online check-in, as the airlines' own pages say (December 2026): hours before leaving that it opens, without a seat paid for, and minutes before that it closes.
 /// None is not known for sure. To and from the United States it is never open before 24 hours.
@@ -73,15 +101,18 @@ pub fn alliance(brand: &str, on: Date) -> Option<&'static str> { ALLIED.iter().f
 
 #[cfg(test)]
 pub fn brands() -> impl Iterator<Item = &'static str> { BRANDS.iter().map(|b| b.code) }
+#[cfg(test)]
+pub fn parts() -> impl Iterator<Item = &'static str> { PARTS.iter().map(|b| b.0) }
 
 #[derive(Clone, Copy)]
-pub struct Found { pub name: &'static str, pub brand: &'static Airline }
+/// `code`: one for each airline, even if it flies under several.
+pub struct Found { pub code: &'static str, pub name: &'static str, pub brand: &'static Airline }
 
 /// The airline of a code on a day. AZ was Alitalia until it closed, and is ITA Airways since.
 pub fn airline(code: &str, on: Option<Date>) -> Option<Found> {
     let code = if code == "AZ" && on.is_some_and(|d| d < date(2021, 10, 15)) { "AZA" } else { code };
-    if let Some(p) = PARTS.iter().find(|p| p.0 == code) { return Some(Found { name: p.1, brand: BRANDS.iter().find(|b| b.code == p.2)? }) }
-    BRANDS.iter().find(|b| b.code == code).map(|brand| Found { name: brand.name, brand })
+    if let Some(p) = PARTS.iter().find(|p| p.0 == code) { return Some(Found { code: PARTS.iter().find(|q| q.1 == p.1)?.0, name: p.1, brand: BRANDS.iter().find(|b| b.code == p.2)? }) }
+    BRANDS.iter().find(|b| b.code == code).map(|brand| Found { code: brand.code, name: brand.name, brand })
 }
 
 #[cfg(test)]
@@ -91,6 +122,16 @@ mod tests {
     fn every_code_is_one_airline_and_every_part_has_its_brand() {
         let mut seen = std::collections::BTreeSet::new();
         for c in BRANDS.iter().map(|b| b.code).chain(PARTS.iter().map(|p| p.0)) { assert!(seen.insert(c), "{c} twice"); assert!(airline(c, None).is_some(), "{c}") }
+    }
+    #[test]
+    fn who_flew_is_told_by_the_tail_number_and_the_callsign() {
+        let by = |b, t, k, y| by_tail(b, t, k, date(y, 5, 1)).map(|f| f.name);
+        assert_eq!([by("FR", "9H-ABC", Some("B738"), 2024), by("FR", "SP-ABC", None, 2024), by("FR", "EI-ABC", None, 2024), by("FR", "9H-ABC", Some("A320"), 2024), by("FR", "9H-ABC", None, 2018)], [Some("Malta Air"), Some("Buzz"), Some("Ryanair"), Some("Lauda Europe"), None]);
+        assert_eq!([by("U2", "OE-ABC", None, 2024), by("U2", "EI-ABC", None, 2024), by("SK", "EI-ABC", None, 2024)], [Some("easyJet Europe"), None, None]);
+        for c in REGISTERED.iter().map(|r| r.2).chain(CALLSIGNS.iter().map(|c| c.1)) { assert!(airline(c, None).is_some(), "{c}") }
+        assert_eq!([by_callsign("AFR12AB"), by_callsign("RYR12AB")], [Some("AF"), None]);
+        assert_eq!([named("Malta Air. Thank you"), named("ITA | AZ1"), named("SAS Link"), named("Sassy")], [Some("MW"), Some("AZ"), Some("SVS"), None]);
+        assert_eq!(["EC", "EZY", "MW", "KF"].map(|c| home(airline(c, None).unwrap())), [Some("EU"), Some("GB"), Some("EU"), Some("EU")]);
     }
     #[test]
     fn alliances_change_over_time() {

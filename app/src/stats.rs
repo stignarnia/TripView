@@ -49,7 +49,8 @@ pub struct Stats {
     pub early: Flights, pub on_time: Flights, pub late: Flights, pub cancelled: Flights,
     /// Minutes lost on the flights that were late, and the worst of them.
     pub lost: u64, pub worst: Option<Peak>,
-    pub countries: Vec<Group>, pub airports: Vec<Group>, pub airlines: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
+    pub countries: Vec<Group>, pub airports: Vec<Group>, pub airlines: Vec<Group>, /// By who flew. Empty if that was always the one that sold it.
+    pub operators: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
     pub seats: Vec<Group>, pub cabins: Vec<Group>, pub purposes: Vec<Group>,
 }
 
@@ -84,7 +85,8 @@ pub fn sovereign(code: &str) -> bool { static ALL: LazyLock<BTreeSet<&str>> = La
 impl Data {
     pub fn stats(&self, person: &str, today: Date, sieve: &Sieve) -> Stats {
         let mut s = Stats::default();
-        let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why]: [Count; 10] = Default::default();
+        let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers]: [Count; 11] = Default::default();
+        let mut others = false;
         let mut years: BTreeMap<i16, Flights> = BTreeMap::new();
         let (mut months, mut weekdays): ([Flights; 12], [Flights; 7]) = Default::default();
         let mut all: Vec<_> = self.flown(person, today).map(|f| { let m = self.begins(f).unwrap(); (m.local, f, m.day_only) }).collect();
@@ -124,6 +126,9 @@ impl Data {
                 }
                 None => if let Some(n) = self.called_by_airline(f) { lines.add(id, n.clone(), n, "") }
             }
+            let flew = self.operated_by(f).map(|o| o.0);
+            others |= flew.is_some();
+            if let Some(n) = flew.or_else(|| self.airline(f).map(|a| a.brand.name.into())).or_else(|| self.called_by_airline(f)) { flyers.add(id, n.clone(), n, "") }
             let model = f.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a));
             if let Some(m) = model { models.add(id, m, m, "") }
             if let Some(a) = self.age(f) { s.age += a; s.aged.push(own()); peaks(&mut s.by_age, id, a) }
@@ -141,6 +146,7 @@ impl Data {
         s.weekdays = weekdays.into_iter().enumerate().map(|(i, flights)| Column { foot: weekday_name(i), name: crate::words::whole_weekday(i), flights }).collect();
         s.columns = if s.years.len() > 1 { s.years.clone() } else { s.months.clone() };
         [s.countries, s.airports, s.airlines, s.alliances, s.models, s.tails, s.routes, s.seats, s.cabins, s.purposes] = [lands, ports, lines, groups, models, tails, routes, seats, cabins, why].map(Count::ranked);
+        if others { s.operators = flyers.ranked() }
         s
     }
 }

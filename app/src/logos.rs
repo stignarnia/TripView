@@ -50,7 +50,7 @@ mod tests {
         let alitalia = |d: &str| all.find("AZA", Some(d.parse().unwrap())).unwrap().file_stem().unwrap().to_str().unwrap().to_string();
         assert_eq!(["2003-05-01", "2008-05-01", "2016-05-01"].map(alitalia), ["AZA", "AZA-2005", "AZA-2015-06"]);
         for ((code, _), p) in &all.0 {
-            assert!(crate::airlines::brands().any(|b| b == code) || GROUND.iter().any(|g| g.0 == code), "nobody is {code}");
+            assert!(crate::airlines::brands().chain(crate::airlines::parts()).any(|b| b == code) || GROUND.iter().any(|g| g.0 == code), "nobody is {code}");
             assert!(std::fs::read(p).unwrap().starts_with(b"\x89PNG"), "{code} is not a picture");
         }
     }

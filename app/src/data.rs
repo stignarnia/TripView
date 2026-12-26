@@ -55,7 +55,7 @@ pub struct Plane { /** In years, on the day of the flight. */ pub age: Option<f6
 pub enum State { Cancelled, Planned, Moving, Done }
 
 /// What the cards of a journey show, and the lists below them do not repeat.
-const ON_CARDS: &[&str] = &["number", "purpose", "service", "airline", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
+const ON_CARDS: &[&str] = &["number", "purpose", "service", "airline", "operator", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
     "arrives", "arrives_expected", "arrived", "landed", "to_gate", "to_terminal", "to_platform", "belt", "aircraft", "registration"];
 
 /// Where the European rules on passengers' rights hold, Britain aside.
@@ -103,6 +103,9 @@ fn station(name: &str) -> String {
     let calm = |s: &str| if s.chars().any(char::is_lowercase) { s.to_string() } else { s.split(' ').map(|w| { let mut c = w.chars(); c.next().map_or(String::new(), |f| f.to_string() + &c.as_str().to_lowercase()) }).collect::<Vec<_>>().join(" ") };
     town.map_or_else(|| calm(first), |t| format!("{} {}", calm(t), calm(first)))
 }
+
+/// "Airbus A320 (A320)": the name, and the code of its type.
+fn type_code(r: &Record) -> Option<&str> { r.text("aircraft")?.rsplit_once('(')?.1.strip_suffix(')') }
 
 impl Data {
     pub fn from(store: &Store, folder: PathBuf) -> Result<Self> {
@@ -174,6 +177,27 @@ impl Data {
     pub fn called_by_airline(&self, r: &Record) -> Option<String> { self.called(self.company(r)?) }
     /// What is known of the airline of a flight, on that day.
     pub fn airline(&self, r: &Record) -> Option<Found> { if r.kind() != "flight" { return None } airlines::airline(r.text("airline")?.strip_prefix("company:")?, self.begins(r).map(|m| m.local.date())) }
+    /// Who flew it, the airline that sold it too, as far as it is certain: as it is said, else by the tail number, else by the code it flew under.
+    fn flew(&self, r: &Record) -> Option<Found> {
+        let on = self.begins(r).map(|m| m.local.date());
+        if let Some(o) = r.text("operator") { return airlines::airline(o.strip_prefix("company:")?, on) }
+        let sold = self.airline(r)?;
+        let part = |f: &Found| f.brand.code == sold.brand.code && f.name != f.brand.name;
+        r.text("registration").zip(on).and_then(|(t, on)| airlines::by_tail(sold.brand.code, t, type_code(r), on))
+            .or_else(|| { let n = r.text("number")?; [3, 2].into_iter().filter_map(|k| Some((n.get(..k)?, n.get(k..)?))).filter(|(_, d)| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())).find_map(|(c, _)| airlines::airline(c, on).filter(part)) })
+            .or(Some(sold).filter(part))
+    }
+    /// The airline that flew it for the one that sold it: its name and logo. None if they are the same, or if it is not known.
+    pub fn operated_by(&self, r: &Record) -> Option<(String, Option<PathBuf>)> {
+        if r.kind() != "flight" { return None }
+        let said = r.text("operator").and_then(|o| self.get(o));
+        let flew = self.flew(r);
+        let name = flew.map(|f| f.name.to_string()).or_else(|| self.called(said?))?;
+        let sold = self.airline(r).map(|f| f.brand.name.to_string()).or_else(|| self.called_by_airline(r));
+        if sold.as_ref() == Some(&name) { return None }
+        let on = self.begins(r).map(|m| m.local.date());
+        Some((name, match flew { Some(f) => self.logos.find(f.code, on).or_else(|| self.logos.find(f.brand.code, on)), None => said.and_then(|c| self.path(c.text("logo")?)) }))
+    }
     /// The number as it is sold: MW 1 is FR 1, for Malta Air flies as Ryanair.
     pub fn number(&self, r: &Record) -> Option<String> {
         let n = r.text("number")?;
@@ -185,9 +209,8 @@ impl Data {
         if r.kind() != "flight" { return None }
         let (aircraft, registration) = (r.text("aircraft"), r.text("registration"));
         let flown = registration.map_or(0, |n| self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && o.text("registration") == Some(n) && o.members("people").any(|p| p == ME)).count());
-        // "Airbus A320 (A320)": the name, and the code of its type.
-        let kind = aircraft.and_then(|a| a.rsplit_once('(')?.1.strip_suffix(')'));
-        let picture = self.pictures.find(self.airline(r).map(|f| f.brand.code), kind, registration, self.begins(r).map(|m| m.local.date()));
+        // In the livery of the one that flew it.
+        let picture = self.pictures.find(self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r), registration, self.begins(r).map(|m| m.local.date()));
         if aircraft.is_none() && registration.is_none() { return None }
         Some(Plane { age: self.age(r), model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
     }
@@ -519,7 +542,7 @@ impl Data {
         let (a, b) = (port("from")?, port("to")?);
         let apart = self.begins(r)?.local.date() >= jiff::civil::date(2021, 1, 1);
         let zone = |c: &str| if c == "GB" { Some(if apart { "GB" } else { "EU" }) } else { EUROPE.contains(&c).then_some("EU") };
-        let home = self.airline(r).and_then(|f| airlines::home(f.brand.code)).map(|h| if apart { h } else { "EU" });
+        let home = self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home).map(|h| if apart { h } else { "EU" });
         // From there with anyone; to there with an airline of theirs. The British accept European ones too.
         let rules = zone(a.country).or_else(|| zone(b.country).filter(|z| home.is_some_and(|h| h == *z || *z == "GB")))?;
         let km = distance([a.lon, a.lat], [b.lon, b.lat]);
@@ -558,7 +581,7 @@ impl Data {
     /// All that the cards of a journey leave out.
     pub fn rest(&self, r: &Record) -> Vec<Section> {
         let mut out = self.about(r);
-        for s in &mut out { s.lines.retain(|l| !l.of.iter().any(|(id, k)| *id == r.id && (ON_CARDS.contains(&k.as_str()) && !(k == "airline" && self.airline(r).is_some_and(|f| f.name != f.brand.name)) || k.starts_with("people/")))) }
+        for s in &mut out { s.lines.retain(|l| !l.of.iter().any(|(id, k)| *id == r.id && (ON_CARDS.contains(&k.as_str()) && !(k == "airline" && self.airline(r).is_some_and(|f| f.name != f.brand.name && self.operated_by(r).is_none_or(|o| o.0 != f.name))) || k.starts_with("people/")))) }
         out.retain(|s| !s.lines.is_empty());
         out
     }
@@ -779,7 +802,7 @@ pub mod tests {
         for k in journeys {
             let r = d.get(&format!("{}:1", k.id)).unwrap();
             let plane = d.plane(r).map(|p| [p.model, p.registration]);
-            let cards = format!("{:?} {:?} {} {plane:?}", d.end(r, true), d.end(r, false), d.called_by(r));
+            let cards = format!("{:?} {:?} {} {plane:?}", d.end(r, true), d.end(r, false), d.called_by(r)) + &d.operated_by(r).map(|o| o.0).unwrap_or_default();
             for f in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && !["cancelled", "purpose"].contains(&f.key)) {
                 let want = match f.is { Type::Moment => time(&r.moment(f.key).unwrap()), Type::Of("place") => d.town(r.text(f.key).unwrap()), Type::Of(_) => "The company".into(), _ => r.text(f.key).unwrap().to_string() };
                 assert!(cards.contains(&want), "{} {}: {want}", k.id, f.key);
@@ -804,6 +827,39 @@ pub mod tests {
         assert_eq!([1, 2, 3, 4, 5, 6].map(logo), ["U2.png", "U2.png", "FR.png", "AZA-2015-06.png", "AZ.png", ""].map(|n| Some(n.to_string()).filter(|n| !n.is_empty())));
         let f = d.get("flight:2").unwrap();
         assert_eq!((d.plane(f).unwrap().flown, d.purpose(f)), (5, Some("leisure")));
+    }
+    /// Who flew the flights of long ago, looked up by hand, where nothing is said yet: `OPERATORS=file` with `{"flight:…": "XX"}`.
+    #[test]
+    #[ignore = "writes into the folder of data it is given"]
+    fn operators_found_by_hand() {
+        let folder = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+        let all: BTreeMap<String, String> = serde_json::from_slice(&std::fs::read(std::env::var("OPERATORS").unwrap()).unwrap()).unwrap();
+        let mut s = Store::open(&folder.join("tripview.db")).unwrap(); let d = Data::from(&s, folder.clone()).unwrap();
+        let new: Vec<_> = all.iter().filter(|(f, _)| d.get(f).is_some_and(|r| r.text("operator").is_none())).collect();
+        s.edit(|e| { for (f, c) in &new { let id = format!("company:{c}"); if d.get(&id).is_none() { e.set(&id, "code", c.as_str())? } e.set(f, "operator", id)? } Ok(()) }).unwrap();
+        let d = Data::from(&s, folder).unwrap();
+        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+        for r in d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)) { if let Some((name, logo)) = d.operated_by(r) { *counts.entry(format!("{name}{}", if logo.is_some() { "" } else { " (no logo)" })).or_default() += 1 } }
+        println!("{} written, {counts:?}", new.len());
+    }
+    #[test]
+    fn who_flew_it_is_said_where_it_is_another() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (i, airline, number, tail, operator) in [(1, "FR", "FR1", "9H-ABC", ""), (2, "FR", "FR2", "EI-ABC", ""), (3, "MW", "MW3", "SP-ABC", ""), (4, "MW", "MW4", "", ""), (5, "U2", "EJU5", "", ""), (6, "BT", "BT6", "YR-XXX", "V3"), (7, "AZ", "AZ7", "", "AZ"), (8, "BT", "BT8", "", "?"), (9, "BT", "BT9", "", "")] {
+                let f = format!("flight:{i}"); e.set(&format!("company:{airline}"), "code", airline)?;
+                for (k, v) in [("airline", json!(format!("company:{airline}"))), ("number", json!(number)), ("departs", json!({ "local": format!("2030-01-0{i}T10:00"), "zone": "UTC" })), ("trip", json!("trip:1")), ("people/person:me", json!(true))] { e.set(&f, k, v)? }
+                if !tail.is_empty() { e.set(&f, "registration", tail)? } if !operator.is_empty() { e.set(&f, "operator", format!("company:{operator}"))? }
+            }
+            e.set("company:?", "name", "Somebody")?; e.set("trip:1", "people/person:me", true)
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-flew-{}", std::process::id()))).unwrap();
+        let by = |i: usize| d.operated_by(d.get(&format!("flight:{i}")).unwrap());
+        assert_eq!([1, 2, 3, 4, 5, 6, 7, 8, 9].map(|i| by(i).map(|o| o.0)), [Some("Malta Air"), None, Some("Buzz"), Some("Malta Air"), Some("easyJet Europe"), Some("Carpatair"), None, Some("Somebody"), None].map(|n| n.map(String::from)));
+        assert_eq!([1, 5, 6].map(|i| by(i).unwrap().1.unwrap().file_name().unwrap().to_str().unwrap().to_string()), ["MW.png", "U2.png", "V3.png"]);
+        let s = d.stats(ME, "2031-01-01".parse().unwrap(), &Default::default());
+        assert_eq!(s.airlines.iter().map(|g| g.flights.len()).sum::<usize>(), 9);
+        assert_eq!(s.operators.iter().map(|g| (g.name.as_str(), g.flights.len())).collect::<Vec<_>>(), [("Malta Air", 2), ("Buzz", 1), ("Carpatair", 1), ("ITA Airways", 1), ("Ryanair", 1), ("Somebody", 1), ("airBaltic", 1), ("easyJet Europe", 1)]);
     }
     #[test]
     fn lateness_counts_across_midnight_and_zones() {

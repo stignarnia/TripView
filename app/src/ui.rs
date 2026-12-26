@@ -1566,6 +1566,16 @@ impl App_ {
         };
         let chip = div().flex_none().px_2().py(px(2.)).rounded(px(7.)).border_1().border_dashed().border_color(colour).text_color(colour).text_xs().font_weight(FontWeight::BOLD).child(word.to_uppercase());
         let names = legs.iter().map(|r| d.called_by(r)).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
+        // Who flew it, where another one sold it.
+        let mut others: Vec<_> = vec![];
+        for o in legs.iter().filter_map(|r| d.operated_by(r)) { if !others.contains(&o) { others.push(o) } }
+        let flew = (!others.is_empty()).then(|| div().pt_2().flex().flex_wrap().items_center().gap_2().text_xs().text_color(look.soft).child(tr("Operated by").to_string()).children(others.into_iter().map(|(name, logo)| {
+            div().flex().items_center().gap_1().children(logo.map(|p| {
+                // Square pictures of wide logos: the empty part above and below is left out. Four are too high for that.
+                let wide = if p.file_stem().is_some_and(|n| ["AT", "EY", "JL", "LO"].iter().any(|t| *t == n)) { 24. } else { 60. };
+                div().flex_none().w(px(wide + 8.)).h(px(26.)).rounded(px(7.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(img(p).flex_none().size(px(wide)).object_fit(ObjectFit::Contain))
+            })).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name))
+        })));
         let took = if legs.len() > 1 { d.way_minutes(legs) } else { d.minutes(a) };
         let stops = (legs.len() > 1).then(|| count(legs.len() - 1, if a.kind() == "flight" { "stop" } else { "change" }));
         let done = match state { State::Done => 1., State::Moving => 0.5, _ => 0. };
@@ -1575,6 +1585,7 @@ impl App_ {
             .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done > 0. { ink } else { look.line })).child(div().px_1().child(div().when(a.kind() == "flight", |e| e.child(icon("flight", 18., ink).with_transformation(Transformation::rotate(radians(std::f32::consts::FRAC_PI_2))))).when(a.kind() != "flight", |e| e.child(icon(icons::of(a.kind()), 18., ink)))))
             .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done == 1. { ink } else { look.line }));
         div().child(div().flex().items_center().gap_3().child(self.mark(&a.id, look)).child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::BOLD).truncate().child(names)).child(chip))
+            .children(flew)
             .child(div().pt_3().flex().items_start().gap_3().child(corner(&from, false, large, look))
                 .child(div().w(px(92.)).flex_none().pt_1().flex().flex_col().items_center().text_xs().text_color(look.soft).child(took.map(length).unwrap_or_default()).child(track).children(stops))
                 .child(corner(&to, true, large, look)))
