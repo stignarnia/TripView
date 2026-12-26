@@ -68,5 +68,8 @@ def hy():
 def ew():
     import eurowings_free as M
     out.put('like-EW-A320',M.draw('D-AEWA',plain=True),'EW','A320',N3,'measured on photos of D-AEWA, 4 March and 31 May 2016, left side, without tail number','2016-03-03',None,every=True,also='Letters and sign after the logo of the airline. The wing tip after drawings of Airbus.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def ab():
+    import airberlin_free as M
+    out.put('like-AB-A320',M.draw('D-ABNF',plain=True),'AB','A320',N3,'measured on photos of D-ABNF, 24 July 2016, left side, and 8 September 2016, right side, without tail number','2016-05-30','2017-10-27',every=True,also='Letters and sign after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
 out.start()
 for a in A: globals()[a]()

@@ -8,4 +8,4 @@ for b in sys.argv[2:]:
     O.append(c)
 o=Image.new('RGB',(1500,sum(c.height+6 for c in O))); y=0
 for c in O: o.paste(c,(0,y)); y+=c.height+6
-o.save('/tmp/planes/p.png'); print(o.size)
+o.save("/tmp/planes/p.png"); print(o.size,"scales",[round((int(b.split(",")[2])-int(b.split(",")[0]))/1500,5) for b in sys.argv[2:]])
