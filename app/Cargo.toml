@@ -1,0 +1,29 @@
+[package]
+name = "gpui-trips"
+version = "0.3.0"
+edition = "2024"
+[lib]
+name = "gpui_trips"
+crate-type = ["cdylib", "rlib"]
+[dependencies]
+gpui = { version = "=0.3.0", default-features = false }
+gpui-maps = { path = "../vendor/gpui-maps", default-features = false, features = ["sprite_http_fetch"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+serde_json = "1"
+log = "0.4"
+[target.'cfg(not(target_os = "android"))'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["wayland"] }
+[target.'cfg(target_os = "android")'.dependencies]
+gpui-mobile = { path = "../vendor/gpui-mobile", default-features = false }
+android_logger = "0.15"
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+[patch.crates-io]
+gpui_renderer_wgpu = { path = "../vendor/gpui_renderer_wgpu" }
+[profile.release]
+opt-level = 3
+debug = false
+strip = true
+[profile.small]
+inherits = "release"
+lto = "thin"
+panic = "abort"
