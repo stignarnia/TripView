@@ -1,0 +1,23 @@
+{
+ "airline": "UX",
+ "type": "B738",
+ "size": [
+  1600.0,
+  480.0
+ ],
+ "from": "2020-10-22",
+ "until": "2023-05-03",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of EC-MUZ, 22 October 2020, left side, and EC-MVY, 18 August 2019, right side",
+  "Letters and sign after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "EC-MUZ"
+  }
+ ]
+}
