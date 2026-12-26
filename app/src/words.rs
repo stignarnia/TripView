@@ -1,6 +1,6 @@
 //! What the app says, in the user's language. English is written in the code, and is the key to the others.
 use jiff::civil::{Date, DateTime};
-use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicU8, Ordering}}};
+use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicBool, AtomicU8, Ordering}}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Language { English, Italian }
@@ -12,6 +12,12 @@ pub fn language() -> Language { LANGUAGES[NOW.load(Ordering::Relaxed) as usize].
 pub fn by_code(code: &str) -> Option<Language> { LANGUAGES.iter().find(|l| code.to_lowercase().starts_with(l.1)).map(|l| l.0) }
 /// The one the computer is set to.
 pub fn of_system() -> Language { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty())).and_then(|v| by_code(&v)).unwrap_or(Language::English) }
+
+static MILES: AtomicBool = AtomicBool::new(false);
+pub fn use_miles(yes: bool) { MILES.store(yes, Ordering::Relaxed) }
+pub fn miles() -> bool { MILES.load(Ordering::Relaxed) }
+/// A distance as the user wants it.
+pub fn far(km: f64) -> f64 { if miles() { km / 1.609344 } else { km } }
 
 static ITALIAN_BY_KEY: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| ITALIAN.iter().copied().collect());
 /// Something the app says. What has no translation stays as it is.
@@ -50,7 +56,7 @@ const ITALIAN: &[(&str, &str)] = &[
     // The screens
     ("Trips", "Viaggi"), ("Friends and family", "Amici e famiglia"), ("Settings", "Impostazioni"), ("Search your trips", "Cerca nei tuoi viaggi"), ("Nothing found.", "Nessun risultato."), ("No trips yet.", "Ancora nessun viaggio."),
     ("Now", "Adesso"), ("Tomorrow", "Domani"), ("In {} days", "Tra {} giorni"), ("No date", "Senza data"), ("until {}", "fino a {}"), ("with {}", "con {}"), ("You", "Tu"), ("{} · day {}", "{} · giorno {}"),
-    ("trips", "viaggi"), ("flights", "voli"), ("km flown", "km in volo"), ("airports", "aeroporti"), ("airlines", "compagnie"), ("Someone", "Qualcuno"), ("Unnamed friend", "Amico senza nome"), ("Open the page", "Apri la pagina"), ("Picture", "Immagine"), ("Calendar", "Calendario"), 
+    ("trips", "viaggi"), ("flights", "voli"), ("km flown", "km in volo"), ("miles flown", "miglia in volo"), ("Distances", "Distanze"), ("Kilometres", "Chilometri"), ("Miles", "Miglia"), ("airports", "aeroporti"), ("airlines", "compagnie"), ("Someone", "Qualcuno"), ("Unnamed friend", "Amico senza nome"), ("Open the page", "Apri la pagina"), ("Picture", "Immagine"), ("Calendar", "Calendario"), 
     ("Travelling now and next", "In viaggio ora e prossimamente"), ("Nobody has a trip coming up.", "Nessuno ha viaggi in programma."), ("People", "Persone"), ("{} together", "{} insieme"), ("Together", "Insieme"), ("Their trips", "I loro viaggi"), ("Without you", "Senza di te"),
     ("A friend's flights, without a name yet. Open a trip to say whose it was.", "Voli di un amico, ancora senza nome. Apri un viaggio per dire di chi era."), ("Your trips could not be opened.", "Non è stato possibile aprire i tuoi viaggi."), ("Direct", "Diretto"), ("{} in {}", "{} a {}"), ("Change in {}", "Cambio a {}"), ("Flights", "Voli"), ("Trains", "Treni"), ("Rides", "Tratte"), ("Yes", "Sì"), ("No", "No"), ("Booking, more", "Prenotazione, altro"),
     // Editing

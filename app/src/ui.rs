@@ -1,4 +1,4 @@
-use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
+use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, far, language, long_day, miles, of_system, say, speak, t as tr, use_miles}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -175,6 +175,7 @@ impl App_ {
         let data = data.map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
         speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
+        use_miles(data.as_ref().ok().and_then(|d| d.get("setting:distances")?.text("value")) == Some("miles"));
         let dark = kept("dark") == "yes";
         let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
         let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
@@ -323,6 +324,12 @@ impl App_ {
         speak(l);
         let code = LANGUAGES.iter().find(|x| x.0 == l).unwrap().1;
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set("setting:language".into(), "value".into(), code.into())]) { log::error!("{e:#}") } }
+        self.reload(window, cx);
+    }
+
+    fn set_miles(&mut self, yes: bool, window: &Window, cx: &mut Context<Self>) {
+        use_miles(yes);
+        if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set("setting:distances".into(), "value".into(), if yes { "miles" } else { "km" }.into())]) { log::error!("{e:#}") } }
         self.reload(window, cx);
     }
 
@@ -1031,6 +1038,7 @@ impl App_ {
     fn settings_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let languages = LANGUAGES.iter().map(|l| (l.2, l.0 == language())).collect();
         let tongue = self.choice(languages, look, |a, i, w, cx| a.set_language(LANGUAGES[i].0, w, cx), cx);
+        let units = self.choice(vec![("Kilometres", !miles()), ("Miles", miles())], look, |a, i, w, cx| a.set_miles(i == 1, w, cx), cx);
         let dark = self.dark;
         let shade_of = self.choice(vec![("Light", !dark), ("Dark", dark)], look, |a, i, _, cx| if a.dark != (i == 1) { a.switch_style(cx); a.keep_style() }, cx);
         let plain = self.address.read(cx).text().trim_start().to_lowercase().starts_with("http://");
@@ -1045,7 +1053,7 @@ impl App_ {
             .child(div().pt_3().flex().flex_wrap().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Sync itself is not built yet: for now this only saves the server.")));
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this computer", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Sync").to_string(), look), self.come(5, sync), self.heading(6, tr("Your data").to_string(), look), self.come(7, card(look).text_sm().child(here))]
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Your data").to_string(), look), self.come(9, card(look).text_sm().child(here))]
     }
 
     /// What is being asked, over the panel.
@@ -1243,7 +1251,7 @@ fn cabin_row(kind: &str, level: f32, look: Look) -> Div {
 fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
 fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
-    card(look).flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(c.km.round() as u64), tr("km flown"))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
+    card(look).flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(far(c.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" }))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
 }
 /// A coloured disc with the initials.
 fn face(id: &str, name: &str, size: f32) -> Div {
