@@ -18,3 +18,8 @@ What must be right, for each was wrong once:
 - Look closely at the front, the middle and the tail beside the photo before anything goes in.
 - Days of photos come from their data or title, never from memory. What has no proof is not drawn. Nothing that costs money. No pictures inside the SVG, no patchwork.
 - The day in a file name is that of the photo, never of a flight. Days of flights go nowhere in this repository.
+
+Said by the user, and stronger than any other instruction:
+
+- LID is Alidaunia: I-LIDE is one of its helicopters (AW139), drawn in Alidaunia's livery. If a task calls it "the helicopter to Capri", that is wrong.
+- HP-1523CMP was flown in Wingo's livery, not Copa's.
