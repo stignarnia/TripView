@@ -1,14 +1,15 @@
-//! TripView's data: what is known, who said it, and how two devices agree. No interface, no network.
+//! TripView's data: trips and all that belongs to them, and how two devices agree. No interface, no network.
 pub mod airports;
 mod files;
 pub mod kinds;
 mod record;
 mod stamp;
 mod store;
+pub mod sync;
 mod when;
 
 pub use files::Files;
-pub use record::{Record, Said, Source};
+pub use record::{Fact, Record};
 pub use stamp::Stamp;
 pub use store::{Edit, Entry, Store, new_id};
 pub use when::Moment;

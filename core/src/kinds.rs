@@ -1,14 +1,11 @@
-//! What each kind of record is made of. The database does not read this: it is for the interface and
-//! the import. A field that is not here still works, and is shown under "Other".
+//! What each kind of record is made of. The database does not read this: it is for the interface. A field that is not here still works, and is shown under "Other".
 
 /// How a field is written, shown and edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Type {
-    Text, Long, Code, Number, Yes, Money, Link, Phone, Email, Minutes, Date,
+    Text, Long, Code, Number, Yes, Money, Link, Phone, Email, Date,
     /// [`crate::Moment`]
     Moment,
-    /// What the source sent, untouched: JSON.
-    Raw,
     /// `[longitude, latitude]`
     Point,
     /// The id of a record of this kind.
@@ -40,43 +37,42 @@ macro_rules! fields { ($($section:literal: $($key:literal $name:literal $is:expr
 /// Things said of one traveller on one item, under `people/<id>/…`.
 pub const TRAVELLER: &[Field] = fields! { "Travellers":
     "seat" "Seat" Code, "seat_type" "Seat type" Text, "coach" "Coach" Code, "cabin" "Class" Text, "ticket" "Ticket" Code,
-    "loyalty" "Loyalty number" Code, "title" "Title on the ticket" Text, "boarding_pass" "Boarding pass" Of("file"), "group" "Boarding group" Code;
+    "loyalty" "Loyalty number" Code, "boarding_pass" "Boarding pass" Of("file"), "group" "Boarding group" Code;
 };
 
 pub static KINDS: &[Kind] = &[
     Kind { id: "trip", name: "Trip", item: false, shape: Shape::None, fields: fields! {
         "Trip": "name" "Name" Text, "owner" "Whose trip" Of("person"), "start" "From" Date, "end" "To" Date, "destination" "Destination" Of("place"),
-            "purpose" "Purpose" Text, "business" "Business" Yes, "note" "Notes" Long, "cover" "Picture" Of("file"), "link" "Online" Link, "guessed" "Put together by the import" Yes, "raw" "Original" Raw;
+            "purpose" "Purpose" Text, "note" "Notes" Long, "cover" "Picture" Of("file");
         "Travellers": "people" "Travellers" Set("person");
         "Documents": "files" "Documents" Set("file");
     } },
     Kind { id: "flight", name: "Flight", item: true, shape: Shape::Journey, fields: fields! {
-        "Flight": "number" "Flight" Code, "airline" "Airline" Text, "airline_code" "Airline code" Code, "operator" "Operated by" Text, "operator_code" "Operator code" Code,
-            "codeshare" "Also sold as" Text, "status" "Status" Text, "cancelled" "Cancelled" Yes, "minutes" "Duration" Minutes, "distance" "Distance, km" Number;
+        "Flight": "number" "Flight" Code, "airline" "Airline" Of("company"), "operator" "Operated by" Of("company"),
+            "codeshare" "Also sold as" Text, "status" "Status" Text, "cancelled" "Cancelled" Yes;
         "Departure": "from" "From" Of("place"), "from_terminal" "Terminal" Code, "from_gate" "Gate" Code, "check_in" "Check-in" Text, "boarding" "Boarding" Moment,
             "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment, "took_off" "Took off" Moment;
         "Arrival": "to" "To" Of("place"), "to_terminal" "Terminal" Code, "to_gate" "Gate" Code, "belt" "Baggage belt" Code,
             "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "landed" "Landed" Moment, "arrived" "Actual" Moment;
-        "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text, "cabin" "Class" Text, "purpose" "Purpose" Text;
+        "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text;
         "Aircraft": "aircraft" "Aircraft" Text, "registration" "Registration" Code, "picture" "Picture" Of("file");
-        "Booking": "booking" "Booking" Of("booking"), "phone" "Airline phone" Phone;
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "logo" "Logo" Of("file"), "operator_logo" "Operator's logo" Of("file"), "trip" "Trip" Of("trip"), "byair_codeshare" "Codeshare number" Code, "raw" "Original" Raw;
+        "Booking": "booking" "Booking" Of("booking");
+        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
     } },
     Kind { id: "train", name: "Train", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "bus", name: "Bus", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "ferry", name: "Ferry", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "transfer", name: "Transfer", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "car", name: "Car", item: true, shape: Shape::Journey, fields: fields! {
-        "Car": "name" "Company" Text, "car_type" "Type" Text, "details" "Details" Long, "phone" "Phone" Phone, "company_code" "Company code" Code, "town" "Town" Text, "town_name" "Town in full" Text, "nearest_airport" "Nearest airport" Code, "cancelled" "Cancelled" Yes;
-        "Pick-up": "from" "Where" Of("place"), "departs" "When" Moment, "departs_guessed" "Time is a guess" Yes;
-        "Return": "to" "Where" Of("place"), "arrives" "When" Moment, "arrives_guessed" "Time is a guess" Yes;
+        "Car": "company" "Company" Of("company"), "car_type" "Type" Text, "details" "Details" Long, "cancelled" "Cancelled" Yes;
+        "Pick-up": "from" "Where" Of("place"), "departs" "When" Moment;
+        "Return": "to" "Where" Of("place"), "arrives" "When" Moment;
         "Travellers": "people" "Drivers and passengers" Set("person");
         "Booking": "booking" "Booking" Of("booking");
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "logo" "Logo" Of("file"), "trip" "Trip" Of("trip");
+        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
     } },
     Kind { id: "stay", name: "Stay", item: true, shape: Shape::Stay, fields: fields! {
-        "Stay": "name" "Name" Text, "place" "Where" Of("place"), "arrives" "Check-in" Moment, "departs" "Check-out" Moment, "arrives_guessed" "Check-in is a guess" Yes,
-            "departs_guessed" "Check-out is a guess" Yes, "nights" "Nights" Number, "cancelled" "Cancelled" Yes;
+        "Stay": "name" "Name" Text, "place" "Where" Of("place"), "arrives" "Check-in" Moment, "departs" "Check-out" Moment, "cancelled" "Cancelled" Yes;
         "Room": "room" "Room" Code, "room_type" "Room type" Text, "rooms" "Rooms" Number, "guests" "Guests" Number, "door" "Door code" Code, "wifi" "Wi-Fi" Text;
         "Hotel": "phone" "Phone" Phone, "website" "Website" Link, "summary" "Summary" Text, "about" "About" Long, "stars" "Stars" Number, "score" "Score" Number, "reviews" "Reviews" Number, "picture" "Picture" Of("file");
         "Travellers": "people" "Guests" Set("person");
@@ -93,25 +89,29 @@ pub static KINDS: &[Kind] = &[
         "Note": "name" "Title" Text, "note" "Text" Long, "arrives" "When" Moment, "place" "Where" Of("place"), "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
     } },
     Kind { id: "booking", name: "Booking", item: false, shape: Shape::None, fields: fields! {
-        "Booking": "code" "Confirmation" Code, "reference" "Agency reference" Code, "booked" "Booked on" Date, "cancelled" "Cancelled" Yes, "ways" "Ways" Text, "business" "Business" Yes, "split" "Split booking" Yes, "added" "Added on" Date, "added_by" "Added by" Text, "changed" "Changed on" Date, "changed_by" "Changed by" Text;
-        "Booked with": "site" "Site" Text, "site_code" "Site code" Code, "website" "Website" Link, "phone" "Phone" Phone, "logo" "Logo" Of("file");
+        "Booking": "code" "Confirmation" Code, "reference" "Agency reference" Code, "booked" "Booked on" Date, "cancelled" "Cancelled" Yes, "site" "Booked with" Of("company"), "phone" "Phone" Phone;
         "Payment": "price" "Price" Money, "payment" "Paid with" Text;
-        "More": "policies" "Policies" Long, "people" "Names on it" Set("person"), "files" "Emails and documents" Set("file"), "note" "Notes" Long, "raw" "Original" Raw;
+        "More": "policies" "Policies" Long, "people" "Names on it" Set("person"), "files" "Emails and documents" Set("file"), "note" "Notes" Long;
+    } },
+    // Airlines, railways, rentals, sites that sell. An airline's id is its code, `company:XX`: the same on every device.
+    Kind { id: "company", name: "Company", item: false, shape: Shape::None, fields: fields! {
+        "Company": "name" "Name" Text, "code" "Code" Code, "phone" "Phone" Phone, "website" "Website" Link, "logo" "Logo" Of("file"), "note" "Notes" Long;
     } },
     Kind { id: "person", name: "Person", item: false, shape: Shape::None, fields: fields! {
         "Person": "name" "Name" Text, "first" "First name" Text, "last" "Last name" Text, "relation" "Relation" Text, "picture" "Picture" Of("file"), "colour" "Colour" Text, "birthday" "Birthday" Date, "follow" "Follow their trips" Yes;
         "Contact": "phone" "Phone" Phone, "email" "Email" Email;
-        // One field per company: `loyalty/<airline code>`.
+        // One field per company: `loyalty/<company id>`.
         "Loyalty": "loyalty" "Loyalty numbers" Text;
         "More": "note" "Notes" Long, "files" "Documents" Set("file"), "home" "Home" Of("place");
     } },
+    // An airport's id is its IATA code, `place:XXX`: the same on every device.
     Kind { id: "place", name: "Place", item: false, shape: Shape::None, fields: fields! {
-        "Place": "name" "Name" Text, "full_name" "Full name" Text, "type" "Type" Text, "code" "Code" Code, "city" "City" Text, "city_name" "City in full" Text, "nearest_airport" "Nearest airport" Code, "nearest_airport_name" "Nearest airport's name" Text, "city_code" "City code" Code, "country" "Country" Text, "address" "Address" Long, "short_address" "Short address" Text,
+        "Place": "name" "Name" Text, "type" "Type" Text, "code" "Code" Code, "city" "City" Text, "nearest_airport" "Nearest airport" Code, "country" "Country" Text, "address" "Address" Long,
             "at" "On the map" Point, "zone" "Time zone" Text, "phone" "Phone" Phone, "website" "Website" Link, "note" "Notes" Long;
     } },
     // The id is the hash of the contents, so the same file is kept and uploaded once.
     Kind { id: "file", name: "Document", item: false, shape: Shape::None, fields: fields! {
-        "Document": "name" "Name" Text, "type" "Type" Text, "bytes" "Size" Number, "from" "From" Text, "received" "Received" Moment, "subject" "Subject" Text, "source" "Came from" Link, "files" "Attachments" Set("file");
+        "Document": "name" "Name" Text, "type" "Type" Text, "bytes" "Size" Number, "from" "From" Text, "received" "Received" Moment, "subject" "Subject" Text, "files" "Attachments" Set("file");
     } },
     // One per question put to an online service, so that no device asks it again. Its answer is one field, never half of one.
     Kind { id: "answer", name: "Saved answer", item: false, shape: Shape::None, fields: fields! { "Answer": "answer" "Answer" Long, "taken" "Being asked by" Text; } },
@@ -121,12 +121,12 @@ pub static KINDS: &[Kind] = &[
 ];
 
 const GROUND: &[Field] = fields! {
-    "Journey": "number" "Number" Code, "company" "Company" Text, "company_code" "Company code" Code, "status" "Status" Text, "cancelled" "Cancelled" Yes, "minutes" "Duration" Minutes;
+    "Journey": "service" "Service" Text, "number" "Number" Code, "company" "Company" Of("company"), "status" "Status" Text, "cancelled" "Cancelled" Yes;
     "Departure": "from" "From" Of("place"), "from_platform" "Platform" Code, "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment;
     "Arrival": "to" "To" Of("place"), "to_platform" "Platform" Code, "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "arrived" "Actual" Moment;
-    "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text, "cabin" "Class" Text;
-    "Booking": "booking" "Booking" Of("booking"), "phone" "Phone" Phone;
-    "More": "note" "Notes" Long, "files" "Documents" Set("file"), "logo" "Logo" Of("file"), "trip" "Trip" Of("trip");
+    "Travellers": "people" "Travellers" Set("person"), "coach" "Coach" Code, "seats" "Seats" Text;
+    "Booking": "booking" "Booking" Of("booking");
+    "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
 };
 
 /// The user, as a person like any other.

@@ -1,18 +1,18 @@
-use crate::{Record, Said, Source, Stamp, record::{DELETED, kind_of}, stamp::Clock};
+use crate::{Fact, Record, Stamp, record::{DELETED, kind_of}, stamp::Clock};
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
-/// One word, as it is stored and as it travels between devices.
+/// One field of one record, as it is stored and as it travels between devices.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Entry { pub record: String, pub field: String, pub source: Source, pub value: Value, pub stamp: Stamp }
+pub struct Entry { #[serde(rename = "id")] pub record: String, pub field: String, pub value: Value, #[serde(rename = "changed")] pub stamp: Stamp }
 
-/// The database: for each record, field and source, the newest word. Nothing else.
+/// The database: the newest value of each field of each record. Nothing else.
 pub struct Store { db: Connection, clock: Clock, device: String }
 
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> { Self::with(Connection::open(path).with_context(|| format!("opening {}", path.display()))?) }
@@ -24,18 +24,20 @@ impl Store {
         let tx = db.transaction()?;
         let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
         ensure!(version <= VERSION, "this data was written by a newer TripView");
-        if version < 1 {
+        // Version 1 was a trial, and was converted by hand.
+        ensure!(version == 0 || version == VERSION, "this data is of an older kind");
+        if version == 0 {
             tx.execute_batch("
-                CREATE TABLE said (record TEXT NOT NULL, field TEXT NOT NULL, source TEXT NOT NULL, value TEXT NOT NULL, stamp TEXT NOT NULL,
-                    PRIMARY KEY (record, field, source)) WITHOUT ROWID;
-                CREATE INDEX said_stamp ON said (stamp);
+                CREATE TABLE facts (record TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, stamp TEXT NOT NULL,
+                    PRIMARY KEY (record, field)) WITHOUT ROWID;
+                CREATE INDEX facts_stamp ON facts (stamp);
                 -- About this device only: never synced.
                 CREATE TABLE here (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;")?;
-            tx.execute("INSERT INTO here VALUES ('device', ?1)", [random()?])?;
+            tx.execute("INSERT INTO here VALUES ('device', ?1)", [&random()?[..8]])?;
         }
         tx.pragma_update(None, "user_version", VERSION)?;
         let device: String = tx.query_row("SELECT value FROM here WHERE name = 'device'", [], |r| r.get(0))?;
-        let last: Option<String> = tx.query_row("SELECT max(stamp) FROM said", [], |r| r.get(0))?;
+        let last: Option<String> = tx.query_row("SELECT max(stamp) FROM facts", [], |r| r.get(0))?;
         tx.commit()?;
         let mut clock = Clock::new(device.clone());
         if let Some(last) = last { clock.see(&Stamp::from_text(last)) }
@@ -45,8 +47,8 @@ impl Store {
     pub fn device(&self) -> &str { &self.device }
 
     /// Several changes as one: all happen or none does, and they share a stamp.
-    pub fn edit<T>(&mut self, source: &Source, change: impl FnOnce(&mut Edit) -> Result<T>) -> Result<T> {
-        let mut edit = Edit { tx: self.db.transaction()?, source: source.clone(), stamp: self.clock.tick() };
+    pub fn edit<T>(&mut self, change: impl FnOnce(&mut Edit) -> Result<T>) -> Result<T> {
+        let mut edit = Edit { tx: self.db.transaction()?, stamp: self.clock.tick() };
         let out = change(&mut edit)?;
         edit.tx.commit()?;
         Ok(out)
@@ -80,9 +82,9 @@ impl Store {
 
     /// Everything, for this device's sync file.
     pub fn entries(&self) -> Result<Vec<Entry>> {
-        let mut q = self.db.prepare("SELECT record, field, source, value, stamp FROM said ORDER BY record, field, source")?;
+        let mut q = self.db.prepare("SELECT record, field, value, stamp FROM facts ORDER BY record, field")?;
         let rows = q.query_map([], entry)?;
-        rows.map(|r| { let (record, field, source, value, stamp) = r?; Ok(Entry { record, field, source: Source(source), value: serde_json::from_str(&value)?, stamp: Stamp::from_text(stamp) }) }).collect()
+        rows.map(|r| { let (record, field, value, stamp) = r?; Ok(Entry { record, field, value: serde_json::from_str(&value)?, stamp: Stamp::from_text(stamp) }) }).collect()
     }
 
     /// Takes in what another device knows. The order and number of times does not matter. Returns the records that changed.
@@ -90,12 +92,12 @@ impl Store {
         let mut changed = BTreeSet::new();
         let tx = self.db.transaction()?;
         {
-            let mut put = tx.prepare("INSERT INTO said VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO UPDATE SET value = excluded.value, stamp = excluded.stamp
-                WHERE (excluded.stamp, excluded.value) > (said.stamp, said.value)")?;
+            let mut put = tx.prepare("INSERT INTO facts VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET value = excluded.value, stamp = excluded.stamp
+                WHERE (excluded.stamp, excluded.value) > (facts.stamp, facts.value)")?;
             for e in theirs {
                 ensure!(e.stamp.millis().is_some(), "a broken stamp on {}", e.record);
                 self.clock.see(&e.stamp);
-                if put.execute(params![e.record, e.field, e.source.0, e.value.to_string(), e.stamp.as_str()])? > 0 { changed.insert(e.record.clone()); }
+                if put.execute(params![e.record, e.field, e.value.to_string(), e.stamp.as_str()])? > 0 { changed.insert(e.record.clone()); }
             }
         }
         tx.commit()?;
@@ -116,13 +118,13 @@ impl Store {
     pub(crate) fn set_now(&mut self, now: impl Fn() -> u64 + Send + 'static) { self.clock.set_now(now) }
 }
 
-pub struct Edit<'a> { tx: Transaction<'a>, source: Source, stamp: Stamp }
+pub struct Edit<'a> { tx: Transaction<'a>, stamp: Stamp }
 
 impl Edit<'_> {
     /// A new id. The record exists once something is said about it.
     pub fn create(&self, kind: &str) -> Result<String> { new_id(kind) }
 
-    /// Null withdraws what this source said, so that the next one shows. To show nothing, say "".
+    /// Null empties a field.
     pub fn set(&mut self, record: &str, field: &str, value: impl Into<Value>) -> Result<()> {
         ensure!(field != DELETED, "use delete and restore");
         self.write(record, field, value.into(), false)
@@ -131,8 +133,8 @@ impl Edit<'_> {
     /// Saying the same again is not news: it must not beat what another device said meanwhile.
     fn write(&mut self, record: &str, field: &str, value: Value, again: bool) -> Result<()> {
         ensure!(record.split_once(':').is_some_and(|(k, i)| !k.is_empty() && !i.is_empty()), "not a record id: {record}");
-        self.tx.execute("INSERT INTO said VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO UPDATE SET value = excluded.value, stamp = excluded.stamp
-            WHERE said.value <> excluded.value OR ?6", params![record, field, self.source.0, value.to_string(), self.stamp.as_str(), again])?;
+        self.tx.execute("INSERT INTO facts VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET value = excluded.value, stamp = excluded.stamp
+            WHERE facts.value <> excluded.value OR ?5", params![record, field, value.to_string(), self.stamp.as_str(), again])?;
         Ok(())
     }
 
@@ -147,7 +149,7 @@ impl Edit<'_> {
     /// Undoes a deletion, with everything that went along in it.
     pub fn restore(&mut self, id: &str) -> Result<()> {
         let Some(at) = read_one(&self.tx, id)?.and_then(|r| r.deleted_at().cloned()) else { return Ok(()) };
-        let together: Vec<String> = self.tx.prepare("SELECT record FROM said WHERE stamp = ?1 AND field = ?2")?.query_map([at.as_str(), DELETED], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        let together: Vec<String> = self.tx.prepare("SELECT record FROM facts WHERE stamp = ?1 AND field = ?2")?.query_map([at.as_str(), DELETED], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         let trip = kind_of(id) == "trip";
         for r in together { if r == id || trip { self.write(&r, DELETED, Value::Bool(false), true)? } }
         Ok(())
@@ -156,26 +158,25 @@ impl Edit<'_> {
 
 /// An id nobody else will ever make.
 pub fn new_id(kind: &str) -> Result<String> { Ok(format!("{kind}:{}", random()?)) }
-fn random() -> Result<String> { Ok(format!("{:016x}{:016x}", getrandom::u64()?, getrandom::u64()?)) }
+fn random() -> Result<String> { Ok(format!("{:016x}", getrandom::u64()?)) }
 
-type Row = (String, String, String, String, String);
-fn entry(r: &rusqlite::Row) -> rusqlite::Result<Row> { Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)) }
+type Row = (String, String, String, String);
+fn entry(r: &rusqlite::Row) -> rusqlite::Result<Row> { Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)) }
 
 fn read(db: &Connection, which: &str, with: impl rusqlite::Params) -> Result<Vec<Record>> {
-    let mut q = db.prepare_cached(&format!("SELECT record, field, source, value, stamp FROM said WHERE {which}"))?;
+    let mut q = db.prepare_cached(&format!("SELECT record, field, value, stamp FROM facts WHERE {which}"))?;
     let mut out: BTreeMap<String, Record> = BTreeMap::new();
     for row in q.query_map(with, entry)? {
-        let (id, field, source, value, stamp) = row?;
+        let (id, field, value, stamp) = row?;
         out.entry(id.clone()).or_insert_with(|| Record { id, fields: BTreeMap::new() })
-            .fields.entry(field).or_default().push(Said { source: Source(source), value: serde_json::from_str(&value)?, stamp: Stamp::from_text(stamp) });
+            .fields.insert(field, Fact { value: serde_json::from_str(&value)?, stamp: Stamp::from_text(stamp) });
     }
     Ok(out.into_values().collect())
 }
 fn read_one(db: &Connection, id: &str) -> Result<Option<Record>> { Ok(read(db, "record = ?1", [id])?.pop()) }
 fn pointing(db: &Connection, field: &str, id: &str) -> Result<Vec<Record>> {
-    // A less trusted source may point here while the shown one points elsewhere, so the final word is checked on the record.
-    let found = read(db, "record IN (SELECT record FROM said WHERE field = ?1 AND value = ?2)", params![field, Value::from(id).to_string()])?;
-    Ok(found.into_iter().filter(|r| !r.is_deleted() && r.text(field) == Some(id)).collect())
+    let found = read(db, "record IN (SELECT record FROM facts WHERE field = ?1 AND value = ?2)", params![field, Value::from(id).to_string()])?;
+    Ok(found.into_iter().filter(|r| !r.is_deleted()).collect())
 }
 
 #[cfg(test)]
@@ -190,7 +191,7 @@ mod tests {
         s.set_now({ let now = now.clone(); move || now.load(Ordering::Relaxed) });
         (s, now)
     }
-    fn say(s: &mut Store, r: &str, f: &str, v: impl Into<Value>) { s.edit(&Source::me(), |e| e.set(r, f, v)).unwrap() }
+    fn say(s: &mut Store, r: &str, f: &str, v: impl Into<Value>) { s.edit(|e| e.set(r, f, v)).unwrap() }
     fn swap(a: &mut Store, b: &mut Store) { let (x, y) = (a.entries().unwrap(), b.entries().unwrap()); a.merge(&y).unwrap(); b.merge(&x).unwrap(); assert_eq!(a.entries().unwrap(), b.entries().unwrap()) }
 
     #[test]
@@ -212,39 +213,33 @@ mod tests {
     }
 
     #[test]
-    fn the_most_trusted_source_shows_and_the_others_are_kept() {
+    fn a_field_has_one_value_and_can_be_emptied() {
         let (mut s, _) = device(1);
-        for (source, number) in [(Source::byair(), "XX 1"), (Source::kayak(), "YY 1"), (Source::live("test"), "XX 1")] { s.edit(&source, |e| e.set("flight:1", "number", number)).unwrap() }
-        let f = s.get("flight:1").unwrap().unwrap();
-        assert_eq!(f.text("number"), Some("XX 1"));
-        assert_eq!(f.disputed("number").iter().map(|d| d.source.0.as_str()).collect::<Vec<_>>(), ["kayak"]);
-        say(&mut s, "flight:1", "number", "ZZ 9");
-        assert_eq!(s.get("flight:1").unwrap().unwrap().text("number"), Some("ZZ 9"));
-        say(&mut s, "flight:1", "number", Value::Null); // taken back
-        assert_eq!(s.get("flight:1").unwrap().unwrap().text("number"), Some("XX 1"));
-        say(&mut s, "flight:1", "number", ""); // blank on purpose
-        assert_eq!(s.get("flight:1").unwrap().unwrap().text("number"), None);
+        for n in ["XX 1", "YY 1"] { say(&mut s, "flight:1", "number", n) }
+        assert_eq!(s.get("flight:1").unwrap().unwrap().text("number"), Some("YY 1"));
+        assert_eq!(s.entries().unwrap().len(), 1);
+        say(&mut s, "flight:1", "number", Value::Null);
+        assert_eq!(s.get("flight:1").unwrap().unwrap().fields().count(), 0);
     }
 
     #[test]
-    fn a_deletion_reaches_a_device_that_was_away_and_an_import_cannot_undo_it() {
+    fn a_deletion_reaches_a_device_that_was_away() {
         let ((mut a, _), (mut b, _)) = (device(1), device(1));
-        a.edit(&Source::kayak(), |e| { e.set("trip:1", "name", "X")?; e.set("hotel:1", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
-        a.edit(&Source::me(), |e| e.delete("trip:1")).unwrap();
-        b.edit(&Source::kayak(), |e| e.set("trip:1", "name", "X again")).unwrap();
+        a.edit(|e| { e.set("trip:1", "name", "X")?; e.set("hotel:1", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
+        a.edit(|e| e.delete("trip:1")).unwrap();
         swap(&mut a, &mut b);
         assert!(b.all("trip").unwrap().is_empty() && b.all("hotel").unwrap().is_empty());
-        b.edit(&Source::me(), |e| e.restore("trip:1")).unwrap(); swap(&mut a, &mut b);
+        b.edit(|e| e.restore("trip:1")).unwrap(); swap(&mut a, &mut b);
         assert_eq!(a.pointing("trip", "trip:1").unwrap().len(), 1);
-        a.edit(&Source::me(), |e| e.delete("trip:1")).unwrap(); swap(&mut a, &mut b); // and a second time
+        a.edit(|e| e.delete("trip:1")).unwrap(); swap(&mut a, &mut b); // and a second time
         assert!(b.all("trip").unwrap().is_empty());
     }
 
     #[test]
     fn an_item_edited_while_its_trip_was_deleted_is_not_lost() {
         let ((mut a, _), (mut b, _)) = (device(1), device(50));
-        a.edit(&Source::me(), |e| { e.set("trip:1", "name", "X")?; e.set("flight:1", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
-        a.edit(&Source::me(), |e| e.delete("trip:1")).unwrap();
+        a.edit(|e| { e.set("trip:1", "name", "X")?; e.set("flight:1", "trip", "trip:1") }).unwrap(); swap(&mut a, &mut b);
+        a.edit(|e| e.delete("trip:1")).unwrap();
         say(&mut b, "flight:1", "seat", "12A");
         swap(&mut a, &mut b);
         assert_eq!(a.stray_items().unwrap().iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["flight:1"]);
@@ -263,7 +258,7 @@ mod tests {
     #[test]
     fn what_this_version_does_not_know_is_kept_and_passed_on() {
         let ((mut a, _), (mut b, _)) = (device(1), device(1));
-        a.edit(&Source("later:thing".into()), |e| e.set("submarine:1", "depth", json!({ "m": 40 }))).unwrap();
+        a.edit(|e| e.set("submarine:1", "depth", json!({ "m": 40 }))).unwrap();
         b.merge(&serde_json::from_str::<Vec<Entry>>(&serde_json::to_string(&a.entries().unwrap()).unwrap()).unwrap()).unwrap();
         assert_eq!(a.entries().unwrap(), b.entries().unwrap());
     }
@@ -271,7 +266,7 @@ mod tests {
     #[test]
     fn a_failed_edit_changes_nothing_and_saying_the_same_is_not_news() {
         let (mut s, _) = device(1);
-        assert!(s.edit(&Source::me(), |e| { e.set("trip:1", "name", "X")?; e.set("nonsense", "a", 1) }).is_err());
+        assert!(s.edit(|e| { e.set("trip:1", "name", "X")?; e.set("nonsense", "a", 1) }).is_err());
         assert!(s.entries().unwrap().is_empty());
         say(&mut s, "trip:1", "name", "X"); let before = s.entries().unwrap();
         say(&mut s, "trip:1", "name", "X"); assert_eq!(s.entries().unwrap(), before);
@@ -303,12 +298,11 @@ mod tests {
                 let (i, r) = (roll(3), format!("trip:{}", roll(3)));
                 let (s, now) = &mut d[i];
                 now.fetch_add(roll(400) as u64, Ordering::Relaxed);
-                let source = [Source::me(), Source::kayak(), Source::live("t")][roll(3)].clone();
                 match roll(8) {
-                    0 => s.edit(&Source::me(), |e| e.delete(&r)).unwrap(),
-                    1 => s.edit(&Source::me(), |e| e.restore(&r)).unwrap(),
+                    0 => s.edit(|e| e.delete(&r)).unwrap(),
+                    1 => s.edit(|e| e.restore(&r)).unwrap(),
                     2 => { let j = (i + 1 + roll(2)) % 3; let theirs = d[j].0.entries().unwrap(); d[i].0.merge(&theirs).unwrap(); }
-                    _ => { let (f, v) = (["name", "note"][roll(2)], roll(9)); s.edit(&source, |e| e.set(&r, f, v)).unwrap() }
+                    _ => { let (f, v) = (["name", "note"][roll(2)], roll(9)); s.edit(|e| e.set(&r, f, v)).unwrap() }
                 }
             }
             let all: Vec<_> = d.iter().map(|x| x.0.entries().unwrap()).collect();

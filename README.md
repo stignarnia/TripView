@@ -75,7 +75,7 @@ For Android you also need the Android SDK and NDK, JDK 21, Gradle and `cargo-ndk
 | Folder | What is in it |
 |---|---|
 | `app/` | The app: screens, map and animations |
-| `core/` | The data: trips, people, sources and merging |
+| `core/` | The data: trips, people, and how devices agree |
 | `vendor/` | Libraries adapted for TripView, and [why](vendor/README.md) |
 
 Run the tests with `cargo test`.

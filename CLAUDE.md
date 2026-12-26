@@ -16,10 +16,10 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 ## Order of work
 
 1. [x] Records and local database
-2. [x] Import. Done once, for good: the importer is gone (in git history up to `4ca930b`). The shape of the data is the one in `core/src/kinds.rs`.
+2. [x] Import. Done once, for good: the importer is gone (in git history up to `4ca930b`). The data was then converted, once, to the shape in `core/src/kinds.rs`: nothing of KAYAK or byAir is left in it, and nothing may come back.
 3. [ ] The screens, with real trips. Done: trips with search, trip, connecting flights as one journey, item, friends and family, settings (language, appearance, WebDAV server).
 4. [ ] Editing and adding. Done: rename, merge and split trips, say whose a trip is, undo (`app/src/edit.rs`). To do: paste a confirmation email, drop in a PDF, type a flight number, or by hand
-5. [ ] Sync. Done: the server is checked and saved (`app/src/dav.rs`), nothing is synced yet. To be tested with simulated devices that go offline, conflict and delete
+5. [ ] Sync. Done: the server is checked and saved (`app/src/dav.rs`), and the file for it is written after every change, only on this device so far (`core/src/sync.rs`). Nothing is uploaded yet. To be tested with simulated devices that go offline, conflict and delete
 6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
 7. [ ] Statistics: distance, hours in the air, airports, airlines, countries
 8. [ ] Offline maps, downloaded per trip
@@ -29,22 +29,23 @@ Before the first release: a screen in the app with the licences of everything bu
 ## Model
 
 Everything is a record: a trip, an item in it, a booking, a person, a place, a file, a setting, a saved API answer.
-A record is a set of fields, and each field keeps what every source said about it.
+A record is a set of fields. A field has one value, and when it was written. No sources, no second opinions, no originals.
 
 - **The trip is the unit.** Every item (flight, train, bus, car, stay, activity, note) belongs to exactly one trip.
 - **A booking can cover several items**, such as a flight out and back.
 - **People are as real as trips.** Each has their own trips. A trip has any number of travellers, each with their own seat.
-- **Order of trust:** the user, then live data, then the booking (KAYAK), then byAir. Nothing is overwritten: a disagreement is shown.
+- **Companies are records:** an airline, a railway, a rental, a site that sells. Name, logo and phone are kept once, not on every flight.
+- **Live data never overwrites the user.** The answer of a flight service stays in its own record, and is shown where the user has said nothing.
+- **What can be worked out is not stored:** durations, nights, distances, counts.
 - **Kinds are described in one place** (`core/src/kinds.rs`). A new kind or field needs no change to the database or to sync.
 - **Unknown kinds and fields are kept** and passed on, so an older version cannot lose what a newer one wrote.
-- **Raw originals are kept** beside what was read from them.
-- byAir's times are local airport time (31 of the 32 flights also in KAYAK agree to the minute).
+- Times are local to the place, with its time zone.
 
 ## Screens
 
 1. **Trips:** the globe, the current or next trip in large, past trips by year.
 2. **Trip:** a timeline by day beside the map. Choosing in one moves the other.
-3. **Item:** what is needed now first (gate, seat, code, address), then every useful field in sections. Where the data came from is never shown, only a second value if there is a disagreement. What stays hidden is listed in `UNSEEN` (`app/src/data.rs`), and a test fails if anything else does.
+3. **Item:** what is needed now first (gate, seat, code, address), then every useful field in sections. A test fails if any field reaches no page (`app/src/data.rs`).
 4. **Friends and family:** who is travelling now and next, and for each person their trips, the trips taken together,
    their flights on the map, loyalty numbers and statistics. Their trips stay out of the user's own statistics.
 
@@ -84,7 +85,8 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 ## Sync and API calls
 
 - One file per device on the user's WebDAV server. A device writes only its own. Not encrypted: the server is.
-- Merge per field and source, newest stamp wins. Deleting is a write like any other. An edit made after a deletion brings the record back.
+- It is `sync/<device>.jsonl`: a line about the file, then one line per field: `{"id":"flight:8f3a…","field":"number","value":"XX 12","changed":"2030-03-01T10:00:00.000Z-000000-<device>"}`.
+- Merge per field, newest stamp wins. Deleting is a write like any other. An edit made after a deletion brings the record back.
 - **Every API answer is saved as a record**, "not found" included, so no other device asks again.
 - Before a call: look in the own copy, sync, mark the call as taken, check the shared monthly budget.
 - No automatic calls while the sync server cannot be reached. The user can still force one.
@@ -92,7 +94,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - Files (PDFs, emails, logos, photos) are uploaded once, under the hash of their contents.
 - Not synced: map tiles (large, free, not counted), and this device's own server login.
 - To test first: whether the user's server supports conditional writes (the check in the settings says so), which marking a call as taken relies on.
-- IDs are random and stable. Imported records have IDs that name their source.
+- IDs are random and stable. Airports and airlines have their code (`place:XXX`, `company:XX`), files the hash of their contents: the same on every device.
 
 What must differ from Shelfly:
 
@@ -103,6 +105,6 @@ What must differ from Shelfly:
 
 ## The user's data
 
-In `~/.local/share/tripview`: `tripview.db`, `files/`, and `after-import.db`, a copy from before the first edit. Private: never commit it or copy its contents into tracked files.
+In `~/.local/share/tripview`: `tripview.db`, `files/`, `sync/`, and `backup-old-format/`, the data as it was imported, with all originals. Private: never commit it or copy its contents into tracked files.
 
 The originals are in `import/` and `byair_flights_export_*.csv`. They are gitignored, not backed up by git, and no longer read by anything. Never commit them, and never run `git clean -x`.

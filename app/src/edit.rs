@@ -2,7 +2,7 @@
 use crate::data::Data;
 use anyhow::Result;
 use serde_json::Value;
-use tripview_core::{Source, Store, new_id};
+use tripview_core::{Store, new_id};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step { Set(String, String, Value), Create(String), Delete(String), Restore(String) }
@@ -14,14 +14,13 @@ pub fn apply(store: &mut Store, steps: &[Step]) -> Result<Vec<Step>> {
     let mut undo = Vec::new();
     for s in steps {
         undo.push(match s {
-            // What the user had said before. Null takes the word back, so that the other sources show again.
-            Set(r, f, _) => Set(r.clone(), f.clone(), store.record(r)?.and_then(|x| x.said(f).iter().find(|s| s.source == Source::me()).map(|s| s.value.clone())).unwrap_or(Value::Null)),
+            Set(r, f, _) => Set(r.clone(), f.clone(), store.record(r)?.and_then(|x| x.get(f).cloned()).unwrap_or(Value::Null)),
             Create(r) | Restore(r) => Delete(r.clone()),
             Delete(r) => Restore(r.clone()),
         });
     }
     undo.reverse();
-    store.edit(&Source::me(), |e| steps.iter().try_for_each(|s| match s { Set(r, f, v) => e.set(r, f, v.clone()), Create(_) => Ok(()), Delete(r) => e.delete(r), Restore(r) => e.restore(r) }))?;
+    store.edit(|e| steps.iter().try_for_each(|s| match s { Set(r, f, v) => e.set(r, f, v.clone()), Create(_) => Ok(()), Delete(r) => e.delete(r), Restore(r) => e.restore(r) }))?;
     Ok(undo)
 }
 
@@ -78,7 +77,7 @@ mod tests {
     use tripview_core::kinds::{ME, UNNAMED};
     fn store() -> Store {
         let mut s = Store::in_memory().unwrap();
-        s.edit(&Source::byair(), |e| {
+        s.edit(|e| {
             for (i, trip, day) in [(1, "a", "01"), (2, "a", "05"), (3, "b", "09")] {
                 let f = format!("flight:{i}");
                 e.set(&f, "trip", format!("trip:{trip}"))?; e.set(&f, "from", format!("place:{i}"))?; e.set(&f, "to", format!("place:{}", i + 1))?; e.set(&f, &format!("people/{UNNAMED}"), true)?;

@@ -10,7 +10,7 @@ use gpui_maps::{
 };
 use jiff::civil::Date;
 use serde_json::json;
-use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc, time::{Duration, Instant}};
+use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, sync::Arc, time::{Duration, Instant}};
 use tripview_core::{Record, Store, kinds::{ME, Shape, UNNAMED}};
 
 const ORANGE: u32 = 0xff8a00ff;
@@ -95,6 +95,17 @@ pub struct App_ {
     script: Option<Instant>,
 }
 
+/// This device's file for the others, as it will lie on the server: `sync/<device>.jsonl`.
+fn keep_sync_file(store: &Store, folder: &Path) {
+    let write = || -> anyhow::Result<()> {
+        let (text, dir) = (tripview_core::sync::write(store)?, folder.join("sync"));
+        std::fs::create_dir_all(&dir)?;
+        let part = dir.join("part"); std::fs::write(&part, text)?; // never half a file under a good name
+        Ok(std::fs::rename(part, dir.join(format!("{}.jsonl", store.device())))?)
+    };
+    if let Err(e) = write() { log::error!("the sync file: {e:#}") }
+}
+
 fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     let kind = if dark { Basemap::SwatDark } else { Basemap::Liberty };
     basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style")
@@ -148,7 +159,7 @@ impl App_ {
     pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = data;
         let opened = std::fs::create_dir_all(&folder).map_err(anyhow::Error::from).and_then(|_| Store::open(&folder.join("tripview.db")));
-        let (store, data) = match opened { Ok(s) => { let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
+        let (store, data) = match opened { Ok(s) => { keep_sync_file(&s, &folder); let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
         let data = data.map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
         speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
@@ -231,6 +242,7 @@ impl App_ {
     /// Reads everything again after a change, and shows the page as it is now.
     fn reload(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(s) = &self.store else { return };
+        keep_sync_file(s, &self.folder);
         self.data = Data::from(s, self.folder.clone()).map_err(|e| format!("{e:#}"));
         self.counts = Self::counted(&self.data, self.today);
         self.look_for(cx);
@@ -901,7 +913,7 @@ impl App_ {
         for s in sections { let n = out.len(); out.push(self.heading(n, s.name, look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
     }
 
-    /// Fields. Where the data disagrees, the other value is below.
+    /// Fields, one to a line.
     fn facts(&mut self, lines: Vec<crate::data::Line>, look: Look, cx: &mut Context<Self>) -> Div {
         let mut out = card(look).py_1();
         for (i, l) in lines.into_iter().enumerate() {
@@ -910,8 +922,7 @@ impl App_ {
             if !long { value = value.flex_1().text_right() }
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
             let names = div().flex_none().max_w(px(170.)).child(div().text_sm().text_color(look.soft).child(l.name));
-            let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value).children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)))))
-                .children(l.others.into_iter().map(|o| div().text_xs().text_right().text_color(rgba(ORANGE)).child(say("or {}", &[&o]))));
+            let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value).children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)))));
             out = out.child(match l.link { Some(u) => row.id(id_of(&Button::Link(u.clone()))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| cx.open_url(&u))).into_any_element(), None => row.into_any_element() });
         }
         out
