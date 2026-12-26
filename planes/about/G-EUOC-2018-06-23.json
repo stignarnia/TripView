@@ -1,0 +1,17 @@
+{
+ "airline": "BA",
+ "type": "A319",
+ "size": [
+  1373.0,
+  490.0
+ ],
+ "from": "2016-11-02",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on a photo of G-EUUF, 26 February 2012, left side; the same on photos of G-EUOC, 2 November 2016 and 23 June 2018"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
