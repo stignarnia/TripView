@@ -10,3 +10,4 @@ target/
 /app/android/**/build/
 /app/android/local.properties
 /app/android/app/src/main/jniLibs/
+flightdiary_*.csv

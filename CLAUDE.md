@@ -17,12 +17,23 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 1. [x] Records and local database
 2. [x] Import. Done once, for good: the importer is gone (in git history up to `4ca930b`). The data was then converted, once, to the shape in `core/src/kinds.rs`: nothing of KAYAK or byAir is left in it, and nothing may come back.
-3. [ ] The screens, with real trips. Done: trips with search, trip, connecting flights as one journey, item, friends and family, settings (language, appearance, WebDAV server).
-4. [ ] Editing and adding. Done: rename, merge and split trips, say whose a trip is, undo (`app/src/edit.rs`). To do: paste a confirmation email, drop in a PDF, type a flight number, or by hand
-5. [ ] Sync. Done: the server is checked and saved (`app/src/dav.rs`), and the file for it is written after every change, only on this device so far (`core/src/sync.rs`). Nothing is uploaded yet. To be tested with simulated devices that go offline, conflict and delete
-6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
-7. [ ] Statistics: distance, hours in the air, airports, airlines, countries
-8. [ ] Offline maps, downloaded per trip
+3. [ ] The screens, with real trips. Done: trips with search, trip, connecting flights as one journey, item (flights like a ticket, delays in colour), friends and family, settings (language, appearance, WebDAV server).
+4. [ ] **Airlines and planes, now.** A logo and a drawn plane in its livery for every airline in the user's trips, none left out. Airlines that are one brand are one (easyJet flies as U2, EC and DS), though each flight keeps the code it flew under. The plane drawings are our own. Behind them a sky for the hour of the flight.
+5. [ ] What needs no service: the stage of a journey with a countdown (check-in, boarding, on board, in the air, landed), reminders, a button to the airline's check-in, warnings when terminal, airport or city change, km or miles and °C or °F, documents sorted (boarding pass, booking, insurance, visa) and added, a mark on flights that may be owed compensation (EU 261 and the like, no partner).
+6. [ ] Statistics: totals, distance, laps of the globe, hours in the air, countries, airports, airlines, alliances, routes, plane models, seats and classes, longest and shortest, busiest month and day, time lost to delays, kinds of traveller. A card with map and calendar to share, and a flight to share as a ticket, a map or text.
+7. [ ] Editing and adding. Done: rename, merge and split trips, say whose a trip is, undo (`app/src/edit.rs`). To do: paste a confirmation email, drop in a PDF, a photo or a boarding pass, bookings from the mailbox, type a flight number, route or date, or by hand.
+8. [ ] Sync. Done: the server is checked and saved (`app/src/dav.rs`), and the file for it is written after every change, only on this device so far (`core/src/sync.rs`). Nothing is uploaded yet. To be tested with simulated devices that go offline, conflict and delete. This file is also the export of all data.
+9. [ ] Live flight status, with alerts when something changes: gates, belt, full timetable (gate, taxi, take-off, landing, taxi, gate), the plane moving on the map, plane details and seat map, whether it was flown before, where it is coming from. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data).
+10. [ ] Delay prediction, with its reason: weather, the plane arriving late, traffic, the airport. Learn from how byAir does it, but compute it here: never call its servers.
+11. [ ] Airports: about, terminal map, favourites, departures and arrivals, weather, currency, how late things run now.
+12. [ ] Baggage, check-in and boarding rules by airline.
+13. [ ] Offline maps, downloaded per trip
+14. [ ] A desktop widget. An MCP server on the desktop, local only, so that an assistant can read the trips.
+15. [ ] With Android: lock screen, watch, measuring a bag with the camera.
+16. [ ] Hard, or in need of something we do not have: automatic check-in, a video of the year, a live link anyone can open (needs a server).
+17. [ ] Last, and done properly: the minimum connection time of each airport, by terminal and by kind of connection. Until then the limits are fixed (`layover` in `ui.rs`).
+
+Not wanted: getting to the airport (the system's navigation does that), tips from travellers, calendars in or out, messages to family by WhatsApp or Telegram, friends' flights arriving by themselves, a choice of app icons, anything sold.
 
 Before the first release: a screen in the app with the licences of everything built into it (they ask for it), made from `cargo tree`.
 
@@ -59,6 +70,8 @@ Search and adding are available everywhere. Later features become sections, not 
 - `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `~/.local/share/tripview`; `TRIPVIEW_DATA=folder` uses another one.
 - **Pressing any value copies it** (`copyable` in `ui.rs`). What leads somewhere has a sign beside it that goes there.
 - How late: green up to 4 minutes or early, amber from 5, red from 15 (`late_colour`). byAir is the model for how flights are shown, but its drawings, texts and code are not ours to copy.
+- **Airlines** are in `app/src/airlines.rs`: names, which fly as one brand, colours. A new one is one line there. `app/src/planes.rs` draws any plane from the measures of its type and those colours. `PLANES=folder cargo test --lib every_plane` leaves all the drawings in a folder.
+- Logos are not in the repo, for they belong to the airlines: the app fetches each once from `pics.avs.io` and keeps it with the data. Without one, the colours of the fin stand in.
 - Every text goes through `app/src/words.rs`, in English and Italian. A test fails if a translation is missing.
 - The window frame and title bar are ours (`app/src/frame.rs`). The map lies under the interface: nothing opaque may be painted over it.
 - Wayland takes the window icon from `app/linux/tripview.desktop` and `tripview.svg`, installed under `~/.local/share` (`applications/`, `icons/hicolor/scalable/apps/`).
@@ -90,6 +103,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - One file per device on the user's WebDAV server. A device writes only its own. Not encrypted: the server is.
 - It is `sync/<device>.jsonl`: a line about the file, then one line per field: `{"id":"flight:8f3a…","field":"number","value":"XX 12","changed":"2030-03-01T10:00:00.000Z-000000-<device>"}`.
 - Merge per field, newest stamp wins. Deleting is a write like any other. An edit made after a deletion brings the record back.
+- **Whatever is downloaded is kept and synced**, logos and airport facts too: each thing is fetched once, for all devices. Fetch only what the trips need.
 - **Every API answer is saved as a record**, "not found" included, so no other device asks again.
 - Before a call: look in the own copy, sync, mark the call as taken, check the shared monthly budget.
 - No automatic calls while the sync server cannot be reached. The user can still force one.
@@ -110,4 +124,4 @@ What must differ from Shelfly:
 
 In `~/.local/share/tripview`: `tripview.db`, `files/`, `sync/`, and `backup-old-format/`, the data as it was imported, with all originals. Private: never commit it or copy its contents into tracked files.
 
-The originals are in `import/` and `byair_flights_export_*.csv`. They are gitignored, not backed up by git, and no longer read by anything. Never commit them, and never run `git clean -x`.
+The originals are in `import/`, `byair_flights_export_*.csv` and `flightdiary_*.csv` (plane models and tail numbers, added once). They are gitignored, not backed up by git, and no longer read by anything. Never commit them, and never run `git clean -x`.
