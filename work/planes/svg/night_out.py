@@ -65,5 +65,8 @@ def vy():
 def hy():
     import uzbekistan_free as M
     out.put('UK32016-2023-05-28',M.draw('UK32016'),'HY','A320',N3,'measured on photos of UK32016, 31 May 2021, left side, and 28 May 2023, right side','2021-05-31','2023-05-28',near=[{"tail":"UK32016"}],also='Swan and letters after the logo of the airline.')
+def ew():
+    import eurowings_free as M
+    out.put('like-EW-A320',M.draw('D-AEWA',plain=True),'EW','A320',N3,'measured on photos of D-AEWA, 4 March and 31 May 2016, left side, without tail number','2016-03-03',None,every=True,also='Letters and sign after the logo of the airline. The wing tip after drawings of Airbus.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
 out.start()
 for a in A: globals()[a]()
