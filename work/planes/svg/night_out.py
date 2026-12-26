@@ -47,5 +47,10 @@ def hoi():
 def spirit():
     import spirit_free as M
     out.put('N640NK-2017-03-09',M.draw('N640NK'),'NK','A320',N3,'measured on photos of N640NK, 9 March 2017 and 1 December 2021, left side','2017-03-09','2017-03-09',near=[{"tail":"N640NK"}],also='Letters after the logo of the airline. The wing tip after drawings of Airbus.',notes=B+' By December 2021 it also had a yellow dome on the roof.')
+def avianca():
+    import avianca_free as M; E='Letters and bird after the logo of the airline.'
+    out.put('N750AV-2026-01-20',M.draw('N750AV',True),'AV','A320',N3,'measured on photos of N750AV, 7 December 2019, left side, and 20 January 2026, right side','2026-01-20','2026-01-20',near=[{"tail":"N750AV"}],also=E+' The wing tip after drawings of Airbus.',notes=B+' On 25 July 2022 it still had the older word with a capital A.')
+    out.put('N411AV-2024-03-18',M.draw('N411AV'),'AV','A320',N3,'measured on photos of N411AV, 21 January 2020, 2 January and 18 March 2024, and N750AV, 7 December 2019, left side','2020-01-21','2024-03-18',near=[{"tail":"N411AV","until":"2025-05-31"}],also=E)
+    out.put('N411AV-2026-08-12',M.draw('N411AV',True),'AV','A320',N3,'measured on photos of N411AV, 12 August 2026, right side, and N750AV, 7 December 2019, left side','2026-08-12','2026-08-12',near=[{"tail":"N411AV","from":"2025-06-01"}],also=E,notes=B+' When it got the new word, between March 2024 and August 2026, is not known.')
 out.start()
 for a in A: globals()[a]()

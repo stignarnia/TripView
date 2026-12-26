@@ -14,6 +14,8 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - HP-1523CMP (P5 737-800), in Wingo's livery, with the blade below the wing tip: photos of 2021 and 2026. wingo_free.py, more_out.py
 - N640NK (NK A320): 9 March 2017. spirit_free.py
 - 9H-WAK (W6 A321neo): photos of 2022 to 2026. wizz_free.py. The A321 (`shape('A321…')`) is the A320 lengthened by two rings of hull; `cabin` in kit.py names windows, exits and doors, which differ from plane to plane. `fitx.py` finds them: it fits the photo's pixels to inches by the doors and the even pitch of the windows (20.98 inches).
+- 9H-WAK (W6 A321neo): photos of 2022 to 2026. wizz_free.py. The A321 (`shape('A321…')`) is the A320 lengthened by two rings of hull; `cabin` in kit.py names windows, exits and doors, which differ from plane to plane. /tmp-free way to get them: fit the photo's pixels to inches by doors and the even pitch of the windows (20.98 inches).
+- N750AV (AV A320): 20 January 2026. N411AV: 2020 to March 2024 with the old word, August 2026 with the new one; in between it is not known. avianca_free.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
