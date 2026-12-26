@@ -58,5 +58,9 @@ def ljd():
 def w6():
     import wizz320 as M
     out.put('like-W6-A320',M.old('HA-LWB',plain=True),'W6','A320',N3,'measured on photos of HA-LWB, 2 January and 17 June 2021, both sides, and HA-LJD, 29 August 2020, left side, without tail number','2021-01-02',None,every=True,also='The outline of the word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012.',notes=B+' Stands for planes of this airline and type that have no picture of their own. In 2021 some A320s, such as HA-LPM, still had the livery before this one.')
+def vy():
+    import vueling_free as M; E='Letters after the logo of the airline.'; W='measured on photos of EC-NUO, 14 February 2026, both sides'
+    out.put('EC-NUO-2026-02-14',M.draw('EC-NUO'),'VY','A320',N3,W,'2026-02-14','2026-05-07',near=[{"tail":"EC-NUO"}],also=E)
+    out.put('like-VY-A320',M.draw('EC-NUO',plain=True),'VY','A320',N3,W+', without tail number; the same on EC-HGZ, 22 February 2015 and 27 May 2016, left side','2015-02-22',None,every=True,also=E,notes=B+' Stands for planes of this airline and type that have no picture of their own.')
 out.start()
 for a in A: globals()[a]()

@@ -20,6 +20,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - HA-LZR (W6 A321neo) and like-W6-A21N, which stands for 2021 and 2023.
 - like-W6-A320, 2021: after HA-LWB. wizz320.py
 - UK32102 (HY A321neo, long range): photos of 2022 and 2023. uzbek_free.py. Its cabin: one exit over the wing, one door behind.
+- EC-NUO (VY A320) and like-VY-A320, for 2016 and 2025. vueling_free.py; dots.py finds the grid of the dots
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
