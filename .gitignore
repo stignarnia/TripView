@@ -1,3 +1,12 @@
 *.json
 /import/
 /byair_flights_export_*.csv
+# The libraries need their JSON (map styles); everywhere else JSON stays private.
+!/vendor/**/*.json
+target/
+*.log
+*.apk
+/app/android/.gradle/
+/app/android/**/build/
+/app/android/local.properties
+/app/android/app/src/main/jniLibs/
