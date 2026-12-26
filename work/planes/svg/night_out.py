@@ -1,0 +1,45 @@
+"""One plane at a time: night_out.py <livery module> <entry …>. What was finished in the night of 26 December."""
+import sys,out; sys.argv,A=sys.argv[:1],sys.argv[1:]
+N1,N3,B='Airbus A319 v1.0','Airbus A320 v1.0','Landing gear and cargo doors of the drawing left out.'
+def carpatair():
+    import carpatair_free as M
+    out.put('YR-ABA-2022-09-20',M.draw('YR-ABA'),'V3','A319',N1,'measured on photos of YR-ABA, 20 September 2022 and 26 March 2023, right side, and 15 November 2023, left side','2022-09-20','2023-11-15',near=[{"tail":"YR-ABA"}])
+def eia():
+    import alitalia_free as M
+    out.put('EI-EIA-2016-02-04',M.draw('EI-EIA'),'AZA','A320',N3,'measured on photos of EI-DTN, 18 September 2019, left side, and EI-EIA, 4 February 2016, left side; the same on one of EI-EIA, 21 January 2011','2011-01-21','2016-02-04',near=[{"tail":"EI-EIA","until":"2021-10-14"}],notes=B+' On the photo of 2011 the engine also has a small green sticker.')
+def kas():
+    import sas_free as M
+    out.put('OY-KAS-2025-07-02',M.draw('OY-KAS'),'SK','A320',N3,'measured on photos of OY-KAS, 2 July 2025, right side, and SE-ROO, left side. Name: Igulfast Viking','2025-07-02','2025-07-02',near=[{"tail":"OY-KAS"}],also='The engine after a photo of G-EUUF, 26 February 2012.')
+def ezur():
+    import easyjet_free as M
+    out.put('G-EZUR-2019-03-10',M.draw('G-EZUR'),'U2','A320',N3,'measured on photos of OE-ICD, 25 September 2023, and G-EZUR, 10 March 2019, left side','2019-03-10','2019-09-17',near=[{"tail":"G-EZUR","from":"2017-04-02"}],notes=B+' On 1 April 2017 it still had the older livery. The two letters over the cockpit are left out.')
+def ivk():
+    import easyjet_free as M
+    out.put('OE-IVK-2019-09-18',M.draw('OE-IVK'),'U2','A320',N3,'measured on photos of OE-IVK, 24 May and 18 September 2019, left side, and OE-ICD, 25 September 2023','2019-05-24','2019-09-18',near=[{"tail":"OE-IVK"}],notes=B+' With the Nantes artwork.')
+def gwg():
+    import germanwings_free as M
+    out.put('D-AGWG-2017-09-01',M.draw('D-AGWG'),'4U','A319',N1,'measured on photos of D-AGWG, 1 September 2017, left side, and 3 June 2019','2017-09-01','2019-06-03',near=[{"tail":"D-AGWG"}],also='Word and sign after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012.')
+def lsv():
+    import easyneo_free as M; W='measured on photos of OE-LSN, 5 May 2023, left side, and OE-LSV, 2 May 2024 and 3 August 2026, right side'
+    out.put('OE-LSV-2024-05-02',M.draw('OE-LSV'),'U2','A20N',N3,W,'2024-05-02','2026-08-03',near=[{"tail":"OE-LSV"}],also='The engine and the wing tip after drawings of Airbus.')
+    out.put('like-U2-A20N',M.draw('OE-LSV',plain=True),'U2','A20N',N3,W+', without tail number and artwork','2017-06-01',None,every=True,also='The engine and the wing tip after drawings of Airbus.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def neq():
+    import aegean_free as M; W='measured on photos of SX-NEQ, 27 January 2024, right side, and SX-NEH, left side'; E='Letters after the logo of the airline. The engine and the wing tip after drawings of Airbus.'
+    out.put('SX-NEQ-2024-01-27',M.draw('SX-NEQ'),'A3','A20N',N3,W,'2024-01-27','2024-01-27',near=[{"tail":"SX-NEQ"}],also=E)
+    out.put('like-A3-A20N',M.draw('SX-NEQ',plain=True),'A3','A20N',N3,W+', without tail number','2020-02-12',None,every=True,also=E,notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+N7='Boeing 737-800 v1.0'
+def ux():
+    import aireuropa_free as M; W='measured on photos of EC-MUZ, 22 October 2020, left side, and EC-MVY, 18 August 2019, right side'; E='Letters and sign after the logo of the airline.'
+    out.put('EC-MUZ-2020-10-22',M.draw('EC-MUZ'),'UX','B738',N7,W,'2020-10-22','2023-05-03',near=[{"tail":"EC-MUZ"}],also=E)
+    out.put('EC-MVY-2019-08-18',M.draw('EC-MVY'),'UX','B738',N7,W,'2019-08-18','2019-08-18',near=[{"tail":"EC-MVY"}],also=E)
+    out.put('like-UX-B738',M.draw('EC-MUZ',plain=True),'UX','B738',N7,W+', without tail number','2015-04-01',None,every=True,also=E,notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def hv():
+    import transavia_free as M; W='measured on photos of PH-HSC, 21 June 2018 and 3 March 2022, and PH-HZD, 18 January 2019, right side, and F-HTVA, 31 August 2019, left side'; E='Letters and sign after the logo of the airline.'
+    out.put('PH-HSC-2018-06-21',M.draw('PH-HSC'),'HV','B738',N7,W,'2018-06-21','2022-03-03',near=[{"tail":"PH-HSC","from":"2016-11-05"}],also=E)
+    out.put('PH-HZD-2019-01-18',M.draw('PH-HZD'),'HV','B738',N7,W,'2019-01-18','2019-01-18',near=[{"tail":"PH-HZD","from":"2016-07-09"}],also=E)
+    out.put('like-HV-B738',M.draw('PH-HSC',plain=True),'HV','B738',N7,W+', without tail number','2015-02-01',None,every=True,also=E,notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def salmon():
+    import salmon_free as M
+    out.put('N559AS-2013-04-27',M.draw('N559AS'),'AS','B738',N7,'measured on photos of N559AS, 27 April and 19 July 2013, left side','2013-04-27','2013-07-19',near=[{"tail":"N559AS"}],also='The signature is set in a similar hand.')
+out.start()
+for a in A: globals()[a]()

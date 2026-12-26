@@ -89,7 +89,7 @@ Search and adding are available everywhere. Later features become sections, not 
 
 ### Build
 
-**Nothing outside this folder, except in `/tmp`.** No builds, caches, downloads, data, menu entries or icons anywhere else. The app is portable (`app/src/main.rs`). All of these are gitignored: `data/` (the user's trips), `cache/` (map tiles), `target/`, `recordings/` (flight recordings from adsb.lol and OpenSky, kept for later), `work/` (working files), `byair-apk/`.
+**Nothing outside this folder, except in `/tmp`.** No builds, caches, downloads, data, menu entries or icons anywhere else. The app is portable (`app/src/main.rs`). All of these are gitignored: `data/` (the user's trips), `cache/` (map tiles), `target/`, `recordings/` (flight recordings from adsb.lol and OpenSky, kept for later), `work/` (working files; only the programs that draw the planes, with their shapes, logos and fonts, are committed: `work/planes/README.md` says how to work), `byair-apk/`.
 
 Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
