@@ -8,6 +8,7 @@ mod edit;
 mod frame;
 mod fly;
 mod icons;
+mod live;
 mod motion;
 mod two;
 mod ui;

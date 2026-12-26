@@ -1,5 +1,5 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, live, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
 use jiff::civil::{Date, DateTime};
 use serde_json::Value;
@@ -105,6 +105,9 @@ impl Data {
         let files = Files::open(folder.join("files"))?;
         let mut records = BTreeMap::new();
         for k in KINDS { for r in store.all(k.id)? { records.insert(r.id.clone(), r); } }
+        // What a service said of a flight, where the user has said nothing.
+        let said: Vec<_> = records.values().filter(|r| r.kind() == "flight").filter_map(|r| Some((r.id.clone(), records.get(&live::answer_id(&r.id))?.clone()))).collect();
+        for (id, a) in said { if let Some((r, f)) = records.get_mut(&id).zip(a.get("answer").and_then(|v| v["fields"].as_object())) { r.fill(&a, f) } }
         let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
@@ -181,6 +184,26 @@ impl Data {
         let picture = self.pictures.find(self.airline(r).map(|f| f.brand.code), kind, registration, self.begins(r).map(|m| m.local.date()));
         if aircraft.is_none() && registration.is_none() { return None }
         Some(Plane { model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
+    }
+    /// The flight to ask the service about now: of those that are due, the one that leaves first.
+    pub fn to_ask(&self, now: jiff::Timestamp, today: bool) -> Option<&Record> {
+        self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
+            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id)), now, today).is_some_and(|t| t <= now)).min_by_key(|r| self.begins(r).map(|m| m.order()))
+    }
+    /// The flight in the air now whose plane is known, the user's own first.
+    pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
+        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
+            .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
+    }
+    /// The numbers to ask about it under.
+    pub fn known_as(&self, r: &Record) -> Vec<String> {
+        let known = self.get(&live::answer_id(&r.id)).and_then(|a| a.get("answer")?["as"].as_str());
+        live::numbers(r.text("number").unwrap_or_default(), self.airline(r).map(|f| f.brand.code), known)
+    }
+    /// Units used this month by all devices, and how many there are.
+    pub fn spent(&self, shop: &live::Shop, month: &str) -> (u64, u64) {
+        let Some(b) = self.get(&live::budget_id(shop, month)) else { return (0, shop.month) };
+        (b.fields().filter(|f| f.starts_with("calls/")).filter_map(|f| b.get(f)?.as_u64()).sum(), b.get("limit").and_then(Value::as_u64).unwrap_or(shop.month))
     }
     /// Why one travels: said of the whole trip.
     pub fn purpose<'a>(&'a self, r: &'a Record) -> Option<&'a str> { r.text("purpose").or_else(|| self.get(r.text("trip")?)?.text("purpose")) }

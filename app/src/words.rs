@@ -68,6 +68,11 @@ pub fn short_moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date
 pub fn moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), false), date(t.date()), t.strftime("%H:%M")) }
 
 const ITALIAN: &[(&str, &str)] = &[
+    // Flights to come
+    ("Flights to come", "Voli in arrivo"), ("{} m high", "a {} m di quota"), ("{} ft high", "a {} piedi di quota"), ("Key", "Chiave"), ("Forget this key", "Dimentica questa chiave"), ("The key is refused.", "La chiave è stata rifiutata."), ("The service says it was asked too often.", "Il servizio dice che è stato interrogato troppo spesso."),
+    ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("Used this month: {} of {}", "Usate questo mese: {} su {}"),
+    ("Gates, delays, belts and the plane of your next flights come from a service on the internet, with a key of your own. The free one is enough. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da un servizio in rete, con una chiave tua. Basta quella gratuita. Senza chiave, tutto il resto funziona."),
+    ("The flight is cancelled", "Il volo è cancellato"), ("Terminal {}", "Terminal {}"), ("Gate {}", "Gate {}"), ("Gate {}, it was {}", "Gate {}, prima era {}"), ("Leaves at {}", "Parte alle {}"), ("Lands at {}", "Atterra alle {}"), ("Baggage belt {}", "Nastro bagagli {}"), ("Your plane is {}", "Il tuo aereo è {}"),
     // The screens
     ("Trips", "Viaggi"), ("Friends and family", "Amici e famiglia"), ("Settings", "Impostazioni"), ("Search your trips", "Cerca nei tuoi viaggi"), ("Nothing found.", "Nessun risultato."), ("No trips yet.", "Ancora nessun viaggio."),
     ("Now", "Adesso"), ("Tomorrow", "Domani"), ("In {} days", "Tra {} giorni"), ("No date", "Senza data"), ("until {}", "fino a {}"), ("with {}", "con {}"), ("You", "Tu"), ("{} · day {}", "{} · giorno {}"),
@@ -81,7 +86,7 @@ const ITALIAN: &[(&str, &str)] = &[
     // Flights
     ("Copied", "Copiato"), ("On time", "In orario"), ("{} late", "{} in ritardo"), ("{} early", "{} in anticipo"), ("Planned", "In programma"), ("On the way", "In viaggio"), ("In the air", "In volo"), ("Arrived", "Arrivato"), ("On board", "A bordo"),
     ("{} made up on the way", "{} recuperati lungo il tragitto"), ("{} lost on the way", "{} persi lungo il tragitto"), ("The clock stays the same", "Nessun cambio di fuso orario"), ("Clocks go forward {}", "Lancette avanti di {}"), ("Clocks go back {}", "Lancette indietro di {}"),
-    ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
+    ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("Actual time", "Tempo effettivo"),
     ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("Lands in {}", "Atterra tra {}"), ("Arrives in {}", "Arriva tra {}"),
     ("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", "Potrebbero spettarti {} di compensazione: chiedili alla compagnia, salvo cause fuori dal suo controllo"),
     ("Statistics", "Statistiche"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
@@ -142,7 +147,7 @@ mod tests {
         assert_eq!(known.len(), ITALIAN.len(), "a word is there twice: {:?}", ITALIAN.iter().filter(|w| ITALIAN.iter().filter(|x| x.0 == w.0).count() > 1).collect::<Vec<_>>());
         let mut said: BTreeSet<&str> = KINDS.iter().flat_map(|k| std::iter::once(k.name).chain(k.fields.iter().flat_map(|f| [f.name, f.section]))).chain(TRAVELLER.iter().map(|f| f.name)).collect();
         // Whatever stands in t("…"), say("…") or a Problem in the code itself.
-        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("frame.rs"), include_str!("stats_page.rs"), include_str!("card.rs")] {
+        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("live.rs"), include_str!("frame.rs"), include_str!("stats_page.rs"), include_str!("card.rs")] {
             let code = code.split("#[cfg(test)]").next().unwrap();
             for start in ["t(\"", "tr(\"", "say(\"", "no(\"", "Problem(\""] { for (i, _) in code.match_indices(start) {
                 if code[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') { continue }

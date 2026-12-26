@@ -2468,6 +2468,7 @@ dependencies = [
  "gpui_platform",
  "jiff 1.1.1",
  "log",
+ "notify-rust",
  "reqwest 0.13.5",
  "resvg 0.49.0",
  "serde_json",

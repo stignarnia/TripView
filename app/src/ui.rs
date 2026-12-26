@@ -1,4 +1,4 @@
-use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles}};
+use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -26,11 +26,15 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget, Stat(String) }
+enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget, KeyCheck, KeyForget, Stat(String) }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String) }
 enum Server { Unasked, Asking, Good(String), Bad(String) }
+/// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
+struct Live { key: Option<live::Key>, shop: usize, tried: Server, busy: bool, rest: Option<Instant>,
+    /// The plane in the air: its flight, and where it was heard last.
+    aloft: Option<(String, live::Aloft)>, seeking: bool }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
 /// The same for a row and its pin, so that they answer together.
@@ -131,6 +135,8 @@ pub struct App_ {
     last: Instant,
     times: Vec<f32>,
     script: Option<Instant>,
+    live: Live,
+    key: Entity<Field>,
 }
 
 /// This device's file for the others, as it will lie on the server: `sync/<device>.jsonl`.
@@ -200,6 +206,17 @@ fn when(trip: &Trip, today: Date) -> Option<String> {
     match a.since(today).ok()?.get_days() { d if d < 0 => None, 1 => Some(tr("Tomorrow").into()), d => Some(say("In {} days", &[&d.to_string()])) }
 }
 
+fn listening_key(key: &Entity<Field>, window: &mut Window, cx: &mut Context<App_>) -> Subscription {
+    cx.subscribe_in(key, window, |a, _, e: &Said, w, cx| match e { Said::Enter => a.check_key(cx), Said::Escape => { w.focus(&a.focus, cx); cx.notify() } _ => {} })
+}
+/// Says it on the desktop, for when the app is behind other windows.
+fn tell(title: String, text: String) {
+    #[cfg(target_os = "linux")]
+    std::thread::spawn(move || if let Err(e) = notify_rust::Notification::new().appname("TripView").summary(&title).body(&text).show() { log::warn!("a notification: {e}") });
+    #[cfg(not(target_os = "linux"))]
+    let _ = (title, text);
+}
+
 impl App_ {
     pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = data;
@@ -212,6 +229,8 @@ impl App_ {
         let dark = kept("dark") == "yes";
         let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
         let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
+        let key = field("", true, cx);
+        listening_key(&key, window, cx).detach();
         let mut listening = vec![cx.subscribe(&search, |a, _, e: &Said, cx| if let Said::Changed = e { a.look_for(cx) })];
         for f in [&search, &name, &address, &user, &password] {
             listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e {
@@ -237,6 +256,23 @@ impl App_ {
             cx.background_executor().timer(Duration::from_secs(to)).await;
             if this.update(cx, |a: &mut Self, cx| if a.counting { cx.notify() }).is_err() { break }
         }).detach();
+        // The key is in the keyring. Then, twice a minute, whatever is due is asked.
+        cx.spawn_in(window, async move |this, cx| {
+            let read = cx.update(|_, cx| cx.read_credentials(live::KEY));
+            if let Ok(read) = read && let Ok(Some((shop, key))) = read.await && let Ok(key) = String::from_utf8(key) {
+                let shop = live::SHOPS.iter().position(|s| s.name == shop).unwrap_or(0);
+                let _ = this.update(cx, |a: &mut Self, _| { a.live.key = Some(live::Key { shop, key }); a.live.shop = shop });
+            }
+            // A key handed over in a file, once: `TRIP_KEY=file`, for aviationstack.
+            else if let Some(k) = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok()?["key"].as_str().map(String::from)) {
+                if let Ok(write) = cx.update(|_, cx| cx.write_credentials(live::KEY, live::SHOPS[0].name, k.as_bytes())) && let Err(e) = write.await { log::warn!("the keyring: {e:#}") }
+                let _ = this.update(cx, |a: &mut Self, _| { a.live.key = Some(live::Key { shop: 0, key: k }); a.live.shop = 0 });
+            }
+            loop {
+                if this.update_in(cx, |a, w, cx| { a.watch_flights(w, cx); a.watch_plane(cx) }).is_err() { break }
+                cx.background_executor().timer(Duration::from_secs(30)).await;
+            }
+        }).detach();
         let now = Instant::now();
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
@@ -246,6 +282,7 @@ impl App_ {
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
+            live: Live { key: None, shop: 0, tried: Server::Unasked, busy: false, rest: None, aloft: None, seeking: false }, key,
         }
     }
 
@@ -751,6 +788,101 @@ impl App_ {
         Some(div().mb_3().children(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(near.map(|n| div().text_xs().text_color(look.soft).child(tr(n)))).children(again)).children(tail)))
     }
 
+    /// Asks about the flight that is due, one at a time, and writes down the answer.
+    fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
+        // A tour for photographs asks nobody.
+        if self.live.busy || self.script.is_some() || self.live.rest.is_some_and(|t| t > Instant::now()) { return }
+        let (Some(key), Ok(d)) = (self.live.key.clone(), &self.data) else { return };
+        let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        let (spent, limit) = d.spent(key.shop(), &month);
+        let Some(f) = d.to_ask(now, key.shop().today) else { return };
+        let numbers = d.known_as(f);
+        if spent + key.shop().cost * numbers.len() as u64 > limit { return }
+        let (flight, title) = (f.clone(), format!("{} · {} → {}", d.called_by(f), f.text("from").map(|p| d.town(p)).unwrap_or_default(), f.text("to").map(|p| d.town(p)).unwrap_or_default()));
+        self.live.busy = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let shop = key.shop();
+            let (answer, asked) = runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), 1));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.live.busy = false;
+                // The call is counted even if it failed: they count it too.
+                let count = |a: &mut Self| -> anyhow::Result<()> {
+                    let Some(s) = &mut a.store else { return Ok(()) };
+                    let (id, mine) = (live::budget_id(shop, &month), format!("calls/{}", s.device()));
+                    let before = s.get(&id)?.and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
+                    s.edit(|e| e.set(&id, &mine, before + shop.cost * asked))
+                };
+                let done = count(a).and_then(|_| match answer {
+                    Ok(reply) => {
+                        let id = live::answer_id(&flight.id);
+                        let Some(s) = &mut a.store else { return Ok(vec![]) };
+                        let before = s.get(&id)?.and_then(|r| r.get("answer").cloned());
+                        // One that was known and is missing now is kept as it was, and only asked again later.
+                        let after = reply.unwrap_or_else(|| match &before { Some(b) => { let mut b = b.clone(); b["asked"] = now.to_string().into(); b } None => live::nothing(now) });
+                        s.edit(|e| e.set(&id, "answer", after.clone()))?;
+                        Ok(live::news(before.as_ref(), &after))
+                    }
+                    Err(e) => {
+                        // Try again later, not every minute.
+                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (3600, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
+                        a.live.rest = Some(Instant::now() + Duration::from_secs(wait)); a.live.tried = Server::Bad(why);
+                        Ok(vec![])
+                    }
+                });
+                match done {
+                    Ok(news) if !news.is_empty() => { let text = news.iter().map(|n| live::sentence(n)).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); tell(title, text) }
+                    Ok(_) => {}
+                    Err(e) => log::error!("live: {e:#}"),
+                }
+                a.reload(window, cx);
+            });
+        }).detach();
+    }
+    /// Follows the plane while it flies. Costs nothing and needs no key.
+    fn watch_plane(&mut self, cx: &mut Context<Self>) {
+        if self.live.seeking || self.script.is_some() { return }
+        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(jiff::Timestamp::now())).and_then(|r| Some((r.id.clone(), r.text("registration")?.to_string())));
+        let Some((flight, tail)) = flying else { if self.live.aloft.take().is_some() { cx.notify() } return };
+        self.live.seeking = true;
+        let runtime = self.runtime.clone();
+        cx.spawn(async move |this, cx| {
+            let found = runtime.spawn(live::seek(tail)).await;
+            let _ = this.update(cx, |a, cx| {
+                a.live.seeking = false;
+                match found {
+                    // On the ground it is not drawn: it may not have left yet, or be there already.
+                    Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
+                    Ok(Err(e)) => log::warn!("where the plane is: {e:?}"),
+                    Err(e) => log::warn!("where the plane is: {e}"),
+                }
+            });
+        }).detach();
+    }
+    /// Tries the key, and keeps it if it works.
+    fn check_key(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.live.tried, Server::Asking) { return }
+        let typed = self.key.read(cx).text().trim().to_string();
+        if typed.is_empty() { return }
+        let key = live::Key { shop: self.live.shop, key: typed };
+        self.live.tried = Server::Asking; cx.notify();
+        let runtime = self.runtime.clone();
+        cx.spawn(async move |this, cx| {
+            let answer = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
+            let kept = if answer.is_ok() { let write = cx.update(|cx| cx.write_credentials(live::KEY, key.shop().name, key.key.as_bytes())); write.await } else { Ok(()) };
+            let _ = this.update(cx, |a, cx| {
+                a.live.tried = match (answer, kept) {
+                    (Ok(()), Ok(())) => { a.live.key = Some(key); a.live.rest = None; a.key.update(cx, |f, cx| f.set("", cx)); Server::Good(tr("It works, and it is saved.").into()) }
+                    (Ok(()), Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
+                    (Err(live::Trouble::Key), _) => Server::Bad(tr("The key is refused.").into()),
+                    (Err(live::Trouble::Enough), _) => Server::Bad(tr("The service says it was asked too often.").into()),
+                    (Err(live::Trouble::Other(e)), _) => Server::Bad(say("The service cannot be reached: {}", &[&e])),
+                };
+                cx.notify();
+            });
+        }).detach();
+    }
+
     /// Fetches the logos still missing, once for all devices. That there is none is written down too.
     fn fetch_logos(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Ok(d) = &self.data else { return };
@@ -987,7 +1119,12 @@ impl App_ {
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
         let next = next.map(|n| div().mt_3().flex().justify_center().text_lg().font_weight(FontWeight::BOLD).text_color(mix(BLUE, 0x8db4ffff, look.night)).child(n));
-        let head = card(look).p_4().child(head).children(next).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let aloft = self.live.aloft.as_ref().filter(|a| a.0 == item).map(|(_, p)| {
+            let high = p.height.map(|h| if miles() { say("{} ft high", &[&thousands((h / 30.48).max(0.).round() as u64 * 100)]) } else { say("{} m high", &[&thousands((h / 50.).max(0.).round() as u64 * 50)]) });
+            let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
+            div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
+        });
+        let head = card(look).p_4().child(head).children(next).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
@@ -1121,8 +1258,17 @@ impl App_ {
             .when(plain, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("Without https, the password can be read by others on the way."))))
             .child(div().pt_3().flex().flex_wrap().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Sync itself is not built yet: for now this only saves the server.")));
+        let shops = self.choice(live::SHOPS.iter().enumerate().map(|(i, s)| (s.name, i == self.live.shop)).collect(), look, |a, i, _, cx| { a.live.shop = i; cx.notify() }, cx);
+        let trying = matches!(self.live.tried, Server::Asking);
+        let mut keys = vec![self.pill(Button::KeyCheck, if trying { tr("Checking…") } else { tr("Check and save") }, true, look, |a, _, cx| a.check_key(cx), cx)];
+        if self.live.key.is_some() { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, |a, _, cx| { cx.delete_credentials(live::KEY).detach_and_log_err(cx); a.live.key = None; a.live.tried = Server::Good(tr("Forgotten.").into()); cx.notify() }, cx)) }
+        let tried = match &self.live.tried { Server::Good(s) => Some((s.clone(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
+        let used = self.data.as_ref().ok().zip(self.live.key.as_ref()).map(|(d, k)| { let (n, of) = d.spent(k.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string()); say("Used this month: {} of {}", &[&n.to_string(), &of.to_string()]) });
+        let flights = card(look).text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from a service on the internet, with a key of your own. The free one is enough. Without a key, everything else works.")))
+            .child(div().pt_3().child(shops)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_wrap().gap_2().children(keys))
+            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(used.map(|s| div().pt_2().text_xs().text_color(look.soft).child(s)));
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this computer", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Your data").to_string(), look), self.come(9, card(look).text_sm().child(here))]
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("Your data").to_string(), look), self.come(11, card(look).text_sm().child(here))]
     }
 
     /// What is being asked, over the panel.
@@ -1300,7 +1446,7 @@ fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
     let town = a.text("to").map(|p| d.town(p)).unwrap_or_default();
     let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
     let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
-    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().items_center().gap_2().child(div().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("As it went")))))
+    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().items_center().gap_2().child(div().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("Actual time")))))
         .children(d.moved(a, b).map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if w.contains("airport") { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
         .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
 }
@@ -1403,6 +1549,16 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
             if r > 1. { window.paint_drop_shadows(edge, Corners::all(px(r)), &[BoxShadow::new(px(0.), px(2. + 2. * level.max(0.)), hsla(0., 0., 0., 0.35)).blur_radius(px(6. + 5. * level.max(0.)))]) }
             dot(window, at, r, white());
             dot(window, at, r - if at_many { 1.3 } else { 2.8 }, mix(BLUE, ORANGE, chosen.max(level)));
+        }
+        // The plane in the air, turned the way it flies on the screen.
+        if let Some(p) = app.read(cx).live.aloft.as_ref().map(|a| a.1.clone()) && let Some((x, y)) = projector.project(p.lon, p.lat) {
+            let way = p.track.unwrap_or(0.).to_radians();
+            let turn = projector.project(p.lon + 0.05 * way.sin() / p.lat.to_radians().cos().max(0.05), p.lat + 0.05 * way.cos()).map_or(way as f32, |(a, b)| (a - x).atan2(y - b));
+            let (at, size_) = (bounds.origin + point(px(x), px(y)), size(px(30.), px(30.)));
+            dot(window, at, 21., white()); dot(window, at, 19., rgba(ORANGE).into());
+            let middle = at.scale(window.scale_factor());
+            let spin = TransformationMatrix::unit().translate(middle).rotate(radians(turn)).translate(point(-middle.x, -middle.y));
+            if let Err(e) = window.paint_svg(Bounds::new(at - point(px(15.), px(15.)), size_), "flight".into(), None, spin, white(), cx) { log::warn!("the plane: {e:#}") }
         }
         let (reveal, dark) = { let a = app.read(cx); (a.reveal, a.dark) };
         if let Some((start, covered)) = reveal {
