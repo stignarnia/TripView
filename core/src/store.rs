@@ -120,7 +120,7 @@ pub struct Edit<'a> { tx: Transaction<'a>, source: Source, stamp: Stamp }
 
 impl Edit<'_> {
     /// A new id. The record exists once something is said about it.
-    pub fn create(&self, kind: &str) -> Result<String> { Ok(format!("{kind}:{}", random()?)) }
+    pub fn create(&self, kind: &str) -> Result<String> { new_id(kind) }
 
     /// Null withdraws what this source said, so that the next one shows. To show nothing, say "".
     pub fn set(&mut self, record: &str, field: &str, value: impl Into<Value>) -> Result<()> {
@@ -154,6 +154,8 @@ impl Edit<'_> {
     }
 }
 
+/// An id nobody else will ever make.
+pub fn new_id(kind: &str) -> Result<String> { Ok(format!("{kind}:{}", random()?)) }
 fn random() -> Result<String> { Ok(format!("{:016x}{:016x}", getrandom::u64()?, getrandom::u64()?)) }
 
 type Row = (String, String, String, String, String);

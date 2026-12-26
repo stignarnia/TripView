@@ -1,4 +1,4 @@
-use crate::{data::{Count, Data, Spot, Trip, date, span, time}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, two::TwoFingers};
+use crate::{data::{Count, Data, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -11,7 +11,7 @@ use gpui_maps::{
 use jiff::civil::Date;
 use serde_json::json;
 use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc, time::{Duration, Instant}};
-use tripview_core::kinds::{ME, Shape, UNNAMED};
+use tripview_core::{Record, Store, kinds::{ME, Shape, UNNAMED}};
 
 const ORANGE: u32 = 0xff8a00ff;
 const BLUE: u32 = 0x2563ebff;
@@ -19,10 +19,15 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Trip(String), Item(String), Person(String) }
+pub enum Page { Trips, People, Settings, Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Paper(String), Link(String) }
+enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget }
+/// Asked over the panel.
+#[derive(Clone, PartialEq)]
+enum Ask { Name(String), Merge(String), Whose(String) }
+enum Server { Unasked, Asking, Good(String), Bad(String) }
+struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
 /// The same for a row and its pin, so that they answer together.
 fn id_of(what: &impl Hash) -> usize { let mut h = DefaultHasher::new(); std::any::type_name_of_val(what).hash(&mut h); what.hash(&mut h); h.finish() as usize }
@@ -34,7 +39,23 @@ struct Route { from: Spot, to: Spot, air: bool }
 struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: Hsla, wave: Hsla }
 
 pub struct App_ {
+    folder: PathBuf,
+    store: Option<Store>,
     data: Result<Data, String>,
+    ask: Option<Ask>,
+    /// The trip is being cut in two.
+    splitting: bool,
+    toast: Option<Toast>,
+    server: Server,
+    search: Entity<Field>,
+    name: Entity<Field>,
+    address: Entity<Field>,
+    user: Entity<Field>,
+    password: Entity<Field>,
+    /// The trips that fit what is searched.
+    found: Option<BTreeSet<String>>,
+    turns: f32,
+    _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
     page: Page,
@@ -92,7 +113,7 @@ fn shade(level: f32, dark: f32) -> Vec<BoxShadow> {
     ]
 }
 
-fn dot(window: &mut Window, at: Point<Pixels>, radius: f32, colour: Hsla) {
+pub fn dot(window: &mut Window, at: Point<Pixels>, radius: f32, colour: Hsla) {
     if radius <= 0. { return }
     let r = px(radius);
     window.paint_quad(fill(Bounds::new(at - point(r, r), size(r * 2., r * 2.)), colour).corner_radii(r));
@@ -119,13 +140,31 @@ fn fit(spots: &[Spot], area: Size<Pixels>) -> Option<Pose> {
 
 fn when(trip: &Trip, today: Date) -> Option<String> {
     let (a, b) = (trip.start?, trip.end.or(trip.start)?);
-    if a <= today && today <= b { return Some("Now".into()) }
-    match a.since(today).ok()?.get_days() { d if d < 0 => None, 1 => Some("Tomorrow".into()), d => Some(format!("In {d} days")) }
+    if a <= today && today <= b { return Some(tr("Now").into()) }
+    match a.since(today).ok()?.get_days() { d if d < 0 => None, 1 => Some(tr("Tomorrow").into()), d => Some(say("In {} days", &[&d.to_string()])) }
 }
 
 impl App_ {
-    pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, cx: &mut Context<Self>) -> Self {
-        let b = load(false, &cache);
+    pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let folder = data;
+        let opened = std::fs::create_dir_all(&folder).map_err(anyhow::Error::from).and_then(|_| Store::open(&folder.join("tripview.db")));
+        let (store, data) = match opened { Ok(s) => { let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
+        let data = data.map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
+        let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
+        speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
+        let dark = kept("dark") == "yes";
+        let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
+        let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
+        let mut listening = vec![cx.subscribe(&search, |a, _, e: &Said, cx| if let Said::Changed = e { a.look_for(cx) })];
+        for f in [&search, &name, &address, &user, &password] {
+            listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e {
+                Said::Escape => { if *f == a.search { a.search.update(cx, |f, cx| f.set("", cx)) } a.ask = None; w.focus(&a.focus, cx); cx.notify() }
+                Said::Enter if *f == a.name => a.save_name(w, cx),
+                Said::Enter if *f != a.search => a.check(cx),
+                _ => {}
+            }));
+        }
+        let b = load(dark, &cache);
         let map = cx.new(|_| {
             let mut m = MapView::new(10., 34., 1.2, 760., 800., b.style, b.source, runtime.clone());
             m.set_zoom_range(0.6, 19.5);
@@ -137,19 +176,20 @@ impl App_ {
         if let Some(s) = b.sprite { basemaps::spawn_sprites(map.downgrade(), s, None, runtime.clone(), cx) }
         let now = Instant::now();
         let today = jiff::ZonedDateTime::now().date();
-        let data = Data::load(data).map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
-        let counts = data.iter().flat_map(|d| d.people.iter().map(|p| (p.clone(), d.count(p, today)))).collect();
+        let counts = Self::counted(&data, today);
         Self {
-            data, counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
-            runtime, cache, dark: false, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
+            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., _listening: listening,
+            counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
+            runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
         }
     }
 
     fn room(&self, window: &Window) -> Size<Pixels> {
-        let s = window.viewport_size();
-        if wide(window) { size(s.width - px(PANEL), s.height) } else { size(s.width, s.height * 0.42) }
+        let (s, m) = (window.viewport_size(), frame::margins(window));
+        let s = size(s.width - m.left - m.right, s.height - m.top - m.bottom);
+        if wide(window) { size(s.width - px(PANEL + GAP), s.height - px(BAR + GAP)) } else { size(s.width - px(2. * GAP), (s.height - px(BAR)) * 0.42) }
     }
 
     fn pose(&self, cx: &App) -> Pose {
@@ -166,7 +206,7 @@ impl App_ {
     fn go(&mut self, to: Page, window: &Window, cx: &mut Context<Self>) {
         if to == self.page { return }
         // The two main areas are beside each other, not one inside the other.
-        if matches!(to, Page::Trips | Page::People) { self.past.clear() } else { self.past.push((self.page.clone(), self.scroll.offset())) }
+        if matches!(to, Page::Trips | Page::People) { self.past.clear() } else if to == Page::Settings && self.past.iter().any(|p| p.0 == Page::Settings) { return } else { self.past.push((self.page.clone(), self.scroll.offset())) }
         self.enter(to, point(px(0.), px(0.)), window, cx);
     }
     fn back(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -174,6 +214,8 @@ impl App_ {
     }
     fn enter(&mut self, page: Page, scroll: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
+        (self.ask, self.splitting) = (None, false);
+        self.turns += 1.;
         self.scroll.set_offset(scroll);
         let view = self.marks(window);
         self.pins_at = vec![None; self.pins.len()];
@@ -182,6 +224,112 @@ impl App_ {
         self.draw_arcs(0., cx);
         self.arcs = Some(Instant::now() + Duration::from_millis(450));
         self.fly(view, window, cx);
+    }
+
+    fn counted(data: &Result<Data, String>, today: Date) -> BTreeMap<String, Count> { data.iter().flat_map(|d| d.people.iter().map(|p| (p.clone(), d.count(p, today)))).collect() }
+
+    /// Reads everything again after a change, and shows the page as it is now.
+    fn reload(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(s) = &self.store else { return };
+        self.data = Data::from(s, self.folder.clone()).map_err(|e| format!("{e:#}"));
+        self.counts = Self::counted(&self.data, self.today);
+        self.look_for(cx);
+        if let Ok(d) = &self.data {
+            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) => d.get(p).is_some(), _ => true };
+            self.past.retain(|p| there(&p.0));
+            if !there(&self.page) { let (page, at) = self.past.pop().unwrap_or((Page::Trips, Point::default())); return self.enter(page, at, window, cx) }
+        }
+        self.marks(window);
+        self.pins_at = vec![None; self.pins.len()];
+        self.labels(cx); self.draw_arcs(9., cx);
+        cx.notify();
+    }
+
+    /// Changes the data, says so, and offers to undo it.
+    fn change(&mut self, text: String, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(s) = &mut self.store else { return };
+        if steps.is_empty() { return }
+        let (text, undo) = match edit::apply(s, &steps) { Ok(undo) => (text, undo), Err(e) => (say("That did not work: {}", &[&format!("{e:#}")]), vec![]) };
+        (self.ask, self.splitting) = (None, false);
+        window.focus(&self.focus.clone(), cx);
+        self.toast = Some(Toast { text, undo, since: Instant::now() });
+        self.reload(window, cx);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(9)).await;
+            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.since.elapsed() >= Duration::from_secs(9)) { a.toast = None; cx.notify() });
+        }).detach();
+    }
+    fn undo(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let (Some(t), Some(s)) = (self.toast.take(), &mut self.store) else { return };
+        if let Err(e) = edit::apply(s, &t.undo) { self.toast = Some(Toast { text: say("That did not work: {}", &[&format!("{e:#}")]), undo: vec![], since: Instant::now() }) }
+        self.reload(window, cx);
+    }
+    fn ask(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+        let now = match (&ask, &self.data) { (Ask::Name(r), Ok(d)) => d.get(r).and_then(|r| r.text("name")).unwrap_or_default().to_string(), _ => String::new() };
+        self.name.update(cx, |f, cx| f.set(&now, cx));
+        if let Ask::Name(_) = ask { window.focus(&self.name.read(cx).focus.clone(), cx) }
+        self.ask = Some(ask);
+        cx.notify();
+    }
+    fn save_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).text().trim().to_string();
+        if name.is_empty() { return }
+        match self.ask.clone() {
+            Some(Ask::Name(r)) => self.change(tr("Renamed.").into(), edit::rename(&r, &name), window, cx),
+            Some(Ask::Whose(trip)) => { let steps = self.data.as_ref().ok().and_then(|d| edit::give_new(d, &trip, &name).ok()).unwrap_or_default(); self.change(say("Trip given to {}.", &[&name]), steps, window, cx) }
+            _ => {}
+        }
+    }
+    fn look_for(&mut self, cx: &mut Context<Self>) {
+        let all = self.search.read(cx).text().to_lowercase();
+        let words: Vec<_> = all.split_whitespace().collect();
+        self.found = match &self.data { Ok(d) if !words.is_empty() => Some(d.trips.iter().filter(|t| { let in_it = d.words(t); words.iter().all(|w| in_it.contains(w)) }).map(|t| t.id.clone()).collect()), _ => None };
+        cx.notify();
+    }
+
+    fn set_language(&mut self, l: Language, window: &Window, cx: &mut Context<Self>) {
+        speak(l);
+        let code = LANGUAGES.iter().find(|x| x.0 == l).unwrap().1;
+        if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set("setting:language".into(), "value".into(), code.into())]) { log::error!("{e:#}") } }
+        self.reload(window, cx);
+    }
+
+    /// Tries the server, and keeps it if it works.
+    fn check(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.server, Server::Asking) { return }
+        let (address, user, typed) = (self.address.read(cx).text().to_string(), self.user.read(cx).text().trim().to_string(), self.password.read(cx).text().to_string());
+        let url = match dav::address(&address) { Ok(u) => u, Err(p) => { self.server = Server::Bad(tr(p.0).into()); return cx.notify() } };
+        self.server = Server::Asking; cx.notify();
+        let runtime = self.runtime.clone();
+        cx.spawn(async move |this, cx| {
+            // Left empty, it is the one in the keyring.
+            let password = if typed.is_empty() { let read = cx.update(|cx| cx.read_credentials(url.as_str())); read.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()).unwrap_or_default() } else { typed.clone() };
+            let answer = { let (url, user, password) = (url.clone(), user.clone(), password.clone()); runtime.spawn(async move { dav::check(url, &user, &password).await }).await };
+            let kept = if matches!(answer, Ok(Ok(_))) && !typed.is_empty() { let write = cx.update(|cx| cx.write_credentials(url.as_str(), &user, password.as_bytes())); write.await } else { Ok(()) };
+            let _ = this.update(cx, |a, cx| {
+                a.server = match answer {
+                    Ok(Ok(works)) => {
+                        let saved = a.store.as_ref().map(|s| s.set_here("dav_address", url.as_str()).and_then(|_| s.set_here("dav_user", &user)));
+                        match (saved, kept) {
+                            (Some(Err(e)), _) => Server::Bad(say("That did not work: {}", &[&format!("{e:#}")])),
+                            (_, Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
+                            _ => { a.password.update(cx, |f, cx| f.set("", cx)); Server::Good(if works.careful { tr("It works, and it is saved.") } else { tr("It works and is saved, but this server lets two devices overwrite each other's files. Sync will have to be more careful.") }.into()) }
+                        }
+                    }
+                    Ok(Err(p)) => Server::Bad(if p.1.is_empty() { tr(p.0).into() } else { format!("{} ({})", tr(p.0), p.1) }),
+                    Err(e) => Server::Bad(say("That did not work: {}", &[&e.to_string()])),
+                };
+                cx.notify();
+            });
+        }).detach();
+    }
+    fn forget(&mut self, cx: &mut Context<Self>) {
+        let Some(s) = &self.store else { return };
+        if let Ok(Some(old)) = s.here("dav_address") { if !old.is_empty() { cx.delete_credentials(&old).detach_and_log_err(cx) } }
+        for k in ["dav_address", "dav_user"] { if let Err(e) = s.set_here(k, "") { log::error!("{e:#}") } }
+        for f in [&self.address, &self.user, &self.password] { f.update(cx, |f, cx| f.set("", cx)) }
+        self.server = Server::Good(tr("Forgotten.").into());
+        cx.notify();
     }
 
     /// The whole world, seen from between the places given.
@@ -215,15 +363,17 @@ impl App_ {
                 if matches!(self.page, Page::Person(_)) { spots.extend(routes.iter().flat_map(|r| [r.from, r.to])) }
                 match (&self.page, fit(&spots, room)) { (Page::Person(_), Some(p)) if p.zoom > 2.2 => p, (Page::Trips, _) => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Trip(t) => {
-                let items: Vec<_> = d.trip(t).into_iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).collect();
+            Page::Settings => Self::world(room, &[]),
+            Page::Trip(_) | Page::Way(_) => {
+                let items: Vec<_> = match &self.page { Page::Way(w) => d.way(w), Page::Trip(t) => d.trip(t).into_iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).collect(), _ => vec![] };
+                let way = |i: &str| d.trips.iter().flat_map(|t| &t.ways).find(|w| w.len() > 1 && w.iter().any(|x| x == i)).map(|w| Page::Way(w[0].clone())).filter(|p| *p != self.page);
                 for r in &items {
                     routes.extend(route(&r.id));
                     let (a, b) = d.ends_at(r);
                     for (at, field) in [(a, "from"), (b, "to")] {
                         let Some(at) = at else { continue };
                         let name = if d.shape(r) == Shape::Journey { r.text(field).map(|p| d.town(p)).unwrap_or_default() } else { d.title(r) };
-                        if !pins.iter().any(|p| same(p.at, at)) { pins.push(Pin { at, name, go: Page::Item(r.id.clone()), chosen: false }) }
+                        if !pins.iter().any(|p| same(p.at, at)) { pins.push(Pin { at, name, go: way(&r.id).unwrap_or(Page::Item(r.id.clone())), chosen: false }) }
                     }
                 }
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[]))
@@ -295,6 +445,9 @@ impl App_ {
         self.reveal = Some((Instant::now(), false));
         cx.notify();
     }
+
+    /// Remembers it, on this device only.
+    fn keep_style(&self) { if let Some(s) = &self.store { if let Err(e) = s.set_here("dark", if self.dark { "yes" } else { "no" }) { log::error!("{e:#}") } } }
 
     fn load_style(&mut self, cx: &mut Context<Self>) {
         let b = load(self.dark, &self.cache);
@@ -424,13 +577,17 @@ impl App_ {
         window.request_animation_frame();
         let t = start.elapsed().as_secs_f32();
         let Some(trip) = d.trips_of(ME).into_iter().max_by_key(|t| t.items.len()) else { return };
-        let item = |shape| trip.items.iter().find(|i| d.get(i).is_some_and(|r| d.shape(r) == shape && (shape != Shape::Stay || d.ends_at(r).0.is_some()))).cloned().unwrap_or_default();
-        let friend = d.people.iter().find(|p| *p != ME && *p != UNNAMED).cloned().unwrap_or_default();
-        let tour = [(0., Page::Trips), (5., Page::Trip(trip.id.clone())), (10., Page::Item(item(Shape::Journey))), (15., Page::Item(item(Shape::Stay))), (21., Page::People), (25., Page::Person(friend)), (30., Page::Trips)];
+        let (id, way) = (trip.id.clone(), trip.ways.iter().find(|w| w.len() > 1).map(|w| w[0].clone()).unwrap_or_default());
+        let friend = d.trips_of(UNNAMED).first().map(|t| t.id.clone()).unwrap_or_default();
+        let tour = [(0., Page::Trips), (4., Page::Trip(id.clone())), (8., Page::Way(way)), (12., Page::Settings), (16., Page::Trip(id.clone())), (20., Page::Trip(friend.clone())), (24., Page::People), (27., Page::Trips)];
         let want = tour.into_iter().rfind(|w| w.0 <= t).unwrap().1;
-        if (t > 30.) != self.dark { self.switch_style(cx) }
+        if (t > 27.) != self.dark { self.switch_style(cx) }
         self.go(want, window, cx);
-        if t > 35. { cx.quit() }
+        self.splitting = (16. ..18.).contains(&t);
+        // Only shown: the tour changes nothing.
+        let ask = if (18. ..20.).contains(&t) { Some(Ask::Merge(id)) } else if (21. ..24.).contains(&t) { Some(Ask::Whose(friend)) } else { None };
+        if ask != self.ask { self.ask = ask }
+        if t > 32. { cx.quit() }
     }
 
     // The panel.
@@ -471,7 +628,7 @@ impl App_ {
         let Some(t) = d.trip(trip) else { return div().into_any_element() };
         let with: Vec<_> = t.people.iter().filter(|p| *p != ME && *p != UNNAMED).map(|p| d.person(p).split(' ').next().unwrap_or_default().to_string()).collect();
         let first = t.items.first().cloned().unwrap_or_default();
-        let sub = [d.contents(t), if with.is_empty() { String::new() } else { format!("with {}", with.join(", ")) }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let sub = [d.contents(t), if with.is_empty() { String::new() } else { say("with {}", &[&with.join(", ")]) }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let inside = div().p_3().flex().items_center().gap_3().child(match &t.picture { Some(p) => img(p.clone()).flex_none().size(px(38.)).rounded(px(10.)).object_fit(ObjectFit::Cover).into_any_element(), None => self.mark(&first, look) })
             .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(t.name.clone())).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
             .child(div().flex_none().text_xs().text_color(look.soft).child(short(t)));
@@ -481,10 +638,15 @@ impl App_ {
 
     fn trips_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
-        let mine: Vec<(String, Option<Date>, Option<Date>)> = d.trips_of(ME).iter().map(|t| (t.id.clone(), t.start, t.end)).collect();
-        let mut out = vec![];
-        if mine.is_empty() { return vec![div().p_6().text_color(look.soft).child("No trips yet.").into_any_element()] }
-        let next = mine.iter().rev().find(|t| t.2.or(t.1).is_some_and(|e| e >= self.today)).map(|t| t.0.clone());
+        let mut mine: Vec<(String, Option<Date>, Option<Date>)> = d.trips_of(ME).iter().map(|t| (t.id.clone(), t.start, t.end)).collect();
+        let look_glass = icon("search", 18., look.soft);
+        let mut out = vec![card(look).py_2().flex().items_center().gap_2().child(look_glass).child(div().flex_1().min_w_0().child(self.search.clone())).into_any_element()];
+        if let Some(f) = &self.found {
+            mine = d.trips.iter().filter(|t| f.contains(&t.id)).map(|t| (t.id.clone(), t.start, t.end)).collect();
+            if mine.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+        }
+        if mine.is_empty() { return vec![div().p_6().text_color(look.soft).child(tr("No trips yet.")).into_any_element()] }
+        let next = mine.iter().rev().filter(|_| self.found.is_none()).find(|t| t.2.or(t.1).is_some_and(|e| e >= self.today)).map(|t| t.0.clone());
         if let Some(t) = next.as_ref().and_then(|t| d.trip(t)) {
             let start = t.items.iter().find_map(|i| { let r = d.get(i)?; Some(format!("{} · {}", time(d.begins(r)?.local), d.title(r))) }).unwrap_or_default();
             let (tag, name, dates, pic) = (when(t, self.today).unwrap_or_default(), t.name.clone(), span(t.start, t.end), t.picture.clone());
@@ -495,13 +657,13 @@ impl App_ {
                 .child(div().absolute().bottom_3().left_4().right_4().text_color(white()).child(div().text_2xl().font_weight(FontWeight::BOLD).truncate().child(name)).child(div().text_sm().child(dates)).child(div().text_sm().truncate().child(start)));
             out.push(self.row(0, Page::Trip(next.clone().unwrap()), look, inside, cx));
         }
-        if let Some(c) = self.counts.get(ME) { out.push(self.come(1, numbers(c, look))) }
+        if let Some(c) = self.counts.get(ME).filter(|_| self.found.is_none()) { out.push(self.come(1, numbers(c, look))) }
         let mut year = None;
         for (id, start, _) in mine {
             if Some(&id) == next.as_ref() { continue }
             let n = out.len();
             let y = start.map(|s| s.year());
-            if y != year { year = y; out.push(self.heading(n, y.map_or("No date".into(), |y| y.to_string()), look)) }
+            if y != year { year = y; out.push(self.heading(n, y.map_or(tr("No date").into(), |y| y.to_string()), look)) }
             out.push(self.trip_row(n, &id, look, cx));
         }
         out
@@ -510,31 +672,191 @@ impl App_ {
     fn trip_page(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let Some(t) = d.trip(trip) else { return vec![] };
-        let people = t.people.iter().map(|p| if p == ME { "You".into() } else { d.person(p) }).collect::<Vec<_>>().join(", ");
-        let mut days: Vec<(Option<Date>, Vec<(String, String, String, String)>)> = vec![];
-        for i in &t.items {
-            let Some(r) = d.get(i) else { continue };
-            let begins = d.begins(r).map(|m| m.local);
-            let row = (i.clone(), begins.map(time).unwrap_or_default(), d.title(r), d.subtitle(r));
-            let day = begins.map(|b| b.date());
-            match days.last_mut() { Some(l) if l.0 == day => l.1.push(row), _ => days.push((day, vec![row])) }
+        let people = t.people.iter().map(|p| if p == ME { tr("You").into() } else { d.person(p) }).collect::<Vec<_>>().join(", ");
+        let mut days: Vec<(Option<Date>, Vec<usize>)> = vec![];
+        for (n, w) in t.ways.iter().enumerate() {
+            let day = d.get(&w[0]).and_then(|r| d.begins(r)).map(|m| m.local.date());
+            match days.last_mut() { Some(l) if l.0 == day => l.1.push(n), _ => days.push((day, vec![n])) }
         }
-        let (picture, dates, guessed, start) = (t.picture.clone(), span(t.start, t.end), t.guessed, t.start);
+        let (picture, dates, guessed, start, ways) = (t.picture.clone(), span(t.start, t.end), t.guessed, t.start, t.ways.clone());
+        let can_give = edit::can_give(d, trip);
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
             .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
-                .when(guessed, |e| e.child(div().text_xs().child("Put together from your flights")))))];
+                .when(guessed, |e| e.child(div().text_xs().child(tr("Put together from your flights"))))))];
+        let mut buttons = vec![];
+        let id = trip.to_string();
+        if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
+        buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
+        buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
+        if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; cx.notify() }, cx)) }
+        out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
         for (day, rows) in days {
             let n = out.len();
-            let title = day.map_or("No date".to_string(), |x| match start.and_then(|s| x.since(s).ok()) { Some(s) if s.get_days() >= 0 => format!("{} · day {}", x.strftime("%A %-d %B"), s.get_days() + 1), _ => x.strftime("%A %-d %B").to_string() });
+            let title = day.map_or(tr("No date").to_string(), |x| match start.and_then(|s| x.since(s).ok()) { Some(s) if s.get_days() >= 0 => say("{} · day {}", &[&long_day(x), &(s.get_days() + 1).to_string()]), _ => long_day(x) });
             out.push(self.heading(n, title, look));
-            for (id, time, title, sub) in rows {
-                let inside = div().p_3().flex().items_center().gap_3().child(self.mark(&id, look))
-                    .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(title)).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
-                    .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(time));
-                out.push(self.row(n + 1, Page::Item(id), look, inside, cx));
+            for w in rows {
+                if self.splitting && w > 0 {
+                    let id = trip.to_string();
+                    let cut = self.pill(Button::SplitAt(w), tr("Split here"), true, look, move |a, win, cx| if let Ok(d) = &a.data { match edit::split(d, &id, w) { Ok((steps, _)) => a.change(tr("Trip split.").into(), steps, win, cx), Err(e) => log::error!("{e:#}") } }, cx);
+                    let dash = || div().flex_1().h(px(0.)).border_t_1().border_dashed().border_color(rgba(ORANGE));
+                    out.push(div().flex().items_center().gap_2().child(dash()).child(cut).child(dash()).into_any_element());
+                }
+                out.push(self.way_row(n + 1, &ways[w], look, cx));
             }
         }
         out
+    }
+
+    /// One thing on the timeline. Connecting flights are one, with their changes inside.
+    fn way_row(&mut self, n: usize, way: &[String], look: Look, cx: &mut Context<Self>) -> AnyElement {
+        let Ok(d) = &self.data else { return div().into_any_element() };
+        let legs: Vec<&Record> = way.iter().filter_map(|i| d.get(i)).collect();
+        let Some(first) = legs.first() else { return div().into_any_element() };
+        let last = legs[legs.len() - 1];
+        let several = legs.len() > 1;
+        let (title, sub) = if several { (whole_title(d, &legs), way_words(d, &legs)) } else { (d.title(first), d.subtitle(first)) };
+        let begins = d.begins(first).map(|m| time(m.local)).unwrap_or_default();
+        let mut inside = div().p_3().child(div().flex().items_center().gap_3().child(self.mark(&way[0], look))
+            .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(title)).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
+            .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(begins)));
+        if several {
+            // A line of stops: where, when in, how long there, when out.
+            let place = |r: &Record, f: &str| r.text(f).map(|p| d.code(p).map(String::from).unwrap_or(d.town(p))).unwrap_or_default();
+            let at = |m: Option<tripview_core::Moment>| m.map(|m| time(m.local)).unwrap_or_default();
+            let ink = mix(BLUE, 0x8db4ffff, look.night);
+            let stop = |colour: Hsla, bold: bool, left: String, right: String| div().flex().items_center().gap_3().h(px(18.)).child(div().w(px(38.)).flex_none().flex().justify_center().child(div().size(px(9.)).rounded_full().border_2().border_color(colour).bg(if bold { colour } else { look.card })))
+                .child(div().w(px(42.)).flex_none().child(left)).child(div().flex_1().min_w_0().truncate().when(bold, |e| e.font_weight(FontWeight::BOLD)).child(right));
+            let line = |colour: Hsla, text: String| div().flex().items_center().gap_3().h(px(20.)).child(div().w(px(38.)).h_full().flex_none().flex().justify_center().child(div().w(px(2.)).h_full().bg(colour))).child(div().w(px(42.)).flex_none()).child(div().flex_1().min_w_0().truncate().text_color(look.soft).child(text));
+            let mut list = div().pt_2().text_xs().flex().flex_col();
+            for (i, r) in legs.iter().enumerate() {
+                if i == 0 { list = list.child(stop(ink, true, at(d.begins(r)), place(r, "from"))) }
+                let words = [r.text("number").unwrap_or_default().to_string(), d.minutes(r).map(length).unwrap_or_default()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ");
+                list = list.child(line(ink, words));
+                match legs.get(i + 1) {
+                    Some(next) => { let wait = d.wait(r, next).map(length).unwrap_or_default(); list = list.child(stop(rgba(ORANGE).into(), false, at(d.ends(r)), format!("{} · {}", place(r, "to"), wait))) }
+                    None => list = list.child(stop(ink, true, at(d.ends(last)), place(r, "to"))),
+                }
+            }
+            inside = inside.child(list);
+        }
+        let go = if several { Page::Way(way[0].clone()) } else { Page::Item(way[0].clone()) };
+        self.row(n, go, look, inside, cx)
+    }
+
+    /// Connecting flights: the whole of it above, then each with the change between.
+    fn way_page(&mut self, first: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Ok(d) = &self.data else { return vec![] };
+        let legs = d.way(first);
+        let (Some(a), Some(z)) = (legs.first(), legs.last()) else { return vec![] };
+        let head = card(look).child(div().flex().items_start().gap_2().child(side(d, a.text("from"), d.begins(a), "", look))
+                .child(middle(a.kind(), d.way_minutes(&legs), look)).child(side(d, z.text("to"), d.ends(z), "", look).text_right()))
+            .child(div().pt_2().text_sm().text_color(look.soft).child(way_words(d, &legs)));
+        let rows: Vec<(String, String, String, String, String, Option<String>)> = legs.iter().enumerate().map(|(i, r)| {
+            let seat = r.text(&format!("people/{ME}/seat")).map(|s| format!("{} {s}", tr("Seat")));
+            let change = legs.get(i + 1).map(|n| format!("{} · {}", say("Change in {}", &[&r.text("to").map(|p| d.town(p)).unwrap_or_default()]), d.wait(r, n).map(length).unwrap_or_default()));
+            (r.id.clone(), d.title(r), d.subtitle(r), [d.begins(r), d.ends(r)].into_iter().flatten().map(|m| time(m.local)).collect::<Vec<_>>().join(" – "), seat.unwrap_or_default(), change)
+        }).collect();
+        let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
+        let mut out = vec![self.come(0, head), self.heading(1, title, look)];
+        for (id, title, sub, times, seat, change) in rows {
+            let n = out.len();
+            let inside = div().p_3().flex().items_center().gap_3().child(self.mark(&id, look))
+                .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(title)).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
+                .child(div().flex_none().text_right().child(div().text_sm().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(times)).child(div().text_xs().text_color(look.soft).child(seat)));
+            out.push(self.row(n, Page::Item(id), look, inside, cx));
+            if let Some(c) = change { out.push(self.come(n + 1, div().flex().items_center().justify_center().gap_2().py_1().text_sm().text_color(rgba(ORANGE)).child(div().size(px(9.)).rounded_full().border_2().border_color(rgba(ORANGE))).child(c))) }
+        }
+        out
+    }
+
+    /// A small button with a word on it.
+    fn pill(&mut self, what: Button, text: &str, strong: bool, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
+        let id = id_of(&what);
+        let level = self.level(id);
+        let ink = if strong { white() } else { look.text };
+        div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().text_sm().font_weight(FontWeight::BOLD).text_color(ink)
+            .bg(if strong { mix_h(rgba(BLUE).into(), rgba(ORANGE).into(), 0.25 * level.max(0.)) } else { look.card }).border_1().border_color(if strong { transparent_black() } else { mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)) }).shadow(shade(level - 0.7, look.night))
+            .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(text.to_string())).on_click(cx.listener(move |a, _, w, cx| on(a, w, cx))).into_any_element()
+    }
+
+    /// Two or more, of which one is on.
+    fn choice(&mut self, options: Vec<(&'static str, bool)>, look: Look, on: impl Fn(&mut Self, usize, &mut Window, &mut Context<Self>) + Clone + 'static, cx: &mut Context<Self>) -> Div {
+        let mut out = div().p_1().rounded(px(20.)).bg(mix(0x0000000d, 0xffffff14, look.night)).flex().gap_1();
+        for (i, (name, lit)) in options.into_iter().enumerate() {
+            let id = id_of(&Button::Choice(name));
+            let (lit, level, on) = (self.springs.to(Kind::Selected, id, if lit { 1. } else { 0. }), self.level(id), on.clone());
+            out = out.child(div().id(id).relative().flex_1().h(px(32.)).rounded(px(16.)).flex().items_center().justify_center().text_sm().font_weight(FontWeight::BOLD)
+                .bg(mix_h(look.card.opacity(0.), look.card, (lit + 0.4 * level.max(0.)).min(1.))).text_color(mix_h(look.soft, look.text, lit))
+                .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(tr(name).to_string())).on_click(cx.listener(move |a, _, w, cx| on(a, i, w, cx))));
+        }
+        out
+    }
+
+    /// A field with its name above it.
+    fn input(&self, name: &str, field: &Entity<Field>, look: Look) -> Div {
+        div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(name.to_string())).child(div().px_3().py_2().rounded(px(10.)).border_1().border_color(look.line).bg(look.back).text_sm().child(field.clone()))
+    }
+
+    fn settings_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let languages = LANGUAGES.iter().map(|l| (l.2, l.0 == language())).collect();
+        let tongue = self.choice(languages, look, |a, i, w, cx| a.set_language(LANGUAGES[i].0, w, cx), cx);
+        let dark = self.dark;
+        let shade_of = self.choice(vec![("Light", !dark), ("Dark", dark)], look, |a, i, _, cx| if a.dark != (i == 1) { a.switch_style(cx); a.keep_style() }, cx);
+        let plain = self.address.read(cx).text().trim_start().to_lowercase().starts_with("http://");
+        let saved = self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
+        let asking = matches!(self.server, Server::Asking);
+        let mut buttons = vec![self.pill(Button::Check, if asking { tr("Checking…") } else { tr("Check and save") }, true, look, |a, _, cx| a.check(cx), cx)];
+        if saved { buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
+        let answer = match &self.server { Server::Good(s) => Some((s.clone(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
+        let sync = card(look).text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.")))
+            .child(self.input(tr("Address of the WebDAV folder"), &self.address, look)).child(self.input(tr("User name"), &self.user, look)).child(self.input(tr("Password"), &self.password, look))
+            .when(plain, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("Without https, the password can be read by others on the way."))))
+            .child(div().pt_3().flex().flex_wrap().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
+            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Sync itself is not built yet: for now this only saves the server.")));
+        let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this computer", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Sync").to_string(), look), self.come(5, sync), self.heading(6, tr("Your data").to_string(), look), self.come(7, card(look).text_sm().child(here))]
+    }
+
+    /// What is being asked, over the panel.
+    fn asked(&mut self, look: Look, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let ask = self.ask.clone()?;
+        let Ok(d) = &self.data else { return None };
+        let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
+        let (title, note, typed) = match &ask {
+            Ask::Name(r) => (tr("Rename"), None, Some(if r.starts_with("person:") { tr("Name of the person") } else { tr("Name of the trip") })),
+            Ask::Merge(trip) => {
+                let this = d.trip(trip)?;
+                let far = |t: &Trip| match (t.start, this.start) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
+                let mut near: Vec<_> = d.trips.iter().filter(|t| t.id != *trip && t.owner == this.owner).collect();
+                near.sort_by_key(|t| far(t));
+                picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
+                (tr("Merge with which trip?"), Some(tr("Everything in it moves here.")), None)
+            }
+            Ask::Whose(trip) => {
+                let this = d.trip(trip)?;
+                picks.extend(d.people.iter().filter(|p| **p != this.owner && *p != ME).map(|p| (p.clone(), d.person(p), String::new())));
+                (tr("Whose trip is it?"), None, Some(tr("Someone new")))
+            }
+        };
+        let mut list = vec![];
+        for (id, name, sub) in picks {
+            let person = id.starts_with("person:");
+            let inside = div().px_3().py_2().flex().items_center().gap_3().when(person, |e| e.child(face(&id, &name, 28.))).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).truncate().child(name.clone())).when(!sub.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).truncate().child(sub))));
+            let ask = ask.clone();
+            list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
+                let Ok(d) = &a.data else { return };
+                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)), Ask::Name(_) => return };
+                a.change(text, steps, w, cx)
+            }), cx));
+        }
+        let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| a.save_name(w, cx), cx));
+        let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| { a.ask = None; w.focus(&a.focus, cx); cx.notify() }, cx);
+        let field = typed.map(|t| self.input(t, &self.name, look));
+        Some(div().absolute().inset_0().occlude().bg(look.back.opacity(0.75)).flex().flex_col().justify_end().p_3()
+            .child(card(look).p_4().rounded(px(18.)).shadow(shade(1., look.night)).max_h(relative(0.9)).flex().flex_col().gap_2()
+                .child(div().text_lg().font_weight(FontWeight::BOLD).child(title.to_string())).children(note.map(|n| div().text_sm().text_color(look.soft).child(n.to_string())))
+                .when(!list.is_empty(), |e| e.child(div().id("picks").flex_1().min_h_0().overflow_y_scroll().p_1().flex().flex_col().gap_2().children(list)))
+                .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
     }
 
     fn item_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -544,29 +866,21 @@ impl App_ {
         let journey = d.shape(r) == Shape::Journey;
         // Now first: what one looks for at the counter.
         let me = |k: &str| r.text(&format!("people/{ME}/{k}")).map(String::from);
-        let chips: Vec<(&str, String)> = [("Seat", me("seat").or(r.text("seats").map(Into::into))), ("Coach", me("coach")), ("Terminal", r.text("from_terminal").map(Into::into)), ("Gate", r.text("from_gate").map(Into::into)), ("Room", r.text("room").map(Into::into)),
-            ("Booking code", booking.and_then(|b| b.text("code").or(b.text("reference"))).map(Into::into))].into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
-        let end = |f: &str, t: Option<tripview_core::Moment>| {
-            let place = r.text(f).or(r.text("place"));
-            let (big, small) = match place.and_then(|p| d.code(p)) { Some(c) if journey => (c.to_string(), place.map(|p| d.town(p)).unwrap_or_default()), _ => (t.as_ref().map(|t| time(t.local)).unwrap_or_default(), if journey { place.map(|p| d.town(p)).unwrap_or_default() } else if f == "from" { "Check-in".into() } else { "Check-out".into() }) };
-            let hour = if big.contains(':') { None } else { t.as_ref().map(|t| time(t.local)) };
-            div().flex_1().min_w_0().child(div().text_3xl().font_weight(FontWeight::BOLD).child(big)).child(div().text_sm().text_color(look.soft).child(small))
-                .children(hour.map(|h| div().text_xl().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(h))).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
-        };
-        let took = if journey { d.minutes(r).map(|m| format!("{} h {:02}", m / 60, m % 60)) } else { None };
+        let chips: Vec<(&str, String)> = [(tr("Seat"), me("seat").or(r.text("seats").map(Into::into))), (tr("Coach"), me("coach")), (tr("Terminal"), r.text("from_terminal").map(Into::into)), (tr("Gate"), r.text("from_gate").map(Into::into)), (tr("Room"), r.text("room").map(Into::into)),
+            (tr("Booking code"), booking.and_then(|b| b.text("code").or(b.text("reference"))).map(Into::into))].into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
+        let took = if journey { d.minutes(r) } else { None };
         let picture = r.text("picture").and_then(|p| d.path(p));
         let address = r.text("place").and_then(|p| d.get(p)).and_then(|p| p.text("address")).map(String::from);
-        let head = card(look).child(div().flex().items_start().gap_2().child(end("from", d.begins(r)))
-                .child(div().flex_none().pt_2().flex().flex_col().items_center().gap_1().child(div().child(icon(icons::of(r.kind()), 24., rgba(BLUE).into()))).children(took.map(|t| div().text_xs().text_color(look.soft).child(t))))
-                .child(end("to", d.ends(r)).text_right()))
+        let head = card(look).child(div().flex().items_start().gap_2().child(side(d, r.text("from").filter(|_| journey), d.begins(r), "Check-in", look))
+                .child(middle(r.kind(), took, look)).child(side(d, r.text("to").filter(|_| journey), d.ends(r), "Check-out", look).text_right()))
             .children(address.map(|a| div().pt_2().text_sm().child(a)))
             .when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips.into_iter().map(|(k, v)| div().px_3().py_1().rounded(px(10.)).bg(mix(0x2563eb14, 0x6b9bff26, look.night)).child(div().text_xs().text_color(look.soft).child(k)).child(div().font_weight(FontWeight::BOLD).child(v))))));
         let (sections, papers) = (d.sections(r), d.papers(r));
-        let more: Vec<_> = booking.map(|b| d.sections(b)).unwrap_or_default().into_iter().map(|mut s| { if s.name == "More" { s.name = "Booking, more".into() } s }).collect();
+        let more: Vec<_> = booking.map(|b| d.sections(b)).unwrap_or_default().into_iter().map(|mut s| { if s.name == tr("More") { s.name = tr("Booking, more").into() } s }).collect();
         let place = if journey { vec![] } else { r.text("place").and_then(|p| d.get(p)).map(|p| d.sections(p)).unwrap_or_default() };
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
         if !papers.is_empty() {
-            out.push(self.heading(1, "Documents", look));
+            out.push(self.heading(1, tr("Documents"), look));
             for (id, name) in papers {
                 let n = out.len();
                 let inside = div().p_3().flex().items_center().gap_3().child(icon("file", 18., rgba(BLUE).into())).child(div().flex_1().min_w_0().truncate().text_sm().child(name));
@@ -587,7 +901,7 @@ impl App_ {
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
             let names = div().flex_none().max_w(px(170.)).child(div().text_sm().text_color(look.soft).child(l.name)).when(!l.source.is_empty(), |e| e.child(div().text_xs().text_color(look.soft.opacity(0.7)).child(l.source)));
             let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value))
-                .children(l.others.into_iter().map(|(who, what)| div().text_xs().text_right().text_color(rgba(ORANGE)).child(format!("{who} says {what}"))));
+                .children(l.others.into_iter().map(|(who, what)| div().text_xs().text_right().text_color(rgba(ORANGE)).child(format!("{who}: {what}"))));
             out = out.child(match l.link { Some(u) => row.id(id_of(&Button::Link(u.clone()))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| cx.open_url(&u))).into_any_element(), None => row.into_any_element() });
         }
         out
@@ -599,12 +913,12 @@ impl App_ {
         let soon: Vec<String> = d.trips.iter().rev().filter(others).filter(|t| t.end.or(t.start).is_some_and(|e| e >= self.today)).take(5).map(|t| t.id.clone()).collect();
         let people: Vec<_> = d.people.iter().filter(|p| *p != ME).map(|p| {
             let trips = d.trips_of(p); let both = trips.iter().filter(|t| t.owner == ME || t.people.iter().any(|x| x == ME)).count();
-            (p.clone(), d.person(p), format!("{} trip{}{}", trips.len(), if trips.len() == 1 { "" } else { "s" }, if both > 0 { format!(" · {both} together") } else { String::new() }))
+            (p.clone(), d.person(p), [Some(count(trips.len(), "trip")), (both > 0).then(|| say("{} together", &[&both.to_string()]))].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         }).collect();
-        let mut out = vec![self.heading(0, "Travelling now and next", look)];
-        if soon.is_empty() { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child("Nobody has a trip coming up."))) }
+        let mut out = vec![self.heading(0, tr("Travelling now and next"), look)];
+        if soon.is_empty() { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Nobody has a trip coming up.")))) }
         for t in soon { let n = out.len(); out.push(self.trip_row(n, &t, look, cx)) }
-        out.push(self.heading(2, "People", look));
+        out.push(self.heading(2, tr("People"), look));
         for (id, name, sub) in people {
             let n = out.len();
             let inside = div().p_3().flex().items_center().gap_3().child(face(&id, &name, 38.)).child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(name)).child(div().text_xs().text_color(look.soft).child(sub)));
@@ -619,9 +933,10 @@ impl App_ {
         let (together, alone): (Vec<_>, Vec<_>) = (together.iter().map(|t| t.id.clone()).collect(), alone.iter().map(|t| t.id.clone()).collect());
         let sections = d.get(person).map(|r| d.sections(r)).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
-        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child("Flights byAir marks as a friend's, without saying whose."))) }
+        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); out.push(self.come(1, div().flex().justify_center().child(b))) }
+        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Flights byAir marks as a friend's, without saying whose. Open a trip to say who it was.")))) }
         if let Some(c) = self.counts.get(person) { out.push(self.come(1, numbers(c, look))) }
-        for (title, trips) in [("Together", together), (if person == UNNAMED { "Their trips" } else { "Without you" }, alone)] {
+        for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
             if trips.is_empty() { continue }
             let n = out.len(); out.push(self.heading(n, title, look));
             for t in trips { let n = out.len(); out.push(self.trip_row(n, &t, look, cx)) }
@@ -635,11 +950,28 @@ fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b):
 /// A picture as wide as the panel. It keeps to its height, whatever its own shape.
 fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
 fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
-fn short(t: &Trip) -> String { match (t.start, t.end) { (Some(a), Some(b)) if a != b => if a.month() == b.month() { format!("{} – {}", a.day(), b.strftime("%-d %b")) } else { format!("{} – {}", a.strftime("%-d %b"), b.strftime("%-d %b")) }, (Some(a), _) => a.strftime("%-d %b").to_string(), _ => String::new() } }
+fn short(t: &Trip) -> String { match (t.start, t.end) { (Some(a), Some(b)) if a != b => if a.month() == b.month() { format!("{} – {}", a.day(), day(b)) } else { format!("{} – {}", day(a), day(b)) }, (Some(a), _) => day(a), _ => String::new() } }
+/// "Oslo → Tokyo", for all of it.
+fn whole_title(d: &Data, legs: &[&Record]) -> String { let town = |r: &Record, f: &str| r.text(f).map(|p| d.town(p)).unwrap_or_default(); format!("{} → {}", town(legs[0], "from"), town(legs[legs.len() - 1], "to")) }
+/// "1 stop in Paris · 15 h"
+fn way_words(d: &Data, legs: &[&Record]) -> String {
+    let where_: Vec<_> = legs[..legs.len() - 1].iter().filter_map(|r| r.text("to")).map(|p| d.town(p)).collect();
+    let stops = say("{} in {}", &[&count(where_.len(), if legs[0].kind() == "flight" { "stop" } else { "change" }), &where_.join(", ")]);
+    [Some(stops), d.way_minutes(legs).map(length)].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+}
+/// One end of a journey, or of a stay: what is largest is what one looks for.
+fn side(d: &Data, place: Option<&str>, t: Option<tripview_core::Moment>, otherwise: &'static str, look: Look) -> Div {
+    let hour = t.as_ref().map(|t| time(t.local));
+    let code = place.and_then(|p| d.code(p)).map(String::from);
+    let (big, small, below) = match code { Some(c) => (c, place.map(|p| d.town(p)).unwrap_or_default(), hour), None => (hour.unwrap_or_default(), place.map_or(otherwise.into(), |p| d.town(p)), None) };
+    div().flex_1().min_w_0().child(div().text_3xl().font_weight(FontWeight::BOLD).child(big)).child(div().text_sm().text_color(look.soft).child(small))
+        .children(below.map(|h| div().text_xl().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(h))).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
+}
+fn middle(kind: &str, took: Option<u64>, look: Look) -> Div { div().flex_none().pt_2().flex().flex_col().items_center().gap_1().child(icon(icons::of(kind), 24., rgba(BLUE).into())).children(took.map(|m| div().text_xs().text_color(look.soft).child(length(m)))) }
 fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
 fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
-    card(look).flex().child(one(c.trips.to_string(), "trips")).child(one(c.flights.to_string(), "flights")).child(one(thousands(c.km.round() as u64), "km flown")).child(one(c.airports.to_string(), "airports")).child(one(c.airlines.to_string(), "airlines"))
+    card(look).flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(c.km.round() as u64), tr("km flown"))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
 }
 /// A coloured disc with the initials.
 fn face(id: &str, name: &str, size: f32) -> Div {
@@ -784,10 +1116,11 @@ impl Render for App_ {
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
+        for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
         let title: SharedString = match (&page, &self.data) {
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 
@@ -798,7 +1131,7 @@ impl Render for App_ {
         };
         let header = if matches!(page, Page::Trips | Page::People) {
             let mut tabs = vec![];
-            for (i, (go, name)) in [(Page::Trips, "Trips"), (Page::People, "Friends and family")].into_iter().enumerate() {
+            for (i, (go, name)) in [(Page::Trips, tr("Trips")), (Page::People, tr("Friends and family"))].into_iter().enumerate() {
                 let (id, on) = (id_of(&(1, i)), page == go);
                 let (lit, level) = (self.springs.to(Kind::Selected, 1000 + i, if on { 1. } else { 0. }), self.level(id));
                 tabs.push(div().id(id).relative().flex_1().h(px(38.)).rounded(px(19.)).flex().items_center().justify_center().text_sm().font_weight(FontWeight::BOLD)
@@ -813,11 +1146,20 @@ impl Render for App_ {
                 .child(div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| a.back(w, cx)))))
                 .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
         };
-        let panel = div().flex().flex_col().bg(look.back).pt(top)
-            .child(div().flex_none().px_4().pt_3().pb_2().child(header))
+        let asked = self.asked(look, cx);
+        let toast = self.toast.as_ref().map(|t| (t.text.clone(), !t.undo.is_empty(), t.since));
+        let toast = toast.map(|(text, can, since)| {
+            let undo = can.then(|| self.pill(Button::Undo, tr("Undo"), true, look, |a, w, cx| a.undo(w, cx), cx));
+            let come = ease_out(since.elapsed().as_secs_f32() / 0.3);
+            if come < 1. { window.request_animation_frame() }
+            div().absolute().bottom(px(14. - 30. * (1. - come))).left_4().right_4().opacity(come).occlude().child(card(look).shadow(shade(1.2, night)).flex().items_center().gap_3().child(div().flex_1().min_w_0().text_sm().child(text)).children(undo))
+        });
+        let panel = div().relative().flex().flex_col().pt(top)
+            .child(div().flex_none().px_4().pt_1().pb_2().child(header))
             .child(div().id("rows").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).px_4().pb(bottom + px(24.))
-                .children(problem.map(|p| card(look).child("Your trips could not be opened.").child(div().text_sm().text_color(look.soft).child(p))))
-                .child(div().flex().flex_col().gap_2().children(rows)));
+                .children(problem.map(|p| card(look).child(tr("Your trips could not be opened.")).child(div().text_sm().text_color(look.soft).child(p))))
+                .child(div().flex().flex_col().gap_2().children(rows)))
+            .children(asked).children(toast);
 
         let (style_id, compass_id) = (id_of(&Button::Style), id_of(&Button::Compass));
         let style = self.level(style_id);
@@ -852,19 +1194,60 @@ impl Render for App_ {
         }).size(px(30.));
 
         let beside = wide(window);
-        let corner = point(window.viewport_size().width - px(37.), top + px(33.));
+        let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))
             .on_scroll(cx.listener(|a, _, _, _| a.flight = None))
             .child(div().absolute().size_full().child(self.map.clone()))
             .child(over_map(app.clone(), corner))
-            .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| a.switch_style(cx)))))
+            .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| { a.switch_style(cx); a.keep_style() }))))
             .when(north > 0.02, |d| d.child(div().absolute().top(top + px(68.) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
                 .child(round(compass_id, compass).child(needle).on_click(cx.listener(|a, _, w, cx| a.face_north(w, cx))))));
-        let root = div().size_full().flex().overflow_hidden().text_color(look.text).font_family("Inter").track_focus(&self.focus)
-            .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| if e.keystroke.key == "escape" { a.back(w, cx) }))
-            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|a, _, w, cx| a.back(w, cx)));
-        if beside { root.child(panel.flex_none().w(px(PANEL)).h_full()).child(map) } else { root.flex_col().child(map).child(panel.flex_none().w_full().h(relative(0.58))) }
+        let margins = frame::margins(window);
+        window.set_client_inset(margins.top.max(margins.left).max(margins.bottom).max(margins.right));
+        let ours = frame::ours(window);
+        let bar = ours.then(|| {
+            let (planet, gear) = (id_of(&Button::Planet), id_of(&Button::Settings));
+            // Pointed at, the plane sets off for another round.
+            let extra = if self.hover == Some(planet) { 1. } else { 0. };
+            let turns = self.springs.to(Kind::Orbit, 0, self.turns + extra);
+            let gear_level = self.level(gear);
+            let ids = [Control::Small, Control::Large, Control::Close].map(|c| (c, id_of(&Button::Window(c))));
+            let near = self.springs.to(Kind::Level, id_of(&"controls"), if ids.iter().any(|i| self.hover == Some(i.1)) { 1. } else { 0. });
+            let maximized = window.is_maximized();
+            let controls: Vec<_> = ids.into_iter().map(|(c, id)| {
+                let level = self.level(id);
+                div().id(id).relative().size(px(24.)).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(touchable(id, app.clone(), 12., transparent_black())).child(frame::control(c, level, near, maximized))
+                    .on_click(move |_, window, _| match c { Control::Small => window.minimize_window(), Control::Large => window.zoom_window(), Control::Close => window.remove_window() })
+            }).collect();
+            div().id("bar").flex_none().h(px(BAR)).w_full().pl_4().pr_3().flex().items_center().gap_2()
+                .on_mouse_down(MouseButton::Left, |e, window, _| if e.click_count == 2 { window.zoom_window() } else { window.start_window_move() })
+                .on_mouse_down(MouseButton::Right, |e, window, _| window.show_window_menu(e.position))
+                .child(div().id(planet).relative().flex().items_center().gap_2().child(touchable(planet, app.clone(), 12., transparent_black())).child(frame::planet(turns, night)).child(div().relative().font_weight(FontWeight::BOLD).child("TripView")))
+                .child(div().flex_1())
+                .child(div().id(gear).relative().size(px(32.)).rounded_full().flex().items_center().justify_center().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(touchable(gear, app.clone(), 16., look.wave))
+                    .child(svg().path("settings").size(px(20.)).text_color(mix_h(look.soft, rgba(ORANGE).into(), gear_level.max(0.))).with_transformation(Transformation::rotate(radians(gear_level * 1.1))))
+                    .on_click(cx.listener(|a, _, w, cx| if a.page == Page::Settings { a.back(w, cx) } else { a.go(Page::Settings, w, cx) })))
+                .child(div().w(px(6.))).children(controls)
+        });
+        let inside = window.viewport_size();
+        let inside = size(inside.width - margins.left - margins.right, inside.height - margins.top - margins.bottom);
+        let head = px(if ours { BAR } else { 0. });
+        let hole = if beside { Bounds::new(point(margins.left + px(PANEL), margins.top + head), size(inside.width - px(PANEL + GAP), inside.height - head - px(GAP))) }
+            else { Bounds::new(point(margins.left + px(GAP), margins.top + head), size(inside.width - px(2. * GAP), (inside.height - head) * 0.42)) };
+        let body = div().flex_1().min_h_0().w_full().flex();
+        let body = if beside { body.pb(px(0.)).child(panel.flex_none().w(px(PANEL)).h_full()).child(div().flex_1().min_w_0().flex().pr(px(GAP)).pb(px(GAP)).child(map)) }
+            else { body.flex_col().child(div().flex_none().h(hole.size.height).flex().px(px(GAP)).child(map)).child(panel.flex_1().min_h_0().w_full()) };
+        div().size_full().relative().text_color(look.text).font_family("Inter").track_focus(&self.focus)
+            .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
+                "escape" => if a.ask.take().is_some() || std::mem::take(&mut a.splitting) { cx.notify() } else { a.back(w, cx) },
+                "f" if e.keystroke.modifiers.secondary(cx) => { a.go(Page::Trips, w, cx); a.scroll.set_offset(Point::default()); w.focus(&a.search.read(cx).focus.clone(), cx) }
+                "z" if e.keystroke.modifiers.secondary(cx) => a.undo(w, cx),
+                _ => {}
+            }))
+            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|a, _, w, cx| a.back(w, cx)))
+            .child(frame::outside(margins))
+            .child(div().absolute().top(margins.top).left(margins.left).w(inside.width).h(inside.height).occlude().child(frame::around(margins, hole, look.back)).child(div().size_full().flex().flex_col().children(bar).child(body)))
     }
 }
 

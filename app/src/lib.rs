@@ -1,10 +1,15 @@
 mod data;
+mod dav;
+mod edit;
+mod frame;
 mod fly;
 mod icons;
 mod motion;
 mod two;
 mod ui;
 mod taps;
+mod text;
+mod words;
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
 use ui::App_;
@@ -16,7 +21,7 @@ pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().expect("runtime");
     let handle = runtime.handle().clone();
     std::mem::forget(runtime); // lives as long as the process
-    cx.open_window(options, move |_, cx| cx.new(|cx| App_::new(data, cache, handle, cx))).detach();
+    cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();
 }
 
 #[cfg(target_os = "android")]

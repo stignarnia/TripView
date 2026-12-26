@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "core", "importer"]
+members = ["app", "core"]
 exclude = ["vendor"]
 
 [patch.crates-io]

@@ -10,18 +10,16 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 - **The trip is the unit, not the flight.** Friends and family are an area of their own, not a label.
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
 - **Sync comes from `../Shelfly`** (GPL-3.0): the `data-webdav` module and `ui-backup/.../features/sync`. Do not modify Shelfly from here. It is Kotlin: reuse the design, write it anew in Rust. TripView is MIT, so do not copy or translate Shelfly's GPL code.
-- **No KAYAK or byAir integration in the app.** Their data is imported once, from the local files below.
-- **The import keeps every rich field.** No ICS and no GDPR exports as a source. Report any source field that is not mapped.
+- **No KAYAK or byAir integration in the app.** Their data was imported once.
 - **The core works without any API.** Live flight status comes later, with an API key supplied by the user.
 
 ## Order of work
 
 1. [x] Records and local database
-2. [ ] Import, with a report of every field not mapped (done: `importer/`). Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
-   byAir does not say whose the 15 friends' flights are: they belong to "Unnamed friend" until the user says.
-3. [ ] The screens, with real trips. Done: trips, trip, item, friends and family. Missing: search, and the review of step 2
-4. [ ] Editing and adding: paste a confirmation email, drop in a PDF, type a flight number, or by hand
-5. [ ] Sync, tested with simulated devices that go offline, conflict and delete
+2. [x] Import. Done once, for good: the importer is gone (in git history up to `4ca930b`). The shape of the data is the one in `core/src/kinds.rs`.
+3. [ ] The screens, with real trips. Done: trips with search, trip, connecting flights as one journey, item, friends and family, settings (language, appearance, WebDAV server).
+4. [ ] Editing and adding. Done: rename, merge and split trips, say whose a trip is, undo (`app/src/edit.rs`). To do: paste a confirmation email, drop in a PDF, type a flight number, or by hand
+5. [ ] Sync. Done: the server is checked and saved (`app/src/dav.rs`), nothing is synced yet. To be tested with simulated devices that go offline, conflict and delete
 6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
 7. [ ] Statistics: distance, hours in the air, airports, airlines, countries
 8. [ ] Offline maps, downloaded per trip
@@ -57,13 +55,16 @@ Search and adding are available everywhere. Later features become sections, not 
 - **Official `gpui`, one codebase, machine code on both platforms, native Wayland on Linux.** Use the newest releases. If a library lags behind, port it rather than going back a version.
 - **Map: `gpui-maps`** (globe to street level), drawn on GPUI's own graphics device. Tiles from OpenFreeMap, no key. Its data credit must stay on screen.
 - `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `~/.local/share/tripview`; `TRIPVIEW_DATA=folder` uses another one.
+- Every text goes through `app/src/words.rs`, in English and Italian. A test fails if a translation is missing.
+- The window frame and title bar are ours (`app/src/frame.rs`). The map lies under the interface: nothing opaque may be painted over it.
+- Wayland takes the window icon from `app/linux/tripview.desktop` and `tripview.svg`, installed under `~/.local/share` (`applications/`, `icons/hicolor/scalable/apps/`).
 - `vendor/` holds libraries we had to change. See `vendor/README.md`. Keep each change small, and commit it apart from app changes.
 - Animate what can be pressed or pointed at, with the springs in `app/src/motion.rs`. The app must draw nothing while nothing moves.
 - Android sends a cancelled touch before a swipe that soon follows another. Never count it as a tap (`app/src/taps.rs`).
 
 ### Build
 
-Run in `app/`. `core/` is the data: `cargo test -p tripview-core`. `importer/` brings in the old data, once: see its `src/main.rs`.
+Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
 - Linux: `cargo run --release`. Prefix `env -u DISPLAY` to prove it is native Wayland.
 - Tests: `cargo test --lib`
@@ -90,8 +91,8 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`. `importer/` b
 - A finished flight is never asked about again once its final times are in.
 - Files (PDFs, emails, logos, photos) are uploaded once, under the hash of their contents.
 - Not synced: map tiles (large, free, not counted), and this device's own server login.
-- To test first: whether the user's server supports conditional writes, which marking a call as taken relies on.
-- IDs are random and stable, except for imports, whose IDs come from the source so that importing twice changes nothing. Match duplicate flights by number, date and route.
+- To test first: whether the user's server supports conditional writes (the check in the settings says so), which marking a call as taken relies on.
+- IDs are random and stable. Imported records have IDs that name their source.
 
 What must differ from Shelfly:
 
@@ -100,17 +101,8 @@ What must differ from Shelfly:
 - Its `SyncRemoteSource.read` returns null both for "file not found" and for a network error. Tell them apart.
 - Its WebDAV client only handles text. Documents need binary upload.
 
-## Import data
+## The user's data
 
-Private, gitignored, and not backed up by git. Never commit it, never copy its contents into tracked files, and never run `git clean -x`.
+In `~/.local/share/tripview`: `tripview.db`, `files/`, and `after-import.db`, a copy from before the first edit. Private: never commit it or copy its contents into tracked files.
 
-- `import/kayak/raw/`: unmodified KAYAK responses.
-  - `trips/NN/events.json`: bookings, the main source. Expect 14 trips and 42 bookings.
-  - `trips/NN/trip.json`, `parsedEmails.json`, `sharing.json`: trip details and links to emails.
-  - `emails/NN.viewbody.html`, `NN.meta.json`: 43 original confirmation emails.
-  - `attachments/NN-K.*`: email attachments, 17 of them PDFs. `NN` is the email number.
-- `images/`: hotel pictures and logos those answers link to, with `index.json` saying which is which.
-- `import/homes.json`: where the user lived, and when.
-- `byair_flights_export_*.csv`: 199 flights, 184 with ownership `mine` and 15 `friend`.
-
-All 32 KAYAK flight segments match a byAir flight by route and date. 7 have different flight numbers: keep both values and show the conflict.
+The originals are in `import/` and `byair_flights_export_*.csv`. They are gitignored, not backed up by git, and no longer read by anything. Never commit them, and never run `git clean -x`.

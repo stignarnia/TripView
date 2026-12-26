@@ -10,5 +10,5 @@ mod when;
 pub use files::Files;
 pub use record::{Record, Said, Source};
 pub use stamp::Stamp;
-pub use store::{Edit, Entry, Store};
+pub use store::{Edit, Entry, Store, new_id};
 pub use when::Moment;

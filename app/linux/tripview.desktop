@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TripView
+Comment=Your trips on one map
+Comment[it]=I tuoi viaggi su una mappa
+Exec=gpui-trips
+Icon=tripview
+StartupWMClass=tripview
+Categories=Office;

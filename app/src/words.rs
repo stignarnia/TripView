@@ -1,0 +1,123 @@
+//! What the app says, in the user's language. English is written in the code, and is the key to the others.
+use jiff::civil::{Date, DateTime};
+use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicU8, Ordering}}};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Language { English, Italian }
+pub const LANGUAGES: [(Language, &str, &str); 2] = [(Language::English, "en", "English"), (Language::Italian, "it", "Italiano")];
+
+static NOW: AtomicU8 = AtomicU8::new(0);
+pub fn speak(l: Language) { NOW.store(l as u8, Ordering::Relaxed) }
+pub fn language() -> Language { LANGUAGES[NOW.load(Ordering::Relaxed) as usize].0 }
+pub fn by_code(code: &str) -> Option<Language> { LANGUAGES.iter().find(|l| code.to_lowercase().starts_with(l.1)).map(|l| l.0) }
+/// The one the computer is set to.
+pub fn of_system() -> Language { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty())).and_then(|v| by_code(&v)).unwrap_or(Language::English) }
+
+static ITALIAN_BY_KEY: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| ITALIAN.iter().copied().collect());
+/// Something the app says. What has no translation stays as it is.
+pub fn t(english: &str) -> &str { match language() { Language::English => english, Language::Italian => ITALIAN_BY_KEY.get(english).copied().unwrap_or(english) } }
+/// The same, with things put where the `{}` are.
+pub fn say(english: &str, with: &[&str]) -> String { let mut out = String::new(); let mut with = with.iter(); for (i, part) in t(english).split("{}").enumerate() { if i > 0 { out.push_str(with.next().unwrap_or(&"")) } out.push_str(part) } out }
+
+/// "2 flights"
+pub fn count(n: usize, what: &str) -> String {
+    let (one, many) = COUNTED.iter().find(|c| c.0 == what).map_or((what, what), |c| if language() == Language::Italian { c.2 } else { c.1 });
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+type Pair = (&'static str, &'static str);
+const COUNTED: &[(&str, Pair, Pair)] = &[
+    ("trip", ("trip", "trips"), ("viaggio", "viaggi")), ("flight", ("flight", "flights"), ("volo", "voli")), ("train", ("train", "trains"), ("treno", "treni")), ("bus", ("bus", "buses"), ("autobus", "autobus")),
+    ("ferry", ("ferry", "ferries"), ("traghetto", "traghetti")), ("transfer", ("transfer", "transfers"), ("trasferimento", "trasferimenti")), ("car", ("car", "cars"), ("auto", "auto")), ("stay", ("stay", "stays"), ("alloggio", "alloggi")),
+    ("activity", ("activity", "activities"), ("attività", "attività")), ("note", ("note", "notes"), ("nota", "note")), ("night", ("night", "nights"), ("notte", "notti")), ("stop", ("stop", "stops"), ("scalo", "scali")), ("change", ("change", "changes"), ("cambio", "cambi")),
+];
+
+const MONTHS: [&str; 12] = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const DAYS: [&str; 7] = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
+fn month(d: Date, whole: bool) -> String { if language() == Language::Italian { let m = MONTHS[d.month() as usize - 1]; if whole { m } else { &m[..3] }.into() } else { d.strftime(if whole { "%B" } else { "%b" }).to_string() } }
+fn weekday(d: Date, whole: bool) -> String { if language() == Language::Italian { let w = DAYS[d.weekday().to_monday_zero_offset() as usize]; if whole { w } else { &w[..3] }.into() } else { d.strftime(if whole { "%A" } else { "%a" }).to_string() } }
+/// "1 Mar"
+pub fn day(d: Date) -> String { format!("{} {}", d.day(), month(d, false)) }
+/// "1 Mar 2030"
+pub fn date(d: Date) -> String { format!("{} {}", day(d), d.year()) }
+/// "Friday 1 March"
+pub fn long_day(d: Date) -> String { let s = format!("{} {} {}", weekday(d, true), d.day(), month(d, true)); let mut c = s.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }
+/// "Fri 1 Mar, 08:00"
+pub fn short_moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), false), day(t.date()), t.strftime("%H:%M")) }
+/// "Fri 1 Mar 2030, 08:00"
+pub fn moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), false), date(t.date()), t.strftime("%H:%M")) }
+
+const ITALIAN: &[(&str, &str)] = &[
+    // The screens
+    ("Trips", "Viaggi"), ("Friends and family", "Amici e famiglia"), ("Settings", "Impostazioni"), ("Search your trips", "Cerca nei tuoi viaggi"), ("Nothing found.", "Nessun risultato."), ("No trips yet.", "Ancora nessun viaggio."),
+    ("Now", "Adesso"), ("Tomorrow", "Domani"), ("In {} days", "Tra {} giorni"), ("No date", "Senza data"), ("until {}", "fino a {}"), ("with {}", "con {}"), ("You", "Tu"), ("{} · day {}", "{} · giorno {}"),
+    ("trips", "viaggi"), ("flights", "voli"), ("km flown", "km in volo"), ("airports", "aeroporti"), ("airlines", "compagnie"), ("Put together from your flights", "Ricostruito dai tuoi voli"), ("Someone", "Qualcuno"), ("Unnamed friend", "Amico senza nome"), ("Worked out", "Dedotto"),
+    ("Travelling now and next", "In viaggio ora e prossimamente"), ("Nobody has a trip coming up.", "Nessuno ha viaggi in programma."), ("People", "Persone"), ("{} together", "{} insieme"), ("Together", "Insieme"), ("Their trips", "I loro viaggi"), ("Without you", "Senza di te"),
+    ("Flights byAir marks as a friend's, without saying whose. Open a trip to say who it was.", "Voli che byAir segna come di un amico, senza dire di chi. Apri un viaggio per dire di chi era."), ("Your trips could not be opened.", "Non è stato possibile aprire i tuoi viaggi."), ("Direct", "Diretto"), ("{} in {}", "{} a {}"), ("Change in {}", "Cambio a {}"), ("Flights", "Voli"), ("Trains", "Treni"), ("Rides", "Tratte"), ("Yes", "Sì"), ("No", "No"), ("Booking, more", "Prenotazione, altro"),
+    // Editing
+    ("Rename", "Rinomina"), ("Merge", "Unisci"), ("Split", "Dividi"), ("Whose?", "Di chi?"), ("Name of the trip", "Nome del viaggio"), ("Name of the person", "Nome della persona"), ("Save", "Salva"), ("Cancel", "Annulla"), ("Done", "Fatto"), ("Undo", "Annulla"), ("Split here", "Dividi qui"),
+    ("Merge with which trip?", "Con quale viaggio?"), ("Whose trip is it?", "Di chi è il viaggio?"), ("Someone new", "Una persona nuova"), ("Everything in it moves here.", "Tutto quello che contiene passa qui."),
+    ("Renamed.", "Rinominato."), ("Trips merged.", "Viaggi uniti."), ("Trip split.", "Viaggio diviso."), ("Trip given to {}.", "Viaggio assegnato a {}."), ("That did not work: {}", "Non ha funzionato: {}"),
+    // Settings
+    ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),
+    ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo computer."),
+    ("Sync itself is not built yet: for now this only saves the server.", "La sincronizzazione vera e propria non c'è ancora: per ora si salva solo il server."),
+    ("It works, and it is saved.", "Funziona, ed è salvato."), ("It works and is saved, but this server lets two devices overwrite each other's files. Sync will have to be more careful.", "Funziona ed è salvato, ma questo server lascia che due dispositivi si sovrascrivano i file. La sincronizzazione dovrà fare più attenzione."),
+    ("Without https, the password can be read by others on the way.", "Senza https la password può essere letta da altri lungo il percorso."), ("The password could not be kept in the keyring: {}", "La password non è stata salvata nel portachiavi: {}"), ("Forgotten.", "Dimenticato."),
+    ("This is not a web address.", "Questo non è un indirizzo web."), ("The server cannot be reached.", "Il server non è raggiungibile."), ("The name or the password is wrong.", "Il nome o la password sono sbagliati."), ("There is no such folder on the server.", "Questa cartella non esiste sul server."), ("The server sends us to another address: use that one.", "Il server rimanda a un altro indirizzo: usa quello."),
+    ("This does not look like a WebDAV folder.", "Questa non sembra una cartella WebDAV."), ("The folder can be read but not written.", "La cartella si può leggere ma non scrivere."), ("The server does not give back what was written.", "Il server non restituisce quello che è stato scritto."), ("Files cannot be removed from the folder.", "Non si possono rimuovere file dalla cartella."),
+    ("Your data", "I tuoi dati"), ("{} on this computer", "{} su questo computer"),
+    // Kinds and their fields
+    ("Trip", "Viaggio"), ("Travellers", "Viaggiatori"), ("Documents", "Documenti"), ("Name", "Nome"), ("Whose trip", "Di chi è"), ("From", "Da"), ("To", "A"), ("Destination", "Destinazione"), ("Purpose", "Motivo"), ("Business", "Lavoro"), ("Notes", "Note"), ("Picture", "Immagine"), ("Online", "Online"), ("Put together by the import", "Ricostruito dall'importazione"), ("Original", "Originale"),
+    ("Flight", "Volo"), ("Departure", "Partenza"), ("Arrival", "Arrivo"), ("Aircraft", "Aereo"), ("Booking", "Prenotazione"), ("More", "Altro"), ("Other", "Altro"), ("Airline", "Compagnia"), ("Airline code", "Codice compagnia"), ("Operated by", "Operato da"), ("Operator code", "Codice operatore"), ("Also sold as", "Venduto anche come"), ("Status", "Stato"), ("Cancelled", "Cancellato"), ("Duration", "Durata"), ("Distance, km", "Distanza, km"),
+    ("Terminal", "Terminal"), ("Gate", "Gate"), ("Check-in", "Check-in"), ("Boarding", "Imbarco"), ("Scheduled", "Previsto"), ("Expected", "Stimato"), ("Actual", "Effettivo"), ("Took off", "Decollo"), ("Landed", "Atterraggio"), ("Baggage belt", "Nastro bagagli"), ("Seats", "Posti"), ("Class", "Classe"), ("Registration", "Matricola"), ("Airline phone", "Telefono compagnia"), ("Logo", "Logo"), ("Operator's logo", "Logo dell'operatore"), ("byAir codeshare number", "Numero codeshare di byAir"),
+    ("Train", "Treno"), ("Bus", "Autobus"), ("Ferry", "Traghetto"), ("Transfer", "Trasferimento"), ("Journey", "Tragitto"), ("Number", "Numero"), ("Company", "Compagnia"), ("Company code", "Codice compagnia"), ("Platform", "Binario"), ("Phone", "Telefono"),
+    ("Car", "Auto"), ("Pick-up", "Ritiro"), ("Return", "Riconsegna"), ("Type", "Tipo"), ("Details", "Dettagli"), ("Town", "Città"), ("Town in full", "Città per esteso"), ("Nearest airport", "Aeroporto più vicino"), ("Where", "Dove"), ("When", "Quando"), ("Time is a guess", "Orario presunto"), ("Drivers and passengers", "Conducenti e passeggeri"),
+    ("Stay", "Alloggio"), ("Check-out", "Check-out"), ("Check-in is a guess", "Check-in presunto"), ("Check-out is a guess", "Check-out presunto"), ("Nights", "Notti"), ("Room", "Camera"), ("Room type", "Tipo di camera"), ("Rooms", "Camere"), ("Guests", "Ospiti"), ("Door code", "Codice della porta"), ("Wi-Fi", "Wi-Fi"), ("Hotel", "Hotel"), ("Website", "Sito"), ("Summary", "In breve"), ("About", "Descrizione"), ("Stars", "Stelle"), ("Score", "Voto"), ("Reviews", "Recensioni"),
+    ("Activity", "Attività"), ("Starts", "Inizio"), ("Ends", "Fine"), ("Who", "Chi"), ("Note", "Nota"), ("Title", "Titolo"), ("Text", "Testo"),
+    ("Confirmation", "Conferma"), ("Agency reference", "Riferimento agenzia"), ("Booked on", "Prenotato il"), ("Ways", "Percorso"), ("Split booking", "Prenotazione divisa"), ("Added on", "Aggiunto il"), ("Added by", "Aggiunto da"), ("Changed on", "Modificato il"), ("Changed by", "Modificato da"), ("Booked with", "Prenotato con"), ("Site", "Sito"), ("Site code", "Codice del sito"), ("Payment", "Pagamento"), ("Price", "Prezzo"), ("Paid with", "Pagato con"), ("Policies", "Condizioni"), ("Names on it", "Nomi indicati"), ("Emails and documents", "Email e documenti"),
+    ("Person", "Persona"), ("First name", "Nome"), ("Last name", "Cognome"), ("Relation", "Relazione"), ("Colour", "Colore"), ("Birthday", "Compleanno"), ("Follow their trips", "Segui i suoi viaggi"), ("Contact", "Contatti"), ("Email", "Email"), ("Loyalty", "Fedeltà"), ("Loyalty numbers", "Numeri fedeltà"), ("Home", "Casa"),
+    ("Place", "Luogo"), ("Full name", "Nome completo"), ("Code", "Codice"), ("City", "Città"), ("City in full", "Città per esteso"), ("Nearest airport's name", "Nome dell'aeroporto più vicino"), ("City code", "Codice città"), ("Country", "Paese"), ("Address", "Indirizzo"), ("Short address", "Indirizzo breve"), ("On the map", "Sulla mappa"), ("Time zone", "Fuso orario"),
+    ("Document", "Documento"), ("Size", "Dimensione"), ("Received", "Ricevuto"), ("Subject", "Oggetto"), ("Came from", "Proviene da"), ("Attachments", "Allegati"), ("Saved answer", "Risposta salvata"), ("Answer", "Risposta"), ("Being asked by", "Chiesto da"), ("Calls made", "Chiamate fatte"), ("Calls", "Chiamate"), ("Limit", "Limite"), ("Setting", "Impostazione"), ("Value", "Valore"),
+    ("Seat", "Posto"), ("Seat type", "Tipo di posto"), ("Coach", "Carrozza"), ("Ticket", "Biglietto"), ("Loyalty number", "Numero fedeltà"), ("Title on the ticket", "Titolo sul biglietto"), ("Boarding pass", "Carta d'imbarco"), ("Boarding group", "Gruppo d'imbarco"), ("Booking code", "Codice"),
+    // Words the sources use
+    ("window", "finestrino"), ("middle", "centrale"), ("aisle", "corridoio"), ("economy", "economy"), ("leisure", "svago"), ("email", "email"), ("user", "utente"), ("one way", "sola andata"), ("out and back", "andata e ritorno"), ("several cities", "più città"), ("cancel", "cancellazione"), ("airport", "aeroporto"), ("station", "stazione"), ("hotel", "hotel"), ("town", "città"), ("car rental", "autonoleggio"), ("tour", "tour"), ("child", "bambino"),
+];
+
+/// The language is one for the whole program, so tests that change it take turns.
+#[cfg(test)]
+pub static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use tripview_core::kinds::{KINDS, TRAVELLER};
+    #[test]
+    fn everything_the_app_says_is_translated() {
+        let known: BTreeSet<&str> = ITALIAN.iter().map(|w| w.0).collect();
+        assert_eq!(known.len(), ITALIAN.len(), "a word is there twice: {:?}", ITALIAN.iter().filter(|w| ITALIAN.iter().filter(|x| x.0 == w.0).count() > 1).collect::<Vec<_>>());
+        let mut said: BTreeSet<&str> = KINDS.iter().flat_map(|k| std::iter::once(k.name).chain(k.fields.iter().flat_map(|f| [f.name, f.section]))).chain(TRAVELLER.iter().map(|f| f.name)).collect();
+        // Whatever stands in t("…"), say("…") or a Problem in the code itself.
+        for code in [include_str!("ui.rs"), include_str!("data.rs"), include_str!("dav.rs"), include_str!("frame.rs")] {
+            let code = code.split("#[cfg(test)]").next().unwrap();
+            for start in ["t(\"", "tr(\"", "say(\"", "no(\"", "Problem(\""] { for (i, _) in code.match_indices(start) {
+                if code[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') { continue }
+                let rest = &code[i + start.len()..]; said.insert(&rest[..rest.find('"').unwrap()]);
+            } }
+        }
+        let missing: Vec<_> = said.iter().filter(|w| !known.contains(*w)).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+        for (en, it) in ITALIAN { assert_eq!(en.matches("{}").count(), it.matches("{}").count(), "{en}") }
+    }
+    #[test]
+    fn it_speaks_both() {
+        let _turn = TURN.lock().unwrap();
+        let d: Date = "2030-03-01".parse().unwrap();
+        speak(Language::Italian);
+        assert_eq!((date(d), long_day(d), count(1, "flight"), count(2, "stop"), say("In {} days", &["3"])), ("1 mar 2030".into(), "Venerdì 1 marzo".into(), "1 volo".into(), "2 scali".into(), "Tra 3 giorni".into()));
+        for i in 0..7 { assert!(!long_day(d.checked_add(jiff::Span::new().days(i)).unwrap()).is_empty()); short_moment(d.checked_add(jiff::Span::new().days(i)).unwrap().at(1, 2, 0, 0)); }
+        speak(Language::English);
+        assert_eq!((date(d), long_day(d), count(2, "ferry")), ("1 Mar 2030".into(), "Friday 1 March".into(), "2 ferries".into()));
+        assert_eq!((by_code("it_IT.UTF-8"), by_code("de_DE")), (Some(Language::Italian), None));
+    }
+}

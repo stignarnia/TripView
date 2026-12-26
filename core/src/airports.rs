@@ -1,5 +1,5 @@
-//! Every airport with an IATA code. From OurAirports (public domain), with time zones worked out
-//! by `importer/src/bin/airports.rs`.
+//! Every airport with an IATA code. From OurAirports (public domain), with time zones
+//! worked out from their position.
 use std::{collections::HashMap, sync::LazyLock};
 
 #[derive(Debug, PartialEq)]
