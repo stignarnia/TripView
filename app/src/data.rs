@@ -106,7 +106,7 @@ impl Data {
         let mut records = BTreeMap::new();
         for k in KINDS { for r in store.all(k.id)? { records.insert(r.id.clone(), r); } }
         // What a service said of a flight, where the user has said nothing.
-        let said: Vec<_> = records.values().filter(|r| r.kind() == "flight").filter_map(|r| Some((r.id.clone(), records.get(&live::answer_id(&r.id))?.clone()))).collect();
+        let said: Vec<_> = records.values().filter(|r| r.kind() == "flight").flat_map(|r| live::SERVICES.iter().filter_map(|s| Some((r.id.clone(), records.get(&live::answer_id(&r.id, s))?.clone())))).collect();
         for (id, a) in said { if let Some((r, f)) = records.get_mut(&id).zip(a.get("answer").and_then(|v| v["fields"].as_object())) { r.fill(&a, f) } }
         let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), folder };
 
@@ -186,9 +186,9 @@ impl Data {
         Some(Plane { model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
     }
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
-    pub fn to_ask(&self, now: jiff::Timestamp, today: bool) -> Option<&Record> {
+    pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
-            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id)), now, today).is_some_and(|t| t <= now)).min_by_key(|r| self.begins(r).map(|m| m.order()))
+            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id, shop.service)), now, shop.today).is_some_and(|t| t <= now)).min_by_key(|r| self.begins(r).map(|m| m.order()))
     }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
@@ -196,8 +196,8 @@ impl Data {
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
     }
     /// The numbers to ask about it under.
-    pub fn known_as(&self, r: &Record) -> Vec<String> {
-        let known = self.get(&live::answer_id(&r.id)).and_then(|a| a.get("answer")?["as"].as_str());
+    pub fn known_as(&self, r: &Record, shop: &live::Shop) -> Vec<String> {
+        let known = self.get(&live::answer_id(&r.id, shop.service)).and_then(|a| a.get("answer")?["as"].as_str());
         live::numbers(r.text("number").unwrap_or_default(), self.airline(r).map(|f| f.brand.code), known)
     }
     /// Units used this month by all devices, and how many there are.

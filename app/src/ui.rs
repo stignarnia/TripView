@@ -32,7 +32,7 @@ enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(Str
 enum Ask { Name(String), Merge(String), Whose(String) }
 enum Server { Unasked, Asking, Good(String), Bad(String) }
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
-struct Live { key: Option<live::Key>, shop: usize, tried: Server, busy: bool, rest: Option<Instant>,
+struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
     aloft: Option<(String, live::Aloft)>, seeking: bool }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
@@ -256,17 +256,19 @@ impl App_ {
             cx.background_executor().timer(Duration::from_secs(to)).await;
             if this.update(cx, |a: &mut Self, cx| if a.counting { cx.notify() }).is_err() { break }
         }).detach();
-        // The key is in the keyring. Then, twice a minute, whatever is due is asked.
+        // The keys are in the keyring. Then, twice a minute, whatever is due is asked.
         cx.spawn_in(window, async move |this, cx| {
-            let read = cx.update(|_, cx| cx.read_credentials(live::KEY));
-            if let Ok(read) = read && let Ok(Some((shop, key))) = read.await && let Ok(key) = String::from_utf8(key) {
-                let shop = live::SHOPS.iter().position(|s| s.name == shop).unwrap_or(0);
-                let _ = this.update(cx, |a: &mut Self, _| { a.live.key = Some(live::Key { shop, key }); a.live.shop = shop });
+            // Keys handed over in a file, once: `TRIP_KEY=file`, as `{"aviationstack": "…", "RapidAPI": "…"}`.
+            let given = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
+            for (name, k) in given.as_ref().and_then(|g| g.as_object()).into_iter().flatten() {
+                let (Some(shop), Some(k)) = (live::SHOPS.iter().find(|s| s.name == name), k.as_str()) else { continue };
+                if let Ok(write) = cx.update(|_, cx| cx.write_credentials(&live::key_name(shop.service), shop.name, k.as_bytes())) && let Err(e) = write.await { log::warn!("the keyring: {e:#}") }
             }
-            // A key handed over in a file, once: `TRIP_KEY=file`, for aviationstack.
-            else if let Some(k) = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok()?["key"].as_str().map(String::from)) {
-                if let Ok(write) = cx.update(|_, cx| cx.write_credentials(live::KEY, live::SHOPS[0].name, k.as_bytes())) && let Err(e) = write.await { log::warn!("the keyring: {e:#}") }
-                let _ = this.update(cx, |a: &mut Self, _| { a.live.key = Some(live::Key { shop: 0, key: k }); a.live.shop = 0 });
+            for service in live::SERVICES {
+                let Ok(read) = cx.update(|_, cx| cx.read_credentials(&live::key_name(service))) else { break };
+                let Ok(Some((name, key))) = read.await else { continue };
+                let (Some(shop), Ok(key)) = (live::SHOPS.iter().position(|s| s.name == name), String::from_utf8(key)) else { continue };
+                let _ = this.update(cx, |a: &mut Self, _| a.live.keys.push(live::Key { shop, key }));
             }
             loop {
                 if this.update_in(cx, |a, w, cx| { a.watch_flights(w, cx); a.watch_plane(cx) }).is_err() { break }
@@ -282,7 +284,7 @@ impl App_ {
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
-            live: Live { key: None, shop: 0, tried: Server::Unasked, busy: false, rest: None, aloft: None, seeking: false }, key,
+            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false }, key,
         }
     }
 
@@ -702,6 +704,13 @@ impl App_ {
         window.request_animation_frame();
         let t = start.elapsed().as_secs_f32();
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "stats") { return self.play_stats(t, window, cx) }
+        // One item by its id, by day and in the dark.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| d.get(s).is_some()) {
+            if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) }
+            if (t > 6.) != self.dark { self.switch_style(cx) }
+            if t > 12. { cx.quit() }
+            return
+        }
         let Some(trip) = d.trips_of(ME).into_iter().max_by_key(|t| t.items.len()) else { return };
         let (id, way) = (trip.id.clone(), trip.ways.iter().find(|w| w.len() > 1).map(|w| w[0].clone()).unwrap_or_default());
         let friend = d.trips_of(UNNAMED).first().map(|t| t.id.clone()).unwrap_or_default();
@@ -791,13 +800,16 @@ impl App_ {
     /// Asks about the flight that is due, one at a time, and writes down the answer.
     fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs asks nobody.
-        if self.live.busy || self.script.is_some() || self.live.rest.is_some_and(|t| t > Instant::now()) { return }
-        let (Some(key), Ok(d)) = (self.live.key.clone(), &self.data) else { return };
+        if self.live.busy || self.script.is_some() { return }
+        let Ok(d) = &self.data else { return };
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
-        let (spent, limit) = d.spent(key.shop(), &month);
-        let Some(f) = d.to_ask(now, key.shop().today) else { return };
-        let numbers = d.known_as(f);
-        if spent + key.shop().cost * numbers.len() as u64 > limit { return }
+        // The first service that has something to be asked, and room for it this month.
+        let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
+            let (f, (spent, limit)) = (d.to_ask(now, k.shop())?, d.spent(k.shop(), &month));
+            let numbers = d.known_as(f, k.shop());
+            (spent + k.shop().cost * numbers.len() as u64 <= limit).then(|| (k.clone(), f, numbers))
+        });
+        let Some((key, f, numbers)) = due else { return };
         let (flight, title) = (f.clone(), format!("{} · {} → {}", d.called_by(f), f.text("from").map(|p| d.town(p)).unwrap_or_default(), f.text("to").map(|p| d.town(p)).unwrap_or_default()));
         self.live.busy = true;
         let runtime = self.runtime.clone();
@@ -815,27 +827,31 @@ impl App_ {
                 };
                 let done = count(a).and_then(|_| match answer {
                     Ok(reply) => {
-                        let id = live::answer_id(&flight.id);
-                        let Some(s) = &mut a.store else { return Ok(vec![]) };
+                        let id = live::answer_id(&flight.id, shop.service);
+                        let Some(s) = &mut a.store else { return Ok(false) };
                         let before = s.get(&id)?.and_then(|r| r.get("answer").cloned());
                         // One that was known and is missing now is kept as it was, and only asked again later.
                         let after = reply.unwrap_or_else(|| match &before { Some(b) => { let mut b = b.clone(); b["asked"] = now.to_string().into(); b } None => live::nothing(now) });
                         s.edit(|e| e.set(&id, "answer", after.clone()))?;
-                        Ok(live::news(before.as_ref(), &after))
+                        Ok(before.is_some())
                     }
                     Err(e) => {
                         // Try again later, not every minute.
                         let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (3600, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
-                        a.live.rest = Some(Instant::now() + Duration::from_secs(wait)); a.live.tried = Server::Bad(why);
-                        Ok(vec![])
+                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name));
+                        Ok(false)
                     }
                 });
+                a.reload(window, cx);
                 match done {
-                    Ok(news) if !news.is_empty() => { let text = news.iter().map(|n| live::sentence(n)).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); tell(title, text) }
-                    Ok(_) => {}
+                    // What the very first answer says is no news.
+                    Ok(true) => {
+                        let news = a.data.as_ref().ok().and_then(|d| d.get(&flight.id)).map(|after| live::news(&flight, after)).unwrap_or_default();
+                        if !news.is_empty() { let text = news.iter().map(live::sentence).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); tell(title, text) }
+                    }
+                    Ok(false) => {}
                     Err(e) => log::error!("live: {e:#}"),
                 }
-                a.reload(window, cx);
             });
         }).detach();
     }
@@ -869,10 +885,10 @@ impl App_ {
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
             let answer = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
-            let kept = if answer.is_ok() { let write = cx.update(|cx| cx.write_credentials(live::KEY, key.shop().name, key.key.as_bytes())); write.await } else { Ok(()) };
+            let kept = if answer.is_ok() { let write = cx.update(|cx| cx.write_credentials(&live::key_name(key.shop().service), key.shop().name, key.key.as_bytes())); write.await } else { Ok(()) };
             let _ = this.update(cx, |a, cx| {
                 a.live.tried = match (answer, kept) {
-                    (Ok(()), Ok(())) => { a.live.key = Some(key); a.live.rest = None; a.key.update(cx, |f, cx| f.set("", cx)); Server::Good(tr("It works, and it is saved.").into()) }
+                    (Ok(()), Ok(())) => { a.live.keys.retain(|k| k.shop().service != key.shop().service); a.live.keys.push(key); a.live.keys.sort_by_key(|k| k.shop); a.live.rest.clear(); a.key.update(cx, |f, cx| f.set("", cx)); Server::Good(tr("It works, and it is saved.").into()) }
                     (Ok(()), Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
                     (Err(live::Trouble::Key), _) => Server::Bad(tr("The key is refused.").into()),
                     (Err(live::Trouble::Enough), _) => Server::Bad(tr("The service says it was asked too often.").into()),
@@ -1261,12 +1277,14 @@ impl App_ {
         let shops = self.choice(live::SHOPS.iter().enumerate().map(|(i, s)| (s.name, i == self.live.shop)).collect(), look, |a, i, _, cx| { a.live.shop = i; cx.notify() }, cx);
         let trying = matches!(self.live.tried, Server::Asking);
         let mut keys = vec![self.pill(Button::KeyCheck, if trying { tr("Checking…") } else { tr("Check and save") }, true, look, |a, _, cx| a.check_key(cx), cx)];
-        if self.live.key.is_some() { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, |a, _, cx| { cx.delete_credentials(live::KEY).detach_and_log_err(cx); a.live.key = None; a.live.tried = Server::Good(tr("Forgotten.").into()); cx.notify() }, cx)) }
+        let service = live::SHOPS[self.live.shop].service;
+        if self.live.keys.iter().any(|k| k.shop().service == service) { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, _, cx| { cx.delete_credentials(&live::key_name(service)).detach_and_log_err(cx); a.live.keys.retain(|k| k.shop().service != service); a.live.tried = Server::Good(tr("Forgotten.").into()); cx.notify() }, cx)) }
         let tried = match &self.live.tried { Server::Good(s) => Some((s.clone(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
-        let used = self.data.as_ref().ok().zip(self.live.key.as_ref()).map(|(d, k)| { let (n, of) = d.spent(k.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string()); say("Used this month: {} of {}", &[&n.to_string(), &of.to_string()]) });
-        let flights = card(look).text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from a service on the internet, with a key of your own. The free one is enough. Without a key, everything else works.")))
+        let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
+        let used: Vec<_> = self.data.as_ref().ok().into_iter().flat_map(|d| self.live.keys.iter().map(|k| { let (n, of) = d.spent(k.shop(), &month); say("{}: {} of {} used this month", &[k.shop().name, &n.to_string(), &of.to_string()]) })).collect();
+        let flights = card(look).text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own. The free ones are enough: one or both. Without a key, everything else works.")))
             .child(div().pt_3().child(shops)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_wrap().gap_2().children(keys))
-            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(used.map(|s| div().pt_2().text_xs().text_color(look.soft).child(s)));
+            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(used.into_iter().map(|s| div().pt_2().text_xs().text_color(look.soft).child(s)));
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this computer", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
         vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("Your data").to_string(), look), self.come(11, card(look).text_sm().child(here))]
     }

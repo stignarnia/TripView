@@ -70,8 +70,8 @@ pub fn moment(t: DateTime) -> String { format!("{} {}, {}", weekday(t.date(), fa
 const ITALIAN: &[(&str, &str)] = &[
     // Flights to come
     ("Flights to come", "Voli in arrivo"), ("{} m high", "a {} m di quota"), ("{} ft high", "a {} piedi di quota"), ("Key", "Chiave"), ("Forget this key", "Dimentica questa chiave"), ("The key is refused.", "La chiave è stata rifiutata."), ("The service says it was asked too often.", "Il servizio dice che è stato interrogato troppo spesso."),
-    ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("Used this month: {} of {}", "Usate questo mese: {} su {}"),
-    ("Gates, delays, belts and the plane of your next flights come from a service on the internet, with a key of your own. The free one is enough. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da un servizio in rete, con una chiave tua. Basta quella gratuita. Senza chiave, tutto il resto funziona."),
+    ("The service cannot be reached: {}", "Il servizio non è raggiungibile: {}"), ("{}: {} of {} used this month", "{}: {} su {} usate questo mese"),
+    ("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own. The free ones are enough: one or both. Without a key, everything else works.", "Gate, ritardi, nastri e aereo dei tuoi prossimi voli arrivano da servizi in rete, con chiavi tue. Bastano quelle gratuite: una o entrambe. Senza chiave, tutto il resto funziona."),
     ("The flight is cancelled", "Il volo è cancellato"), ("Terminal {}", "Terminal {}"), ("Gate {}", "Gate {}"), ("Gate {}, it was {}", "Gate {}, prima era {}"), ("Leaves at {}", "Parte alle {}"), ("Lands at {}", "Atterra alle {}"), ("Baggage belt {}", "Nastro bagagli {}"), ("Your plane is {}", "Il tuo aereo è {}"),
     // The screens
     ("Trips", "Viaggi"), ("Friends and family", "Amici e famiglia"), ("Settings", "Impostazioni"), ("Search your trips", "Cerca nei tuoi viaggi"), ("Nothing found.", "Nessun risultato."), ("No trips yet.", "Ancora nessun viaggio."),

@@ -5,22 +5,24 @@ use jiff::{Timestamp, civil::DateTime};
 use serde_json::{Map, Value, json};
 use tripview_core::{Moment, Record};
 
-/// The name of the key in the keyring.
-pub const KEY: &str = "https://tripview.flights";
+/// The services, the first believed most: where both say something, it is live and the other is often only the timetable.
+pub const SERVICES: [&str; 2] = ["aviationstack", "aerodatabox"];
+/// The name of a service's key in the keyring.
+pub fn key_name(service: &str) -> String { format!("https://{service}.tripview") }
 
 /// Who sells answers. `cost` and `month` are in its own units. `today`: it knows only the flights of today, and little is free.
-pub struct Shop { pub name: &'static str, at: &'static str, header: &'static str, pub cost: u64, pub month: u64, pub today: bool }
+pub struct Shop { pub name: &'static str, pub service: &'static str, at: &'static str, header: &'static str, pub cost: u64, pub month: u64, pub today: bool }
 pub const SHOPS: [Shop; 4] = [
-    Shop { name: "aviationstack", at: "https://api.aviationstack.com/v1/flights", header: "", cost: 1, month: 100, today: true },
-    Shop { name: "RapidAPI", at: "https://aerodatabox.p.rapidapi.com", header: "X-RapidAPI-Key", cost: 2, month: 400, today: false },
-    Shop { name: "API.Market", at: "https://prod.api.market/api/v1/aedbx/aerodatabox", header: "x-api-market-key", cost: 2, month: 400, today: false },
-    Shop { name: "AeroDataBox", at: "https://api.aerodatabox.com", header: "X-Api-Key", cost: 2, month: 400, today: false },
+    Shop { name: "aviationstack", service: "aviationstack", at: "https://api.aviationstack.com/v1/flights", header: "", cost: 1, month: 100, today: true },
+    Shop { name: "RapidAPI", service: "aerodatabox", at: "https://aerodatabox.p.rapidapi.com", header: "X-RapidAPI-Key", cost: 2, month: 400, today: false },
+    Shop { name: "API.Market", service: "aerodatabox", at: "https://prod.api.market/api/v1/aedbx/aerodatabox", header: "x-api-market-key", cost: 2, month: 400, today: false },
+    Shop { name: "AeroDataBox", service: "aerodatabox", at: "https://api.aerodatabox.com", header: "X-Api-Key", cost: 2, month: 400, today: false },
 ];
 #[derive(Clone, PartialEq)]
 pub struct Key { pub shop: usize, pub key: String }
 impl Key { pub fn shop(&self) -> &'static Shop { &SHOPS[self.shop.min(SHOPS.len() - 1)] } }
 /// `month`: "2030-03".
-pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.name.to_lowercase()) }
+pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.service) }
 
 #[derive(Debug, PartialEq)]
 pub enum Trouble { /// The key is refused.
@@ -33,7 +35,10 @@ async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option
     // The key must not follow a redirect to somewhere else.
     let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
     let mut ask = client.get(url);
-    if let Some((k, v)) = head { ask = ask.header(k, v) }
+    if let Some((k, v)) = head {
+        if k == SHOPS[1].header { ask = ask.header("X-RapidAPI-Host", SHOPS[1].at.trim_start_matches("https://")) }
+        ask = ask.header(k, v)
+    }
     let r = ask.send().await.map_err(lost)?;
     match r.status().as_u16() {
         200 => serde_json::from_slice(&r.bytes().await.map_err(lost)?).map(Some).map_err(|e| Trouble::Other(e.to_string())),
@@ -122,8 +127,8 @@ fn same_words(reply: &Value) -> Value {
 
 const HOUR: i64 = 3600;
 
-/// The record that holds what was answered about a flight.
-pub fn answer_id(flight: &str) -> String { format!("answer:live-{}", flight.trim_start_matches("flight:")) }
+/// The record that holds what a service answered about a flight.
+pub fn answer_id(flight: &str, service: &str) -> String { format!("answer:live-{}-{service}", flight.trim_start_matches("flight:")) }
 
 /// How long an answer stays good, in seconds, so many seconds before leaving and after landing. None: nothing more to ask.
 fn good_for(to_go: i64, since_landing: i64, today: bool) -> Option<i64> {
@@ -211,14 +216,14 @@ pub fn read(reply: &Value, flight: &Record, now: Timestamp) -> Option<Value> {
     Some(json!({ "asked": now.to_string(), "status": status, "callsign": leg["callSign"], "hex": leg["aircraft"]["modeS"], "final": status == "Canceled" || there && landed, "fields": out }))
 }
 
-/// What is worth telling: which field, before and after. Before the first answer nothing is news.
-pub fn news(before: Option<&Value>, after: &Value) -> Vec<(&'static str, Option<Value>, Value)> {
-    let Some(before) = before else { return vec![] };
+/// What is worth telling, from how the flight looked before and how it looks now: which field, before and after.
+pub fn news(before: &Record, after: &Record) -> Vec<(&'static str, Option<Value>, Value)> {
     ["cancelled", "from_terminal", "from_gate", "departs_expected", "arrives_expected", "belt", "registration"].into_iter().filter_map(|k| {
-        let (a, b) = (before["fields"].get(k), after["fields"].get(k)?);
-        // Under five minutes nobody needs to know.
+        let (a, b) = (before.get(k), after.get(k)?);
+        // Under five minutes nobody needs to know. The first time that is expected is measured against the plan.
+        let plan = match k { "departs_expected" => before.get("departs"), "arrives_expected" => before.get("arrives"), _ => None };
         let near = |a: &Value| { let at = |v: &Value| serde_json::from_value::<Moment>(v.clone()).ok()?.instant(); Some(at(b)?.duration_since(at(a)?).as_secs().abs() < 300) };
-        (a != Some(b) && !a.and_then(near).unwrap_or(false)).then(|| (k, a.cloned(), b.clone()))
+        (a != Some(b) && !a.or(plan).and_then(near).unwrap_or(false)).then(|| (k, a.cloned(), b.clone()))
     }).collect()
 }
 
@@ -339,13 +344,16 @@ mod tests {
     }
     #[test]
     fn only_what_changed_is_news() {
-        let a = read(&reply("Expected"), &flight(), at("2030-03-01T07:00:00Z")).unwrap();
-        let mut b = a.clone();
-        assert!(news(None, &a).is_empty() && news(Some(&a), &b).is_empty());
-        b["fields"]["from_gate"] = json!("C1"); b["fields"]["departs_expected"]["local"] = json!("2030-03-01T10:22:00");
-        assert_eq!(news(Some(&a), &b), [("from_gate", Some(json!("B4")), json!("C1"))]);
-        b["fields"]["departs_expected"]["local"] = json!("2030-03-01T10:50:00");
-        assert_eq!(news(Some(&a), &b).len(), 2);
+        let with = |gate: &str, leaves: &str| {
+            let mut s = Store::in_memory().unwrap();
+            s.edit(|e| { e.set("answer:1", "answer", "x")?; e.set("flight:1", "departs", json!({"local":"2030-03-01T10:00:00","zone":"Europe/Oslo"})) }).unwrap();
+            let (mut f, a) = (s.get("flight:1").unwrap().unwrap(), s.get("answer:1").unwrap().unwrap());
+            let mut said = Map::new(); said.insert("from_gate".into(), gate.into());
+            if !leaves.is_empty() { said.insert("departs_expected".into(), json!({"local": format!("2030-03-01T{leaves}:00"), "zone":"Europe/Oslo"})); }
+            f.fill(&a, &said); f
+        };
+        assert!(news(&with("B4", ""), &with("B4", "10:03")).is_empty() && news(&with("B4", "10:20"), &with("B4", "10:22")).is_empty());
+        assert_eq!(news(&with("B4", ""), &with("C1", "10:20")).iter().map(|n| n.0).collect::<Vec<_>>(), ["from_gate", "departs_expected"]);
     }
     #[test]
     fn a_plane_in_the_air_is_read() {

@@ -1,6 +1,6 @@
 //! Pictures of planes, seen from the side. They are in `planes/`, in the repo:
-//! - `<tail number>-<date>.webp`: that very plane, as it looked on that day.
-//! - `blank-<type>.webp`: the type without any livery.
+//! - `<tail number>-<date>.svg`: that very plane, as it looked on that day.
+//! - `blank-<type>.svg`: the type without any livery.
 //! - `index.json`: about each picture, and the links to a similar one for planes that have none of their own.
 use jiff::civil::Date;
 use serde_json::Value;
@@ -75,7 +75,7 @@ fn tail_and_day(name: &str) -> Option<(&str, Date)> {
     Some((tail, day.strip_prefix('-')?.parse().ok()?)).filter(|t| !t.0.is_empty())
 }
 fn picture(folder: &Path, name: &str, about: &Value) -> Option<Picture> {
-    let path = folder.join(format!("{name}.webp"));
+    let path = folder.join(format!("{name}.svg"));
     let n = |v: &Value| v.as_f64().map(|v| v as f32);
     let (wide, high) = (n(&about["size"][0])?, n(&about["size"][1])?);
     if !path.exists() || wide <= 0. || high <= 0. { return None }
@@ -95,7 +95,7 @@ mod tests {
     fn the_very_plane_then_a_similar_one_then_no_livery() {
         let f = std::env::temp_dir().join(format!("tripview-planes-{}", std::process::id()));
         std::fs::create_dir_all(&f).unwrap();
-        for n in ["XX-ABC-2010-01-01", "XX-ABC-2020-01-01", "XX-OLD-2005-01-01", "blank-A320"] { std::fs::write(f.join(format!("{n}.webp")), "").unwrap() }
+        for n in ["XX-ABC-2010-01-01", "XX-ABC-2020-01-01", "XX-OLD-2005-01-01", "blank-A320"] { std::fs::write(f.join(format!("{n}.svg")), "").unwrap() }
         std::fs::write(f.join("index.json"), r##"{"pictures":{
             "XX-ABC-2010-01-01":{"size":[2400,460],"until":"2016-05-31","marks":[{"x":3,"y":6,"size":4,"colour":"#112233","anchor":"end"}]},
             "XX-ABC-2020-01-01":{"size":[2400,460],"from":"2016-06-01"},
