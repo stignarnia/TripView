@@ -9,7 +9,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 - **Linux only for now.** Android is proven to work and comes back later: do not build or test it until asked. Keep shared code platform-neutral.
 - **The trip is the unit, not the flight.** Friends and family are an area of their own, not a label.
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
-- **Sync comes from `../Shelfly`** (GPL-3.0): the `data-webdav` module and `ui-backup/.../features/sync`. Do not modify Shelfly from here. It is Kotlin: reuse the design, rewrite it in Rust.
+- **Sync comes from `../Shelfly`** (GPL-3.0): the `data-webdav` module and `ui-backup/.../features/sync`. Do not modify Shelfly from here. It is Kotlin: reuse the design, write it anew in Rust. TripView is MIT, so do not copy or translate Shelfly's GPL code.
 - **No KAYAK or byAir integration in the app.** Their data is imported once, from the local files below.
 - **The import keeps every rich field.** No ICS and no GDPR exports as a source. Report any source field that is not mapped.
 - **The core works without any API.** Live flight status comes later, with an API key supplied by the user.
@@ -20,9 +20,11 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 2. [ ] Import, with a report of every field not mapped. Old flights are grouped into trips, then reviewed by the user: merge, split, rename.
    byAir does not say whose the 15 friends' flights are: ask in the same review.
 3. [ ] The screens, with real trips
-4. [ ] Editing and adding
+4. [ ] Editing and adding: paste a confirmation email, drop in a PDF, type a flight number, or by hand
 5. [ ] Sync, tested with simulated devices that go offline, conflict and delete
-6. [ ] Live flight status. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
+6. [ ] Live flight status, with alerts when something changes. Candidates: AeroDataBox, FlightAware AeroAPI (its personal licence allows storing the data)
+7. [ ] Statistics: distance, hours in the air, airports, airlines, countries
+8. [ ] Offline maps, downloaded per trip
 
 ## Model
 

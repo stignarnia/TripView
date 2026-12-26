@@ -87,4 +87,6 @@ Run the tests with `cargo test`.
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
 
-The libraries in `vendor/` keep their own licences.
+## Licence
+
+[MIT](LICENSE). The libraries in `vendor/` keep their own licences.
