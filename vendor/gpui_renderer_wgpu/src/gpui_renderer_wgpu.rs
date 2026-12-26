@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 mod backdrop;
 mod cosmic_text_system;
 mod wgpu_atlas;

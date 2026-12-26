@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 //! Android window implementation.
 //!
 //! `AndroidWindow` wraps an `ANativeWindow *` (handed to us by the system via

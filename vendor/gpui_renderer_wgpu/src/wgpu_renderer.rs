@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 use crate::{CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext};
 use anyhow::{Context as _, Result};
 use bytemuck::{Pod, Zeroable};

@@ -1,3 +1,4 @@
+// From gpui-mobile (github.com/itsbalamurali/gpui-mobile), Apache-2.0: see vendor/gpui-mobile/LICENSE-APACHE.
 package dev.gpui.mobile;
 
 import android.app.Activity;

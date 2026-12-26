@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 //! Where the fingers are now, for a view that wants more from two of them than a pinch.
 use std::sync::Mutex;
 static DOWN: Mutex<Vec<(i32, f32, f32)>> = Mutex::new(Vec::new());

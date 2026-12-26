@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 //! TripView test: lets another renderer (the map) draw on GPUI's own device, and puts the
 //! texture it drew under the interface, with no copy through the CPU.
 use parking_lot::Mutex;

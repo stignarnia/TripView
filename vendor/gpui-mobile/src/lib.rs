@@ -1,3 +1,4 @@
+// Changed for TripView: see vendor/README.md. Apache-2.0, see LICENSE-APACHE.
 //! GPUI Mobile Platform Support
 //!
 //! This crate provides mobile platform support for GPUI, enabling GPUI applications
