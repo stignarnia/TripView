@@ -15,5 +15,8 @@ def lzr():
 def uzbek():
     import uzbek_free as M
     out.put('UK32102-2023-07-07',M.draw('UK32102'),'HY','A21N',L3,'measured on photos of UK32102, 7 July 2023 and 7 March 2022, left side; the same on one of 9 September 2022','2022-09-09','2023-07-07',near=[{"tail":"UK32102"}],also='Word and bird after the logo of the airline. The engine and the wing tip after drawings of Airbus.',notes=B+LONG)
+def tjo():
+    import tap_free as M
+    out.put('CS-TJO-2025-10-17',M.draw('CS-TJO'),'TP','A21N',L3,'measured on photos of CS-TJO, 29 August and 17 April 2023, left side; the same on photos of 4 July and 17 October 2025. Sign, fin and lettering as on CS-TVB, 8 March 2020. Name: Vieira da Silva','2023-04-17','2025-10-17',near=[{"tail":"CS-TJO"}],also='The engine and the wing tip after drawings of Airbus.',notes=B+LONG)
 out.start()
 for a in A: globals()[a]()
