@@ -1,0 +1,18 @@
+{
+ "airline": "KL",
+ "type": "B738",
+ "size": [
+  1600.0,
+  480.0
+ ],
+ "from": "2012-07-14",
+ "until": "2014-12-31",
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of PH-BXN, 19 July 2013, left side, and PH-BXZ, 14 July 2012, right side, without tail number and name",
+  "Crown and letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. Stands for planes of this airline and type that have no picture of their own."
+}

@@ -3,7 +3,13 @@ flat.py <photo> <kind> <left|right> <x0,y0,x1,y1 in inches> [step] [out] < landm
 MARKS has the places of the landmarks for each kind. A line "@x,y px py" gives a place of its own."""
 import sys,re; import numpy as np; from PIL import Image,ImageDraw; from scipy.interpolate import RBFInterpolator as R
 A320={'nose':(0,109),'d1tl':(176,26),'d1tr':(217,26),'d1bl':(176,93),'d1br':(217,93),'e1tl':(551.6,42.3),'e1tr':(575,42.3),'e1bl':(551.6,80),'e1br':(575,80),'e2tl':(583.5,42.3),'e2tr':(607,42.3),'e2bl':(583.5,80),'e2br':(607,80),'d4tl':(1144.5,26),'d4tr':(1181.5,26),'d4bl':(1144.5,94.4),'d4br':(1181.5,94.4),'conet':(1478,22),'coneb':(1478,43),'finlt':(1368.8,-229.2),'fintt':(1446.7,-233),'fintf':(1385,7.8),'finl':(1206.5,-39.6)}
-MARKS={'A320':A320}
+def b738():
+    """In level inches, as kit738.py wants them. w1 to w39: the windows of the drawing."""
+    import math; K=1.328; a=math.radians(1.15); FR=[395,426,457,489,520,551,584,615,646,678,709,742,773,804,836,866,897,949,979,1010,1125,1156,1187,1218,1249,1280]; RE=[1471,1502,1533,1565,1596,1627,1658,1689,1721,1752,1783,1815,1846]
+    def lv(c,r): dx,dy=(c/2-15.5)*K-780,(r/2-205.5)*K-80; return 780+dx*math.cos(a)-dy*math.sin(a),80+dx*math.sin(a)+dy*math.cos(a)
+    P=dict(nose=(-1.4,107.2),d1tl=lv(287.5,477),d1tr=lv(336,477),d1bl=lv(287.5,589.5),d1br=lv(336,589.5),e1tl=lv(1032,495),e1tr=lv(1061,495),e1bl=lv(1032,552),e1br=lv(1061,552),e2tl=lv(1076.5,494.5),e2tr=lv(1105.5,494.5),e2bl=lv(1076.5,551.5),e2br=lv(1105.5,551.5),d4tl=lv(1916,442.5),d4tr=lv(1965.5,442.5),d4bl=lv(1916,554.5),d4br=lv(1965.5,554.5),finlt=(1493.4,-245.4),fintt=(1562.4,-244),fintf=(1498.3,3.8),finl=(1396.3,-139.7))
+    P.update({f'w{i+1}':lv(c,527-(c-395)*.0218) for i,c in enumerate(FR+RE)}); return P
+MARKS={'A320':A320,'B738':b738()}
 def flatten(photo,kind,side,marks,box,k=4,smooth=.5):
     i=Image.open(photo).convert('RGB'); P=[];Q=[]
     T=(0,0,1,0)

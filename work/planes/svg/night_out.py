@@ -74,5 +74,8 @@ def ab():
 def u2old():
     import easyold_free as M
     out.put('like-U2-A320-old',M.draw('G-EZUL',plain=True),'U2','A320',N3,'measured on photos of G-EZUL, 8 August 2013, left side, and compared with G-EZUN, 28 November 2013, and HB-JZZ, 4 December 2014, right side, without tail number; the same livery on A319s from 24 July 2007 on','2007-07-24','2014-12-31',every=True,also='Letters after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own. In 2007 there was also a small slogan below the address. The A320s taken over from GB Airways in 2008 flew with a blue belly at first.')
+def kl():
+    import klm_free as M
+    out.put('like-KL-B738',M.draw('PH-BXN',plain=True),'KL','B738',N7,'measured on photos of PH-BXN, 19 July 2013, left side, and PH-BXZ, 14 July 2012, right side, without tail number and name','2012-07-14','2014-12-31',every=True,also='Crown and letters after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
 out.start()
 for a in A: globals()[a]()
