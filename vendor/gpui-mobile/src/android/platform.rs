@@ -94,6 +94,29 @@ impl AndroidClipboard {
 
 // ── credential store ──────────────────────────────────────────────────────────
 
+/// Changed for TripView: opens a web page or a file in another app, by `GpuiOpener.java`.
+fn open_elsewhere(what: &str, web: bool) {
+    if super::jni::activity_as_ptr().is_null() {
+        return;
+    }
+    let done = super::jni::with_env(|env| {
+        let class = super::jni::find_app_class(env, "dev.gpui.mobile.GpuiOpener")?;
+        let activity = super::jni::activity(env)?;
+        let what = env.new_string(what).map_err(|e| e.to_string())?;
+        env.call_static_method(
+            &class,
+            if web { ::jni::jni_str!("url") } else { ::jni::jni_str!("file") },
+            ::jni::jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"),
+            &[(&activity).into(), (&what).into()],
+        )
+        .map(|_| ())
+        .map_err(|e| { env.exception_clear(); e.to_string() })
+    });
+    if let Err(e) = done {
+        log::error!("nothing could open it: {e}");
+    }
+}
+
 /// Passwords, in `GpuiKeeper.java`: enciphered with a key of the Android Keystore.
 /// One for each service, with the name of the user in front of it.
 /// Without an activity (tests) they are only kept in memory.
@@ -1229,9 +1252,7 @@ impl Platform for AndroidPlatform {
     }
 
     fn open_url(&self, url: &str) {
-        // A full implementation would call startActivity with an ACTION_VIEW
-        // Intent via JNI.  For now, log the request.
-        log::info!("AndroidPlatform::open_url({url}) — Intent launch not yet implemented");
+        open_elsewhere(url, true);
     }
 
     fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>) {
@@ -1272,10 +1293,8 @@ impl Platform for AndroidPlatform {
         log::info!("AndroidPlatform::reveal_path — not supported on Android");
     }
 
-    fn open_with_system(&self, _path: &Path) {
-        // A full implementation would call startActivity with an ACTION_VIEW
-        // Intent via JNI.  For now, log the request.
-        log::info!("AndroidPlatform::open_with_system — Intent launch not yet implemented");
+    fn open_with_system(&self, path: &Path) {
+        open_elsewhere(&path.to_string_lossy(), false);
     }
 
     fn on_quit(&self, callback: Box<dyn FnMut() -> bool>) {
