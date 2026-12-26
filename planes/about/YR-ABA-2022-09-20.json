@@ -1,0 +1,22 @@
+{
+ "airline": "V3",
+ "type": "A319",
+ "size": [
+  1373.0,
+  490.0
+ ],
+ "from": "2022-09-20",
+ "until": "2023-11-15",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of YR-ABA, 20 September 2022 and 26 March 2023, right side, and 15 November 2023, left side"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out.",
+ "near": [
+  {
+   "tail": "YR-ABA"
+  }
+ ]
+}
