@@ -1,4 +1,4 @@
-use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, far, language, long_day, miles, of_system, say, speak, t as tr, use_miles}};
+use crate::{planes::Match, data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, weekday_name}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -19,7 +19,7 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, Trip(String), Way(String), Item(String), Person(String) }
+pub enum Page { Trips, People, Settings, Stats(String), Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
 enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget }
@@ -402,7 +402,7 @@ impl App_ {
                 if matches!(self.page, Page::Person(_)) { spots.extend(routes.iter().flat_map(|r| [r.from, r.to])) }
                 match (&self.page, fit(&spots, room)) { (Page::Person(_), Some(p)) if p.zoom > 2.2 => p, (Page::Trips, _) => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Settings => Self::world(room, &[]),
+            Page::Settings | Page::Stats(_) => Self::world(room, &[]),
             Page::Trip(_) | Page::Way(_) => {
                 let items: Vec<_> = match &self.page { Page::Way(w) => d.way(w), Page::Trip(t) => d.trip(t).into_iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).collect(), _ => vec![] };
                 let way = |i: &str| d.trips.iter().flat_map(|t| &t.ways).find(|w| w.len() > 1 && w.iter().any(|x| x == i)).map(|w| Page::Way(w[0].clone())).filter(|p| *p != self.page);
@@ -763,7 +763,7 @@ impl App_ {
                 .child(div().absolute().bottom_3().left_4().right_4().text_color(white()).child(div().text_2xl().font_weight(FontWeight::BOLD).truncate().child(name)).child(div().text_sm().child(dates)).child(div().text_sm().truncate().child(start)));
             out.push(self.row(0, Page::Trip(next.clone().unwrap()), look, inside, cx));
         }
-        if let Some(c) = self.counts.get(ME).filter(|_| self.found.is_none()) { out.push(self.come(1, numbers(c, look))) }
+        if let Some(c) = self.counts.get(ME).filter(|_| self.found.is_none()) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(ME.into()), look, inside, cx)) }
         let mut year = None;
         for (id, start, _) in mine {
             if Some(&id) == next.as_ref() { continue }
@@ -1176,6 +1176,60 @@ impl App_ {
         out
     }
 
+    /// All that can be counted over the flights of a person.
+    fn stats_page(&mut self, person: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Ok(d) = &self.data else { return vec![] };
+        let s = d.stats(person, self.today);
+        if s.flights == 0 { return vec![self.come(0, card(look).text_color(look.soft).child(tr("No flights yet.")))] }
+        let unit = if miles() { "mi" } else { "km" };
+        let big = |n: String, what: &str| div().flex_1().min_w(px(120.)).child(div().text_2xl().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what.to_string()));
+        let laps = s.km / 40_075.;
+        let head = card(look).p_4().flex().flex_wrap().gap_4()
+            .child(big(s.flights.to_string(), tr("flights"))).child(big(thousands(far(s.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" })))
+            .child(big(format!("{laps:.1}"), tr("times around the Earth"))).child(big(length(s.minutes), tr("in the air")))
+            .child(big(s.countries.len().to_string(), tr("countries"))).child(big(s.airports.len().to_string(), tr("airports")));
+        let mut out = vec![self.come(0, head)];
+        // Columns grow from the ground as the page comes in.
+        let grown = ease_out(self.entered.elapsed().as_secs_f32() / 0.9);
+        let columns = |v: Vec<(String, usize)>| {
+            let most = v.iter().map(|x| x.1).max().unwrap_or(1).max(1) as f32;
+            card(look).flex().items_end().gap_1().h(px(128.)).children(v.into_iter().map(|(name, n)| {
+                let top = n as f32 == most;
+                div().flex_1().min_w_0().flex().flex_col().items_center().justify_end().gap_1()
+                    .child(div().text_xs().text_color(if top { look.text } else { look.soft }).child(if n > 0 { n.to_string() } else { String::new() }))
+                    .child(div().w_full().max_w(px(26.)).h(px(if n > 0 { 3. + 66. * n as f32 / most * grown } else { 1. })).rounded_t(px(4.)).bg(if top { rgba(ORANGE).into() } else if n > 0 { mix(BLUE, 0x8db4ffff, look.night) } else { look.line }))
+                    .child(div().text_xs().text_color(look.soft).child(name))
+            }))
+        };
+        // Every year from the first to the last, also those spent on the ground.
+        let years: Vec<_> = match (s.years.first(), s.years.last()) { (Some(a), Some(z)) => (a.0..=z.0).map(|y| (format!("’{:02}", y % 100), s.years.iter().find(|x| x.0 == y).map_or(0, |x| x.1))).collect(), _ => vec![] };
+        for (title, v) in [("By year", years), ("By month", (0..12).map(|i| (month_name(i), s.months[i])).collect()), ("By day of the week", (0..7).map(|i| (weekday_name(i), s.weekdays[i])).collect())] {
+            let n = out.len(); out.push(self.heading(n, tr(title), look)); out.push(self.come(n + 1, columns(v)));
+        }
+        for (title, which) in [("Longest flight", &s.longest), ("Shortest flight", &s.shortest)] {
+            let Some((id, way, km)) = which.clone() else { continue };
+            let n = out.len(); out.push(self.heading(n, tr(title), look));
+            let inside = div().p_3().flex().items_center().gap_3().child(self.mark(&id, look)).child(div().flex_1().min_w_0().font_weight(FontWeight::BOLD).truncate().child(way)).child(div().flex_none().text_color(look.soft).child(format!("{} {unit}", thousands(far(km).round() as u64))));
+            out.push(self.row(n + 1, Page::Item(id), look, inside, cx));
+        }
+        if s.timed > 0 {
+            let n = out.len(); out.push(self.heading(n, tr("Delays"), look));
+            out.push(self.come(n + 1, card(look).p_4().child(div().flex().gap_4().child(big(format!("{} %", s.on_time * 100 / s.timed), tr("on time"))).child(big(length(s.late as u64), tr("lost to delays")))).child(div().pt_2().text_xs().text_color(look.soft).child(say("known for {} of {} flights", &[&s.timed.to_string(), &s.flights.to_string()])))));
+        }
+        let lands = s.countries.iter().map(|(c, n)| (format!("{}  {}", flag(c), country(c)), *n)).collect();
+        let sat = s.seats.iter().chain(&s.cabins).map(|(w, n)| (cap(tr(w)), *n)).collect();
+        for (title, v) in [("Countries", lands), ("Airports", s.airports), ("Airlines", s.airlines), ("Routes", s.routes), ("Planes", s.models), ("Seats and classes", sat)] {
+            let v: Vec<(String, usize)> = v;
+            if v.is_empty() { continue }
+            let most = v.iter().map(|x| x.1).max().unwrap_or(1) as f32; let more = v.len().saturating_sub(12);
+            let n = out.len(); out.push(self.heading(n, format!("{} · {}", tr(title), v.len()), look));
+            let rows = v.into_iter().take(12).map(|(name, k)| div().relative().px_2().py_1().rounded(px(7.)).overflow_hidden()
+                .child(div().absolute().top_0().bottom_0().left_0().w(relative(k as f32 / most * grown)).rounded(px(7.)).bg(mix(0x2563eb1c, 0x6b9bff30, look.night)))
+                .child(div().relative().flex().gap_2().text_sm().child(div().flex_1().min_w_0().truncate().child(name)).child(div().flex_none().font_weight(FontWeight::BOLD).child(k.to_string()))));
+            out.push(self.come(n + 1, card(look).p_2().flex().flex_col().gap_1().children(rows).when(more > 0, |e| e.child(div().px_2().text_xs().text_color(look.soft).child(say("and {} more", &[&more.to_string()]))))));
+        }
+        out
+    }
     fn person_page(&mut self, person: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let (together, alone): (Vec<_>, Vec<_>) = d.trips_of(person).into_iter().partition(|t| t.owner == ME || t.people.iter().any(|p| p == ME));
@@ -1184,7 +1238,7 @@ impl App_ {
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
         if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); out.push(self.come(1, div().flex().justify_center().child(b))) }
         if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("A friend's flights, without a name yet. Open a trip to say whose it was.")))) }
-        if let Some(c) = self.counts.get(person) { out.push(self.come(1, numbers(c, look))) }
+        if let Some(c) = self.counts.get(person) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(person.into()), look, inside, cx)) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
             if trips.is_empty() { continue }
             let n = out.len(); out.push(self.heading(n, title, look));
@@ -1251,7 +1305,7 @@ fn cabin_row(kind: &str, level: f32, look: Look) -> Div {
 fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
 fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
-    card(look).flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(far(c.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" }))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
+    div().p_3().flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(far(c.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" }))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
 }
 /// A coloured disc with the initials.
 fn face(id: &str, name: &str, size: f32) -> Div {
@@ -1399,9 +1453,9 @@ impl Render for App_ {
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
         for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
         let title: SharedString = match (&page, &self.data) {
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

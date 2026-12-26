@@ -48,6 +48,20 @@ pub struct Plane { pub model: Option<String>, pub registration: Option<String>, 
 #[derive(Debug, PartialEq)]
 pub struct Wanted { pub company: String, pub code: &'static str }
 
+/// Everything counted over the flights of one person: those flown, and not those only planned.
+#[derive(Default, Debug)]
+pub struct Stats {
+    pub flights: usize, pub km: f64, pub minutes: u64,
+    /// How often each: the most frequent first. Name, and how many.
+    pub countries: Vec<(String, usize)>, pub airports: Vec<(String, usize)>, pub airlines: Vec<(String, usize)>, pub routes: Vec<(String, usize)>, pub models: Vec<(String, usize)>, pub seats: Vec<(String, usize)>, pub cabins: Vec<(String, usize)>,
+    /// The longest and the shortest by distance: which, its way, and how far.
+    pub longest: Option<(String, String, f64)>, pub shortest: Option<(String, String, f64)>,
+    pub years: Vec<(i16, usize)>, pub months: [usize; 12], pub weekdays: [usize; 7],
+    /// Minutes late on arrival, all together, and how many flights that is known of, and how many of them came on time.
+    pub late: i64, pub timed: usize, pub on_time: usize,
+}
+fn ranked(m: BTreeMap<String, usize>) -> Vec<(String, usize)> { let mut v: Vec<_> = m.into_iter().collect(); v.sort_by(|a, b| b.1.cmp(&a.1)); v }
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State { Cancelled, Planned, Moving, Done }
 
@@ -232,6 +246,48 @@ impl Data {
         all.join(" ").to_lowercase()
     }
     /// Flights already flown: how many, how far, and where.
+    /// The flights a person has taken, up to today.
+    fn flown<'a>(&'a self, person: &'a str, today: Date) -> impl Iterator<Item = &'a Record> {
+        self.trips_of(person).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))
+            .filter(move |r| r.kind() == "flight" && r.get("cancelled") != Some(&Value::Bool(true)) && r.members("people").any(|p| p == person) && self.begins(r).is_some_and(|m| m.local.date() <= today))
+    }
+    pub fn stats(&self, person: &str, today: Date) -> Stats {
+        let mut s = Stats::default();
+        let mut by: [BTreeMap<String, usize>; 7] = Default::default();
+        let mut years = BTreeMap::new();
+        for f in self.flown(person, today) {
+            s.flights += 1;
+            let on = self.begins(f).unwrap().local.date();
+            *years.entry(on.year()).or_insert(0) += 1; s.months[on.month() as usize - 1] += 1; s.weekdays[on.weekday().to_monday_zero_offset() as usize] += 1;
+            if let Some(m) = self.minutes(f) { s.minutes += m }
+            let mut add = |i: usize, what: Option<String>| if let Some(w) = what { *by[i].entry(w).or_insert(0) += 1 };
+            let ends = ["from", "to"].map(|k| f.text(k));
+            let land = |p: &str| self.code(p).and_then(airports::airport).map(|a| a.country.to_string());
+            // Within one country it counts once.
+            for c in ends.iter().flatten().filter_map(|p| land(p)).collect::<BTreeSet<_>>() { add(0, Some(c)) }
+            for p in ends.iter().flatten() { add(1, Some(match self.code(p) { Some(c) => format!("{} ({c})", self.town(p)), None => self.town(p) })) }
+            add(2, self.airline(f).map(|a| a.brand.name.into()).or_else(|| self.company(f).and_then(|c| self.called(c))));
+            let short = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into);
+            if let [Some(a), Some(b)] = ends {
+                let (x, y) = (short(a), short(b));
+                // There and back is one route.
+                add(3, Some(if x < y { format!("{x} – {y}") } else { format!("{y} – {x}") }));
+                if let (Some(p), Some(q)) = self.ends_at(f) {
+                    let km = distance(p.into(), q.into()); s.km += km;
+                    let this = || Some((f.id.clone(), format!("{x} → {y}"), km));
+                    if s.longest.as_ref().is_none_or(|l| l.2 < km) { s.longest = this() }
+                    if s.shortest.as_ref().is_none_or(|l| l.2 > km) { s.shortest = this() }
+                }
+            }
+            add(4, f.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a).into()));
+            add(5, f.text(&format!("people/{person}/seat_type")).map(Into::into)); add(6, f.text(&format!("people/{person}/cabin")).map(|c| c.to_lowercase()));
+            if let Some(m) = self.end(f, false).late.filter(|_| f.moment("arrived").is_some()) { s.timed += 1; s.late += m.max(0); if m < 15 { s.on_time += 1 } }
+        }
+        let [a, b, c, d, e, f, g] = by.map(ranked);
+        (s.countries, s.airports, s.airlines, s.routes, s.models, s.seats, s.cabins) = (a, b, c, d, e, f, g);
+        s.years = years.into_iter().collect();
+        s
+    }
     pub fn count(&self, person: &str, today: Date) -> Count {
         let trips = self.trips_of(person);
         let mut c = Count { trips: trips.iter().filter(|t| t.start.is_some_and(|s| s <= today)).count(), ..Default::default() };
@@ -654,6 +710,17 @@ pub mod tests {
         assert_eq!(d.trips[0].ways, vec![vec!["flight:1".to_string(), "flight:2".into()]]);
         assert_eq!(d.moved(d.get("flight:1").unwrap(), d.get("flight:2").unwrap()).unwrap().1, "MXP");
     }
+    #[test]
+    fn statistics_count_what_was_flown() {
+        let d = sample();
+        assert_eq!(d.stats(ME, date_of("2030-02-28")).flights, 0);
+        let s = d.stats(ME, date_of("2030-12-31"));
+        assert_eq!((s.flights, s.years.clone(), s.months[2], s.weekdays[4]), (1, vec![(2030, 1)], 1, 1));
+        assert_eq!((s.countries.len(), s.routes[0].0.as_str(), s.longest.as_ref().unwrap().0.as_str()), (2, "NRT – OSL", "flight:1"));
+        assert_eq!((s.minutes, s.timed), (720, 0));
+        assert_eq!(s.km.round(), d.count(ME, date_of("2030-12-31")).km.round());
+    }
+    fn date_of(s: &str) -> Date { s.parse().unwrap() }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]
     #[ignore = "needs a folder with data"]

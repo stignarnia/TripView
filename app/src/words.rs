@@ -13,6 +13,17 @@ pub fn by_code(code: &str) -> Option<Language> { LANGUAGES.iter().find(|l| code.
 /// The one the computer is set to.
 pub fn of_system() -> Language { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty())).and_then(|v| by_code(&v)).unwrap_or(Language::English) }
 
+/// A country, from its two letters. Names from Unicode's CLDR.
+pub fn country(code: &str) -> &str {
+    static ALL: LazyLock<HashMap<&str, (&str, &str)>> = LazyLock::new(|| include_str!("countries.tsv").lines().filter_map(|l| { let mut c = l.split('\t'); Some((c.next()?, (c.next()?, c.next()?))) }).collect());
+    ALL.get(code).map_or(code, |n| if language() == Language::Italian { n.1 } else { n.0 })
+}
+/// Its flag, as the two letters that make it.
+pub fn flag(code: &str) -> String { code.bytes().filter(u8::is_ascii_uppercase).filter_map(|b| char::from_u32(0x1F1E6 + (b - b'A') as u32)).collect() }
+/// "Mar", "Fri": for the feet of columns.
+pub fn month_name(m: usize) -> String { month(Date::constant(2030, m as i8 + 1, 1), false) }
+pub fn weekday_name(d: usize) -> String { weekday(Date::constant(2030, 4, 1 + d as i8), false) }
+
 static MILES: AtomicBool = AtomicBool::new(false);
 pub fn use_miles(yes: bool) { MILES.store(yes, Ordering::Relaxed) }
 pub fn miles() -> bool { MILES.load(Ordering::Relaxed) }
@@ -69,6 +80,9 @@ const ITALIAN: &[(&str, &str)] = &[
     ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
     ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("Lands in {}", "Atterra tra {}"), ("Arrives in {}", "Arriva tra {}"),
     ("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", "Potrebbero spettarti {} di compensazione: chiedili alla compagnia, salvo cause fuori dal suo controllo"),
+    ("Statistics", "Statistiche"), ("All your numbers", "Tutti i tuoi numeri"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
+    ("By year", "Per anno"), ("By month", "Per mese"), ("By day of the week", "Per giorno della settimana"), ("Longest flight", "Volo più lungo"), ("Shortest flight", "Volo più corto"), ("Delays", "Ritardi"), ("on time", "in orario"), ("lost to delays", "persi in ritardi"), ("known for {} of {} flights", "noto per {} voli su {}"), ("Seats and classes", "Posti e classi"), ("and {} more", "e altri {}"),
+    ("No flights yet.", "Ancora nessun volo."),
     ("Tail number", "Matricola"), ("The picture is of a similar plane", "L'immagine è di un aereo simile"), ("The picture is without its livery", "L'immagine è senza la livrea"), ("You have flown on this very plane before", "Hai già volato proprio su questo aereo"),
     ("business", "business"), ("first", "prima"), ("premium economy", "premium economy"),
     // Settings
