@@ -225,6 +225,8 @@ struct WgpuRendererCore {
     transient_attachments: bool,
     adapter_info: wgpu::AdapterInfo,
     depth_texture: Option<DepthTexture>,
+    backdrop: Option<crate::backdrop::Backdrop>,
+    backdrop_format: wgpu::TextureFormat,
     /// Read by the headless renderer to create its render target.
     #[cfg(all(
         not(target_family = "wasm"),
@@ -1167,7 +1169,19 @@ impl WgpuRenderer {
             return false;
         }
 
+        let format = frame.texture.format();
         core.resources.queue.present(frame);
+        if let Some(path) = crate::backdrop::shot_wanted() {
+            let texture = core.resources.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
+                label: None, size: wgpu::Extent3d { width: size.width.0 as u32, height: size.height.0 as u32, depth_or_array_layers: 1 },
+                mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC, view_formats: &[],
+            });
+            let view = texture.create_view(&Default::default());
+            if core.render_frame(scene, &view, size, wgpu::Color::TRANSPARENT, None).is_ok() {
+                crate::backdrop::save(&core.resources.device, &core.resources.queue, &texture, &path);
+            }
+        }
         #[cfg(not(target_family = "wasm"))]
         if core.atlas.take_dropped_textures() {
             core.atlas.schedule_reclaim_poll();
@@ -1301,6 +1315,8 @@ impl WgpuRendererCore {
             transient_attachments: context.supports_transient_attachments(),
             adapter_info: context.adapter.get_info(),
             depth_texture: None,
+            backdrop: None,
+            backdrop_format: target_format,
             #[cfg(all(
                 not(target_family = "wasm"),
                 any(test, feature = "bench-support", feature = "test-support")
@@ -1319,6 +1335,7 @@ impl WgpuRendererCore {
         surface_format: wgpu::TextureFormat,
         alpha_mode: wgpu::CompositeAlphaMode,
     ) {
+        self.backdrop_format = surface_format;
         self.resources.pipelines = Self::create_pipelines(
             &self.resources.device,
             &self.resources.bind_group_layouts,
@@ -1414,6 +1431,7 @@ impl WgpuRendererCore {
         );
         self.prepare_texture_bind_groups(scene);
         self.ensure_depth_texture(size);
+        crate::backdrop::Backdrop::prepare(&mut self.backdrop, &self.resources.device, &self.resources.queue, self.backdrop_format, DEPTH_FORMAT);
         let depth_view = &self
             .depth_texture
             .as_ref()
@@ -1458,6 +1476,9 @@ impl WgpuRendererCore {
             });
             if let Some(queries) = queries.as_deref_mut() {
                 queries.pass_began(&mut pass);
+            }
+            if let Some(backdrop) = &self.backdrop {
+                backdrop.draw(&mut pass, size.width.0 as u32, size.height.0 as u32);
             }
             pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
 

@@ -414,7 +414,7 @@ mod tests {
 
     fn render(ctx: &GpuContext, pipeline: &mut DonutPipeline, batches: &[([[f32; 4]; 8], &[DonutInstance])], w: u32, h: u32) -> Vec<u8> {
         let (instances, batches) = flatten(batches);
-        let target = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let target = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("donut-test-color"),
             size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -600,7 +600,7 @@ mod tests {
             let build = t0.elapsed();
             let stress: Vec<DonutInstance> = stress.iter().zip(&stress_at).map(|(d, &a)| donut_instance(d, Some(a), 2.0)).collect();
             let pal = palette();
-            let target = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let target = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("donut-timing-color"),
                 size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
                 mip_level_count: 1,

@@ -37,7 +37,7 @@ impl InnerAtlas {
         let packer = BucketedAtlasAllocator::new(size2(size as i32, size as i32));
 
         // Create a texture to use for our atlas
-        let texture = state.device.create_texture(&TextureDescriptor {
+        let texture = state.device.create_texture(&TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("glyphon atlas"),
             size: Extent3d {
                 width: size,
@@ -130,7 +130,7 @@ impl InnerAtlas {
         self.packer.grow(size2(new_size as i32, new_size as i32));
 
         // Create a texture to use for our atlas
-        self.texture = state.device.create_texture(&TextureDescriptor {
+        self.texture = state.device.create_texture(&TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("glyphon atlas"),
             size: Extent3d {
                 width: new_size,

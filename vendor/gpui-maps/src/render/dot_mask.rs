@@ -544,7 +544,7 @@ impl DotMaskGpu {
     /// `generation + 1`, so a group bound to the texture it replaces reads
     /// as stale. Keyless until drawn.
     pub(crate) fn new(ctx: &crate::render::gpu::GpuContext, size: [u32; 2], generation: u64) -> Self {
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("dot-mask"),
             size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -566,7 +566,7 @@ impl DotMaskGpu {
         let [w, h] = grid.size;
         assert_eq!(texels.len(), w as usize * h as usize, "one byte per texel");
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("dot-mask-test"),
             size,
             mip_level_count: 1,

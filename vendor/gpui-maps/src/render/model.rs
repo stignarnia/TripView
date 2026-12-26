@@ -1300,7 +1300,7 @@ mod tests {
     fn target(ctx: &GpuContext) -> Target {
         let size = wgpu::Extent3d { width: SIDE, height: SIDE, depth_or_array_layers: 1 };
         let tex = |format, usage| {
-            ctx.device.create_texture(&wgpu::TextureDescriptor {
+            ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("model-test"),
                 size,
                 mip_level_count: 1,

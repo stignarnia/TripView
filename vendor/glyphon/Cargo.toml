@@ -29,27 +29,6 @@ repository = "https://github.com/grovesNL/glyphon"
 name = "glyphon"
 path = "src/lib.rs"
 
-[[example]]
-name = "custom-glyphs"
-path = "examples/custom-glyphs.rs"
-
-[[example]]
-name = "hello-world"
-path = "examples/hello-world.rs"
-
-[[example]]
-name = "text-sizes"
-path = "examples/text-sizes.rs"
-
-[[bench]]
-name = "prepare"
-path = "benches/prepare.rs"
-harness = false
-
-[[bench]]
-name = "state"
-path = "benches/state.rs"
-
 [dependencies.cosmic-text]
 version = "0.19"
 
@@ -64,23 +43,7 @@ default-features = false
 version = "2.1.1"
 
 [dependencies.wgpu]
-version = "30.0.0"
+version = "31.0.1"
 features = ["wgsl"]
 default-features = false
 
-[dev-dependencies.criterion]
-version = "0.8.1"
-features = ["html_reports"]
-
-[dev-dependencies.pollster]
-version = "0.4.0"
-
-[dev-dependencies.resvg]
-version = "0.45.1"
-default-features = false
-
-[dev-dependencies.wgpu]
-version = "30.0.0"
-
-[dev-dependencies.winit]
-version = "0.30.12"

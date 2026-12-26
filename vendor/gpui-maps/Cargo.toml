@@ -85,7 +85,7 @@ celestrak_ureq = []
 # need the feature name). Turn it off
 # with `default-features = false` to drop the bundled SQLite from a binary
 # that never opens an MBTiles file.
-mbtiles = ["dep:rusqlite", "swat-maps-kit/mbtiles"]
+mbtiles = ["dep:rusqlite", ]
 # `overlay::geoparquet`: GeoParquet files (Parquet with `geo` metadata) as an
 # overlay source -- local, in memory, or over HTTP range requests with
 # row-group pushdown. On by default. Pulls the Apache Arrow `parquet` reader
@@ -93,7 +93,7 @@ mbtiles = ["dep:rusqlite", "swat-maps-kit/mbtiles"]
 # `default-features = false` to drop them from a binary that never reads one.
 # `web/` turns it on too (the browser reads over `fetch`); `ios/` declares
 # the name and leaves it off.
-geoparquet = ["dep:parquet", "dep:arrow-array", "dep:arrow-schema", "dep:arrow-ipc", "swat-maps-kit/geoparquet"]
+geoparquet = ["dep:parquet", "dep:arrow-array", "dep:arrow-schema", "dep:arrow-ipc", ]
 # `overlay::dotgrid::clickhouse`: the dot-density layer reading population
 # count tiles live from a ClickHouse server (`gpui_map_dots`, loaded by
 # `tools/dotgrid-build --load-clickhouse`) instead of a PMTiles file -- the
@@ -104,12 +104,12 @@ geoparquet = ["dep:parquet", "dep:arrow-array", "dep:arrow-schema", "dep:arrow-i
 # `reqwest` client as `sprite_http_fetch`), and both shells declare it and
 # leave it off (a known name keeps their `-D warnings` quiet).
 # `cargo run --release --features clickhouse-demo --example world_dots -- --clickhouse`.
-clickhouse-demo = ["swat-maps-kit/clickhouse-demo"]
+clickhouse-demo = []
 # `src/orbit`: CelesTrak OMM parsing and SGP4 propagation for the
 # satellites demo (spec 2026-09-29-satellites-design.md). Off by default;
 # the shells declare it and leave it off, like `clickhouse-demo`.
 # `cargo run --release --features orbits --example satellites`.
-orbits = ["dep:sgp4", "swat-maps-kit/orbits"]
+orbits = ["dep:sgp4", ]
 # `model_gltf`: glTF 2.0 / GLB files as `render::model::ModelMesh`es for
 # `MapView::set_model_layer`. Off by default (the model layer itself needs
 # nothing: a procedural mesh draws without it); the shells never see the
@@ -125,12 +125,11 @@ models = ["dep:gltf"]
 # default and named by nothing in `default`, so the code does not exist
 # unless a measurement asks for it:
 # `cargo run --release --features probe --example memory_probe`.
-probe = ["swat-maps-kit/probe"]
+probe = []
 # `ClusterMode::H3`: H3 cells for point clustering (`src/overlay/cluster.rs`).
 # Off by default, so the iOS and web shells build without `h3o`.
 h3 = [
     "dep:h3o",
-    "swat-maps-kit/h3",
 ]
 # Address -> coordinate resolution. RESERVED, and deliberately wired to
 # nothing: the `geocode` crate has moved OUT of this repository and this
@@ -196,10 +195,11 @@ gltf = { version = "1.4", default-features = false, features = ["utils", "names"
 # `gpui::` path reads as before. Pinned exactly because the snapshots break
 # API from week to week; a consumer must pin the same version (0.7.0 of this
 # crate is the move from gpui 0.2.2, see CHANGELOG.md).
-gpui = { package = "gpui-pre", version = "=0.3.16" }
+gpui = { package = "gpui", version = "=0.3.0" }
 anyhow = "1"
+gpui_wgpu = { package = "gpui_renderer_wgpu", version = "=0.3.0" }
 geo-types = "0.7"
-glyphon = "0.12"
+glyphon = { path = "../glyphon" }
 lru = "0.18"
 async-trait = "0.1"
 # `tile_source::wms` reads GetCapabilities. Already in the graph (usvg).
@@ -236,7 +236,7 @@ bytes = "1"
 glam = { version = "0.33", features = ["bytemuck", "f64"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 lyon = "1.0"
-wgpu = "=30.0.1"
+wgpu = "=31.0.1"
 pollster = "1.0"
 serde_json = "1"
 sha2 = "0.10"
@@ -333,7 +333,7 @@ arrow-ipc = { version = "60", optional = true }
 # size a writer may have used), and an MBTiles reader that fails on a real
 # file costs more than the C. Not reachable on wasm32 (see the feature).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-reqwest = { version = "0.12", features = ["rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "http2", "charset"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 pmtiles = { version = "0.23", default-features = false, features = [
     "mmap-async-tokio",
@@ -358,7 +358,7 @@ rusqlite = { version = "0.41", features = ["bundled"], optional = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # WebGL2 as well as WebGPU: a browser without WebGPU (or a headless one with
 # no GPU) still gets a map. Same version as above; features unify.
-wgpu = { version = "=30.0.1", features = ["webgl"] }
+wgpu = { version = "=31.0.1", features = ["webgl"] }
 # Ferrostar stamps locations with web-time's SystemTime in a browser, the type
 # `nav::time` names there.
 ferrostar = { version = "=0.57.0", default-features = false, features = ["std", "wasm_js"] }
@@ -405,381 +405,3 @@ objc2-app-kit = { version = "0.3.2", features = ["std", "NSView", "NSColor", "NS
 objc2-quartz-core = { version = "0.3.2", features = ["std", "CALayer", "CAMetalLayer", "CATransaction", "objc2-core-foundation"] }
 objc2-core-foundation = { version = "0.3.2", features = ["CFCGTypes"] }
 
-[[example]]
-# The map editor (`gpui_maps::draw`), opt-in like the module.
-name = "draw_editor"
-required-features = ["draw"]
-
-[[example]]
-name = "smoke"
-
-# A map story (JSON script) to an MP4, PNGs, a contact sheet or a still.
-[[example]]
-name = "story"
-# Its CLI tests (exit codes, refusal, cancel) run under `cargo test`.
-test = true
-
-[[example]]
-name = "overlay_features"
-
-[dev-dependencies]
-# Polygon union (`geo::unary_union`, i_overlay) for the Digital twin's
-# baked ground shadows (`examples/panels/digital_twin_ground.rs`). Already
-# in the build through ferrostar; examples only, the library never names it.
-geo = { version = "=0.33.1", default-features = false }
-# The demo kit (`kit/`): the window shell, cards and demo panels the
-# examples and Studio share. The features above turn its own on.
-swat-maps-kit = { path = "kit" }
-# The Studio Explorer's pure document model (`examples/studio/explorer/`);
-# examples only, so library consumers never see it.
-swat-maps-doc = { package = "swat-maps-doc", path = "swat-maps-doc" }
-# `TestAppContext`/`VisualTestContext`, for the headless input tests in
-# `src/map_view.rs` (`headless_input_tests`): they drive a gpui window on
-# gpui's test platform, so a key or click goes through gpui's own dispatch
-# tree -- focus included -- rather than a hand-called handler. A
-# dev-dependency, so a consumer linking `gpui-maps` never gains it; the cost
-# is that cargo unifies the feature into this package's example builds too.
-gpui = { package = "gpui-pre", version = "=0.3.16", features = ["test-support"] }
-# gpui-pre's `Application` has no platform of its own: the examples get one
-# from `gpui_platform::application()` / `gpui_platform::headless()`. The
-# library never opens an application, so this is a dev-dependency.
-# `font-kit` is load-bearing: gpui-pre-platform's default features are
-# empty, and without it gpui_macos installs `NoopTextSystem`, so every gpui
-# label, button caption and number draws NOTHING in a real window (the test
-# platform never rasterises glyphs, so no unit test notices). The only sign
-# is one `log::warn!` that nothing in the gallery prints.
-gpui-platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["font-kit"] }
-# Kept ONLY so `agrees_with_mvt_reader_coordinate_for_coordinate` can hold
-# this crate's own decoder against the one it replaced. `src/mvt.rs` parses
-# MVT itself now: `mvt-reader` sizes every ring for the WHOLE feature, which
-# is a peak of `parts x varints` and reaches 3.36 GB on a single z12 tile --
-# survivable on 64-bit, fatal in a browser's 4 GiB of address space. See
-# `mvt::decode`.
-mvt-reader = "2.4"
-# The dev-harness HTTP endpoint in `examples/mapbox_standard_dark.rs`, and
-# NOTHING ELSE. It is here, not in `[dependencies]`, because a consumer
-# linking this crate must not gain an inbound listener -- a hard constraint
-# agreed with the consumer, pinned by
-# `the_http_server_never_reaches_a_consumers_dependency_tree`.
-#
-# `tiny_http` rather than axum: the harness serves three routes with no
-# routing, no middleware and no async runtime of its own, and axum in
-# dev-dependencies would pull tower/hyper into every `cargo test`.
-tiny_http = "0.12"
-# `demos/us_block_groups.rs` reads the Census TIGER/Line shapefiles as
-# published, rather than a multi-GB GeoJSON conversion of them (the national
-# file would not fit the disk it is measured on with 8 GB to spare). A
-# dev-dependency: the engine never reads shapefiles.
-shapefile = { version = "0.7", default-features = false }
-# The examples' agentic HTTP surface (`examples/common/agentic.rs`) --
-# registry, transport and `GET /` discovery, shared with a downstream app so
-# the two apps answer the same shape on the same 7330-7339 port range. Here for
-# exactly the same reason `tiny_http` is (it depends on `tiny_http`, so a
-# consumer that gained this would gain a listener), and pinned by the same
-# test.
-#
-# In this repository (`gpui-agentic-http/`, MIT OR Apache-2.0), vendored from
-# its first home at revision 4350349: this is a debug surface whose action
-# registry is a contract the bootstrap skill reads, so it moves with this
-# repository and not with anyone else's.
-gpui-agentic-http = { path = "gpui-agentic-http" }
-# The gallery's sidebar, title bar and theme (`examples/studio/` ONLY). Pinned
-# exactly: 0.13.0 is built on gpui-pre 0.3.16, the same gpui this crate links.
-# A downstream desktop app links this same pair with gpui-maps. Default features
-# are empty; never enable `webview`/`inspector` (they pull in lb-wry).
-gpui-component = "=0.13.0"
-# gpui-kit-assets is what 0.7 renamed gpui-component-assets to (kept in 0.8).
-gpui-kit-assets = "=0.13.0"
-# gpui-component's base layer, named directly for one item gpui-component
-# does not re-export: `LayoutDirection`. 0.10.0 lays a window out right to
-# left when the OS's first language is Arabic, Hebrew, Persian, Urdu...;
-# the Studio has no RTL language and lays its own chrome out by physical
-# edges, so it pins left-to-right before `gpui_component::init`.
-gpui-base = "=0.13.0"
-
-# `render::dots`' `the_dot_shader_is_valid_glsl_es_300` (Task 6 review
-# F-1): translates `shader.wgsl`'s dot entry points with the GLSL backend
-# the WebGL2 shell runs, since `check-wasm.sh` only type-checks Rust. The
-# version wgpu itself uses, with the two features that test needs.
-naga = { version = "=30.0.1", features = ["wgsl-in", "glsl-out"] }
-
-# The library's own tests, on every platform -- not only macOS, where they
-# used to sit: `scripts/check-linux.sh` runs `cargo test --lib` on Linux.
-# `PmTilesWriter`, used by `tile_source::pmtiles`'s tests to build the
-# archives they read back. Here rather than in `[dependencies]` for the same
-# reason `tiny_http` is: a consumer linking this crate to DRAW a map has no
-# business also linking the code that WRITES a tile archive, and cargo only
-# unifies dev-dependency features into builds that actually build the tests.
-pmtiles = { version = "0.23", default-features = false, features = ["write"] }
-mvt = "0.15"
-wiremock = "0.6"
-tempfile = "3"
-geojson = "0.24"
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-# `getrusage` for `demos/us_block_groups.rs --measure`'s peak RSS. Already
-# in the tree transitively; named here so the demo can call it.
-libc = "0.2"
-# The synthetic-input half of that surface, and nothing else. `CGEvent`
-# because AppKit publishes no constructor for a scroll-wheel `NSEvent`, so
-# one is built as a Core Graphics event and converted; `NSString` because a
-# synthetic key event carries its characters as one. See `play_gesture` in
-# `examples/common/agentic.rs`.
-#
-# `dev-dependencies`, for the same reason `tiny_http` is: an example may use
-# them and a consumer linking `gpui-maps` must not gain them. The EXTRA
-# FEATURES this harness needs from `objc2-app-kit` (`NSEvent`, `NSWindow`,
-# `NSResponder`, `NSGraphicsContext`, `NSScreen`, `NSApplication`) cannot
-# live here -- Cargo unifies features across both tables, so they are on the
-# `[dependencies]` entry above and reach a consumer's build. That is
-# additive API surface on a crate they already link, which is a different
-# thing from linking two more crates.
-objc2-core-graphics = { version = "0.3.2", features = ["std", "CGEvent", "CGEventTypes", "CGEventSource", "libc"] }
-# NSArray..NSValue: Studio's screencast recorder (`examples/studio/recorder/`).
-objc2-foundation = { version = "0.3.2", features = ["std", "NSArray", "NSBundle", "NSDictionary", "NSError", "NSString", "NSURL", "NSValue"] }
-# The Studio's GTFS import (`examples/studio/gtfs/`): a feed's zip members
-# streamed through a CSV reader, never read whole. Examples only. zip
-# without its default codecs: GTFS zips are stored or deflated, and
-# `deflate-flate2` reuses the flate2 already in the graph.
-zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
-csv = "1.4"
-# Planning → Datasets (`examples/studio/planning/datasets/`): a CSV saved
-# as Shift_JIS (a Japanese Excel's default "CSV") read as text. Already in
-# the lock (through reqwest's encoding stack); examples only.
-encoding_rs = "0.8"
-# The Studio GTFS core's error enums (`examples/studio/gtfs/core/`, synced
-# verbatim by a sync script). thiserror 2 is already in the lock.
-thiserror = "2"
-# The same core's playback (`gtfs/core/{graph,shape_distance,vehicle_animation}.rs`):
-# its stop graph keys edges on uuids and cuts shapes at stops on the
-# geodesic. Both crates, at these versions, are already in the lock.
-uuid = { version = "1.24", features = ["v4"] }
-geographiclib-rs = "0.2.7"
-# The Studio's GTFS-Realtime decoder (`examples/studio/gtfs/rt/`): the
-# official gtfs-realtime.proto as hand-written prost messages (no protoc,
-# no build script), and the feed's time zone for the delay against the
-# timetable. Both are already in the lock (prost through `mvt`, jiff
-# through `serde_with`). Examples only.
-prost = "0.14"
-jiff = "0.2"
-# Task 0's bench harness (`benches/perf.rs`) only. `harness = false` below
-# hands `cargo bench` straight to `benches/perf.rs`'s own hand-written
-# `main` (not the `criterion_main!` macro -- see that file's module doc
-# comment for why), which runs the allocation report before handing off to
-# `criterion::Criterion` for timing.
-criterion = "0.5"
-
-[[example]]
-name = "simulation_overlay"
-
-# `test = true` (examples default to false) so `cargo test` actually RUNS
-# this example's unit tests. The settle detector decides when every memory
-# sample is taken; an untested one would put a silent bias under every
-# number the harness reports, and its whole behaviour is about elapsed time,
-# which is only testable against the synthetic clock those tests drive.
-[[example]]
-name = "memory_probe"
-test = true
-
-# Re-push rate vs tiling (see the file). Reaches `overlay::repush_bench`,
-# which exists only under `probe`.
-[[example]]
-name = "repush_bench"
-required-features = ["probe"]
-
-# `test = true` for the second time, and the second time it was needed and
-# absent. This example had no `[[example]]` block at all, so it was
-# auto-discovered with the default `test = false`, and the five tests in
-# `examples/common/shell.rs` -- which only this example includes -- had
-# never been RUN. They cover the demo shell's terminator toggle and its
-# `GPUI_MAP_NIGHT` parsing, including that an out-of-range value is read the
-# way the SHADER reads it rather than rejected. `cargo clippy
-# --all-targets` compiles them, which is why they looked healthy: green,
-# and never executed.
-#
-# Found by reconciling the count of `#[test]` attributes in the tree against
-# the set of tests the runner actually reported, which is the only thing
-# that distinguishes a passing test from one nobody ran.
-#
-# Pure, like the one above: no window, no GPU, no style document.
-[[example]]
-name = "mapbox_standard_dark"
-test = true
-
-# `test = true` so `cargo test` runs `the_title_carries_the_tile_origin_suffix`
-# (this file's own restored `tile_source_label` title suffix, fix round 1).
-# Pure, no window, no GPU.
-[[example]]
-name = "mapbox_tokyo"
-test = true
-
-# `test = true` so `cargo test` runs `the_headless_flag_is_only_set_or_not`
-# (this file's own restored `SWAT_ROUTES_DARK_HEADLESS` check, fix round 1).
-# Pure, no window, no GPU.
-[[example]]
-name = "swat_routes_dark"
-test = true
-
-# Task 0's allocation-pooling baseline: `mvt::decode`, `match_tile_static`,
-# `resolve_plan`, and `tessellate_plan_with_ranges`, timed separately
-# against one real z14 Singapore tile plus allocation counts from a
-# `#[global_allocator]` shim. `harness = false` because `benches/perf.rs`
-# defines its own `main` (not the default `libtest` harness, and not
-# `criterion_main!` either -- it runs the allocation report first, then
-# hands off to criterion for timing). That `#[global_allocator]` only takes
-# effect inside THIS bench binary's own process (a separate crate from the
-# library), never in the lib, an example, or `cargo test`. See the module
-# doc comment in `benches/perf.rs`.
-[[bench]]
-name = "perf"
-harness = false
-
-
-# The census regression gate (`scripts/perf-gate.sh`, `docs/perf-gate.md`):
-# runs `us_block_groups` per mode and grades its `gate:` lines against
-# `stress/us_block_groups_baseline.json` with the stress suite's grader.
-# `test = true` so `cargo test` runs its parsing, validity and band rules.
-[[example]]
-name = "perf_gate"
-test = true
-
-# The first of the `demos/` showcases (see
-# `docs/superpowers/specs/2026-09-25-generic-demos-design.md`): every US
-# Census block group as one overlay, with a headless `--measure` mode.
-[[example]]
-name = "us_block_groups"
-path = "demos/us_block_groups.rs"
-# `test = true` so `cargo test` runs the slider's income mapping, the
-# engine-class check behind its snapping, and the legend layout.
-test = true
-
-# Millions of synthetic points as one overlay source: the point path's
-# clustering and level of detail, with a headless `--measure` mode (the perf
-# gate's `points.*` section). See
-# `docs/superpowers/specs/2026-09-26-big-point-sources-design.md`.
-[[example]]
-name = "big_points"
-path = "demos/big_points.rs"
-
-# A million-row CSV through `overlay::csv` onto the point path, headless
-# (`--measure`: the perf gate's `csv.*` section), or `--write` the same
-# synthetic file for a windowed check.
-[[example]]
-name = "csv_points"
-path = "demos/csv_points.rs"
-
-# The Studio Explorer's filter path at a million rows, headless
-# (`--measure`): the perf gate's `explorer.*` section.
-[[example]]
-name = "explorer_gate"
-path = "demos/explorer_gate.rs"
-
-# A million-feature FlatGeobuf through `overlay::fgb`: the whole-file read,
-# the push and bbox queries through its index, headless (`--measure`: the
-# perf gate's `fgb.*` section), or `--write` the same synthetic file.
-[[example]]
-name = "fgb"
-path = "demos/fgb.rs"
-
-# A million-row GeoParquet through `overlay::geoparquet` (`--measure`: the
-# perf gate's `geoparquet.*` section -- the whole-file read, the push, and
-# bbox queries that skip row groups by their covering statistics), or the
-# Studio's "GeoParquet" panel in a window.
-[[example]]
-name = "geoparquet"
-path = "demos/geoparquet.rs"
-required-features = ["geoparquet"]
-
-# MBTiles tile reads through `tile_source::mbtiles` (`--measure`: the perf
-# gate's `mbtiles.*` section, on a seeded synthetic file), or the Studio's
-# "MBTiles" panel in a window.
-[[example]]
-name = "mbtiles"
-path = "demos/mbtiles.rs"
-required-features = ["mbtiles"]
-
-# Cloud-Optimised GeoTIFF through `tile_source::cog` (`--measure`: the perf
-# gate's `cog.*` section -- the header open, one map tile's decode and
-# resample, the range requests one view costs, and that view over a slow
-# HTTP server with one and eight requests in flight), the Studio's "Cloud
-# GeoTIFF" panel in a window, and `--info`/`--png`/`--make-fixture` tools.
-[[example]]
-name = "cog"
-path = "demos/cog.rs"
-
-# Origin-destination arcs through `render::arcs` (`--measure`: the perf
-# gate's `arcs.*` section -- 680k seeded synthetic commute arcs and 98k
-# taxi arcs at Kepler's cameras, GPU and frame time; `--measure-real CSV`
-# runs Kepler's own ukcommute rows).
-[[example]]
-name = "arcs"
-path = "demos/arcs.rs"
-
-# Animated trips through `render::trips` (`--measure`: the perf gate's
-# `trips.*` section -- 20k seeded synthetic flights on the globe at the
-# world-flights sample's camera: build, push, frame, and the per-tick CPU
-# cost of a clock move).
-[[example]]
-name = "trips"
-path = "demos/trips.rs"
-
-# The vector-tile overlay (`overlay::vector_tiles`) on seeded synthetic
-# tiles shaped like Kepler's population and FSQ samples, headless: the perf
-# gate's `vtoverlay.*` section (`--measure`: decode, push, frame).
-[[example]]
-name = "vtoverlay"
-path = "demos/vtoverlay.rs"
-
-# The night race's in-car view through the model layer's first-person near
-# pass, headless: the perf gate's `night_race.*` section (`--measure`: the
-# frame's p50/p95, the near pass's GPU time from timestamp queries, its
-# triangles and part-table bytes).
-[[example]]
-name = "night_race_gate"
-path = "demos/night_race_gate.rs"
-
-# Runtime hexagon binning and overlay extrusion (`overlay::hexbin`,
-# `overlay::extrude`) on Kepler's SF street trees, headless: the perf gate's
-# `hexbin.*` section (`--measure`).
-[[example]]
-name = "hexbin"
-path = "demos/hexbin.rs"
-
-# Every person on Earth as a dot: the GHSL 30″ world through
-# `MapView::set_dot_density_source`, with a headless `--measure` mode (the
-# perf gate's `dots.*` lines) and MG-9's level-switch capture A/B. See
-# `docs/superpowers/specs/2026-09-26-world-dot-density-design.md`.
-[[example]]
-name = "world_dots"
-path = "demos/world_dots.rs"
-# `test = true` so `cargo test` runs the synthetic world's determinism,
-# pyramid and size checks, and the gate-line format.
-test = true
-
-
-# All 331,449,281 people of the 2020 Census as dots, coloured by Kyle
-# Walker's 8 race and ethnicity groups, over Mapbox Light: legend toggles,
-# an About panel and the view switcher (dots, H3 hexagons and donut
-# clusters). See `docs/superpowers/specs/2026-09-27-us-race-dot-map-design.md`.
-[[example]]
-name = "race_dots"
-path = "demos/race_dots.rs"
-# `test = true` so `cargo test` runs the status line, legend mask and About
-# checks.
-test = true
-
-# Every tracked satellite over the globe (spec
-# docs/superpowers/specs/2026-09-29-satellites-design.md): the window, its
-# headless `--capture` presets and the CelesTrak fetch policy's one-shot
-# flags. Also the gallery's `satellites` panel (`--features orbits`).
-[[example]]
-name = "satellites"
-path = "demos/satellites.rs"
-# `test = true` so `cargo test` runs the fetch policy, model and panel tests.
-test = true
-required-features = ["orbits"]
-
-# The ISS through the GPU Hermite (satellites Task 5): needs `src/orbit`.
-[[test]]
-name = "altitude_orbit_capture"
-required-features = ["orbits"]

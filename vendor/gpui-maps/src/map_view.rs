@@ -5471,6 +5471,11 @@ pub struct MapView {
     /// screen: drawn offscreen, read back, painted as images (see
     /// `offscreen_presenter`).
     offscreen: crate::offscreen_presenter::OffscreenPresenter,
+    /// TripView: this map draws on GPUI's device; its live frames go straight under the interface.
+    direct_ready: std::cell::Cell<bool>,
+    /// The frame being drawn is such a live frame.
+    direct_now: bool,
+    direct_target: std::cell::RefCell<Option<(wgpu::Texture, wgpu::TextureView)>>,
     /// The scale factor of the window this map last painted in (1 until
     /// one has): what an offscreen frame puts back when it is done.
     window_scale_factor: f32,
@@ -5713,6 +5718,9 @@ impl MapView {
             observing_self: false,
             frame_grabs: Vec::new(),
             offscreen: crate::offscreen_presenter::OffscreenPresenter::default(),
+            direct_ready: std::cell::Cell::new(false),
+            direct_now: false,
+            direct_target: std::cell::RefCell::new(None),
             window_scale_factor: 1.0,
             grab_surface: false,
             drawn_frame: None,
@@ -7636,6 +7644,16 @@ impl MapView {
         }
     }
 
+    /// TripView: what two fingers did, from a host that reads them itself.
+    pub fn apply_gesture(&mut self, intents: impl IntoIterator<Item = CameraIntent>) {
+        self.drag_start = None;
+        self.drag_samples.clear();
+        self.attribution_map_moved();
+        for intent in intents {
+            self.camera_control.apply(intent);
+        }
+    }
+
     /// Test support, not API: one camera input, as a gesture or a key
     /// would apply it (a pan frees the navigation camera).
     #[doc(hidden)]
@@ -7995,6 +8013,17 @@ impl MapView {
     /// layer. A later window paint gives it one (`ensure_gpu`).
     fn ensure_gpu_headless(&self) -> anyhow::Result<()> {
         if self.gpu.borrow().is_some() {
+            return Ok(());
+        }
+        // TripView: draw on GPUI's own device, so the frame never leaves the GPU.
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        if let Some(gpu) = gpui_wgpu::shared_gpu() {
+            let short = crate::render::gpu::unmet_shader_needs(&gpu.device.limits());
+            anyhow::ensure!(short.is_empty(), "this GPU is short on: {}", short.join("; "));
+            let max_buffer_size = gpu.device.limits().max_buffer_size;
+            let ctx = GpuContext { device: gpu.device, queue: gpu.queue, max_buffer_size };
+            self.install_gpu_state(gpu.instance, gpu.adapter, ctx, wgpu::TextureFormat::Bgra8Unorm);
+            self.direct_ready.set(true);
             return Ok(());
         }
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -17827,6 +17856,20 @@ impl MapView {
             }
             return;
         }
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        if self.direct_ready.get() {
+            self.direct_now = true;
+            let _ = self.paint_gpu_frame(&mut FrameHost::Window(window), FrameTarget::Offscreen(frame), cx);
+            self.direct_now = false;
+            if let Some((texture, _)) = self.direct_target.borrow().as_ref() {
+                let at = |v: Pixels| (f32::from(v) * scale).round();
+                gpui_wgpu::set_backdrop(texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                    [at(bounds.origin.x), at(bounds.origin.y), width as f32, height as f32]);
+            }
+            crate::render::note_paint_submitted();
+            record_submitted_frame(&mut self.frame_dirty, &mut self.drawn_frame, *self.camera_control.camera(), placement);
+            return;
+        }
         let Some(grab) = self.paint_gpu_frame(&mut FrameHost::Window(window), FrameTarget::Offscreen(frame), cx) else {
             return;
         };
@@ -18646,18 +18689,24 @@ impl MapView {
                 (Some(surface_texture), None)
             }
             FrameTarget::Offscreen(spec) => {
-                let texture = gpu.ctx.device.create_texture(&wgpu::TextureDescriptor {
+                let mut kept = self.direct_target.borrow_mut();
+                if let Some((texture, depth)) = kept.as_ref().filter(|(t, _)| self.direct_now && t.width() == spec.width_px && t.height() == spec.height_px) {
+                    (None, Some((texture.clone(), depth.clone())))
+                } else {
+                let texture = gpu.ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                     label: Some("offscreen-frame"),
                     size: wgpu::Extent3d { width: spec.width_px, height: spec.height_px, depth_or_array_layers: 1 },
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format: gpu.color_format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
                 });
                 let depth = gpu.pipeline.create_depth_view(&gpu.ctx, spec.width_px, spec.height_px);
+                if self.direct_now { *kept = Some((texture.clone(), depth.clone())) }
                 (None, Some((texture, depth)))
+                }
             }
         };
         let target_texture: &wgpu::Texture = match (&surface_texture, &offscreen_texture) {
@@ -22129,7 +22178,7 @@ impl MapView {
         // A grab copies this frame last, after every pass that draws into
         // it. A surface not yet reconfigured `COPY_SRC` leaves it owed.
         // An offscreen frame is always copied out: it is the whole point.
-        let mut grab = if offscreen_texture.is_none() && self.frame_grabs.is_empty() {
+        let mut grab = if self.direct_now || offscreen_texture.is_none() && self.frame_grabs.is_empty() {
             None
         } else {
             crate::render::frame_grab::encode(&gpu.ctx, &mut encoder, target_texture)
@@ -32981,7 +33030,7 @@ mod tests {
                 )
                 .expect("glyphon prepare should succeed for a single glyph");
 
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("glyphon-test-color"),
                 size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -33336,7 +33385,7 @@ mod tests {
             true
         };
 
-        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("line-label-test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -33800,7 +33849,7 @@ mod tests {
             )
             .expect("glyphon prepare");
 
-        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("chrome-test-color"),
             size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
             mip_level_count: 1,

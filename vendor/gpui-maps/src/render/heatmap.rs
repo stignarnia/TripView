@@ -472,7 +472,7 @@ impl HeatmapPipeline {
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 });
-                let ramp = ctx.device.create_texture(&wgpu::TextureDescriptor {
+                let ramp = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                     label: Some("heatmap-ramp"),
                     size: wgpu::Extent3d { width: RAMP_SIZE, height: 1, depth_or_array_layers: 1 },
                     mip_level_count: 1,
@@ -542,7 +542,7 @@ impl HeatmapPipeline {
             }
             if layer.targets.as_ref().is_none_or(|t| t.size != density) {
                 let tex = |label: &str, w: u32, h: u32| {
-                    ctx.device.create_texture(&wgpu::TextureDescriptor {
+                    ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                         label: Some(label),
                         size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
                         mip_level_count: 1,
@@ -787,7 +787,7 @@ mod gpu_tests {
     fn render(ctx: &GpuContext, pipeline: &mut HeatmapPipeline, frame: &HeatmapFrame, draw: HeatmapLayerDraw<'_>, (w, h): (u32, u32)) -> Vec<u8> {
         pipeline.prepare(ctx, frame, &[draw], (w, h));
         let size = wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("heatmap-test"),
             size,
             mip_level_count: 1,

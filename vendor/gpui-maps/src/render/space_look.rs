@@ -315,7 +315,7 @@ fn upload(ctx: &super::GpuContext, label: &str, image: Option<&EquirectImage>) -
         height: image.height,
         depth_or_array_layers: 1,
     };
-    let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+    let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
         label: Some(label),
         size,
         mip_level_count: 1,
@@ -620,7 +620,7 @@ pub fn measure_frame_cost(
 ) -> FrameCost {
     let target = |format, label| {
         ctx.device
-            .create_texture(&wgpu::TextureDescriptor {
+            .create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some(label),
                 size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
                 mip_level_count: 1,

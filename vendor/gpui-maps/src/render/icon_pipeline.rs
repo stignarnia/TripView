@@ -544,7 +544,7 @@ impl IconPipeline {
     /// commit and `icon_shader.wgsl` linearises its vertex colours again.
     pub(crate) fn upload_atlas(&self, ctx: &GpuContext, atlas: &image::RgbaImage) -> wgpu::BindGroup {
         let (width, height) = atlas.dimensions();
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("icon-atlas-texture"),
             size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -585,7 +585,7 @@ impl IconPipeline {
     pub(crate) fn upload_mipped(&self, ctx: &GpuContext, levels: &[image::RgbaImage]) -> Option<wgpu::BindGroup> {
         let first = levels.first()?;
         let (width, height) = first.dimensions();
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("story-image-texture"),
             size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
             mip_level_count: u32::try_from(levels.len()).ok()?,
@@ -848,7 +848,7 @@ mod tests {
         instances: &[IconInstance],
         size: u32,
     ) -> Vec<u8> {
-        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -953,7 +953,7 @@ mod tests {
             let left = [quad(8.0)];
             let right = [quad(40.0)];
 
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("two-batch-test-color"),
                 size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
                 mip_level_count: 1,

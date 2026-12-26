@@ -309,6 +309,7 @@ impl WgpuContext {
             adapter.get_info().backend
         );
         let backend = WgpuBackend::Native(adapter.get_info().backend);
+        crate::backdrop::share(crate::SharedGpu { instance: instance.clone(), adapter: adapter.clone(), device: device.clone(), queue: queue.clone() });
 
         Self {
             instance,
@@ -461,7 +462,8 @@ impl WgpuContext {
         let base_limits = if Self::requires_texture_instance_data(adapter) {
             wgpu::Limits::downlevel_webgl2_defaults()
         } else {
-            wgpu::Limits::downlevel_defaults()
+            // The map shares this device and needs what the adapter really offers.
+            adapter.limits()
         };
         let required_limits = base_limits
             .using_resolution(adapter.limits())

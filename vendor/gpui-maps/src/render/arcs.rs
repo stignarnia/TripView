@@ -996,7 +996,7 @@ impl ArcPipeline {
             return;
         }
         if self.glow_target.as_ref().is_none_or(|t| t.size != size) {
-            let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("arc-glow-target"),
                 size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -1253,7 +1253,7 @@ mod tests {
         let mut pipeline = ArcPipeline::new(ctx, wgpu::TextureFormat::Rgba8Unorm, None);
         pipeline.prepare(ctx, frame, &[ArcLayerDraw { id: "a", generation: 1, set, style, filter }]);
         let size = wgpu::Extent3d { width: 256, height: 256, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("arc-test"),
             size,
             mip_level_count: 1,

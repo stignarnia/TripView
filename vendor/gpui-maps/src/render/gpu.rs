@@ -2377,7 +2377,7 @@ impl TilePipeline {
             }),
         );
         let mask_quad = build_mask("dot-mask-quad-pipeline", "vs_mask_quad", None);
-        let land_mask = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let land_mask = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("dot-mask-land"),
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -2402,7 +2402,7 @@ impl TilePipeline {
         // A 1x1 zero `Rgba32Uint` texel: the composition and shape
         // bindings of a tile without them (world dots, C10). Never read:
         // the shader loads them only under their colour mode and shape.
-        let zero_texel = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let zero_texel = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("dot-zero-texel"),
             size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -2513,7 +2513,7 @@ impl TilePipeline {
                 let index = init("extrusion-indices", &pad(chunk.indices.bytes()), wgpu::BufferUsages::INDEX);
                 let rows = table_rows(chunk.table.len());
                 let size = wgpu::Extent3d { width: TABLE_WIDTH as u32, height: rows, depth_or_array_layers: 1 };
-                let table = ctx.device.create_texture(&wgpu::TextureDescriptor {
+                let table = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                     label: Some("extrusion-table"),
                     size,
                     mip_level_count: 1,
@@ -2671,7 +2671,7 @@ impl TilePipeline {
     /// Uploads a paint table as an `Rgba32Float` texture.
     pub fn create_paint_table(&self, ctx: &GpuContext, table: &crate::render::compact::PaintTable) -> PaintTableGpu {
         let size = wgpu::Extent3d { width: table.width, height: table.height, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("paint-table"),
             size,
             mip_level_count: 1,
@@ -2893,7 +2893,7 @@ impl TilePipeline {
             let mut padded = data.to_vec();
             padded.resize((rows * DOT_TEXTURE_WIDTH * 16) as usize, 0);
             let size = wgpu::Extent3d { width: DOT_TEXTURE_WIDTH, height: rows, depth_or_array_layers: 1 };
-            let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some(label),
                 size,
                 mip_level_count: 1,
@@ -2930,7 +2930,7 @@ impl TilePipeline {
         let rows = (texels.len() as u32).div_ceil(DOT_TEXTURE_WIDTH).max(1);
         texels.resize((rows * DOT_TEXTURE_WIDTH) as usize, DotBlock { origin: [0.0; 2], pop: 0.0, first_dot: 0 });
         let size = wgpu::Extent3d { width: DOT_TEXTURE_WIDTH, height: rows, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("dot-blocks"),
             size,
             mip_level_count: 1,
@@ -3325,7 +3325,7 @@ impl TilePipeline {
     }
 
     pub fn create_depth_view(&self, ctx: &GpuContext, width: u32, height: u32) -> wgpu::TextureView {
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("depth"),
             size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -5245,7 +5245,7 @@ pub(crate) mod tests {
             // `set_pipeline` is where wgpu checks the pipeline's
             // `depth_stencil.format` against the attachment, so a pipeline
             // built with any other format fails here.
-            let color = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("stencil-aspect-probe-color"),
                 size: wgpu::Extent3d { width: 4, height: 4, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -5256,7 +5256,7 @@ pub(crate) mod tests {
                 view_formats: &[],
             });
             let color_view = color.create_view(&wgpu::TextureViewDescriptor::default());
-            let depth = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let depth = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("stencil-aspect-probe"),
                 size: wgpu::Extent3d { width: 4, height: 4, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -5819,7 +5819,7 @@ pub(crate) mod tests {
             let pipeline = TilePipeline::new(&ctx, wgpu::TextureFormat::Rgba8Unorm);
 
             let size = 64u32;
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("test-color"),
                 size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -7247,7 +7247,7 @@ pub(crate) mod tests {
     }
 
     fn make_color_texture(ctx: &GpuContext, size: u32) -> wgpu::Texture {
-        ctx.device.create_texture(&wgpu::TextureDescriptor {
+        ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,
@@ -7857,7 +7857,7 @@ pub(crate) mod tests {
             let ctx = GpuContext::new_headless().await.expect("headless device");
             let pipeline = TilePipeline::new(&ctx, wgpu::TextureFormat::Rgba8Unorm);
             let size = 64u32;
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("test-color"),
                 size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -13176,7 +13176,7 @@ pub(crate) mod tests {
                 wgpu::TextureFormat::Rgba8Unorm,
                 pipeline.depth_format(),
             );
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("atmosphere-cost-color"),
                 size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
                 mip_level_count: 1,
@@ -14882,7 +14882,7 @@ pub(crate) mod tests {
             let fill =
                 crate::style::Rgba { r: 79.0 / 255.0, g: 116.0 / 255.0, b: 153.0 / 255.0, a: 1.0 };
 
-            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("ground-shading-cost-color"),
                 size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
                 mip_level_count: 1,

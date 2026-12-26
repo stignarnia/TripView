@@ -886,7 +886,7 @@ pub(crate) async fn encode_frame(
     }
 
     let baked_at = crate::exec::Instant::now();
-    let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+    let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
         label: Some("capture-color"),
         size: wgpu::Extent3d {
             width: request.width,
@@ -2099,7 +2099,7 @@ pub(crate) struct InFlight {
     _color_texture: wgpu::Texture,
     readback: crate::render::TrackedBuffer,
     bytes_per_row: u32,
-    submission: wgpu::SubmissionIndex,
+    submission: Option<wgpu::SubmissionIndex>,
     mapped: std::sync::mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
     /// The frame's counters, with `rgba` still empty.
     frame: Capture,
@@ -2115,7 +2115,7 @@ pub(crate) fn read_back(
     in_flight: InFlight,
 ) -> anyhow::Result<Capture> {
     let InFlight { _color_texture, readback, bytes_per_row, submission, mapped, mut frame, .. } = in_flight;
-    ctx.device.poll(wgpu::PollType::Wait { submission_index: Some(submission), timeout: None })?;
+    ctx.device.poll(wgpu::PollType::Wait { submission_index: submission, timeout: None })?;
     take_device_error(device_errors)?;
     mapped.recv()??;
     let slice = readback.slice(..);

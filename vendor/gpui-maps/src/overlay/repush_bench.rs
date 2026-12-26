@@ -253,7 +253,7 @@ pub fn run(config: &Config) -> anyhow::Result<Report> {
         glam::DVec3::Z,
         1.0,
     );
-    let color = ctx.device.create_texture(&wgpu::TextureDescriptor {
+    let color = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
         label: Some("repush-bench-color"),
         size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         mip_level_count: 1,

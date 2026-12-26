@@ -997,7 +997,7 @@ mod tests {
     fn render(ctx: &GpuContext, pipeline: &mut TripPipeline, frame: &TripFrame, draw: TripLayerDraw<'_>) -> Vec<u8> {
         pipeline.prepare(ctx, frame, &[draw]);
         let size = wgpu::Extent3d { width: 256, height: 256, depth_or_array_layers: 1 };
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("trips-test"),
             size,
             mip_level_count: 1,

@@ -21,8 +21,8 @@ pub const COMPASS_MARGIN_PX: f32 = crate::chrome::CORNER_INSET_PX;
 pub const COMPASS_ARTWORK_PX: u32 = 128;
 
 #[must_use]
-pub fn compass_visible(bearing: f32) -> bool {
-    bearing != 0.0
+pub fn compass_visible(_bearing: f32) -> bool {
+    false // TripView draws its own: this one is never drawn and never takes a click.
 }
 
 /// `(left, top, size)` in logical pixels: the top-right corner, pushed down

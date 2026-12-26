@@ -222,6 +222,7 @@ impl MapView {
         }
         self.spawn_arc_index(id, generation, cx);
         cx.notify();
+        self.frame_dirty = true; // a notify from inside a draw comes too late to be seen
     }
 
     /// Builds layer `id`'s pick index on the runtime's blocking pool and

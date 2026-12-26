@@ -291,7 +291,7 @@ mod tests {
     /// target, draws `instances` into it, and returns tightly-packed
     /// (no row padding) RGBA8 bytes.
     async fn render_plates_to_pixels(ctx: &GpuContext, pipeline: &mut PlatePipeline, instances: &[PlateInstance], size: u32) -> Vec<u8> {
-        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,

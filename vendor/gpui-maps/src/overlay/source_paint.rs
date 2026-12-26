@@ -2032,7 +2032,7 @@ mod gpu_tests {
         let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
         let (_camera, camera_bind_group) = pipeline.create_camera_bind_group(ctx, identity, 0.0, 1.0);
         let (_model, model_bind_group) = pipeline.create_model_bind_group(ctx, identity, 1.0, 0.0, GlobeParams::FLAT);
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,

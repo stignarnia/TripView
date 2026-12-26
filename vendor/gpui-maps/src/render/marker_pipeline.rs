@@ -170,7 +170,7 @@ mod tests {
     use super::*;
 
     async fn render_markers_to_pixels(ctx: &GpuContext, pipeline: &mut MarkerPipeline, instances: &[MarkerInstance], size: u32) -> Vec<u8> {
-        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let color_texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,

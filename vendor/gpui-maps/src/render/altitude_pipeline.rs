@@ -1436,7 +1436,7 @@ mod tests {
             let line_batch = pipeline.prepare_lines(&ctx, &frame, 2.0, AltitudeLook::Flat, &lines);
             assert_eq!(line_batch.segments(), 64);
             let make = |format, label| {
-                ctx.device.create_texture(&wgpu::TextureDescriptor {
+                ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                     label: Some(label),
                     size: wgpu::Extent3d { width: 256, height: 256, depth_or_array_layers: 1 },
                     mip_level_count: 1,
@@ -1881,7 +1881,7 @@ mod tests {
 
     /// One pass into a black `size`² RGBA8 target, then its pixels.
     fn draw_and_read(ctx: &GpuContext, size: u32, draw: impl FnOnce(&mut wgpu::RenderPass<'_>)) -> Vec<u8> {
-        let target = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let target = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("altitude-test-color"),
             size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
             mip_level_count: 1,

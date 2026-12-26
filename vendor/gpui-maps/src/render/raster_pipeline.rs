@@ -286,7 +286,7 @@ impl RasterPipeline {
     #[must_use]
     pub fn upload_tile(&self, ctx: &GpuContext, image: &image::RgbaImage) -> RasterTexture {
         let (width, height) = image.dimensions();
-        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("raster-tile-texture"),
             size: wgpu::Extent3d {
                 width: width.max(1),

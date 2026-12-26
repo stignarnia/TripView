@@ -5653,7 +5653,7 @@ mod tests {
             let ctx = GpuContext::new_headless().await.expect("headless device");
             let format = wgpu::TextureFormat::Rgba8Unorm;
             let pipeline = TilePipeline::new(&ctx, format);
-            let color = ctx.device.create_texture(&wgpu::TextureDescriptor {
+            let color = ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
                 label: Some("mg8-color"),
                 size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
                 mip_level_count: 1,

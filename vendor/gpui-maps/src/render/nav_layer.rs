@@ -264,7 +264,7 @@ mod tests {
     const SIZE: (u32, u32) = (128, 64);
 
     fn target(ctx: &GpuContext, size: (u32, u32)) -> wgpu::Texture {
-        ctx.device.create_texture(&wgpu::TextureDescriptor {
+        ctx.device.create_texture(&wgpu::TextureDescriptor { texture_binding_view_dimension: None,
             label: Some("nav-layer-test"),
             size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
             mip_level_count: 1,
