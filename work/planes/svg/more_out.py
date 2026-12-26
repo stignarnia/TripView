@@ -8,5 +8,9 @@ L3='Airbus A320 v1.0'; LONG=' The A320 of the drawing lengthened by the two ring
 def wak():
     import wizz_free as M
     out.put('9H-WAK-2022-11-01',M.draw('9H-WAK'),'W6','A21N',L3,'measured on photos of 9H-WAK, 1 November 2022, left side, and 10 December 2022, right side; the same on photos up to 29 June 2026','2022-11-01','2026-06-29',near=[{"tail":"9H-WAK"}],also='The word after the logo of the airline, wizzair.com in the free font Montserrat. The engine and the wing tip after drawings of Airbus.',notes=B+LONG)
+def lzr():
+    import wizz_free as M; E='The word after the logo of the airline, wizzair.com in the free font Montserrat. The engine and the wing tip after drawings of Airbus.'
+    out.put('HA-LZR-2023-06-15',M.draw('HA-LZR'),'W6','A21N',L3,'measured on photos of 9H-WAK, 1 November 2022, left side, and HA-LZR, 15 June 2023, left side, and 7 November 2022, right side','2022-11-07','2023-06-15',near=[{"tail":"HA-LZR"}],also=E,notes=B+LONG)
+    out.put('like-W6-A21N',M.draw('HA-LZR',plain=True),'W6','A21N',L3,'measured on photos of 9H-WAK, 1 November 2022, and HA-LZR, 15 June 2023, without tail number; the same livery on photos of HA-LVD, 17 August 2019 and 8 November 2020','2019-08-17',None,every=True,also=E,notes=B+LONG+' Stands for planes of this airline and type that have no picture of their own.')
 out.start()
 for a in A: globals()[a]()

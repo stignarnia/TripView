@@ -16,14 +16,14 @@ def word():
 def logo(x,y,w):
     k=w/130; return f'<linearGradient id="wz" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="60"><stop offset="0" stop-color="#e5117f"/><stop offset=".44" stop-color="#d2187f"/><stop offset=".6" stop-color="#2b1a80"/><stop offset="1" stop-color="#1b1873"/></linearGradient><g transform="translate({x},{y}) scale({k:.4f})" fill="url(#wz)" fill-rule="evenodd">'+''.join(f'<path d="{re.sub(chr(92)+"s+"," ",d)}"/>' for d in word())+'</g>'
 def flag(kind,x,y):
-    w,h=21,11.5; t=f'<g transform="translate({x},{y}) skewX(26)">'
+    w,h=19,11; t=f'<g transform="translate({x},{y})">'
     if kind=='9H': return t+f'<path d="M0,0h{w}v{h}h-{w}z" fill="#f4f5f6"/><path d="M{w/2},0h{w/2}v{h}h-{w/2}z" fill="#e23a3c"/></g>'
     return t+''.join(f'<path d="M0,{h/3*i:.2f}h{w}v{h/3:.2f}h-{w}z" fill="{c}"/>' for i,c in enumerate(('#cd2a3e','#f4f5f6','#436f4d')))+'</g>'
 def draw(reg,plain=False,kind='A321ws',cabin=CABIN):
     tail=f'<path d="M900,-245H1900V30H900z" fill="{PINK}"/><path d="{q("M900,391.6L1105,391.6L1272.3,279.4L1340,234L1340,520L900,520z")}" fill="url(#wb)"/>'
     paint=f'<path d="{FRONT}H1900V-10z" fill="url(#wp)"/><path d="{REAR}H1900V-10z" fill="url(#wbh)"/>'
     top=logo(268,11,219.5)+text('wizzair.com',1088,42.5,36,'#fbfbfc','Montserrat-Bold',width=216)
-    if not plain: top+=flag(PLANES[reg],1457,14.5)+f'<g id="tail">'+text(reg,1463,42.500,16.500,'#f1f3f7','Bold',width=56)+'</g>'
+    if not plain: top+=flag(PLANES[reg],1463,14.5)+f'<g id="tail">'+text(reg,1463,42.500,16.500,'#f1f3f7','Bold',width=56)+'</g>'
     cw=lambda i,a,b,c,e:f'<linearGradient id="{i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="{a}"/><stop offset=".25" stop-color="{b}"/><stop offset=".6" stop-color="{c}"/><stop offset="1" stop-color="{e}"/></linearGradient>'
     return plane(kind,hull=paint,tail=tail,top=top,neo={'nose':'url(#wn)','fan':'url(#wn)','rev':'url(#wn)','strake':'#d1006f','fin':'#d1006f'},pratt=True,over=text('wizzair.com',1017,283,34,'#fbfbfc','Montserrat-Bold',width=173),
       parts={'fence':PINK,'root':'#eceff1'},cabin=cabin,white_doors=f'<path d="{FRONT}H1900V-10z"/>',
