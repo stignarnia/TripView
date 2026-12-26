@@ -1,1 +1,3 @@
 *.json
+/import/
+/byair_flights_export_*.csv
