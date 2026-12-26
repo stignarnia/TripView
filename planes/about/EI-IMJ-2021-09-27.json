@@ -1,0 +1,17 @@
+{
+ "airline": "AZ",
+ "type": "A319",
+ "size": [
+  1373,
+  490
+ ],
+ "from": "2021-09-27",
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A319 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A319_v1.0.png, CC BY-SA 3.0",
+  "Livery: photo of EI-IMJ at Heathrow, 27 September 2021; colours and places measured on EI-IMG"
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out."
+}
