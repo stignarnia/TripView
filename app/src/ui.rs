@@ -1,4 +1,4 @@
-use crate::{data::{Count, Data, Paper, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
+use crate::{data::{Count, Data, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, date, day, language, long_day, of_system, say, speak, t as tr}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -22,7 +22,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, Trip(String), Way(String), Item(String), Person(String) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget }
+enum Button { Back, Style, Compass, Settings, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Check, Forget }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String) }
@@ -55,6 +55,8 @@ pub struct App_ {
     /// The trips that fit what is searched.
     found: Option<BTreeSet<String>>,
     turns: f32,
+    /// What was just copied.
+    copied: Option<(usize, Instant)>,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -115,6 +117,13 @@ fn mix(a: u32, b: u32, t: f32) -> Hsla {
     let part = |s: u32| { let (x, y) = ((a >> s & 255) as f32, (b >> s & 255) as f32); (x + (y - x) * t.clamp(0., 1.)).round() as u32 };
     rgba(part(24) << 24 | part(16) << 16 | part(8) << 8 | part(0)).into()
 }
+fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b): (Rgba, Rgba) = (a.into(), b.into()); let m = |x: f32, y: f32| x + (y - x) * t.min(1.); Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into() } }
+/// A picture as wide as the panel. It keeps to its height, whatever its own shape.
+fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
+fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
+fn short(t: &Trip) -> String { match (t.start, t.end) { (Some(a), Some(b)) if a != b => if a.month() == b.month() { format!("{} – {}", a.day(), day(b)) } else { format!("{} – {}", day(a), day(b)) }, (Some(a), _) => day(a), _ => String::new() } }
+/// "Oslo → Tokyo", for all of it.
+fn whole_title(d: &Data, legs: &[&Record]) -> String { let town = |r: &Record, f: &str| r.text(f).map(|p| d.town(p)).unwrap_or_default(); format!("{} → {}", town(legs[0], "from"), town(legs[legs.len() - 1], "to")) }
 
 fn shade(level: f32, dark: f32) -> Vec<BoxShadow> {
     let up = level.clamp(-1., 1.5);
@@ -189,7 +198,7 @@ impl App_ {
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., _listening: listening,
+            folder, store, data, ask: None, splitting: false, toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, _listening: listening,
             counts, today, page: Page::Trips, past: vec![], scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -728,11 +737,11 @@ impl App_ {
         let Some(first) = legs.first() else { return div().into_any_element() };
         let last = legs[legs.len() - 1];
         let several = legs.len() > 1;
-        let (title, sub) = if several { (whole_title(d, &legs), way_words(d, &legs)) } else { (d.title(first), d.subtitle(first)) };
-        let begins = d.begins(first).map(|m| time(m.local)).unwrap_or_default();
-        let mut inside = div().p_3().child(div().flex().items_center().gap_3().child(self.mark(&way[0], look))
-            .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(title)).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
-            .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(begins)));
+        let mut inside = if d.shape(first) == Shape::Journey { div().p_3().child(self.ticket(&legs, look, false)) } else {
+            div().p_3().child(div().flex().items_center().gap_3().child(self.mark(&way[0], look))
+                .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(d.title(first))).child(div().text_xs().text_color(look.soft).truncate().child(d.subtitle(first))))
+                .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(d.begins(first).map(|m| time(m.local)).unwrap_or_default())))
+        };
         if several {
             // A line of stops: where, when in, how long there, when out.
             let place = |r: &Record, f: &str| r.text(f).map(|p| d.code(p).map(String::from).unwrap_or(d.town(p))).unwrap_or_default();
@@ -761,26 +770,147 @@ impl App_ {
     fn way_page(&mut self, first: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let legs = d.way(first);
-        let (Some(a), Some(z)) = (legs.first(), legs.last()) else { return vec![] };
-        let head = card(look).child(div().flex().items_start().gap_2().child(side(d, a.text("from"), d.begins(a), "", look))
-                .child(middle(a.kind(), d.way_minutes(&legs), look)).child(side(d, z.text("to"), d.ends(z), "", look).text_right()))
-            .child(div().pt_2().text_sm().text_color(look.soft).child(way_words(d, &legs)));
-        let rows: Vec<(String, String, String, String, String, Option<String>)> = legs.iter().enumerate().map(|(i, r)| {
-            let seat = r.text(&format!("people/{ME}/seat")).map(|s| format!("{} {s}", tr("Seat")));
-            let change = legs.get(i + 1).map(|n| format!("{} · {}", say("Change in {}", &[&r.text("to").map(|p| d.town(p)).unwrap_or_default()]), d.wait(r, n).map(length).unwrap_or_default()));
-            (r.id.clone(), d.title(r), d.subtitle(r), [d.begins(r), d.ends(r)].into_iter().flatten().map(|m| time(m.local)).collect::<Vec<_>>().join(" – "), seat.unwrap_or_default(), change)
-        }).collect();
+        let Some(a) = legs.first() else { return vec![] };
+        let head = card(look).p_4().child(self.ticket(&legs, look, true));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
+        let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, false)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
         let mut out = vec![self.come(0, head), self.heading(1, title, look)];
-        for (id, title, sub, times, seat, change) in rows {
+        for (id, inside, change) in rows {
             let n = out.len();
-            let inside = div().p_3().flex().items_center().gap_3().child(self.mark(&id, look))
-                .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(title)).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
-                .child(div().flex_none().text_right().child(div().text_sm().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(times)).child(div().text_xs().text_color(look.soft).child(seat)));
             out.push(self.row(n, Page::Item(id), look, inside, cx));
-            if let Some(c) = change { out.push(self.come(n + 1, div().flex().items_center().justify_center().gap_2().py_1().text_sm().text_color(rgba(ORANGE)).child(div().size(px(9.)).rounded_full().border_2().border_color(rgba(ORANGE))).child(c))) }
+            if let Some(c) = change { out.push(self.come(n + 1, c)) }
         }
         out
+    }
+
+    /// A journey as on a ticket: who flies, from where to where, and how the times went.
+    fn ticket(&self, legs: &[&Record], look: Look, large: bool) -> Div {
+        let (Ok(d), Some(a), Some(z)) = (&self.data, legs.first(), legs.last()) else { return div() };
+        let (from, to) = (d.end(a, true), d.end(z, false));
+        let state = d.state(legs, jiff::Timestamp::now());
+        let (word, colour) = match state {
+            State::Cancelled => (tr("Cancelled"), late_colour(99, look)), State::Planned => (tr("Planned"), rgba(ORANGE).into()),
+            State::Moving => (tr(if a.kind() == "flight" { "In the air" } else { "On the way" }), mix(BLUE, 0x8db4ffff, look.night)),
+            State::Done => (tr("Arrived"), to.late.map_or(look.soft, |m| late_colour(m, look))),
+        };
+        let chip = div().flex_none().px_2().py(px(2.)).rounded(px(7.)).border_1().border_dashed().border_color(colour).text_color(colour).text_xs().font_weight(FontWeight::BOLD).child(word.to_uppercase());
+        let names = legs.iter().map(|r| d.called_by(r)).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
+        let took = if legs.len() > 1 { d.way_minutes(legs) } else { d.minutes(a) };
+        let stops = (legs.len() > 1).then(|| count(legs.len() - 1, if a.kind() == "flight" { "stop" } else { "change" }));
+        let done = match state { State::Done => 1., State::Moving => 0.5, _ => 0. };
+        let ink = mix(BLUE, 0x8db4ffff, look.night);
+        // The way between: walked so far in blue, the sign of its kind on it.
+        let track = div().relative().w_full().h(px(20.)).flex().items_center()
+            .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done > 0. { ink } else { look.line })).child(div().px_1().child(div().when(a.kind() == "flight", |e| e.child(icon("flight", 18., ink).with_transformation(Transformation::rotate(radians(std::f32::consts::FRAC_PI_2))))).when(a.kind() != "flight", |e| e.child(icon(icons::of(a.kind()), 18., ink)))))
+            .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done == 1. { ink } else { look.line }));
+        div().child(div().flex().items_center().gap_3().child(self.mark(&a.id, look)).child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::BOLD).truncate().child(names)).child(chip))
+            .child(div().pt_3().flex().items_start().gap_3().child(corner(&from, false, large, look))
+                .child(div().w(px(92.)).flex_none().pt_1().flex().flex_col().items_center().text_xs().text_color(look.soft).child(took.map(length).unwrap_or_default()).child(track).children(stops))
+                .child(corner(&to, true, large, look)))
+    }
+
+    /// The page of a flight, a train, a bus or a car.
+    fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Ok(d) = &self.data else { return vec![] };
+        let Some(r) = d.get(item) else { return vec![] };
+        let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
+        let (from, to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
+        let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
+        let flight = r.kind() == "flight";
+        let head = self.ticket(&[r], look, true);
+        // Like the stub of a ticket: what one shows or looks for.
+        let mut stub = vec![];
+        for (key, name, value) in from.signs.iter().cloned() { stub.push(self.sign(&format!("stub {key}"), name, value, look, cx)) }
+        let mine = riders.iter().find(|p| p.id == ME);
+        if let Some(s) = mine.and_then(|m| m.seat.clone()).or(seats) { stub.push(self.sign("seat", tr("Seat").into(), s, look, cx)) }
+        if let Some(c) = coach.or(mine.and_then(|m| m.facts.iter().find(|l| l.of[0].1.ends_with("/coach")).map(|l| l.value.clone()))) { stub.push(self.sign("coach", tr("Coach").into(), c, look, cx)) }
+        if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
+        let head = card(look).p_4().child(head).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
+
+        let turned = from.late.zip(to.late).map(|(a, z)| z - a);
+        for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
+            let leaving = title == tr("Departure");
+            let n = out.len(); out.push(self.heading(n, title, look));
+            let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
+        }
+        let mut notes = vec![];
+        if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
+        if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
+        if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_center().gap_2().text_sm().text_color(c).child(icon(i, 16., c)).child(t))))) }
+        if !riders.is_empty() {
+            let n = out.len(); out.push(self.heading(n, tr("On board"), look));
+            for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
+        }
+        self.papers(papers, &mut out, look, cx);
+        self.all(rest, &mut out, look, cx);
+        out
+    }
+
+    /// Planned and real, large and in colour, then all else that is known of this end.
+    fn end_card(&mut self, end: End, sign: &'static str, leaving: bool, look: Look, cx: &mut Context<Self>) -> Div {
+        let colour = end.late.map_or(look.text, |m| late_colour(m, look));
+        let moved = end.real.is_some() && end.real != end.planned;
+        let shown = end.real.clone().or(end.planned.clone()).unwrap_or_default();
+        let place = end.code.as_ref().map_or(end.town.clone(), |c| format!("{} · {c}", end.town));
+        let tile = div().flex_none().size(px(38.)).rounded(px(12.)).flex().items_center().justify_center().bg(colour.opacity(0.13)).child(icon(sign, 20., colour));
+        let place = self.copyable(&format!("{leaving} place"), place.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).truncate().child(place), cx);
+        let day = self.copyable(&format!("{leaving} date"), end.date.clone(), look, div().text_xs().text_color(look.soft).child(end.date), cx);
+        let clock = self.copyable(&format!("{leaving} time"), shown.clone(), look, div().flex().items_baseline().justify_end().gap_2()
+            .when(moved, |e| e.child(div().text_sm().text_color(look.soft).line_through().child(end.planned.unwrap_or_default()))).child(div().text_2xl().font_weight(FontWeight::BOLD).text_color(colour).child(shown)), cx);
+        let mut out = card(look).child(div().flex().items_center().gap_3().child(tile).child(div().flex_1().min_w_0().child(place).child(day))
+            .child(div().flex_none().text_right().child(clock).children(end.late.map(|m| div().flex().justify_end().child(late_chip(m, look))))));
+        for (name, value, late) in end.steps {
+            let c = late.map_or(look.text, |m| late_colour(m, look));
+            out = out.child(self.copyable(&format!("{leaving} {name}"), value.clone(), look, div().pt_2().flex().text_sm().child(div().flex_1().text_color(look.soft).child(name)).child(div().font_weight(FontWeight::BOLD).text_color(c).child(value)), cx));
+        }
+        if !end.signs.is_empty() { let signs: Vec<_> = end.signs.into_iter().map(|(k, n, v)| self.sign(k, n, v, look, cx)).collect(); out = out.child(div().pt_3().flex().flex_wrap().gap_2().children(signs)) }
+        out
+    }
+
+    /// A small sign as in an airport: gates are yellow.
+    fn sign(&mut self, key: &str, name: String, value: String, look: Look, cx: &mut Context<Self>) -> AnyElement {
+        let gate = key.ends_with("gate") || key.ends_with("platform");
+        let (back, ink, soft): (Hsla, Hsla, Hsla) = if gate { (rgb(0xffd21f).into(), rgb(0x1f1a00).into(), rgb(0x6b5a00).into()) } else { (mix(0x2563eb14, 0x6b9bff26, look.night), look.text, look.soft) };
+        self.copyable(&format!("sign {key}"), value.clone(), look, div().px_3().py_1().rounded(px(10.)).bg(back).child(div().text_xs().text_color(soft).child(name)).child(div().font_weight(FontWeight::BOLD).text_color(ink).child(value)), cx)
+    }
+
+    /// Someone on board, with their seat drawn.
+    fn rider(&mut self, item: &str, p: Rider, flight: bool, look: Look, cx: &mut Context<Self>) -> Div {
+        let id = format!("{item} {}", p.id);
+        let level = self.level(id_of(&Button::Copy(format!("{id} seat")))).max(0.);
+        let name = self.copyable(&format!("{id} name"), p.name.clone(), look, div().font_weight(FontWeight::BOLD).truncate().child(p.name.clone()), cx);
+        let class = p.cabin.map(|c| {
+            let ink: Hsla = match c.to_lowercase().as_str() { "economy" => mix(0x0d9488ff, 0x5eead4ff, look.night), "business" | "first" => mix(0xb7791fff, 0xfcd34dff, look.night), _ => mix(0x7c3aedff, 0xc4b5fdff, look.night) };
+            let word = { let w = tr(&c); let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() };
+            self.copyable(&format!("{id} class"), word.clone(), look, div().flex().child(div().flex().items_center().gap_1().pl_1().pr_2().py(px(2.)).rounded(px(10.)).bg(ink.opacity(0.14)).text_xs().font_weight(FontWeight::BOLD).text_color(ink).child(icon("seat", 14., ink)).child(word)), cx)
+        });
+        let kind = p.seat_type.clone().filter(|k| flight && ["window", "middle", "aisle"].contains(&k.as_str()));
+        let words = p.seat_type.map(|k| tr(&k).to_string());
+        let seat = (p.seat.is_some() || words.is_some()).then(|| {
+            let copied = [p.seat.clone(), words.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+            self.copyable(&format!("{id} seat"), p.seat.clone().unwrap_or(copied), look, div().flex().items_center().gap_3().children(kind.map(|k| cabin_row(&k, level, look)))
+                .child(div().text_right().children(p.seat.map(|s| div().text_xl().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(s))).children(words.map(|w| div().text_xs().text_color(look.soft).child(w)))), cx)
+        });
+        let facts = (!p.facts.is_empty()).then(|| div().pt_1().children(self.lines(p.facts, look, cx)));
+        card(look).child(div().flex().items_center().gap_3().child(face(&p.id, &p.name, 38.)).child(div().flex_1().min_w_0().flex().flex_col().gap_1().child(name).children(class)).children(seat.map(|s| div().flex_none().child(s)))).children(facts)
+    }
+
+    /// Anything with a value: a press copies it, and it says so.
+    fn copyable(&mut self, key: &str, value: String, look: Look, inside: Div, cx: &mut Context<Self>) -> AnyElement {
+        let id = id_of(&Button::Copy(key.into()));
+        let level = self.level(id);
+        let fresh = self.copied.is_some_and(|c| c.0 == id);
+        let told = self.springs.to(Kind::Selected, id, if fresh { 1. } else { 0. }).clamp(0., 1.);
+        let green: Hsla = rgb(0x16a34a).into();
+        div().id(id).relative().rounded(px(10.)).cursor_pointer().top(px(-level.max(0.))).child(touchable(id, cx.entity(), 10., look.wave)).child(inside.relative().opacity(1. - 0.85 * told))
+            .when(told > 0.02, |e| e.child(div().absolute().inset_0().flex().items_center().justify_end().opacity(told).child(div().flex().items_center().gap_1().px_2().py(px(2.)).rounded(px(10.)).bg(green).text_xs().font_weight(FontWeight::BOLD).text_color(white()).child(icon("check", 13., white())).child(tr("Copied")))))
+            .on_click(cx.listener(move |a, _, _, cx| {
+                cx.stop_propagation();
+                cx.write_to_clipboard(ClipboardItem::new_string(value.clone()));
+                let now = Instant::now(); a.copied = Some((id, now)); cx.notify();
+                cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_millis(1100)).await; let _ = this.update(cx, |a, cx| if a.copied == Some((id, now)) { a.copied = None; cx.notify() }); }).detach();
+            })).into_any_element()
     }
 
     /// A small button with a word on it.
@@ -877,19 +1007,15 @@ impl App_ {
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
         let booking = r.text("booking").and_then(|b| d.get(b));
-        let journey = d.shape(r) == Shape::Journey;
-        // Now first: what one looks for at the counter.
-        let me = |k: &str| r.text(&format!("people/{ME}/{k}")).map(String::from);
-        let chips: Vec<(&str, String)> = [(tr("Seat"), me("seat").or(r.text("seats").map(Into::into))), (tr("Coach"), me("coach")), (tr("Terminal"), r.text("from_terminal").map(Into::into)), (tr("Gate"), r.text("from_gate").map(Into::into)), (tr("Room"), r.text("room").map(Into::into)),
-            (tr("Booking code"), booking.and_then(|b| b.text("code").or(b.text("reference"))).map(Into::into))].into_iter().filter_map(|(k, v)| Some((k, v?))).collect();
-        let took = if journey { d.minutes(r) } else { None };
+        if d.shape(r) == Shape::Journey { return self.journey_page(item, look, cx) }
+        let chips: Vec<(&str, &str, String)> = [("room", tr("Room"), r.text("room")), ("door", tr("Door code"), r.text("door")), ("code", tr("Booking code"), booking.and_then(|b| b.text("code").or(b.text("reference"))))].into_iter().filter_map(|(k, n, v)| Some((k, n, v?.to_string()))).collect();
         let picture = r.text("picture").and_then(|p| d.path(p));
         let address = r.text("place").and_then(|p| d.get(p)).and_then(|p| p.text("address")).map(String::from);
-        let head = card(look).child(div().flex().items_start().gap_2().child(side(d, r.text("from").filter(|_| journey), d.begins(r), "Check-in", look))
-                .child(middle(r.kind(), took, look)).child(side(d, r.text("to").filter(|_| journey), d.ends(r), "Check-out", look).text_right()))
-            .children(address.map(|a| div().pt_2().text_sm().child(a)))
-            .when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips.into_iter().map(|(k, v)| div().px_3().py_1().rounded(px(10.)).bg(mix(0x2563eb14, 0x6b9bff26, look.night)).child(div().text_xs().text_color(look.soft).child(k)).child(div().font_weight(FontWeight::BOLD).child(v))))));
+        let ends = div().flex().items_start().gap_2().child(side(d.begins(r), tr("Check-in"), look)).child(div().flex_none().pt_2().child(icon(icons::of(r.kind()), 24., rgba(BLUE).into()))).child(side(d.ends(r), tr("Check-out"), look).text_right());
         let (sections, papers) = (d.about(r), d.papers(r));
+        let address = address.map(|a| div().pt_2().child(self.copyable("address", a.clone(), look, div().text_sm().child(a), cx)));
+        let chips: Vec<_> = chips.into_iter().map(|(k, n, v)| self.sign(k, n.into(), v, look, cx)).collect();
+        let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
         self.papers(papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
@@ -913,19 +1039,26 @@ impl App_ {
         for s in sections { let n = out.len(); out.push(self.heading(n, s.name, look)); let c = self.facts(s.lines, look, cx); out.push(self.come(n, c)) }
     }
 
-    /// Fields, one to a line.
-    fn facts(&mut self, lines: Vec<crate::data::Line>, look: Look, cx: &mut Context<Self>) -> Div {
-        let mut out = card(look).py_1();
-        for (i, l) in lines.into_iter().enumerate() {
+    fn facts(&mut self, lines: Vec<crate::data::Line>, look: Look, cx: &mut Context<Self>) -> Div { card(look).py_1().children(self.lines(lines, look, cx)) }
+    /// Fields, one to a line. A press copies; what leads somewhere has a sign beside it that goes there.
+    fn lines(&mut self, lines: Vec<crate::data::Line>, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        lines.into_iter().enumerate().map(|(i, l)| {
             let long = l.value.chars().count() > 46;
+            let key = l.of.first().map(|o| format!("{} {}", o.0, o.1)).unwrap_or(l.name.clone());
             let mut value = div().min_w_0().text_sm().child(l.value.clone());
             if !long { value = value.flex_1().text_right() }
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
-            let names = div().flex_none().max_w(px(170.)).child(div().text_sm().text_color(look.soft).child(l.name));
-            let row = div().py_2().when(i > 0, |e| e.border_t_1().border_color(look.line)).child(div().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(names).child(value).children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)))));
-            out = out.child(match l.link { Some(u) => row.id(id_of(&Button::Link(u.clone()))).cursor_pointer().on_click(cx.listener(move |_, _, _, cx| cx.open_url(&u))).into_any_element(), None => row.into_any_element() });
-        }
-        out
+            let row = div().py_2().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(div().flex_none().max_w(px(170.)).text_sm().text_color(look.soft).child(l.name)).child(value)
+                .children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain))));
+            // A web page is copied whole, not as the word that stands for it.
+            let copy = l.link.clone().filter(|u| u.starts_with("http")).unwrap_or(l.value);
+            let row = self.copyable(&key, copy, look, row, cx);
+            let go = l.link.map(|u| {
+                let id = id_of(&Button::Link(u.clone())); let level = self.level(id).max(0.);
+                div().id(id).relative().flex_none().size(px(28.)).rounded_full().flex().items_center().justify_center().cursor_pointer().child(touchable(id, cx.entity(), 14., look.wave)).child(icon("open", 15. + 2. * level, mix_h(mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into(), level))).on_click(move |_, _, cx| cx.open_url(&u))
+            });
+            div().when(i > 0, |e| e.border_t_1().border_color(look.line)).flex().items_center().gap_1().child(div().flex_1().min_w_0().child(row)).children(go).into_any_element()
+        }).collect()
     }
 
     fn people_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -967,29 +1100,46 @@ impl App_ {
         out
     }
 }
-
-fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b): (Rgba, Rgba) = (a.into(), b.into()); let m = |x: f32, y: f32| x + (y - x) * t.min(1.); Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into() } }
-/// A picture as wide as the panel. It keeps to its height, whatever its own shape.
-fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
-fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
-fn short(t: &Trip) -> String { match (t.start, t.end) { (Some(a), Some(b)) if a != b => if a.month() == b.month() { format!("{} – {}", a.day(), day(b)) } else { format!("{} – {}", day(a), day(b)) }, (Some(a), _) => day(a), _ => String::new() } }
-/// "Oslo → Tokyo", for all of it.
-fn whole_title(d: &Data, legs: &[&Record]) -> String { let town = |r: &Record, f: &str| r.text(f).map(|p| d.town(p)).unwrap_or_default(); format!("{} → {}", town(legs[0], "from"), town(legs[legs.len() - 1], "to")) }
-/// "1 stop in Paris · 15 h"
-fn way_words(d: &Data, legs: &[&Record]) -> String {
-    let where_: Vec<_> = legs[..legs.len() - 1].iter().filter_map(|r| r.text("to")).map(|p| d.town(p)).collect();
-    let stops = say("{} in {}", &[&count(where_.len(), if legs[0].kind() == "flight" { "stop" } else { "change" }), &where_.join(", ")]);
-    [Some(stops), d.way_minutes(legs).map(length)].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+/// One end of a stay: the hour, then the day.
+fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
+    div().flex_1().min_w_0().child(div().text_xs().text_color(look.soft).child(name.to_string())).child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.as_ref().map(|t| time(t.local)).unwrap_or_default())).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
 }
-/// One end of a journey, or of a stay: what is largest is what one looks for.
-fn side(d: &Data, place: Option<&str>, t: Option<tripview_core::Moment>, otherwise: &'static str, look: Look) -> Div {
-    let hour = t.as_ref().map(|t| time(t.local));
-    let code = place.and_then(|p| d.code(p)).map(String::from);
-    let (big, small, below) = match code { Some(c) => (c, place.map(|p| d.town(p)).unwrap_or_default(), hour), None => (hour.unwrap_or_default(), place.map_or(otherwise.into(), |p| d.town(p)), None) };
-    div().flex_1().min_w_0().child(div().text_3xl().font_weight(FontWeight::BOLD).child(big)).child(div().text_sm().text_color(look.soft).child(small))
-        .children(below.map(|h| div().text_xl().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(h))).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
+/// Green on time or early, amber from 5 minutes, red from 15, where airlines too begin to count.
+fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
+fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }
+fn late_chip(m: i64, look: Look) -> Div { let c = late_colour(m, look); div().flex().items_center().gap_1().px_2().rounded(px(8.)).bg(c.opacity(0.13)).text_xs().font_weight(FontWeight::BOLD).text_color(c).child(div().size(px(5.)).rounded_full().bg(c)).child(late_words(m)) }
+/// An end on the ticket: the code large, the town, and the time in the colour of how it went.
+fn corner(e: &End, right: bool, large: bool, look: Look) -> Div {
+    let colour = e.late.map_or(look.text, |m| late_colour(m, look));
+    let moved = e.real.is_some() && e.real != e.planned;
+    let name = match &e.code { Some(c) => div().child(div().when(large, |d| d.text_3xl()).when(!large, |d| d.text_2xl()).font_weight(FontWeight::BOLD).child(c.clone())).child(div().text_xs().text_color(look.soft).truncate().child(e.town.clone())), None => div().child(div().when(large, |d| d.text_lg()).font_weight(FontWeight::BOLD).child(e.town.clone())) };
+    div().flex_1().min_w_0().when(right, |d| d.text_right()).child(name)
+        .child(div().pt_1().flex().items_baseline().gap_1().when(right, |d| d.justify_end()).when(moved, |d| d.child(div().text_xs().text_color(look.soft).line_through().child(e.planned.clone().unwrap_or_default())))
+            .child(div().text_lg().font_weight(FontWeight::BOLD).text_color(colour).child(e.real.clone().or(e.planned.clone()).unwrap_or_default())))
+        .children(e.late.map(|m| div().text_xs().text_color(colour).truncate().child(late_words(m)))).when(large, |d| d.child(div().text_xs().text_color(look.soft).child(e.date.clone())))
 }
-fn middle(kind: &str, took: Option<u64>, look: Look) -> Div { div().flex_none().pt_2().flex().flex_col().items_center().gap_1().child(icon(icons::of(kind), 24., rgba(BLUE).into())).children(took.map(|m| div().text_xs().text_color(look.soft).child(length(m)))) }
+/// Changing: how long, whether that is enough, and from which gate to which.
+fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
+    let Some((m, went)) = d.change(a, b) else { return div() };
+    let town = a.text("to").map(|p| d.town(p)).unwrap_or_default();
+    let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
+    let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
+    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().items_center().gap_2().child(div().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("As it went")))))
+        .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
+}
+/// Half a row of seats beside the window, with one's own lit. Pointed at, it hops.
+fn cabin_row(kind: &str, level: f32, look: Look) -> Div {
+    let own = match kind { "window" => 0, "middle" => 1, _ => 2 };
+    let sky = |a: u32, b: u32| linear_gradient(180., linear_color_stop(rgb(a), 0.), linear_color_stop(rgb(b), 1.));
+    let window = div().relative().w(px(15.)).h(px(22.)).mr(px(3.)).rounded(px(8.)).border_2().border_color(mix(0xcbd5e1ff, 0x64748bff, look.night)).overflow_hidden().bg(if look.night > 0.5 { sky(0x1e3a8a, 0x6366f1) } else { sky(0x38bdf8, 0xe0f2fe) })
+        .child(if look.night > 0.5 { div().absolute().top(px(3.)).left(px(5.)).size(px(3.)).rounded_full().bg(rgb(0xfef9c3)) } else { div().absolute().bottom(px(3.)).left(px(1.)).w(px(8.)).h(px(4.)).rounded_full().bg(white()) });
+    let seat = |lit: bool| {
+        let c: Hsla = if lit { rgba(ORANGE).into() } else { mix(0xcbd5e1ff, 0x475569ff, look.night) };
+        div().relative().top(px(if lit { -3. * level } else { 0. })).flex().flex_col().items_center().child(div().w(px(7.)).h(px(4.)).rounded(px(2.)).bg(c)).child(div().mt(px(1.)).w(px(12.)).h(px(12.)).rounded_t(px(4.)).bg(c)).child(div().mt(px(1.)).w(px(15.)).h(px(5.)).rounded(px(2.5)).bg(c))
+    };
+    let aisle = div().ml(px(3.)).h(px(24.)).border_l_2().border_dashed().border_color(if own == 2 { rgba(ORANGE).into() } else { look.line });
+    div().flex().items_end().gap(px(2.)).child(window).children((0..3).map(|i| seat(i == own))).child(aisle)
+}
 fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
 fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
@@ -1248,7 +1398,8 @@ impl Render for App_ {
                 .child(div().id(planet).relative().flex().items_center().gap_2().child(touchable(planet, app.clone(), 12., transparent_black())).child(frame::planet(turns, night)).child(div().relative().font_weight(FontWeight::BOLD).child("TripView")))
                 .child(div().flex_1())
                 .child(div().id(gear).relative().size(px(32.)).rounded_full().flex().items_center().justify_center().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(touchable(gear, app.clone(), 16., look.wave))
-                    .child(svg().path("settings").size(px(20.)).text_color(mix_h(look.soft, rgba(ORANGE).into(), gear_level.max(0.))).with_transformation(Transformation::rotate(radians(gear_level * 1.1))))
+                    // One tooth further, so that it ends upright.
+                    .child(icon("settings", 22., mix_h(look.soft, rgba(ORANGE).into(), gear_level.max(0.))).with_transformation(Transformation::rotate(radians(gear_level * std::f32::consts::FRAC_PI_4))))
                     .on_click(cx.listener(|a, _, w, cx| if a.page == Page::Settings { a.back(w, cx) } else { a.go(Page::Settings, w, cx) })))
                 .child(div().w(px(6.))).children(controls)
         });

@@ -57,6 +57,11 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Rename", "Rinomina"), ("Merge", "Unisci"), ("Split", "Dividi"), ("Whose?", "Di chi?"), ("Name of the trip", "Nome del viaggio"), ("Name of the person", "Nome della persona"), ("Save", "Salva"), ("Cancel", "Annulla"), ("Done", "Fatto"), ("Undo", "Annulla"), ("Split here", "Dividi qui"),
     ("Merge with which trip?", "Con quale viaggio?"), ("Whose trip is it?", "Di chi è il viaggio?"), ("Someone new", "Una persona nuova"), ("Everything in it moves here.", "Tutto quello che contiene passa qui."),
     ("Renamed.", "Rinominato."), ("Trips merged.", "Viaggi uniti."), ("Trip split.", "Viaggio diviso."), ("Trip given to {}.", "Viaggio assegnato a {}."), ("That did not work: {}", "Non ha funzionato: {}"),
+    // Flights
+    ("Copied", "Copiato"), ("On time", "In orario"), ("{} late", "{} in ritardo"), ("{} early", "{} in anticipo"), ("Planned", "In programma"), ("On the way", "In viaggio"), ("In the air", "In volo"), ("Arrived", "Arrivato"), ("On board", "A bordo"),
+    ("{} made up on the way", "{} recuperati lungo il tragitto"), ("{} lost on the way", "{} persi lungo il tragitto"), ("The clock stays the same", "Nessun cambio di fuso orario"), ("Clocks go forward {}", "Lancette avanti di {}"), ("Clocks go back {}", "Lancette indietro di {}"),
+    ("{} to change in {}", "{} per il cambio a {}"), ("Tight: little time to change", "Stretto: poco tempo per cambiare"), ("Plenty of time to change", "Tempo giusto per cambiare"), ("A long wait", "Un'attesa lunga"), ("As it went", "Com'è andata"),
+    ("business", "business"), ("first", "prima"), ("premium economy", "premium economy"),
     // Settings
     ("Language", "Lingua"), ("Appearance", "Aspetto"), ("Light", "Chiaro"), ("Dark", "Scuro"), ("Sync", "Sincronizzazione"), ("Address of the WebDAV folder", "Indirizzo della cartella WebDAV"), ("User name", "Nome utente"), ("Password", "Password"), ("Check and save", "Controlla e salva"), ("Checking…", "Controllo in corso…"), ("Forget this server", "Dimentica questo server"),
     ("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this computer's keyring.", "I tuoi dispositivi si incontreranno in questa cartella. Il controllo vi scrive un piccolo file e lo rimuove. La password va nel portachiavi di questo computer."),

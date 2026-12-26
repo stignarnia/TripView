@@ -46,6 +46,7 @@ A record is a set of fields. A field has one value, and when it was written. No 
 1. **Trips:** the globe, the current or next trip in large, past trips by year.
 2. **Trip:** a timeline by day beside the map. Choosing in one moves the other.
 3. **Item:** what is needed now first (gate, seat, code, address), then every useful field in sections. A test fails if any field reaches no page (`app/src/data.rs`).
+   Flights, trains, buses and cars are shown like a ticket: `ON_CARDS` names the fields the cards take over from the lists.
 4. **Friends and family:** who is travelling now and next, and for each person their trips, the trips taken together,
    their flights on the map, loyalty numbers and statistics. Their trips stay out of the user's own statistics.
 
@@ -56,6 +57,8 @@ Search and adding are available everywhere. Later features become sections, not 
 - **Official `gpui`, one codebase, machine code on both platforms, native Wayland on Linux.** Use the newest releases. If a library lags behind, port it rather than going back a version.
 - **Map: `gpui-maps`** (globe to street level), drawn on GPUI's own graphics device. Tiles from OpenFreeMap, no key. Its data credit must stay on screen.
 - `app/src/data.rs` works out what to show, `ui.rs` shows it. The user's data is in `~/.local/share/tripview`; `TRIPVIEW_DATA=folder` uses another one.
+- **Pressing any value copies it** (`copyable` in `ui.rs`). What leads somewhere has a sign beside it that goes there.
+- How late: green up to 4 minutes or early, amber from 5, red from 15 (`late_colour`). byAir is the model for how flights are shown, but its drawings, texts and code are not ours to copy.
 - Every text goes through `app/src/words.rs`, in English and Italian. A test fails if a translation is missing.
 - The window frame and title bar are ours (`app/src/frame.rs`). The map lies under the interface: nothing opaque may be painted over it.
 - Wayland takes the window icon from `app/linux/tripview.desktop` and `tripview.svg`, installed under `~/.local/share` (`applications/`, `icons/hicolor/scalable/apps/`).

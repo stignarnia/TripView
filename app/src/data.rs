@@ -30,6 +30,30 @@ pub struct Section { pub name: String, pub lines: Vec<Line> }
 #[derive(Default, Debug, PartialEq)]
 pub struct Count { pub trips: usize, pub flights: usize, pub km: f64, pub airports: usize, pub airlines: usize }
 
+/// One end of a journey, with how it went. `late`: minutes after the plan, less than none if early.
+#[derive(Debug, Default)]
+pub struct End {
+    pub code: Option<String>, pub town: String, pub date: String, pub planned: Option<String>, pub real: Option<String>, pub late: Option<i64>,
+    /// What else is known of the times: name, time, minutes late.
+    pub steps: Vec<(String, String, Option<i64>)>,
+    /// Gate, terminal and the like: which field, name, value.
+    pub signs: Vec<(&'static str, String, String)>,
+}
+/// Someone on board. The type of seat and the class are as in the data, for a drawing.
+#[derive(Default)]
+pub struct Rider { pub id: String, pub name: String, pub seat: Option<String>, pub seat_type: Option<String>, pub cabin: Option<String>, pub facts: Vec<Line> }
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum State { Cancelled, Planned, Moving, Done }
+
+/// What the cards of a journey show, and the lists below them do not repeat.
+const ON_CARDS: &[&str] = &["number", "service", "airline", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
+    "arrives", "arrives_expected", "arrived", "landed", "to_gate", "to_terminal", "to_platform", "belt"];
+
+/// Minutes from one to the other.
+fn between(a: &Moment, b: &Moment) -> i64 {
+    match (a.instant(), b.instant()) { (Some(a), Some(b)) => b.duration_since(a).as_secs() / 60, _ => b.order().duration_since(a.order()).as_secs() / 60 }
+}
+
 /// "1 Mar – 6 Apr 2030"
 pub fn span(a: Option<Date>, b: Option<Date>) -> String {
     match (a, b) {
@@ -247,6 +271,64 @@ impl Data {
         let called = if r.kind() == "place" { Some(self.town(id)) } else { self.called(r) };
         if !lines.is_empty() { out.push(Section { name: [Some(name.into()), called].into_iter().flatten().collect::<Vec<_>>().join(" · "), lines }) }
     }
+    pub fn end(&self, r: &Record, leaving: bool) -> End {
+        let k = if leaving { ["from", "departs", "departs_expected", "departed", "took_off", "boarding"] } else { ["to", "arrives", "arrives_expected", "arrived", "landed", ""] };
+        let [plan, expected, actual, wheels, boarding] = [1, 2, 3, 4, 5].map(|i| r.moment(k[i]));
+        let late = |m: &Option<Moment>| Some(between(plan.as_ref()?, m.as_ref()?));
+        let known = if actual.is_some() { &actual } else { &expected };
+        // A time on another day than planned says so.
+        let clock = |m: &Moment| { let days = plan.as_ref().and_then(|p| p.local.date().until(m.local.date()).ok()).map_or(0, |s| s.get_days()); if days == 0 { time(m.local) } else { format!("{} {days:+}", time(m.local)) } };
+        let mut steps = vec![];
+        if let Some(b) = &boarding { steps.push((t("Boarding").to_string(), clock(b), None)) }
+        if let Some(e) = expected.as_ref().filter(|_| actual.is_some()) { steps.push((t("Expected").to_string(), clock(e), late(&expected))) }
+        if let Some(w) = &wheels { steps.push((t(if leaving { "Took off" } else { "Landed" }).to_string(), clock(w), None)) }
+        let signs: &[(&'static str, &str)] = if leaving { &[("check_in", "Check-in"), ("from_terminal", "Terminal"), ("from_gate", "Gate"), ("from_platform", "Platform")] } else { &[("to_terminal", "Terminal"), ("to_gate", "Gate"), ("to_platform", "Platform"), ("belt", "Baggage belt")] };
+        let place = r.text(k[0]);
+        End {
+            code: place.and_then(|p| self.code(p)).map(Into::into), town: place.map(|p| self.town(p)).unwrap_or_default(),
+            date: plan.as_ref().map(|p| [Some(date(p.local.date())), offset(p)].into_iter().flatten().collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+            planned: plan.as_ref().map(clock), real: known.as_ref().map(clock), late: late(known), steps,
+            signs: signs.iter().filter_map(|(k, n)| Some((*k, t(n).to_string(), r.text(k)?.to_string()))).collect(),
+        }
+    }
+    pub fn riders(&self, r: &Record) -> Vec<Rider> {
+        r.members("people").map(|p| {
+            let under = format!("people/{p}/"); let own = |k: &str| r.text(&format!("{under}{k}")).map(String::from);
+            let facts = r.fields().filter_map(|k| Some((k, k.strip_prefix(&under)?))).filter(|k| !["seat", "seat_type", "cabin"].contains(&k.1))
+                .filter_map(|(k, short)| match TRAVELLER.iter().find(|t| t.key == short) { Some(t) => self.line(r, k, t.name, t.is), None => self.line(r, k, short, Type::Text) }).collect();
+            Rider { id: p.into(), name: self.person(p), seat: own("seat"), seat_type: own("seat_type"), cabin: own("cabin"), facts }
+        }).collect()
+    }
+    /// How far along the whole of a way is.
+    pub fn state(&self, way: &[&Record], now: jiff::Timestamp) -> State {
+        let (Some(a), Some(z)) = (way.first(), way.last()) else { return State::Planned };
+        let at = |r: &Record, keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)).map(|m| m.order());
+        if way.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true))) { State::Cancelled }
+        else if z.moment("arrived").is_some() || at(z, ["arrived", "arrives_expected", "arrives"]).is_some_and(|t| t <= now) { State::Done }
+        else if a.moment("departed").is_some() || at(a, ["departed", "departs_expected", "departs"]).is_some_and(|t| t <= now) { State::Moving }
+        else { State::Planned }
+    }
+    /// Minutes for changing: as it went if that is known, else as planned.
+    pub fn change(&self, a: &Record, b: &Record) -> Option<(i64, bool)> {
+        match (a.moment("arrived"), b.moment("departed")) { (Some(x), Some(y)) => Some((between(&x, &y), true)), _ => Some((self.wait(a, b)? as i64, false)) }
+    }
+    /// How many hours the clock moves on the way, in minutes.
+    pub fn clock_change(&self, r: &Record) -> Option<i64> {
+        let of = |m: Moment| Some(jiff::tz::Offset::UTC.to_timestamp(m.local).ok()?.duration_since(m.instant()?).as_secs() / 60);
+        Some(of(self.ends(r)?)? - of(self.begins(r)?)?)
+    }
+    pub fn called_by(&self, r: &Record) -> String {
+        let number = [r.text("service"), r.text("number")].into_iter().flatten().collect::<Vec<_>>().join(" ");
+        [Some(number).filter(|n| !n.is_empty()), self.company(r).and_then(|c| self.called(c))].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    }
+    /// All that the cards of a journey leave out.
+    pub fn rest(&self, r: &Record) -> Vec<Section> {
+        let mut out = self.about(r);
+        for s in &mut out { s.lines.retain(|l| !l.of.iter().any(|(id, k)| *id == r.id && (ON_CARDS.contains(&k.as_str()) || k.starts_with("people/")))) }
+        out.retain(|s| !s.lines.is_empty());
+        out
+    }
+
     /// Emails and papers of a record and its booking, each followed by what was attached to it.
     pub fn papers(&self, r: &Record) -> Vec<Paper> {
         let booking = r.text("booking").and_then(|b| self.get(b));
@@ -384,6 +466,44 @@ pub mod tests {
         let d = Data::from(&s, dir).unwrap();
         assert_eq!(unseen(&d), Vec::<String>::new());
         assert!(d.about(d.get("flight:1").unwrap()).iter().flat_map(|s| &s.lines).any(|l| l.value.ends_with("UTC+5:30")));
+    }
+    /// What the lists leave to the cards must be on the cards.
+    #[test]
+    fn the_cards_show_what_the_lists_leave_out() {
+        let mut s = Store::in_memory().unwrap();
+        let journeys: Vec<_> = KINDS.iter().filter(|k| k.shape == Shape::Journey).collect();
+        s.edit(|e| {
+            e.set("company:1", "name", "The company")?;
+            for (p, n) in [("place:from", "Fromtown"), ("place:to", "Totown")] { e.set(p, "name", n)? }
+            for k in &journeys { for (i, f) in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && f.key != "cancelled").enumerate() {
+                let v = match f.is { Type::Moment => json!({ "local": format!("2030-03-01T10:{i:02}"), "zone": "UTC" }), Type::Of("place") => json!(format!("place:{}", f.key)), Type::Of(_) => json!("company:1"), _ => json!(format!("<{}>", f.key)) };
+                e.set(&format!("{}:1", k.id), f.key, v)?;
+            } }
+            Ok(())
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-cards-{}", std::process::id()))).unwrap();
+        for k in journeys {
+            let r = d.get(&format!("{}:1", k.id)).unwrap();
+            let cards = format!("{:?} {:?} {}", d.end(r, true), d.end(r, false), d.called_by(r));
+            for f in k.fields.iter().filter(|f| ON_CARDS.contains(&f.key) && f.key != "cancelled") {
+                let want = match f.is { Type::Moment => time(r.moment(f.key).unwrap().local), Type::Of("place") => d.town(r.text(f.key).unwrap()), Type::Of(_) => "The company".into(), _ => r.text(f.key).unwrap().to_string() };
+                assert!(cards.contains(&want), "{} {}: {want}", k.id, f.key);
+            }
+        }
+    }
+    #[test]
+    fn lateness_counts_across_midnight_and_zones() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (k, t, z) in [("departs", "2030-03-01T23:50", "Europe/Oslo"), ("departed", "2030-03-02T00:20", "Europe/Oslo"), ("arrives", "2030-03-02T10:00", "Asia/Tokyo"), ("arrived", "2030-03-02T09:48", "Asia/Tokyo")] { e.set("flight:1", k, json!({ "local": t, "zone": z }))? }
+            Ok(())
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-late-{}", std::process::id()))).unwrap();
+        let r = d.get("flight:1").unwrap();
+        let (a, z) = (d.end(r, true), d.end(r, false));
+        assert_eq!((a.late, a.real.as_deref(), z.late), (Some(30), Some("00:20 +1"), Some(-12)));
+        assert_eq!(d.clock_change(r), Some(480));
+        assert_eq!(d.state(&[r], "2030-03-01T12:00:00Z".parse().unwrap()), State::Done);
     }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]
