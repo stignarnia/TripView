@@ -1639,7 +1639,10 @@ impl App_ {
         let head = card(look).p_4().child(self.ticket(&legs, look, true));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
         let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, false)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
-        let mut out = vec![self.come(0, head), self.heading(1, title, look)];
+        let owed = d.owed_on_the_way(&legs).map(|(sign, n)| say(if d.missed(&legs).is_some() { "A connection was missed: you may be owed {} in compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed {} in compensation: ask the airline, unless the cause was out of its control" }, &[&format!("{sign}{n}")]));
+        let mut out = vec![self.come(0, head)];
+        if let Some(o) = owed { let c = late_colour(5, look); out.push(self.come(1, card(look).flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon("clock", 16., c))).child(div().flex_1().min_w_0().child(o)))) }
+        let n = out.len(); out.push(self.heading(n, title, look));
         for (id, inside, change) in rows {
             let n = out.len();
             out.push(self.row(n, Page::Item(id), look, inside, cx));

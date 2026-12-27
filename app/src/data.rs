@@ -542,16 +542,41 @@ impl Data {
     /// The reason decides, and that is not known here.
     pub fn owed(&self, r: &Record) -> Option<(&'static str, u32)> {
         if r.kind() != "flight" { return None }
-        let late = self.end(r, false).late.filter(|_| r.moment("arrived").is_some());
-        let cancelled = r.get("cancelled") == Some(&Value::Bool(true));
+        self.owed_between(&[r], self.end(r, false).late.filter(|_| r.moment("arrived").is_some()))
+    }
+    /// The same for connecting flights of one booking: what counts is how late one came to the end of it, and how far that is from the beginning (Court of Justice, C-11/11 and C-559/16).
+    /// After a missed connection, that is by the next flight there that is in the trip.
+    pub fn owed_on_the_way(&self, legs: &[&Record]) -> Option<(&'static str, u32)> {
+        let (first, last) = (legs.first()?, legs.last()?);
+        let booking = first.text("booking")?;
+        if legs.len() < 2 || !legs.iter().all(|r| r.kind() == "flight" && r.text("booking") == Some(booking)) { return None }
+        let late = match self.missed(legs) {
+            None => self.end(last, false).late.filter(|_| last.moment("arrived").is_some()),
+            Some(came) => {
+                let plan = last.moment("arrives").filter(|m| !m.day_only)?;
+                // Someone of this journey was on it, and it got there.
+                let same = |r: &Record| legs[0].members("people").any(|p| r.members("people").any(|q| p == q));
+                self.records.values().filter(|r| r.kind() == "flight" && r.text("trip") == last.text("trip") && r.text("to") == last.text("to") && !legs.iter().any(|l| l.id == r.id) && same(r))
+                    .filter(|r| self.begins(r).is_some_and(|m| !m.day_only && m.order() >= came.order())).filter_map(|r| r.moment("arrived")).min_by_key(|m| m.order()).map(|m| between(&plan, &m))
+            }
+        };
+        self.owed_between(legs, late)
+    }
+    /// When one came to where the next flight had already left, if that is so.
+    pub fn missed(&self, legs: &[&Record]) -> Option<Moment> {
+        legs.windows(2).find_map(|w| { let (came, left) = (w[0].moment("arrived")?, w[1].moment("departed").or_else(|| w[1].moment("departs_expected")).or_else(|| w[1].moment("departs"))?); (!came.day_only && !left.day_only && between(&left, &came) > 0).then_some(came) })
+    }
+    fn owed_between(&self, legs: &[&Record], late: Option<i64>) -> Option<(&'static str, u32)> {
+        let (first, last) = (legs.first()?, legs.last()?);
+        let cancelled = legs.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true)));
         if !cancelled && late.is_none_or(|m| m < 180) { return None }
-        let port = |k: &str| airports::airport(self.code(r.text(k)?)?);
-        let (a, b) = (port("from")?, port("to")?);
-        let apart = self.begins(r)?.local.date() >= jiff::civil::date(2021, 1, 1);
+        let port = |r: &Record, k: &str| airports::airport(self.code(r.text(k)?)?);
+        let (a, b) = (port(first, "from")?, port(last, "to")?);
+        let apart = self.begins(first)?.local.date() >= jiff::civil::date(2021, 1, 1);
         let zone = |c: &str| if c == "GB" { Some(if apart { "GB" } else { "EU" }) } else { EUROPE.contains(&c).then_some("EU") };
-        let home = self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home).map(|h| if apart { h } else { "EU" });
-        // From there with anyone; to there with an airline of theirs. The British accept European ones too.
-        let rules = zone(a.country).or_else(|| zone(b.country).filter(|z| home.is_some_and(|h| h == *z || *z == "GB")))?;
+        // From there with anyone; to there with an airline of theirs, on every flight. The British accept European ones too.
+        let theirs = |z: &str| legs.iter().all(|r| self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home).is_some_and(|h| !apart || h == z || z == "GB"));
+        let rules = zone(a.country).or_else(|| zone(b.country).filter(|z| theirs(z)))?;
         let km = distance([a.lon, a.lat], [b.lon, b.lat]);
         let inside = zone(a.country) == Some("EU") && zone(b.country) == Some("EU") && rules == "EU";
         let step = if km <= 1500. { 0 } else if km <= 3500. || inside { 1 } else { 2 };
@@ -903,6 +928,30 @@ pub mod tests {
         assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
         let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
         assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("On board, lands in {}", 45)), None]);
+    }
+    #[test]
+    fn a_missed_connection_counts_to_the_end_of_the_booking() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (c, x, y) in [("MXP", 8.73, 45.63), ("LHR", -0.45, 51.47), ("JFK", -73.78, 40.64), ("CDG", 2.55, 49.01)] { e.set(&format!("place:{c}"), "code", c)?; e.set(&format!("place:{c}"), "at", json!([x, y]))? }
+            // By trip: a, both flown, the second late. b, missed, and there by another flight five hours late. c, missed, and nothing said of how one went on. d, as b, on two bookings. e, as b, with someone else on the other flight.
+            for (trip, code, late, to_paris, new) in [("a", "1", "14:00", "22:30", None), ("b", "1", "16:30", "18:30", Some("me")), ("c", "1", "16:30", "18:30", None), ("d", "2", "16:30", "18:30", Some("me")), ("e", "1", "16:30", "18:30", Some("x"))] {
+                let mut fly = |n: &str, booking: &str, from: &str, to: &str, leaves: &str, lands: &str, landed: &str, who: &str| {
+                    let id = format!("flight:{trip}{n}");
+                    for (k, v) in [("trip", json!(format!("trip:{trip}"))), ("booking", json!(format!("booking:{booking}"))), ("airline", json!("company:AF")), ("from", json!(format!("place:{from}"))), ("to", json!(format!("place:{to}")))] { e.set(&id, k, v)? }
+                    for (k, t) in [("departs", leaves), ("arrives", lands), ("arrived", landed)] { if !t.is_empty() { e.set(&id, k, json!({ "local": format!("2024-03-01T{t}"), "zone": "UTC" }))? } }
+                    e.set(&id, &format!("people/person:{who}"), true)
+                };
+                fly("1", "1", "MXP", "CDG", "12:00", "13:30", late, "me")?;
+                fly("2", code, "CDG", "JFK", "15:00", "18:30", if new.is_none() && trip == "a" { to_paris } else { "" }, "me")?;
+                if let Some(who) = new { fly("3", "1", "CDG", "JFK", "20:00", "23:30", "23:30", who)? }
+                e.set(&format!("trip:{trip}"), "name", trip)?;
+            }
+            Ok(())
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-missed-{}", std::process::id()))).unwrap();
+        let of = |t: &str| { let legs = d.way(&format!("flight:{t}1")); assert_eq!(legs.len(), 2, "{t}"); (d.missed(&legs).is_some(), d.owed_on_the_way(&legs)) };
+        assert_eq!(["a", "b", "c", "d", "e"].map(of), [(false, Some(("€", 600))), (true, Some(("€", 600))), (true, None), (true, None), (true, None)]);
     }
     #[test]
     fn another_airport_of_the_same_city_is_a_change_too() {
