@@ -42,6 +42,9 @@ def bpa():
 def ast():
     import alaska_free as M
     put('N778AS-2014-07-01',M.draw('N778AS'),'AS','B734',CL,'measured on photos of N778AS, 1 July 2014, left side, and 22 December 2014, both sides; signature and face traced from the plane, for they differ from the logo of today','2012-03-02','2014-12-22',near=[{"tail":"N778AS"}])
+def dl():
+    import delta717 as M
+    put('like-DL-B712',M.draw('N966AT',plain=True),'DL','B712',"Shape: drawn for this app from measures, after Boeing's D6-58330, details after photos",'measured on photos of N966AT, 24 June 2014, left side, and N922AT, 8 November 2015, both sides, without tail number and number of the fleet; Delta flew this livery from 2007 on, and the 717 from the autumn of 2013','2013-09-01',None,every=True,also='Letters and sign after the logo of the airline.',notes='Landing gear and cargo doors left out. Stands for planes of this airline and type that have no picture of their own.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
