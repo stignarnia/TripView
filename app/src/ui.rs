@@ -1774,6 +1774,8 @@ impl App_ {
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
         let page = d.check_in_page(r, jiff::Timestamp::now());
+        // Only for a flight still to come: what the rules were for an old one is not known.
+        let bags = d.airline(r).filter(|_| d.state(&[r], jiff::Timestamp::now()) == State::Planned).and_then(|f| crate::airlines::cabin(f.brand.code));
         let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Go to check-in"), true, look, move |_, _, cx| cx.open_url(u), cx)));
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
@@ -1811,6 +1813,13 @@ impl App_ {
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
+        }
+        if let Some(b) = bags {
+            let n = out.len(); out.push(self.heading(n, tr("Hand baggage"), look));
+            let line = |name: &str, size: String, about: &str| div().flex().items_start().justify_between().gap_3().child(div().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(name).to_string())).child(div().text_xs().text_color(look.soft).child(tr(about).to_string()))).child(div().flex_none().text_sm().child(size));
+            let inside = div().p_3().flex().flex_col().gap_3().child(line("Under the seat", b.under.to_string(), "With every ticket")).child(line("Above the seats", b.above.to_string(), if b.always { "With every ticket" } else { "Depends on the ticket" }))
+                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(tr("As the airline said in December 2026: see its page").to_string()).child(icon("open", 14., look.soft)));
+            let page = b.page; out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
         }
         self.papers(item, papers, &mut out, look, cx);
         self.all(rest, &mut out, look, cx);

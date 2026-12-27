@@ -83,6 +83,27 @@ const CHECK_IN_PAGES: &[(&str, &str)] = &[
 ];
 pub fn check_in_page(brand: &str) -> Option<&'static str> { CHECK_IN_PAGES.iter().find(|c| c.0 == brand).map(|c| c.1) }
 
+/// A bag: its greatest sides in centimetres, handles and wheels with it, and its weight in kilos, where the airline says one.
+pub struct Bag { pub sides: [u8; 3], pub kilos: Option<u8> }
+/// What may be taken on board: under the seat with every ticket, and above it. `always`: that one too with every ticket in the cheapest class, else it depends on the ticket. `page`: where the airline says so.
+pub struct Cabin { pub under: Bag, pub above: Bag, pub always: bool, pub page: &'static str }
+const fn bag(a: u8, b: u8, c: u8, kilos: Option<u8>) -> Bag { Bag { sides: [a, b, c], kilos } }
+/// As the airlines' own pages say (27 December 2026). An airline that is not here, or a weight that is missing, was not clear there.
+static CABIN: &[(&str, Cabin)] = &[
+    ("FR", Cabin { under: bag(40, 30, 20, None), above: bag(55, 40, 20, Some(10)), always: false, page: "https://help.ryanair.com/hc/en-gb/articles/12888036565521-Ryanair-s-Bag-Policy" }),
+    ("U2", Cabin { under: bag(45, 36, 20, Some(15)), above: bag(56, 45, 25, None), always: false, page: "https://www.easyjet.com/en/help/baggage/cabin-bags" }),
+    ("W6", Cabin { under: bag(40, 30, 20, Some(10)), above: bag(55, 40, 23, Some(10)), always: false, page: "https://www.wizzair.com/en-gb/help-centre/booking-information-and-services/baggage/baggage-allowance/cabin-baggage" }),
+    ("VY", Cabin { under: bag(40, 30, 20, None), above: bag(55, 40, 20, Some(10)), always: false, page: "https://www.vueling.com/en/prepare-your-trip/luggage/cabin-luggage/" }),
+    ("SK", Cabin { under: bag(40, 30, 15, None), above: bag(55, 40, 23, Some(8)), always: false, page: "https://www.flysas.com/en/travel-info/baggage/carry-on" }),
+    ("AZ", Cabin { under: bag(40, 30, 15, None), above: bag(55, 40, 23, Some(8)), always: true, page: "https://www.ita-airways.com/us/en/book-and-prepare/travel-information/baggage/carry-on-baggage" }),
+    ("TP", Cabin { under: bag(40, 30, 15, Some(2)), above: bag(55, 40, 25, Some(10)), always: true, page: "https://www.flytap.com/en-us/information/baggage/hand-baggage" }),
+    ("BA", Cabin { under: bag(40, 30, 15, None), above: bag(56, 45, 25, None), always: true, page: "https://www.britishairways.com/content/information/baggage-essentials" }),
+];
+pub fn cabin(brand: &str) -> Option<&'static Cabin> { CABIN.iter().find(|c| c.0 == brand).map(|c| &c.1) }
+impl std::fmt::Display for Bag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { let [a, b, c] = self.sides; write!(f, "{a} × {b} × {c} cm")?; self.kilos.map_or(Ok(()), |k| write!(f, " · {k} kg")) }
+}
+
 /// Which alliance a brand belonged to, from when, until when.
 static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
     ("SkyTeam", &[("AR", date(2012, 8, 29), None), ("AM", date(2000, 6, 22), None), ("UX", date(2007, 9, 4), None), ("AF", date(2000, 6, 22), None), ("MU", date(2011, 6, 21), None), ("DL", date(2000, 6, 22), None),
@@ -118,6 +139,16 @@ pub fn airline(code: &str, on: Option<Date>) -> Option<Found> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_bags_are_those_of_airlines_we_know() {
+        for (code, c) in CABIN {
+            assert!(BRANDS.iter().any(|b| b.code == *code) && c.page.starts_with("https://"), "{code}");
+            // The longest side first, and the one above is never the smaller one.
+            assert!([&c.under, &c.above].iter().all(|b| b.sides.is_sorted_by(|a, b| a >= b)) && c.under.sides.iter().zip(c.above.sides).all(|(a, b)| *a <= b), "{code}");
+        }
+        assert_eq!(cabin("W6").unwrap().under.to_string(), "40 × 30 × 20 cm · 10 kg");
+        assert!(cabin("XX").is_none());
+    }
     #[test]
     fn every_code_is_one_airline_and_every_part_has_its_brand() {
         let mut seen = std::collections::BTreeSet::new();
