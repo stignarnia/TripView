@@ -49,6 +49,9 @@ def frm():
     import ryanair_max as M
     for r,d,a,b in (('9H-VUI','2024-04-04','2023-12-11','2026-04-12'),('9H-VUO','2025-12-30','2021-12-31','2026-07-24'),('9H-VUR','2021-12-16','2021-12-16','2026-09-11'),('9H-VUV','2022-03-20','2022-03-20','2025-12-26'),('9H-VUX','2024-08-17','2023-06-07','2026-08-01'),('9H-VVA','2025-11-14','2022-12-16','2026-09-05'),('EI-IJC','2025-10-23','2024-07-28','2025-10-23')):
         put(f'{r}-{d}',M.draw(r),'FR','B38M',AM,f'measured on a photo of 9H-VUR, 16 December 2021, left side; compared with photos of {r} from {a} to {b}',a,b,near=[{"tail":r}],notes=N,also='Word and harp after the logo of the airline.')
+def mt():
+    import malta_max as M
+    put('9H-VUA-2025-09-16',M.draw('9H-VUA'),'FR','B38M',AM,'measured on a photo of 9H-VUA, 16 September 2025, left side; compared with photos from 19 November 2021 to 30 June 2026','2021-11-19','2026-06-30',near=[{"tail":"9H-VUA"}],notes=N+" The livery is that of Malta Air.",also='Letters, cross and triangles drawn from the photo.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

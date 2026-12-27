@@ -1,0 +1,23 @@
+{
+ "airline": "FR",
+ "type": "B38M",
+ "size": [
+  1625.0,
+  505.0
+ ],
+ "from": "2021-11-19",
+ "until": "2026-06-30",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Boeing's D6-38A004, details after photos",
+  "Livery: measured on a photo of 9H-VUA, 16 September 2025, left side; compared with photos from 19 November 2021 to 30 June 2026",
+  "Letters, cross and triangles drawn from the photo."
+ ],
+ "notes": "Landing gear and cargo doors left out. The livery is that of Malta Air.",
+ "near": [
+  {
+   "tail": "9H-VUA"
+  }
+ ]
+}
