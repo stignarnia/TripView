@@ -22,6 +22,7 @@ mod icons;
 mod licences;
 mod live;
 mod logos;
+mod maps;
 mod motion;
 mod sync;
 mod two;

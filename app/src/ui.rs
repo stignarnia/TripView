@@ -1,4 +1,4 @@
-use crate::{archive, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, maps, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -35,7 +35,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String) }
@@ -53,7 +53,7 @@ struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -192,8 +192,12 @@ fn keep_sync_file(store: &Store, folder: &Path) {
 
 fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     let kind = if dark { Basemap::SwatDark } else { Basemap::Liberty };
-    basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style")
+    let mut b = basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style");
+    if let Some(folder) = kept_maps(cache) { b.source = Arc::new(maps::Kept { folder, inner: b.source }) }
+    b
 }
+/// Where the maps of trips are, beside those that were only looked at.
+fn kept_maps(cache: &Option<PathBuf>) -> Option<PathBuf> { Some(cache.as_ref()?.parent()?.join("maps")) }
 
 fn mix(a: u32, b: u32, t: f32) -> Hsla {
     let part = |s: u32| { let (x, y) = ((a >> s & 255) as f32, (b >> s & 255) as f32); (x + (y - x) * t.clamp(0., 1.)).round() as u32 };
@@ -1003,6 +1007,12 @@ impl App_ {
             if t > 17. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=keep:<id of a trip>`: its map is kept, really.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("keep:").map(String::from)) {
+            if self.page != Page::Trip(one.clone()) { self.go(Page::Trip(one), window, cx) } else if t > 2. && self.shown.map.is_none() && self.toast.is_none() { self.keep_map(&one, window, cx) }
+            if t > 45. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pass:").map(String::from)) {
             let want = if t < 5. { Page::Item(one) } else { Page::Pass(one) };
@@ -1347,6 +1357,27 @@ impl App_ {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
         self.reload(window, cx);
     }
+    /// Fetches the map around the places of a trip, for when there is no internet.
+    fn keep_map(&mut self, trip: &str, window: &Window, cx: &mut Context<Self>) {
+        let (Some(folder), Ok(d), None) = (kept_maps(&self.cache), &self.data, &self.shown.map) else { return };
+        if maps::is_kept(&folder, trip) { return self.say_so(tr("The map of this trip is on this device already."), cx) }
+        let tiles = maps::tiles(&maps::spots(d, trip));
+        if tiles.is_empty() { return self.say_so(tr("Nothing of this trip is on the map yet."), cx) }
+        let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        self.shown.map = Some((trip.into(), done.clone(), tiles.len()));
+        let (runtime, trip) = (self.runtime.clone(), trip.to_string());
+        let task = runtime.spawn(async move { maps::keep(maps::service(), folder, &trip, tiles, done).await });
+        cx.spawn_in(window, async move |this, cx| {
+            // How far it is, some times a second.
+            while !task.is_finished() { cx.background_executor().timer(Duration::from_millis(250)).await; if this.update(cx, |_, cx| cx.notify()).is_err() { return } }
+            let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update(cx, |a, cx| {
+                a.shown.map = None; a.shown.maps = None;
+                match got { Ok((_, all)) => a.say_so(tr(if all { "The map of this trip is now on this device." } else { "Most of the map is here. No more is allowed at once: press again for the rest." }), cx), Err(e) => { log::warn!("keeping the map: {e}"); a.say_so(tr("The map could not be fetched. What came is kept: try again later."), cx) } }
+            });
+        }).detach();
+        cx.notify();
+    }
     /// The days of a trip that the weather is known of: one narrow column each, with the town where it changes.
     fn forecast(&self, trip: &str, look: Look) -> Option<Div> {
         let d = self.data.as_ref().ok()?;
@@ -1653,6 +1684,12 @@ impl App_ {
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
+        if let Some(folder) = kept_maps(&self.cache) {
+            let going = self.shown.map.as_ref().map(|(t, done, of)| (t == trip, done.load(std::sync::atomic::Ordering::Relaxed) * 100 / (*of).max(1)));
+            let words = match going { Some((true, n)) => say("Fetching the map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Map kept").into(), _ => tr("Keep the map").to_string() };
+            let id = trip.to_string();
+            buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
+        }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
@@ -2033,8 +2070,13 @@ impl App_ {
             .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
         let skies = self.growing("weather", true, skies, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
+        // Counted once, for it looks at every file.
+        let room = kept_maps(&self.cache).map(|f| *self.shown.maps.get_or_insert_with(|| maps::size(&f))).filter(|n| *n > 0).map(|n| {
+            let away = self.pill(Button::ForgetMaps, tr("Take away"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
+            div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Maps kept for your trips: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
+        });
         let licences = self.row(16, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Weather").to_string(), look), self.come(13, skies), self.heading(14, tr("Your data").to_string(), look), self.come(15, card(look).text_sm().child(here)), licences]
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Weather").to_string(), look), self.come(13, skies), self.heading(14, tr("Your data").to_string(), look), self.come(15, card(look).text_sm().child(here).children(room)), licences]
     }
 
     /// What is being asked, over the panel.
