@@ -56,6 +56,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - like-AB-A332: airberlin330.py, after D-ALPI. PW4000 engine: A332P in a330.py
 - like-DL-A333, like-DL-A332: delta330.py. The A330-300 (A333 in a330.py) is the -200 made longer, with its own fin
 - OO-ABA (Air Belgium's A340-300, as it flew for BA): airbelgium343.py, A343 in a330.py. A photo of March 2018 proves the livery
+- A6-EEN (EK A380-800, May 2022, with the grey sign of Expo 2020): a380.py after Scavini's free drawing, emirates380.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
