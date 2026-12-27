@@ -18,6 +18,9 @@ def rnc():
 def rdm():
     import alitalia_ejet as M
     put('EI-RDM-2019-09-26',M.draw('EI-RDM'),'AZA','E75S','Shape: drawn for this app from measures: that of the Embraer 190 after the Airport Planning Manual APM-1901, brought to the length and wheelbase of the 175, places and engine measured on photos of EI-RDM','measured on photos of EI-RDM, 31 July 2018 and 26 September 2019, left side, and EI-RNC, 22 May 2019','2018-04-29','2019-09-26',near=[{"tail":"EI-RDM"}],also='Letters after the logo of the airline.')
+def rst():
+    import sas_ejet as M
+    put('SE-RST-2025-09-26',M.draw('SE-RST'),'SK','E195',EJ,'measured on a photo of SE-RST, 26 September 2025, left side, and compared with 26 April 2025, left side, and 16 January 2026, right side','2025-04-26','2026-09-14',near=[{"tail":"SE-RST"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

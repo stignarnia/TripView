@@ -34,6 +34,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - CS-TTW, CS-TAY, CS-TTY (TP E195), CS-TPW, CS-TPZ (TP E190): tapexpress_free.py. The E-Jets are a form of our own (form.py, ejet.py): survey.py lays a grid over the maker's manual, whose figure is squashed by 1.084 in height
 - EI-RNC (AZA E190): 2019. alitalia_ejet.py
 - EI-RDM (AZA E175): 2018 and 2019. The 175 is measured on its photos (ejet.py)
+- SE-RST (SK E195): sas_ejet.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
