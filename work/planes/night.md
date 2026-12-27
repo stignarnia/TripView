@@ -60,6 +60,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - A6-EEN from June 2022 on: the sign of Expo 2020 is gone on photos of 12 June 2022
 - 9H-VUI, 9H-VUO, 9H-VUR, 9H-VUV, 9H-VUX, 9H-VVA, EI-IJC (FR 737 MAX 8-200): max8.py after Boeing's manual, ryanair_max.py. 9H-VUA wears Malta Air's own livery
 - 9H-VUA (FR 737 MAX 8-200, Malta Air's livery): malta_max.py, malta_trace.py
+- EC-HUH (IB A321): iberia321.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

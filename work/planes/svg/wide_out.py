@@ -52,6 +52,10 @@ def frm():
 def mt():
     import malta_max as M
     put('9H-VUA-2025-09-16',M.draw('9H-VUA'),'FR','B38M',AM,'measured on a photo of 9H-VUA, 16 September 2025, left side; compared with photos from 19 November 2021 to 30 June 2026','2021-11-19','2026-06-30',near=[{"tail":"9H-VUA"}],notes=N+" The livery is that of Malta Air.",also='Letters, cross and triangles drawn from the photo.')
+A21=' The A320 of the drawing lengthened by the two rings of hull that Airbus gives for the A321; doors, exits and windows set where the photos show them.'
+def ib():
+    import iberia321 as M,out
+    out.put('EC-HUH-2022-05-08',M.draw('EC-HUH'),'IB','A321','Airbus A320 v1.0','measured on a photo of EC-HUH, 8 May 2022, left side; compared with photos from 16 January to 5 July 2022. Name: Benidorm','2022-01-16','2022-07-05',near=[{"tail":"EC-HUH"}],notes='Landing gear left out.'+A21,also='Word and sign after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
