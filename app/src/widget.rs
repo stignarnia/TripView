@@ -7,7 +7,7 @@ use tripview_core::Store;
 const WIDE: f32 = 320.;
 const HIGH: f32 = 240.;
 
-pub struct Widget { folder: PathBuf, data: Result<Data, String>, dark: bool, seen: Option<std::time::SystemTime>, over: bool }
+pub struct Widget { folder: PathBuf, data: Result<Data, String>, dark: bool, seen: Option<std::time::SystemTime>, over: bool, /** The last round, while the app is closed. */ round: Option<Instant> }
 
 /// Which corner of the screen: `top-left` and so on, the upper right one if nothing is said.
 fn corner_named(name: &str) -> Anchor {
@@ -30,16 +30,27 @@ pub fn open(folder: PathBuf, place: &str, cx: &mut App) {
                 cx.background_executor().timer(Duration::from_secs(5.min(rest))).await;
                 if this.update(cx, |w: &mut Widget, cx| if w.read_again() { cx.notify() }).is_err() { return }
             }
-            if this.update(cx, |_, cx| cx.notify()).is_err() { return }
+            if this.update(cx, |w, cx| { w.look_after(); cx.notify() }).is_err() { return }
         }).detach();
-        let mut w = Widget { folder, data: Err(String::new()), dark: false, seen: None, over: false };
-        w.read_again();
+        let mut w = Widget { folder, data: Err(String::new()), dark: false, seen: None, over: false, round: None };
+        w.read_again(); w.look_after();
         w
     }));
     cx.spawn(async move |cx| if let Err(e) = opened.await { eprintln!("{}: {e:#}", tr("This desktop does not let programs lie on it")); cx.update(|cx| cx.quit()) }).detach();
 }
 
 impl Widget {
+    /// While the app is closed, somebody has to ask whether the gate has changed, and say that check-in is open.
+    fn look_after(&mut self) {
+        let Ok(d) = &self.data else { return };
+        let now = jiff::Timestamp::now();
+        let ahead = d.ahead(now).and_then(|r| d.begins(r)).map(|m| m.order().duration_since(now).as_secs() / 60);
+        // A little less, so that it is every fifth minute and not every sixth.
+        if self.round.is_some_and(|t| t.elapsed().as_secs() + 10 < crate::alone::every(ahead) * 60) || crate::alone::is_open(&self.folder) { return }
+        self.round = Some(Instant::now());
+        let Ok(app) = std::env::current_exe() else { return };
+        match std::process::Command::new(app).arg("round").env("TRIPVIEW_DATA", &self.folder).spawn() { Ok(mut c) => { std::thread::spawn(move || c.wait()); } Err(e) => log::error!("a round: {e}") }
+    }
     /// Reads the trips, if they changed since. The newest changes lie beside the file until it takes them in.
     fn read_again(&mut self) -> bool {
         let of = |n: &str| std::fs::metadata(self.folder.join(n)).and_then(|m| m.modified()).ok();
@@ -50,6 +61,34 @@ impl Widget {
         self.data = crate::mcp::open(&self.folder);
         true
     }
+}
+
+/// `gpui-trips round`: what the app does by itself, once, without a window to be seen: meets the server, asks the services whose turn it is, and tells what is due.
+pub fn round(folder: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
+    if crate::alone::is_open(&folder) { return cx.quit() }
+    let runtime = crate::runtime();
+    let options = WindowOptions {
+        titlebar: None, focus: false, app_id: Some("tripview-round".into()), window_background: WindowBackgroundAppearance::Transparent,
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(Point::default(), size(px(1.), px(1.))))),
+        kind: WindowKind::LayerShell(LayerShellOptions { namespace: "tripview".into(), layer: Layer::Background, anchor: Anchor::BOTTOM | Anchor::RIGHT, keyboard_interactivity: KeyboardInteractivity::None, ..Default::default() }),
+        ..Default::default()
+    };
+    let begun = Instant::now();
+    let opened = cx.open_window(options, move |window, cx| cx.new(|cx| {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let done = this.update(cx, |a: &mut App_, _| {
+                let busy = a.sync.busy || a.sync.dirty && a.sync.server.is_some() && a.sync.bad.is_none() || a.live.busy || a.live.seeking || a.shown.busy || a.shown.finding || a.shown.sky || a.shown.money;
+                // The app was opened: it goes on by itself.
+                crate::alone::is_open(&a.folder) || begun.elapsed() > Duration::from_secs(if busy { 100 } else { 12 })
+            });
+            if done.unwrap_or(true) { cx.update(|cx| cx.quit()); return }
+        }).detach();
+        let mut a = App_::new(folder, cache, runtime, window, cx);
+        a.round_only = true;
+        a
+    }));
+    cx.spawn(async move |cx| if let Err(e) = opened.await { eprintln!("{e:#}"); cx.update(|cx| cx.quit()) }).detach();
 }
 
 /// The card: what to show at that moment.
@@ -79,7 +118,9 @@ impl Render for Widget {
         let (page, inside) = match &self.data { Ok(d) => body(d, jiff::Timestamp::now(), look), Err(e) => (None, div().text_xs().text_color(look.soft).child(e.clone())) };
         let folder = self.folder.clone();
         div().size_full().font_family("Inter").text_color(look.text).child(card(look).m(px(2.)).id("widget").cursor_pointer().when(self.over, |e| e.border_color(rgba(ORANGE)))
-            .on_hover(cx.listener(|w, over, _, cx| { w.over = *over; cx.notify() }))
+            // Lit only once the pointer really moves here: at the start it is not known where it is.
+            .on_mouse_move(cx.listener(|w, _, _, cx| if !w.over { w.over = true; cx.notify() }))
+            .on_hover(cx.listener(|w, over, _, cx| if !*over && w.over { w.over = false; cx.notify() }))
             // The app itself, at that very page.
             .on_click(move |_, _, _| {
                 let Ok(app) = std::env::current_exe() else { return };

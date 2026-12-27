@@ -12,6 +12,11 @@ fn main() {
         let place = std::env::args().nth(2).unwrap_or_default();
         return gpui_platform::application().with_assets(gpui_trips::Icons).run(move |cx: &mut App| gpui_trips::widget::open(folders().1, &place, cx));
     }
+    // `gpui-trips round`: what the app does by itself, once, while it is closed. The card starts it.
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some("round") {
+        return gpui_platform::application().with_assets(gpui_trips::Icons).run(|cx: &mut App| { let (home, data) = folders(); gpui_trips::widget::round(data, Some(home.join("cache/tiles")), cx) });
+    }
     gpui_platform::application().with_assets(gpui_trips::Icons).run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
         let (home, data) = folders();
