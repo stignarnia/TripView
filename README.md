@@ -3,11 +3,11 @@
 > [!WARNING]
 > This project was written with the help of AI.
 
-> **Work in progress.** This README describes the finished app. Working today, on Linux: trips, people,
-> statistics, the map, adding and editing, documents, the weather, and sync with a WebDAV server.
-> **Not finished yet:** live flight status (never followed a real flight so far), delay prediction,
-> baggage rules for most airlines, and reminders while the app is closed on Android.
-> **Android** builds and runs, but much of it has not been tried on a phone yet.
+> **Work in progress.** This README describes the finished app. Working today, on Linux and Android:
+> trips, people, statistics, the map, live flight status, adding and editing, documents, the weather,
+> and sync with a WebDAV server.
+> **Not finished yet:** delay prediction, baggage rules for most airlines, and reminders while the
+> app is closed on Android.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
