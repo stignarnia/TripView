@@ -52,7 +52,7 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 1 | Editing everything, moving an item to another trip, deleting, undo | page of an item, trip or person |
 | 2 | Page of an airport: star, search, time, weather, runways | sign beside the airport on a flight, or the search |
 | 3 | Offline map of a trip, and taking it away | page of a trip; not on the phone either |
-| 4 | Weather | settings, then trip and flight |
+| 4 | Weather, and that it is kept for days that are over | settings, then trip and flight |
 | 5 | Money of the country and what it is worth | page of a trip or airport |
 | 6 | Sync button that asks every service | title bar |
 | 7 | Where the plane is before a flight | page of a flight, 4 hours before |
@@ -61,19 +61,18 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 10 | Hand baggage, bag drop and gate deadlines | page of a flight to come |
 | 11 | Compensation for a missed connection | flights of one booking |
 | 12 | Card on the desktop, and its rounds while the app is closed | `gpui-trips widget`; not on KDE yet |
-| 13 | Licences of what is built in | settings |
-| 14 | Most of the pictures of planes | page of a flight |
-| 15 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
-| 16 | Trains, buses and hotels out of confirmations | the + |
-| 17 | Rename, merge, split, whose a trip is | page of a trip |
-| 18 | Sharing a ticket, and the card of the statistics | page of a flight, statistics; not on the phone |
-| 19 | Reminders, and the button to check-in | page of a flight |
-| 20 | Documents: add, sort, take away | page of an item |
-| 21 | Warning of another terminal or airport | flights with a change |
-| 22 | Who operated old flights | page of a flight, statistics |
-| 23 | New stations and hotels put on the map | after adding one |
-| 24 | An assistant that reads the trips | `gpui-trips mcp` |
-| 25 | Sync on the phone after its password moved | phone |
+| 13 | Most of the pictures of planes | page of a flight |
+| 14 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
+| 15 | Trains, buses and hotels out of confirmations | the + |
+| 16 | Rename, merge, split, whose a trip is | page of a trip |
+| 17 | Sharing a ticket, and the card of the statistics | page of a flight, statistics; not on the phone |
+| 18 | Reminders, and the button to check-in | page of a flight |
+| 19 | Documents: add, sort, take away | page of an item |
+| 20 | Warning of another terminal or airport | flights with a change |
+| 21 | Who operated old flights | page of a flight, statistics |
+| 22 | New stations and hotels put on the map | after adding one |
+| 23 | An assistant that reads the trips | `gpui-trips mcp` |
+| 24 | Sync on the phone after its password moved | phone |
 
 ## Model
 
@@ -163,7 +162,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - Malta Air (MW) and Buzz fly under Ryanair's number: MW 12 is asked for as FR12 (`numbers` in `live.rs`).
 - `TRIP_KEY=file` puts a key from a file into the data, once. Key files (`credentials.json` for OpenSky, `aviationstack.json`) lie in this folder, gitignored. The app does not read them by itself.
 - **Where a new station or hotel lies** (`app/src/places.rs`) is asked once of Nominatim, OpenStreetMap's search, with the user's consent: the name, for a hotel the address too, never whose trip or when. The answer is `answer:place-<place>`, and `Data` lays it under the place. A name that fits two spots, or one that no train could have reached in the time, stays off the map. Their rules (operations.osmfoundation.org/policies/nominatim) hold for every change here: at most one question a second, never the same twice, no search while typing, credit on the screen, and another service or none without a new version (`setting:places`, in the settings).
-- **The weather** is Open-Meteo's: no key, free where nothing is sold, credit on the screen (CC BY 4.0), 10 000 questions a day for each address on the internet. It is told only a spot rounded to 0.1 degrees, never a day. `answer:weather-<lat>,<lon>` is asked again after 6 hours, and not shown after 36. `TRIP_DEMO=folder cargo test --lib a_made_up_trip -- --ignored` writes a made-up trip with real weather, to look at the app without anyone's data.
+- **The weather** is Open-Meteo's: no key, free where nothing is sold, credit on the screen (CC BY 4.0), 10 000 questions a day for each address on the internet. It is told only a spot rounded to 0.1 degrees, never a day. `answer:weather-<lat>,<lon>` is asked again after 6 hours, and not shown after 36. Each day of a trip is kept for good in `answer:sky-<lat>,<lon>-<day>` (`keep` in `weather.rs`), with its hours, and shown even with the weather turned off: first as it was said to become, and once it is over as it was. The service gives up to 92 days back without being told a day, so trips of the last three months are filled in. Older ones would need its archive, which must be told the day: not without the user's yes. `TRIP_DEMO=folder cargo test --lib a_made_up_trip -- --ignored` writes a made-up trip with real weather, to look at the app without anyone's data.
 - Files (PDFs, emails, logos, photos) are uploaded once, under the hash of their contents.
 - Not synced: map tiles (large, free, not counted), and this device's own server login.
 - To test first: whether the user's server supports conditional writes (the check in the settings says so), which marking a call as taken relies on.

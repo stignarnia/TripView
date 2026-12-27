@@ -242,7 +242,7 @@ impl App_ {
         let flight = r.kind() == "flight";
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
         let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
-        let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
+        let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
         let before = self.plane_before(r);
         let phases = d.phases(r);
@@ -292,7 +292,7 @@ impl App_ {
             out.push(self.come(n + 1, card(look).child(bar).child(words)));
         }
         let mut notes = vec![];
-        if let Some((code, c)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say("{}, {} when you arrive", &[tr(word), &warm(c)]))) }
+        if let Some(((code, c), past)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say(if past { "{}, {} when you arrived" } else { "{}, {} when you arrive" }, &[tr(word), &warm(c)]))) }
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
@@ -429,7 +429,7 @@ impl App_ {
         let shows = self.data.as_ref().is_ok_and(weather::wanted);
         let skies = self.choice(vec![("Show the weather", shows), ("Leave it off", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
         let degrees = self.choice(vec![("Celsius", !fahrenheit()), ("Fahrenheit", fahrenheit())], look, |a, i, w, cx| { use_fahrenheit(i == 1); a.keep_setting(weather::DEGREES, if i == 1 { "F" } else { "C" }, w, cx) }, cx);
-        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when."))).child(skies)
+        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. Each day is kept, so that you still know how it was. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when."))).child(skies)
             .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
         let skies = self.growing("weather", true, skies, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();

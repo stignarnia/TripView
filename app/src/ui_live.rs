@@ -488,6 +488,7 @@ impl App_ {
         let Ok(d) = &self.data else { return };
         let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
         let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, rest) else { return };
+        let back = weather::back(d, &key, self.today);
         let meet = self.met();
         // The same for all who look within the same hour, and another one later.
         let question = format!("weather {key} {}", now.as_second() / if self.round.is_some() { 60 } else { 3600 });
@@ -503,10 +504,11 @@ impl App_ {
                 });
                 if !matches!(mine, Ok(true)) { return }
             }
-            let got = runtime.spawn(async move { weather::ask(&key, now).await }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let spot = key.clone();
+            let got = runtime.spawn(async move { weather::ask(&spot, now, back).await }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.sky = false;
-                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&id, "answer", v)).map_err(|e| format!("{e:#}")) });
+                let kept = got.and_then(|v| { let all = a.data.as_ref().map(|d| weather::keep(d, &key, &v)).unwrap_or_default(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
                 match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
             });
         }).detach();
@@ -568,13 +570,15 @@ impl App_ {
         }).detach();
         cx.notify();
     }
-    /// The days of a trip that the weather is known of: one narrow column each, with the town where it changes.
+    /// The days of a trip that the weather is known of, those that are over too: one narrow column each, with the town where it changes.
     pub(super) fn forecast(&self, trip: &str, look: Look) -> Option<Div> {
         let d = self.data.as_ref().ok()?;
-        if !weather::wanted(d) { return None }
         let now = jiff::Timestamp::now();
         let mut town = String::new();
-        let days: Vec<Div> = weather::days(d, trip, self.today).into_iter().filter_map(|(day, place)| {
+        let all = weather::days(d, trip, self.today);
+        // Room for how likely rain is, only where any is said.
+        let wet = all.iter().any(|(day, p)| weather::on(d, p, *day, now).is_some_and(|w| w.rain >= Some(20)));
+        let days: Vec<Div> = all.into_iter().filter_map(|(day, place)| {
             let w = weather::on(d, &place, day, now)?;
             let here = d.city(&place);
             // A hotel is not a town: only where one can be named, and only when it is another.
@@ -586,7 +590,7 @@ impl App_ {
                 .child(div().font_weight(FontWeight::BOLD).child(format!("{} {}", crate::words::weekday_name(day.weekday().to_monday_zero_offset() as usize), day.day())))
                 .child(icon(weather::called(w.code).1, 20., sky_colour(w.code, look)))
                 .child(div().flex().gap_1().child(div().font_weight(FontWeight::BOLD).child(warm(w.high))).child(div().text_color(look.soft).child(warm(w.low))))
-                .child(div().h(px(18.)).text_color(mix(BLUE, 0x8db4ffff, look.night)).children(rainy.map(|r| format!("{r}%")))))
+                .when(wet, |e| e.child(div().h(px(18.)).text_color(mix(BLUE, 0x8db4ffff, look.night)).children(rainy.map(|r| format!("{r}%"))))))
         }).collect();
         (!days.is_empty()).then(|| card(look).child(div().flex().flex_wrap().gap_y_3().children(days)).child(div().pt_1().text_xs().text_color(look.soft).child(weather::CREDIT)))
     }
