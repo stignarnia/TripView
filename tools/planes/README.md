@@ -30,7 +30,7 @@ The example is EI-HLB, an A220-100 of ITA Airways, whose livery is there already
 2. **Set one level.** Read four places on the photo at full size, in pixels: the tip of the nose, the end of the tail cone, the middle of a window in front and of one far back.
    `p level photos/EI-HLB/….jpg BCS1 77,1347 3645,1331 868,1198 2708,1282`
    writes `….level.png` (four pixels to the inch) and `….grid.png` (with the inches written on it). Read every place from the grid. A photo is never quite flat: what is far from the windows, such as fin and belly, stands a few inches off, so check against the doors and edges of the type.
-3. **The livery.** If the airline has one for that type, add the plane to the table at its top (`PLANES`), with what differs on it: name, type, stickers. Here: `'EI-HLB':(A221,'GIUSEPPE MEAZZA',0,0)`. Else copy the nearest from the table below and change it.
+3. **The livery.** If the airline has one for that type, add the plane to the table at its top (`PLANES`), with what differs on it: name, type, stickers. Here: `'EI-HLB':(A221,'GIUSEPPE MEAZZA',0,0)`. That is not all: on the photo of 2024 it wears the sign of SkyTeam and no line of the Lufthansa Group, which `ita220.py` draws as in 2026. Such things depend on the day, and the livery must be told. Else copy the nearest from the table below and change it.
 4. **Draw it and compare.** `p draw ita220 EI-HLB`, then `p compare EI-HLB photos/EI-HLB/….level.png` shows drawing, photo, and both on top of each other; four numbers more (`0,-20,300,160`) show a part of it large. Look at the front, the middle, the engine and the tail, each large. Go back to 3 until nothing is off.
 5. **Finish.** `p finish EI-HLB 2024-01-15 ita220 AZ BCS1 --painted "measured on a photo of EI-HLB, 15 January 2024, left side"` checks it, puts it into `planes/` with its sources, and writes the index. `--from` and `--until` are the days the photos prove it looked so. `--plain` makes the stand-in `like-AZ-BCS1`.
 6. **In the app.** `cargo test --lib planes` in `app/`.
@@ -51,9 +51,11 @@ After a change in `lib/` or `types/`, `p check` draws all of them again (about a
 
 ## A new type
 
-Prefer a free drawing: Julien Scavini's side views on Wikimedia Commons (CC BY-SA 3.0) are exact, and shapes lifted from one are much better than measured ones. Those types whose shape is our own, from measures, are marked `"own": true` in `types.json` (`plane.py types` lists them). They are the weak ones: compare them with photos twice as carefully, above all cockpit, nose, wing and engine, and replace them when a free drawing turns up. A variant takes what is the same from its sister: the 737 MAX has wing and tailplane of the 737-800 (`_lifted` in `types/b737max.py`).
+**Never invent a shape.** Hull, nose, cockpit, wing, engine, fin and tailplane are lifted from a real drawing of that very type: a side view such as Julien Scavini's on Wikimedia Commons, or the maker's own CAD drawings. Points set by eye do not count, not even for a wing. If there is no drawing, say so and stop.
 
-To begin one, copy the nearest `types/*.py`, take lengths and heights from the maker's airport planning manual, and the details from level photos. Then add it to `types.json`, and to the app (`planes/index.py` and `app/src/planes.rs` say what they know of types).
+Types marked `"own": true` in `types.json` (`plane.py types` lists them) were made before this rule, from measures and by eye. They are wrong in places and are to be replaced, not copied. A variant takes what is truly the same from its sister, and the rest from its own drawing.
+
+Save the lifted lines as `types/<type>.svg`, in inches, and read them with `Parts` as `lib/shapes.py` and `lib/boeing.py` do. Then add it to `types.json`, and to the app (`planes/index.py` and `app/src/planes.rs` say what they know of types).
 
 ## Rules
 
