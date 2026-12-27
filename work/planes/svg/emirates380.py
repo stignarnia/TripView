@@ -1,4 +1,4 @@
-"""Emirates, 1999 to 2023 and later, on the A380: measured on A6-EEN, 6 June 2025, left side, laid flat, and 13 May 2022, left side (the grey sign of Expo 2020). Word and sign after the airline's logo; the Arabic word traced from the photo of 16 August 2024."""
+"""Emirates, 1999, on the A380: measured on A6-EEN, 6 June 2025, left side, laid flat, and 13 May 2022, left side (the grey sign of Expo 2020, gone on 12 June 2022). Word and sign after the airline's logo; the Arabic word traced from the photo of 16 August 2024."""
 from a380 import *; from a380 import DEFS as D8; from svgpathtools import parse_path; from british787 import affine
 GOLD='#a97c42'; RED,GREEN,BLACK='#e01a22','#00683a','#15171c'
 _S=[(q.d(),q.bbox()) for q in parse_path(re.search(r'<path d="([^"]+)"',L('emirates'),re.S)[1]).continuous_subpaths()]
@@ -17,12 +17,12 @@ def expo(cx,cy,r):
     o=''
     for n,q,s in ((24,.90,.105),(24,.76,.095),(18,.62,.080),(18,.49,.065)): o+=''.join(f'<circle cx="{cx+r*q*math.cos(2*math.pi*(i+(q<.8)*.5)/n):.1f}" cy="{cy+r*q*math.sin(2*math.pi*(i+(q<.8)*.5)/n):.1f}" r="{r*s:.1f}"/>' for i in range(n))
     t=lambda s,y,w,c,k,x=353.500,h=11.400:text(s,x,y,h,c,k,width=w); return f'<g fill="none" stroke="#a4a7ab" stroke-width="1">{o}</g>'+t('EXPO',101.200,43,'#6d7176','SemiBold')+t('2020',112,41,'#5f6368','SemiBold')+t('DUBAI',122.800,47,'#a9adb1','Light')+t('UAE',134,32,'#a9adb1','Light')+t('OFFICIAL PREMIER PARTNER',155.600,103,'#b9bcc0','Regular',295,6.500)
-def draw(reg='A6-EEN',plain=False):
+def draw(reg='A6-EEN',plain=False,sign=True):
     s=A388.map(); s.marks=A388.marks; s.windows=[x for i,x in enumerate(A388.windows) if i not in(12,13)]; r,u=A388.upper; s.upper=(r,[x for i,x in enumerate(u) if i not in(8,11,12)+tuple(range(49,53))])
     red,gr,bl=band(*R_),band(*G_),band(*K_); fl=f'<path d="{gr}" fill="{GREEN}"/><path d="{bl}" fill="{BLACK}"/><path d="{red}" fill="url(#ek)"/>'
     hull=f'<path d="M768,334C800,325 850,322.500 900,322.500L1700,323C1750,324 1780,327 1802,336z" fill="#c4161f"/>'+fl
     top=fit(WORD,421,998.600,60,174,GOLD)+ARABIC+text('www.emirates.com',430,215.500,25,'#17191c','SemiBold',width=232)+f'<g transform="rotate(-3 86 201)">{text("AIRBUS A380-800",93,202.500,6.500,"#3a3e43","Bold",width=62)}<circle cx="88.500" cy="200" r="2.600" fill="none" stroke="#3a3e43"/></g>'
-    if not plain: top+=letters(reg,2208,199,13,' id="tail"',colour='#22262b',wide=1.02,w=15)+expo(316.700,114.500,30.500)
-    svg=plane(s,hull=hull,tail=fl,top=top,defs=D8+'<linearGradient id="ek" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-364" y2="261"><stop offset="0" stop-color="#d9161e"/><stop offset=".58" stop-color="#e01a22"/><stop offset="1" stop-color="#b30f16"/></linearGradient>',fin_colour='#f2f3f4',white_doors='<path d="M2119,130L2180,90V150L2119,160z"/>' if 0 else '',belly_line='#8a9299')
+    if not plain: top+=letters(reg,2208,199,13,' id="tail"',colour='#22262b',wide=1.02,w=15)+(expo(316.700,114.500,30.500) if sign else '')
+    svg=plane(s,hull=hull,tail=fl,top=top,defs=D8+'<linearGradient id="ek" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-364" y2="261"><stop offset="0" stop-color="#d9161e"/><stop offset=".58" stop-color="#e01a22"/><stop offset="1" stop-color="#b30f16"/></linearGradient>',fin_colour='#f2f3f4',belly_line='#8a9299')
     return svg.replace('</svg>',E_(1064,1126,267,347)+E_(1364,1426,242,322)+E_(2012,2034,112,146)+'</svg>')
 if __name__=='__main__': run(draw,['A6-EEN'])

@@ -6,7 +6,7 @@
   930.0
  ],
  "from": "2022-05-13",
- "until": "2022-06-12",
+ "until": "2022-05-16",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
@@ -14,10 +14,11 @@
   "Livery: measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024",
   "Word and sign after the logo of the airline."
  ],
- "notes": "Landing gear and cargo doors left out. The sign of Expo 2020 is that of 2022; it was blue before, and is gone on photos of 2023.",
+ "notes": "Landing gear and cargo doors left out. With the grey sign of Expo 2020, blue in 2017 and gone on photos of 12 June 2022.",
  "near": [
   {
-   "tail": "A6-EEN"
+   "tail": "A6-EEN",
+   "until": "2022-06-11"
   }
  ]
 }

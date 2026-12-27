@@ -1,0 +1,24 @@
+{
+ "airline": "EK",
+ "type": "A388",
+ "size": [
+  3010.0,
+  930.0
+ ],
+ "from": "2022-06-12",
+ "until": "2025-06-15",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn anew after Julien Scavini, Wikimedia Commons, Airbus A380-800 v1.0, CC BY-SA 3.0, details after photos",
+  "Livery: measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024; without the sign of Expo 2020 since 12 June 2022",
+  "Word and sign after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "A6-EEN",
+   "from": "2022-06-12"
+  }
+ ]
+}

@@ -41,7 +41,9 @@ def kf():
     put('OO-ABA-2019-04-11',M.draw(),'KF','A343',A3.replace('of the A330','of the A340-200/-300'),'measured on a photo of OO-ABA, 11 April 2019, left side, compared with photos of 19 and 25 March 2018 and 19 October 2019','2018-03-19','2019-10-19',near=[{"tail":"OO-ABA"}],notes=N,also='Letters, crown and name after the logo of the airline.')
 def ek():
     import emirates380 as M
-    put('A6-EEN-2022-05-13',M.draw('A6-EEN'),'EK','A388','Shape: drawn anew after Julien Scavini, Wikimedia Commons, Airbus A380-800 v1.0, CC BY-SA 3.0, details after photos','measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024','2022-05-13','2022-06-12',near=[{"tail":"A6-EEN"}],notes=N+' The sign of Expo 2020 is that of 2022; it was blue before, and is gone on photos of 2023.',also='Word and sign after the logo of the airline.')
+    T='Shape: drawn anew after Julien Scavini, Wikimedia Commons, Airbus A380-800 v1.0, CC BY-SA 3.0, details after photos'; W='measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024'; O='Word and sign after the logo of the airline.'
+    put('A6-EEN-2022-05-13',M.draw(),'EK','A388',T,W,'2022-05-13','2022-05-16',near=[{"tail":"A6-EEN","until":"2022-06-11"}],notes=N+' With the grey sign of Expo 2020, blue in 2017 and gone on photos of 12 June 2022.',also=O)
+    put('A6-EEN-2025-06-06',M.draw(sign=False),'EK','A388',T,W+'; without the sign of Expo 2020 since 12 June 2022','2022-06-12','2025-06-15',near=[{"tail":"A6-EEN","from":"2022-06-12"}],notes=N,also=O)
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
