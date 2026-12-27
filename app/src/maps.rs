@@ -122,6 +122,14 @@ pub async fn signs(base: &str, folder: Option<PathBuf>) -> anyhow::Result<gpui_m
 fn walk(at: &Path, out: &mut BTreeSet<(PathBuf, u64)>) { for e in std::fs::read_dir(at).into_iter().flatten().flatten() { match e.metadata() { Ok(m) if m.is_dir() => walk(&e.path(), out), Ok(m) => { out.insert((e.path(), m.len())); } _ => {} } } }
 /// How much room they take.
 pub fn size(folder: &Path) -> u64 { let mut all = BTreeSet::new(); walk(folder, &mut all); all.iter().map(|f| f.1).sum() }
+/// Takes away the map of one trip: its tiles, but for those that `others` need too.
+pub fn remove(folder: &Path, trip: &str, tiles: Vec<TileId>, others: Vec<TileId>) -> std::io::Result<()> {
+    let gone = |f: PathBuf| match std::fs::remove_file(f) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) };
+    // The mark first: a map that is only partly there is not called kept.
+    gone(mark(folder, trip))?;
+    let needed: HashSet<_> = others.into_iter().map(|t| (t.z, t.x, t.y)).collect();
+    tiles.into_iter().filter(|t| !needed.contains(&(t.z, t.x, t.y))).try_for_each(|t| gone(file(folder, edition(), t)))
+}
 /// Takes them all away.
 pub fn forget(folder: &Path) -> std::io::Result<()> { if folder.exists() { std::fs::remove_dir_all(folder) } else { Ok(()) } }
 
@@ -148,6 +156,20 @@ mod tests {
         assert!(tiles(&many).len() > MOST);
         // Across the line where the days change, and at the pole.
         assert!(tiles(&[(179.99, -17.), (0., 89.)]).iter().all(|t| t.x < 1 << t.z && t.y < 1 << t.z));
+    }
+    #[test]
+    fn a_map_taken_away_leaves_those_of_other_trips() {
+        let folder = std::env::temp_dir().join(format!("tripview-away-{}", std::process::id())); let _ = forget(&folder);
+        let (one, two) = (tiles(&[(9.19, 45.46)]), tiles(&[(9.19, 45.46), (10.75, 59.91)]));
+        for t in &two { let f = file(&folder, edition(), *t); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, "x").unwrap() }
+        for t in ["trip:1", "trip:2"] { std::fs::write(mark(&folder, t), "").unwrap() }
+        remove(&folder, "trip:2", two.clone(), one.clone()).unwrap();
+        assert!(is_kept(&folder, "trip:1") && !is_kept(&folder, "trip:2"));
+        assert!(one.iter().all(|t| file(&folder, edition(), *t).exists()));
+        assert_eq!(two.iter().filter(|t| file(&folder, edition(), **t).exists()).count(), one.len());
+        remove(&folder, "trip:1", one, vec![]).unwrap();
+        assert_eq!(size(&folder), 0);
+        forget(&folder).unwrap();
     }
     #[test]
     fn the_signs_are_kept_too() {

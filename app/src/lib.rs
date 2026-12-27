@@ -34,6 +34,7 @@ pub use ui::widget;
 mod taps;
 mod track;
 mod text;
+mod floors;
 mod gates;
 mod money;
 mod weather;

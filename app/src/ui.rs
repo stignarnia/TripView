@@ -40,7 +40,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Star, Airport(String), KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Star, Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
@@ -106,6 +106,8 @@ pub struct App_ {
     round_only: bool,
     /// Where the map comes from, and the gate that is shown on a page.
     tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
+    /// The floors of the airport that is shown on a page, and the one chosen. And the airport whose floors are being asked.
+    floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
     folder: PathBuf,
@@ -395,7 +397,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, floors: None, floors_of: None, place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -486,6 +488,7 @@ impl App_ {
     }
     /// Shows on the map what the page is about, and flies there.
     fn chart_map(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.floors.as_ref().is_some_and(|f| f.0 != self.page) { self.floors = None; self.draw_floors(cx) }
         self.watch_track(window, cx);
         let view = self.marks(window);
         self.pins_at = vec![None; self.pins.len()];
@@ -849,6 +852,7 @@ impl App_ {
     /// The gates of an airport from close by, or one of them, on the map.
     fn show_gates(&mut self, place: &str, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
         let Some(at) = self.data.as_ref().ok().and_then(|d| d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat)))) else { return };
+        self.fetch_floors(place, at, gate.clone(), window, cx);
         let (tiles, runtime, page) = (self.tiles.clone(), self.runtime.clone(), self.page.clone());
         cx.spawn_in(window, async move |this, cx| {
             let got = runtime.spawn(gates::around(tiles, at)).await.unwrap_or_else(|e| Err(e.to_string()));
@@ -867,6 +871,69 @@ impl App_ {
                 }
             });
         }).detach();
+    }
+    /// The floors of an airport: as they were kept, else asked of OpenStreetMap, once for all devices.
+    fn fetch_floors(&mut self, place: &str, at: Spot, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
+        use crate::floors::{self, Floors};
+        let page = self.page.clone();
+        if let Some((_, f, on)) = self.floors.as_mut().filter(|f| f.0 == page) { if let Some(l) = gate.and_then(|g| f.of_gate(&g)) { *on = l; self.draw_floors(cx) } return }
+        let Ok(d) = &self.data else { return };
+        let answer = d.get(&floors::id(place)).and_then(|a| a.get("answer"));
+        let old = answer.and_then(|a| std::fs::read(d.path(a["file"].as_str()?)?).ok()).and_then(|b| Floors::open(&b));
+        let young = answer.and_then(|a| a["asked"].as_str()?.parse::<jiff::Timestamp>().ok()).is_some_and(|t| jiff::Timestamp::now().duration_since(t).as_hours() < floors::FRESH * 24);
+        if young && let Some(f) = old { return self.take_floors(f, gate, cx) }
+        if self.floors_of.is_some() { return }
+        self.floors_of = Some(place.into());
+        let (place, task) = (place.to_string(), self.runtime.spawn(floors::ask(at)));
+        cx.spawn_in(window, async move |this, cx| {
+            let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.floors_of = None;
+                let found = match got {
+                    Ok(b) => {
+                        let folder = a.folder.join("files");
+                        let mut write = || -> anyhow::Result<()> {
+                            let Some(s) = &mut a.store else { return Ok(()) };
+                            let file = tripview_core::Files::open(folder)?.put(&b)?;
+                            s.edit(|e| {
+                                e.set(&file, "name", format!("Floors {}", place.trim_start_matches("place:")))?; e.set(&file, "type", "application/gzip")?; e.set(&file, "bytes", b.len())?;
+                                e.set(&floors::id(&place), "answer", json!({ "asked": jiff::Timestamp::now().to_string(), "by": "overpass", "file": file }))
+                            })?;
+                            Ok(())
+                        };
+                        if let Err(e) = write() { log::error!("the floors: {e:#}") }
+                        a.reload(window, cx);
+                        Floors::open(&b)
+                    }
+                    // Old ones rather than none.
+                    Err(e) => { log::warn!("the floors: {e}"); if old.is_none() && a.page == page { a.say_so(tr("The floors could not be fetched. Try again later."), cx) } old }
+                };
+                if let Some(f) = found && a.page == page { a.take_floors(f, gate, cx) }
+            });
+        }).detach();
+    }
+    fn take_floors(&mut self, f: crate::floors::Floors, gate: Option<String>, cx: &mut Context<Self>) {
+        let on = gate.as_ref().and_then(|g| f.of_gate(g)).or_else(|| f.first());
+        let Some(on) = on.filter(|_| f.levels.len() > 1) else { if gate.is_none() { self.say_so(tr("The map does not know the floors of this airport."), cx) } return };
+        self.springs.put(Kind::Selected, id_of(&"floors"), f.levels.iter().position(|l| *l == on).unwrap_or(0) as f32);
+        self.floors = Some((self.page.clone(), f, on));
+        self.draw_floors(cx);
+    }
+    /// The floor that is chosen, instead of the gates of all floors.
+    fn draw_floors(&mut self, cx: &mut Context<Self>) {
+        let shape = self.floors.as_ref().map(|(_, f, on)| f.draw(*on, self.dark));
+        self.map.update(cx, |m, cx| {
+            let there = m.style().layers.iter().any(|l| l.id() == gates::LAYER);
+            if there == shape.is_some() {
+                let mut s = m.style().clone();
+                if there { s.layers.retain(|l| l.id() != gates::LAYER) } else { s.layers.extend(gates::signs()) }
+                m.set_style(s);
+            }
+            m.set_source_below_labels("floors", true);
+            if let Err(e) = m.set_source("floors", shape.as_deref().unwrap_or(r#"{"type":"FeatureCollection","features":[]}"#), cx) { log::error!("the floors: {e}") }
+            cx.notify();
+        });
+        cx.notify();
     }
     fn face_north(&mut self, window: &Window, cx: &mut Context<Self>) {
         let to = Pose { pitch: 0., bearing: 0., ..self.pose(cx) };
@@ -939,6 +1006,7 @@ impl App_ {
     fn load_style(&mut self, cx: &mut Context<Self>) {
         let b = load(self.dark, &self.cache);
         self.map.update(cx, |m, cx| { m.set_style(b.style); cx.notify() });
+        self.draw_floors(cx);
         if let Some(s) = b.sprite { fetch_signs(self.map.downgrade(), s, &self.cache, &self.runtime, cx) }
         self.labels(cx);
     }
@@ -1126,7 +1194,7 @@ impl App_ {
         }
         // `TRIP_SCRIPT=keep:<id of a trip>`: its map is kept, really.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("keep:").map(String::from)) {
-            if self.page != Page::Trip(one.clone()) { self.go(Page::Trip(one), window, cx) } else if t > 2. && self.shown.map.is_none() && self.toast.is_none() { self.keep_map(&one, window, cx) }
+            if self.page != Page::Trip(one.clone()) { self.go(Page::Trip(one), window, cx) } else if t > 2. && self.shown.map.is_none() && self.toast.is_none() && !kept_maps(&self.cache).is_some_and(|f| maps::is_kept(&f, &one)) { self.keep_map(&one, window, cx) }
             if t > 45. { cx.quit() }
             return
         }
@@ -1157,6 +1225,16 @@ impl App_ {
             return
         }
         // One item by its id, by day and in the dark.
+        // `TRIP_SCRIPT=gates:<place>`: its gates with the lift, and after half a minute the floor below.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("gates:").map(String::from)) {
+            if self.page != Page::Airport(one.clone()) { self.go(Page::Airport(one), window, cx) } else if t > 2. && self.at_gate.is_none() {
+                self.at_gate = Some((Page::Trips, Pin { at: (0., 0.), name: String::new(), go: Page::Trips, chosen: false }));
+                self.show_gates(&one, None, window, cx);
+            }
+            if t > 30. && let Some(f) = &mut self.floors && f.1.first() == Some(f.2) && let Some(l) = f.1.levels.iter().find(|l| **l < f.2) { f.2 = *l; self.draw_floors(cx) }
+            if t > 45. { cx.quit() }
+            return
+        }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s.starts_with("place:") && d.airport(s).is_some()) {
             if self.page != Page::Airport(one.clone()) { self.go(Page::Airport(one), window, cx) }
             if t > 10. { cx.quit() }
@@ -1519,10 +1597,15 @@ impl App_ {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
         self.reload(window, cx);
     }
-    /// Fetches the map around the places of a trip, for when there is no internet.
+    /// Fetches the map around the places of a trip, for when there is no internet, or takes it away again.
     fn keep_map(&mut self, trip: &str, window: &Window, cx: &mut Context<Self>) {
         let (Some(folder), Ok(d), None) = (kept_maps(&self.cache), &self.data, &self.shown.map) else { return };
-        if maps::is_kept(&folder, trip) { return self.say_so(tr("The map of this trip is on this device already."), cx) }
+        if maps::is_kept(&folder, trip) {
+            let others = d.trips.iter().filter(|t| t.id != trip && maps::is_kept(&folder, &t.id)).flat_map(|t| maps::tiles(&maps::spots(d, &t.id))).collect();
+            let gone = maps::remove(&folder, trip, maps::tiles(&maps::spots(d, trip)), others);
+            self.shown.maps = None;
+            return match gone { Ok(()) => self.say_so(tr("The map of this trip is no longer on this device."), cx), Err(e) => { log::error!("removing a map: {e}"); self.say_so(tr("The map could not be removed."), cx) } };
+        }
         let tiles = maps::tiles(&maps::spots(d, trip));
         if tiles.is_empty() { return self.say_so(tr("Nothing of this trip is on the map yet."), cx) }
         let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -1862,7 +1945,7 @@ impl App_ {
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
         if let Some(folder) = kept_maps(&self.cache) {
             let going = self.shown.map.as_ref().map(|(t, done, of)| (t == trip, done.load(std::sync::atomic::Ordering::Relaxed) * 100 / (*of).max(1)));
-            let words = match going { Some((true, n)) => say("Fetching the map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Map kept").into(), _ => tr("Keep the map").to_string() };
+            let words = match going { Some((true, n)) => say("Fetching the map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Remove the map").into(), _ => tr("Keep the map").to_string() };
             let id = trip.to_string();
             buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
         }
@@ -2916,7 +2999,24 @@ impl Render for App_ {
             }
             both
         });
-        let below = if modes.is_some() { 164. } else { 68. };
+        // The floors of an airport, the highest above, as in a lift.
+        let floors = self.floors.as_ref().filter(|f| f.0 == self.page).map(|(_, f, on)| (f.levels.clone(), *on));
+        let tall = floors.as_ref().map_or(0., |f| f.0.len() as f32 * 38. + 4.);
+        let lift = floors.map(|(levels, on)| {
+            let at = levels.iter().position(|l| *l == on).unwrap_or(0) as f32;
+            let slid = self.springs.to(Kind::Selected, id_of(&"floors"), at);
+            let mut all = div().relative().w(px(42.)).h(px(tall)).rounded(px(21.)).bg(look.card).border_1().border_color(look.line).shadow(shade(0.4, night)).occlude()
+                .child(div().absolute().left(px(3.)).top(px(3. + 38. * slid)).size(px(34.)).rounded_full().bg(rgba(BLUE)));
+            for (i, l) in levels.into_iter().enumerate() {
+                let id = id_of(&Button::Floor(l)); let level = self.level(id).max(0.);
+                let lit = (1. - (slid - i as f32).abs()).clamp(0., 1.);
+                all = all.child(div().id(id).absolute().left(px(1.)).top(px(1. + 38. * i as f32)).size(px(38.)).rounded_full().cursor_pointer().flex().items_center().justify_center().child(touchable(id, app.clone(), 19., look.wave))
+                    .child(div().text_sm().font_weight(FontWeight::BOLD).text_color(mix_h(mix_h(look.text, rgba(ORANGE).into(), level), white(), lit)).child(l.to_string()))
+                    .on_click(cx.listener(move |a, _, _, cx| if let Some(f) = a.floors.as_mut().filter(|f| f.2 != l) { f.2 = l; a.draw_floors(cx) })));
+            }
+            all
+        });
+        let below = if modes.is_some() { 164. } else if lift.is_some() { 80. + tall } else { 68. };
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))
@@ -2926,6 +3026,7 @@ impl Render for App_ {
             .children(if whole { None } else { self.told(look, cx) })
             .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| { a.switch_style(cx); a.keep_style() }))))
             .children(modes.map(|m| div().absolute().top(top + px(68.)).right_4().child(m)))
+            .children(lift.map(|l| div().absolute().top(top + px(68.)).right_4().child(l)))
             .when(!whole && self.ask.is_some(), |d| d.child(div().id("outside").absolute().size_full().occlude().on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx)))))
             .when(north > 0.02, |d| d.child(div().absolute().top(top + px(below) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
                 .child(round(compass_id, compass).child(needle).on_click(cx.listener(|a, _, w, cx| a.face_north(w, cx))))));

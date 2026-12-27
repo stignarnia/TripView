@@ -12,9 +12,10 @@ const DEPTH: u8 = 14;
 const AROUND: f64 = 4.;
 
 /// Yellow as in the airport, from close by.
+pub const LAYER: &str = "gates";
 pub fn signs() -> Vec<StyleLayer> {
     let layer = json!({
-        "id": "gates", "type": "symbol", "source": "openmaptiles", "source-layer": "aeroway", "minzoom": 14.6,
+        "id": LAYER, "type": "symbol", "source": "openmaptiles", "source-layer": "aeroway", "minzoom": 14.6,
         "filter": ["all", ["==", ["get", "class"], "gate"], ["has", "ref"]],
         "layout": { "text-field": ["get", "ref"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-padding": 4 },
         "paint": { "text-color": "#1f1a00", "text-halo-color": "#ffd21f", "text-halo-width": 3 },
@@ -74,6 +75,8 @@ fn names(text: &str) -> Vec<String> {
     }
     out.iter().map(|t| plain(t)).filter(|t| !t.is_empty()).collect()
 }
+/// Whether both are the same gate.
+pub fn same(a: &str, b: &str) -> bool { let b = names(b); b.len() == 1 && names(a).contains(&b[0]) }
 /// Where the gate of that name is. Not if it is said of places far from each other: then one of them is another gate.
 pub fn find(all: &[(String, Spot)], gate: &str) -> Option<Spot> {
     let wanted = names(gate);

@@ -72,6 +72,7 @@ There is no TripView account and no TripView server. Your devices sync through *
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
 - **Deleted by mistake?** Restore a trip with everything that was in it.
+- **The floors of an airport** are asked once of OpenStreetMap (Overpass), when you press the button that shows its gates. It is told where the airport is, and nothing else.
 - **New stations and hotels** are looked up once at OpenStreetMap to put them on the map: the name, and for a hotel the address. Never whose trip it is, nor when. You can turn this off in the settings.
 - **Sparing with paid services.** Every answer from a flight data service is shared between your devices, so none of them asks twice. A monthly limit keeps you within your allowance.
 
@@ -121,6 +122,7 @@ Run the tests with `cargo test`.
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
 - [Open-Meteo](https://open-meteo.com), for the weather, CC BY 4.0
+- [Overpass API](https://overpass-api.de), for the floors of airports, out of OpenStreetMap (ODbL)
 - [Nominatim](https://nominatim.org), OpenStreetMap's search, for where stations and hotels lie ([its rules](https://operations.osmfoundation.org/policies/nominatim/))
 - [rxing](https://github.com/rxing-core/rxing), for bar codes, Apache-2.0, and [pdf-extract](https://github.com/jrmuizel/pdf-extract), for the words in PDFs, MIT
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
