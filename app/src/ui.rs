@@ -1,4 +1,4 @@
-use crate::{archive, maps, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -57,7 +57,7 @@ struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -359,7 +359,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => a.sync.server = Some(s), Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();
@@ -525,9 +525,9 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx);
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
-        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || waits) && !long { return true }
+        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
         said.extend(self.not_asked());
         said.dedup();
@@ -1115,7 +1115,8 @@ impl App_ {
             return
         }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| d.get(s).is_some()) {
-            if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) }
+            let page = if d.trip(&one).is_some() { Page::Trip(one) } else { Page::Item(one) };
+            if self.page != page { self.go(page, window, cx) }
             if t > 8. { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 8.) / 3.).min(1.))) }
             // Along its track, as if pointed at.
             if let Some(k) = &self.shown.track && t > 3. {
@@ -1438,6 +1439,33 @@ impl App_ {
                 match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
             });
         }).detach();
+    }
+    /// What foreign money is worth, once a day while a trip needs it.
+    fn look_at_money(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.money || self.script.is_some() || !self.may_ask() || self.shown.rest.get(money::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
+        let Ok(d) = &self.data else { return };
+        let now = jiff::Timestamp::now();
+        if !money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }) { return }
+        self.shown.money = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(money::ask(now)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.money = false;
+                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(money::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+            });
+        }).detach();
+    }
+    /// The money of these countries, a line each, with what it is worth if that is known.
+    fn money_of(&self, lands: &[&str], look: Look) -> Option<Div> {
+        let d = self.data.as_ref().ok()?;
+        let all: std::collections::BTreeSet<_> = lands.iter().filter_map(|l| money::of(l)).filter(|m| m.code != "EUR").collect();
+        let worth: Vec<_> = all.iter().map(|m| (m, money::worth(d, m.code, jiff::Timestamp::now()))).collect();
+        let day_of = worth.iter().find_map(|w| w.1.as_ref().map(|w| w.day));
+        (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(worth.iter().map(|(m, w)| div().flex().justify_between().gap_3()
+            .child(div().min_w_0().truncate().child(format!("{} ({})", m.name(), m.code))).children(w.as_ref().map(|w| div().flex_none().font_weight(FontWeight::BOLD).child(w.text.clone())))))
+            .children(day_of.map(|t| div().pt_1().text_xs().text_color(look.soft).child(format!("{} · {}", money::CREDIT, day(t))))))
     }
     fn keep_setting(&mut self, id: &str, to: &str, window: &Window, cx: &mut Context<Self>) {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
@@ -1791,6 +1819,10 @@ impl App_ {
         }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
+        if self.data.as_ref().is_ok_and(|d| d.trip(trip).is_some_and(|t| t.end.is_none_or(|e| e >= self.today))) {
+            let lands = self.data.as_ref().map(|d| money::lands(d, trip)).unwrap_or_default();
+            if let Some(m) = self.money_of(&lands.iter().map(String::as_str).collect::<Vec<_>>(), look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }
+        }
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
         for (day, rows) in days {
             let n = out.len();

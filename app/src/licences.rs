@@ -48,7 +48,8 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Airports", "OurAirports, public domain", "https://ourairports.com/data/"),
     ("Time zones of airports", "timezone-boundary-builder, from OpenStreetMap, ODbL", "https://github.com/evansiroky/timezone-boundary-builder"),
     ("Outlines of the continents", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
-    ("Names of countries", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),
+    ("What money is worth", crate::money::CREDIT, crate::money::SITE),
+    ("Names of countries and of their money", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),
 ];
 
 #[cfg(test)]

@@ -33,8 +33,9 @@ impl App_ {
             a.reload(w, cx);
         }, cx);
         let mut out = vec![self.come(0, head), self.come(1, div().flex().justify_center().child(star))];
+        if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
         if !long.is_empty() {
-            out.push(self.heading(2, tr("Next flights"), look));
+            let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));
             for (id, m) in long { let n = out.len(); let inside = div().p_2().child(self.flight_line(&id, m, look)); out.push(self.row(n, Page::Item(id), look, inside, cx)) }
         }
         if !ids.is_empty() {

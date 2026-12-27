@@ -31,6 +31,7 @@ mod ui;
 mod taps;
 mod track;
 mod text;
+mod money;
 mod weather;
 mod words;
 /// Inter, brought along: not every system has it, and GPUI draws the variable one in a single weight.
