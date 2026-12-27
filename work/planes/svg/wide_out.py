@@ -17,6 +17,10 @@ def ba747():
     put('G-CIVW-2019-03-20',M.draw('G-CIVW'),'BA','B744',T,W,'2015-07-18','2019-07-24',near=[{"tail":"G-CIVW"}],also=E,notes=N+' On 6 July 2013 it did not have the arms behind the title yet.')
     put('like-BA-B744-old',M.draw('G-CIVW',plain=True,arms=False),'BA','B744',T,W+', without tail number and arms; the same on G-BNLU, 8 August 2011, and G-CIVW, 6 July 2013','2011-08-08','2013-12-31',every=True,also=E,notes=N+S)
     put('like-BA-B744',M.draw('G-CIVW',plain=True),'BA','B744',T,W+', without tail number','2014-01-01',None,every=True,also=E,notes=N+S)
+A5="Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A350, details after photos"
+def lh():
+    import lufthansa_free as M
+    put('D-AIXP-2025-06-14',M.draw('D-AIXP'),'LH','A359',A5,'measured on photos of D-AIXP, 21 September 2024, right side, and 14 June 2025, left side','2024-09-21','2025-06-14',near=[{"tail":"D-AIXP"}],also='Crane and word after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

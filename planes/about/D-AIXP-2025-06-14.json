@@ -1,0 +1,23 @@
+{
+ "airline": "LH",
+ "type": "A359",
+ "size": [
+  2720.0,
+  680.0
+ ],
+ "from": "2024-09-21",
+ "until": "2025-06-14",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A350, details after photos",
+  "Livery: measured on photos of D-AIXP, 21 September 2024, right side, and 14 June 2025, left side",
+  "Crane and word after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "D-AIXP"
+  }
+ ]
+}
