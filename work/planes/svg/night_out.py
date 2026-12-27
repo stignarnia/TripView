@@ -77,5 +77,8 @@ def u2old():
 def kl():
     import klm_free as M
     out.put('like-KL-B738',M.draw('PH-BXN',plain=True),'KL','B738',N7,'measured on photos of PH-BXN, 19 July 2013, left side, and PH-BXZ, 14 July 2012, right side, without tail number and name','2012-07-14','2014-12-31',every=True,also='Crown and letters after the logo of the airline.',notes=B+' Stands for planes of this airline and type that have no picture of their own.')
+def ja():
+    import jetsmart_free as M
+    out.put('CC-DIR-2025-07-01',M.draw('CC-DIR'),'JA','A20N',N3,'measured on a photo of CC-DIR, 1 July 2025, left side, the deer traced from it','2025-07-01','2025-07-01',near=[{"tail":"CC-DIR"}],also='Letters after the logo of the airline. The engine and the wing tip after drawings of Airbus.')
 out.start()
 for a in A: globals()[a]()

@@ -29,6 +29,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - like-AB-A320, 2016: after D-ABNF. airberlin_free.py, whose letters, sign and colours also serve the A330 and the E190
 - like-U2-A320-old, 2007 to 2014: after G-EZUL. easyold_free.py
 - like-KL-B738, 2013: after PH-BXN. klm_free.py
+- CC-DIR (JA A320neo): 1 July 2025. jetsmart_free.py, deer_trace.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

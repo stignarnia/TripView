@@ -18,4 +18,4 @@ def short(d):
 for f in sys.argv[1:]:
     s=open(f).read()
     if len(s)>150_000: 
-        z=re.sub(r' d="(M[^"]{600,})"',lambda m:f' d="{short(m[1])}"' if not re.search(r'\d\.\d\d',m[1]) else m[0],s); open(f,'w').write(z); print(f.split('/')[-1],len(s),'->',len(z))
+        z=re.sub(r' d="(M[^"]{120,})"',lambda m:f' d="{short(m[1])}"' if not re.search(r'\d\.\d\d',m[1]) else m[0],s); open(f,'w').write(z); print(f.split('/')[-1],len(s),'->',len(z))
