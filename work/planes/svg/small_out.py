@@ -49,6 +49,10 @@ def md82():
     import md82_free as M; SH='Shape: that of I-DAWC-2007-05-23, drawn for this app after Boeing: MD-80 Airplane Characteristics for Airport Planning (MDC J2904)'; N='Landing gear left out. Stands for planes of this airline and type that have no picture of their own.'
     put('like-AZA-MD82',M.draw(),'AZA','MD82',SH,'as I-DAWC, 23 May 2007, without tail number, town and arms; the same on I-DACR, 6 April 2006, and I-DAWL, 5 June 2006, right side','2005-01-01',None,every=True,notes=N)
     put('like-AZA-MD82-old',M.draw(True),'AZA','MD82',SH,'the word and the sign TEAM measured on a photo of I-DAWI, 3 November 2002, left side; the same on I-DAWS, 6 February 2002, I-DAWQ, 30 November 2002, and I-DATO, March 1999','1999-03-01','2004-12-31',every=True,notes=N)
+def itab():
+    import ita220 as M; A2='Shape: drawn for this app from measures taken on photos of EI-HLE, 24 October 2024 and 1 May 2025, and EI-HHS, 14 June 2026, with the length published by Airbus'
+    put('EI-HLE-2026-09-21',M.draw('EI-HLE'),'AZ','BCS1',A2,'measured on photos of EI-HLE, 24 October 2024 and 21 September 2026, left side, and 16 June 2026, right side; the pattern of the tail traced from the first','2026-06-16','2026-09-21',near=[{"tail":"EI-HLE"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. In 2024 it had the sign of SkyTeam, and no line of the Lufthansa Group.')
+    put('EI-HHS-2026-03-29',M.draw('EI-HHS'),'AZ','BCS3',A2,'measured on photos of EI-HHS, 29 March 2026, left side, and 14 June 2026, right side; the pattern of the tail traced from a photo of EI-HLE','2026-03-29','2026-06-14',near=[{"tail":"EI-HHS"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

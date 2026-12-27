@@ -1,0 +1,23 @@
+{
+ "airline": "AZ",
+ "type": "BCS1",
+ "size": [
+  1470.0,
+  490.0
+ ],
+ "from": "2026-06-16",
+ "until": "2026-09-21",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures taken on photos of EI-HLE, 24 October 2024 and 1 May 2025, and EI-HHS, 14 June 2026, with the length published by Airbus",
+  "Livery: measured on photos of EI-HLE, 24 October 2024 and 21 September 2026, left side, and 16 June 2026, right side; the pattern of the tail traced from the first",
+  "Letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out. In 2024 it had the sign of SkyTeam, and no line of the Lufthansa Group.",
+ "near": [
+  {
+   "tail": "EI-HLE"
+  }
+ ]
+}

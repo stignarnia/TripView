@@ -45,6 +45,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - N778AS (AS 737-400): 2012 to 2014. alaska_trace.py, alaska_free.py
 - like-DL-B712, 2013: after N966AT and N922AT. b717.py is the shape, delta717.py the livery
 - like-AZA-MD82 (2006) and like-AZA-MD82-old (2002): md82_free.py
+- EI-HLE (AZ A220-100) and EI-HHS (AZ A220-300): a220.py is the shape, measured on photos; ita220_trace.py the pattern, ita220.py the livery
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
