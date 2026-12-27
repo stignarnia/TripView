@@ -53,6 +53,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - D-AIXP (LH A350-900): photos of 2024 and 2025. a350.py, lufthansa_free.py, lh_trace.py
 - VN-A889, VN-A898 (VN A350-900): vietnam350.py. No photo of VN-A898 in 2026 was found: proven on 24 November 2025
 - EI-EJG (2015 livery with stripes), EI-EJP (green band) (AZA A330-200): a330.py, alitalia330.py. The feed's own shape, GE engines; other engines go in by engine()
+- like-AB-A332: airberlin330.py, after D-ALPI. PW4000 engine: A332P in a330.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
