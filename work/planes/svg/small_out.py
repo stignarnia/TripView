@@ -12,6 +12,9 @@ def tapx():
     put('CS-TTY-2026-09-18',M.draw('CS-TTY'),'TP','E195',EJ,W+', and of CS-TTY, 24 May 2026, left side, and 18 September 2026, right side','2026-05-24','2026-09-18',near=[{"tail":"CS-TTY"}],also=L)
     put('CS-TPW-2026-03-21',M.draw('CS-TPW'),'TP','E190',EJ,W+', and of CS-TPW, 21 March 2026, left side','2026-03-21','2026-03-21',near=[{"tail":"CS-TPW"}],also=L)
     put('CS-TPZ-2026-09-24',M.draw('CS-TPZ'),'TP','E190',EJ,W+', and of CS-TPZ, 17 September 2025, left side, and 24 September 2026, right side','2025-04-11','2026-09-24',near=[{"tail":"CS-TPZ"}],also=L)
+def rnc():
+    import alitalia_ejet as M
+    put('EI-RNC-2019-05-22',M.draw('EI-RNC'),'AZA','E190',EJ,'measured on a photo of EI-RNC, 22 May 2019, left side, and compared with its right side, 26 April and 3 July 2019','2019-04-26','2019-07-03',near=[{"tail":"EI-RNC"}],also='Letters after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

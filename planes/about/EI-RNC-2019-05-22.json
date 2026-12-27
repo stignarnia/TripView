@@ -1,0 +1,23 @@
+{
+ "airline": "AZA",
+ "type": "E190",
+ "size": [
+  1470.0000000000002,
+  420.0
+ ],
+ "from": "2019-04-26",
+ "until": "2019-07-03",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, lengths after the Airport Planning Manual APM-1901 of Embraer, heights and details after photos",
+  "Livery: measured on a photo of EI-RNC, 22 May 2019, left side, and compared with its right side, 26 April and 3 July 2019",
+  "Letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "EI-RNC"
+  }
+ ]
+}
