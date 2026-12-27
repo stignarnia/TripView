@@ -46,6 +46,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - like-DL-B712, 2013: after N966AT and N922AT. b717.py is the shape, delta717.py the livery
 - like-AZA-MD82 (2006) and like-AZA-MD82-old (2002): md82_free.py
 - EI-HLE (AZ A220-100) and EI-HHS (AZ A220-300): a220.py is the shape, measured on photos; ita220_trace.py the pattern, ita220.py the livery
+- EC-MIH and EC-MMY (UX 787-8): b787.py is the shape, aireuropa787.py the livery; view.py lays the grid over side views that come as pictures
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

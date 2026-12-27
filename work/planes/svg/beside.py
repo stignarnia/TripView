@@ -1,6 +1,6 @@
 """beside.py <name> <photo> <x0,y0,x1,y1 of the photo> [box in inches …]: the drawing over its photo, and parts of it large."""
 import sys,subprocess; from PIL import Image
-n,ph,cr,*B=sys.argv[1:]; S='/tmp/planes/'; K=2.4
+n,ph,cr,*B=sys.argv[1:]; S='/tmp/planes/'; K=float(__import__("os").environ.get("K","2.4"))
 W=float(open(f'gen/{n}.svg').read().split('viewBox="')[1].split()[2]); subprocess.run(['rsvg-convert','-w',str(round(W*K)),'-b','#a9c8e6',f'gen/{n}.svg','-o',S+'d.png'],check=True)
 d=Image.open(S+'d.png').convert('RGB'); p=Image.open(ph).convert('RGB').crop(tuple(map(int,cr.split(',')))); f=1400/d.width; a=d.resize((1400,round(d.height*f)),1); p=p.resize((1400,round(p.height*1400/p.width)),1)
 c=[]; VY=-float(open(f'gen/{n}.svg').read().split('viewBox="')[1].split()[1])
