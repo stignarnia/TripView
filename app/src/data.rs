@@ -231,9 +231,9 @@ impl Data {
         self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
     }
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
-    pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop) -> Option<&Record> {
+    pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop, pressed: bool) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
-            .filter(|r| live::next_question(r, self.get(&live::answer_id(&r.id, shop.service)), now, shop.today).is_some_and(|t| t <= now)).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
+            .filter(|r| { let known = self.get(&live::answer_id(&r.id, shop.service)); if pressed { live::wanted_now(r, known, now, shop.today) } else { live::next_question(r, known, now, shop.today).is_some_and(|t| t <= now) } }).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {

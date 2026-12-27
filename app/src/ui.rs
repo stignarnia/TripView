@@ -49,13 +49,15 @@ struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed
     taken: Vec<(String, Instant)> }
 
 enum Server { Unasked, Asking, /** Said in English here, and translated when it is shown. */ Good(&'static str), Bad(String) }
+/// What a press on the sync button sets going: the server, then every service, before their turns.
+struct Round { since: Instant, /** The server was met, or could not be. */ met: bool, alone: bool, troubles: Vec<String> }
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -146,6 +148,7 @@ pub struct App_ {
     sheet_at: f32,
     /// The sync sign goes round since then.
     turning: Option<Instant>,
+    round: Option<Round>,
     /// How high the cards are that grow.
     tall: std::collections::HashMap<usize, f32>,
     grip: Option<Grip>,
@@ -370,7 +373,7 @@ impl App_ {
             place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, Page::Item), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
-            sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
+            sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
             live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None }, key, open: None,
         }
@@ -491,13 +494,62 @@ impl App_ {
         let angle = self.turning.map_or(0., |t| {
             let turns = t.elapsed().as_secs_f32() / 0.9;
             // The last turn ends where it began.
-            if !self.sync.busy && turns.fract() > 0.9 || turns > 60. { self.turning = None; 0. } else { window.request_animation_frame(); -turns.fract() * std::f32::consts::TAU }
+            if !self.sync.busy && self.round.is_none() && turns.fract() > 0.9 || turns > 140. { self.turning = None; 0. } else { window.request_animation_frame(); -turns.fract() * std::f32::consts::TAU }
         });
         let colour = if self.sync.bad.is_some() { rgb(0xe11d48).into() } else { look.soft };
         icon("sync", 22., mix_h(colour, rgba(ORANGE).into(), level.max(0.))).with_transformation(Transformation::rotate(radians(angle)))
     }
-    /// Pressed: they meet now. Without a server, it leads to where one is entered.
-    fn meet(&mut self, window: &Window, cx: &mut Context<Self>) { if self.sync.server.is_some() { self.sync_now(window, cx); cx.notify() } else { self.go(Page::Settings, window, cx) } }
+    /// Pressed: the devices meet now, and then every service is asked, without waiting for its turn.
+    fn meet(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.round.is_some() || self.script.is_some() { return }
+        self.round = Some(Round { since: Instant::now(), met: false, alone: false, troubles: vec![] });
+        // What failed before is tried again.
+        self.live.rest.clear(); self.shown.rest.clear(); self.live.sought = None;
+        self.turning.get_or_insert(Instant::now());
+        self.sync_now(window, cx);
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_millis(250)).await;
+            if !this.update_in(cx, |a, w, cx| a.go_round(w, cx)).unwrap_or(false) { break }
+        }).detach();
+    }
+    /// One step of it. False once all is asked.
+    fn go_round(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let Some(r) = &mut self.round else { return false };
+        let long = r.since.elapsed() > Duration::from_secs(120);
+        if self.sync.busy && !r.met && !long { return true }
+        if !r.met {
+            r.met = true;
+            r.alone = self.sync.server.is_none() || self.sync.good.as_ref().is_none_or(|g| g.0 < r.since);
+            if self.sync.server.is_none() { r.troubles.push(tr("Your devices do not meet yet: enter a server in the settings.").into()) } else if let Some(b) = &self.sync.bad { r.troubles.push(b.clone()) }
+            // The archive takes minutes for each flight: it goes on by itself.
+            self.dig(window, cx);
+        }
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx);
+        let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
+        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || waits) && !long { return true }
+        let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
+        said.extend(self.not_asked());
+        said.dedup();
+        let text = if said.is_empty() { tr("Everything is up to date.").to_string() } else { format!("{}\n{}", tr("Everything was asked, except:"), said.join("\n")) };
+        self.say_so(&text, cx);
+        false
+    }
+    /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
+    fn not_asked(&self) -> Option<String> {
+        let (d, now, month) = (self.data.as_ref().ok()?, jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
+        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { let (n, of) = d.spent(k.shop(), &month); say("Flights: {} of {} questions to {} are used this month.", &[&n.to_string(), &of.to_string(), k.shop().name]) })
+    }
+    fn trouble(&mut self, text: String) { if let Some(r) = &mut self.round { r.troubles.push(text) } }
+    /// Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached, unless the user asks for it.
+    fn may_ask(&self) -> bool {
+        if let Some(r) = &self.round { return r.met }
+        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
+        !synced || !self.sync.busy && self.sync.good.as_ref().is_some_and(|g| g.0.elapsed() <= Duration::from_secs(90))
+    }
+    /// Where a question is marked as taken, and by whom. Nowhere if the user asks without the server.
+    fn met(&self) -> Option<(dav::Server, String)> { if self.round.as_ref().is_some_and(|r| r.alone) { return None } self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string())) }
 
     /// Takes in what the other devices changed, and sends what changed here.
     fn sync_now(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -611,9 +663,11 @@ impl App_ {
     fn say_so(&mut self, text: &str, cx: &mut Context<Self>) {
         self.toast = Some(Toast { text: text.into(), undo: vec![], since: Instant::now() });
         cx.notify();
+        // Longer where there is more to read.
+        let while_ = Duration::from_secs(3 + 3 * text.lines().count().saturating_sub(1) as u64);
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.undo.is_empty() && t.since.elapsed() >= Duration::from_secs(3)) { a.toast = None; cx.notify() });
+            cx.background_executor().timer(while_).await;
+            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.undo.is_empty() && t.since.elapsed() >= while_) { a.toast = None; cx.notify() });
         }).detach();
     }
     fn undo(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -1163,14 +1217,13 @@ impl App_ {
     fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs asks nobody.
         if self.live.busy || self.script.is_some() { return }
-        // Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        let pressed = self.round.is_some();
         // The first service that has something to be asked, and room for it this month.
         let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
-            let (f, (spent, limit)) = (d.to_ask(now, k.shop())?, d.spent(k.shop(), &month));
+            let (f, (spent, limit)) = (d.to_ask(now, k.shop(), pressed)?, d.spent(k.shop(), &month));
             let numbers = d.known_as(f, k.shop());
             // A third of the month is left to the flights still to come.
             let room = if live::late(f, now) { limit - limit / 3 } else { limit };
@@ -1178,6 +1231,7 @@ impl App_ {
         });
         let Some((key, f, numbers)) = due else {
             // Nothing is due: since when does a plane fly? Once for each, and only while plenty is left for the flights.
+            if pressed { return }
             let Some(tail) = d.plane_unknown().map(String::from) else { return };
             let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && { let (n, of) = d.spent(k.shop(), &month); n + of / 3 < of }).cloned() else { return };
             self.live.busy = true;
@@ -1201,7 +1255,7 @@ impl App_ {
         self.live.busy = true;
         // The same words on every device that knows the same.
         let question = format!("{} {} {}", key.shop().service, flight.id, d.get(&live::answer_id(&flight.id, key.shop().service)).and_then(|a| a.get("answer")?["asked"].as_str()).unwrap_or("never"));
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
             let shop = key.shop();
@@ -1237,7 +1291,7 @@ impl App_ {
                     Err(e) => {
                         // Try again later, not every minute.
                         let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (3600, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
-                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name));
+                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
                         Ok(false)
                     }
                 });
@@ -1287,7 +1341,7 @@ impl App_ {
             }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.busy = false;
-                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
+                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.trouble(tr("The way a plane flew: the service did not answer.").into()); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
                 if flying {
                     a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else { 600 }));
                     if let Some(t) = live && a.shown.flight == flight {
@@ -1322,14 +1376,14 @@ impl App_ {
     }
     /// Looks in the archive for the track of a flight that was added late, one at a time, and each once for all devices.
     fn find_places(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.shown.finding || self.script.is_some() { return }
+        // Not more than one question a second: their rule.
+        if self.shown.finding || self.script.is_some() || self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) { return }
         // Another device may have it already.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let Some(service) = places::service(d) else { return };
         let Some(sought) = places::missing(d).into_iter().find(|s| self.shown.rest.get(&s.place).is_none_or(|t| *t < Instant::now())) else { return };
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         self.shown.finding = true;
         let (runtime, now) = (self.runtime.clone(), jiff::Timestamp::now());
         cx.spawn_in(window, async move |this, cx| {
@@ -1345,11 +1399,11 @@ impl App_ {
             let s = sought.clone();
             let got = runtime.spawn(async move { places::ask(&service, &s).await }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
-                a.shown.finding = false;
+                a.shown.finding = false; a.shown.found = Some(Instant::now());
                 let kept = got.and_then(|mut v| { v["asked"] = now.to_string().into(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&places::answer_id(&sought.place), "answer", v)).map_err(|e| format!("{e:#}")) });
                 match kept {
                     Ok(_) => a.reload(window, cx),
-                    Err(e) => { log::warn!("looking for a place: {e}"); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
+                    Err(e) => { log::warn!("looking for a place: {e}"); a.trouble(refused(&e, tr("New places: the service did not answer."))); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
                 }
             });
         }).detach();
@@ -1358,14 +1412,13 @@ impl App_ {
     fn look_at_the_sky(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.shown.sky || self.script.is_some() { return }
         // Another device may have it already.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
-        let Some((key, _)) = weather::due(d, now, self.today, rest) else { return };
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, rest) else { return };
+        let meet = self.met();
         // The same for all who look within the same hour, and another one later.
-        let question = format!("weather {key} {}", now.as_second() / 3600);
+        let question = format!("weather {key} {}", now.as_second() / if self.round.is_some() { 60 } else { 3600 });
         self.shown.sky = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -1382,7 +1435,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.sky = false;
                 let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&id, "answer", v)).map_err(|e| format!("{e:#}")) });
-                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
             });
         }).detach();
     }
@@ -1440,14 +1493,13 @@ impl App_ {
     fn dig(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.shown.digging.is_some() || self.script.is_some() { return }
         // Another device may have it already, as with the questions about flights.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let now = jiff::Timestamp::now();
         let page = match &self.page { Page::Item(i) => Some(i.as_str()), _ => None };
         let Some((flight, leg)) = d.to_dig(page, now).find(|(r, _)| self.shown.rest.get(&r.id).is_none_or(|t| *t < Instant::now())).map(|(r, l)| (r.id.clone(), l)) else { return };
         let known = d.get(&track::hex_id(&leg.tail)).and_then(|a| a.get("answer")?["hex"].as_str().map(String::from));
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         self.shown.digging = Some(flight.clone()); cx.notify();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -1584,7 +1636,7 @@ impl App_ {
                 match found {
                     // On the ground it is not drawn: it may not have left yet, or be there already.
                     Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
-                    Ok(Err(e)) => log::warn!("where the plane is: {e:?}"),
+                    Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
                     Err(e) => log::warn!("where the plane is: {e}"),
                 }
             });
@@ -2081,7 +2133,7 @@ impl App_ {
         let saved = self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty()) || self.sync.server.is_some();
         let asking = matches!(self.server, Server::Asking);
         let mut buttons = vec![self.pill(Button::Check, if asking { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check(w, cx), cx)];
-        if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.sync_now(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
+        if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.meet(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
         let answer = match &self.server { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let state = match &self.sync { s if s.bad.is_some() => s.bad.as_ref().map(|e| (say("Not in sync: {}", &[e]), rgb(0xe11d48))), s if s.good.is_some() => s.good.as_ref().map(|g| (say("Synced at {} · {}", &[&g.1, &count(s.devices.max(1), "device")]), rgb(0x16a34a))), s if s.busy => Some((tr("Syncing…").into(), rgb(0x64748b))), _ => None };
         let sync = div().text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring.")))
@@ -2364,6 +2416,8 @@ fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
 /// Green on time or early, amber from 5 minutes, red from 15, where airlines too begin to count.
 /// Warm for the sun, blue for what falls, grey for clouds.
 fn sky_colour(code: u64, look: Look) -> Hsla { match weather::called(code).1 { "sun" => rgba(ORANGE).into(), "cloud" => look.soft, "bolt" => mix(0x7c3aedff, 0xc4b5fdff, look.night), _ => mix(BLUE, 0x8db4ffff, look.night) } }
+/// Why a service did not answer: it says itself if that was once too often.
+fn refused(e: &str, text: &str) -> String { if e.ends_with("429") { format!("{}: {}", text.split(':').next().unwrap_or(text), tr("The service says it was asked too often.")) } else { text.into() } }
 fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
 fn cap(w: &str) -> String { let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() }
 fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }

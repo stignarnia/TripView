@@ -13,8 +13,9 @@ pub const SITE: &str = "https://open-meteo.com/";
 const SERVICE: &str = "https://api.open-meteo.com/v1/forecast";
 /// Today and those after it.
 const DAYS: i32 = 16;
-/// Hours after which it is asked again, and after which it is not shown any more.
-const FRESH: i64 = 6;
+/// Minutes after which it is asked again, or where the user asks for it, and hours after which it is not shown any more.
+pub const FRESH: i64 = 360;
+pub const PRESSED: i64 = 10;
 const STALE: i64 = 36;
 
 /// `code`: as the weather services of the world number it (WMO 4677).
@@ -97,7 +98,7 @@ pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(&'static str, &'
 }
 
 /// The next spot to ask about: of those the trips need, one that was not asked, or not lately.
-pub fn due(d: &Data, now: Timestamp, today: Date, rests: impl Fn(&str) -> bool) -> Option<(String, Spot)> {
+pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, rests: impl Fn(&str) -> bool) -> Option<(String, Spot)> {
     if !wanted(d) { return None }
     let mut spots: BTreeMap<String, Spot> = BTreeMap::new();
     let soon = today.saturating_add(jiff::Span::new().days(DAYS - 1));
@@ -105,7 +106,7 @@ pub fn due(d: &Data, now: Timestamp, today: Date, rests: impl Fn(&str) -> bool) 
         let arrivals = t.items.iter().filter_map(|i| d.get(i)).filter(|r| d.shape(r) == Shape::Journey && r.kind() != "car" && d.ends(r).is_some_and(|m| m.order() > now && m.local.date() <= soon)).flat_map(|r| ["from", "to"].into_iter().filter(|k| *k == "to" || r.kind() == "flight").filter_map(|k| r.text(k).map(String::from)));
         for p in days(d, &t.id, today).into_iter().map(|x| x.1).chain(arrivals) { if let Some(s) = d.spot(&p) { spots.insert(key(s), s); } }
     }
-    spots.into_iter().find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_hours() >= FRESH))
+    spots.into_iter().find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60))
 }
 
 pub async fn ask(key: &str, now: Timestamp) -> Result<Value, String> {
@@ -166,9 +167,10 @@ mod tests {
         let of = |now: Timestamp| hindrances(&foggy, foggy.get("flight:1").unwrap(), now);
         assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![("cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
         // Lisbon is known. Porto is asked about, then Milan, where one lands. Hours later all of them again, and nothing where it is turned off.
-        let next = |d: &Data, now, but: &str| due(d, now, today, |k| k == but).map(|x| x.0);
+        let next = |d: &Data, now, but: &str| due(d, now, today, FRESH, |k| k == but).map(|x| x.0);
         assert_eq!(next(&d, now, ""), Some("41.2,-8.7".into()));
         assert_eq!(next(&d, now, "41.2,-8.7"), Some("45.5,9.3".into()));
+        assert_eq!(due(&d, "2030-03-01T06:20:00Z".parse().unwrap(), today, PRESSED, |_| false).unwrap().0, "38.7,-9.1");
         assert_eq!(next(&d, "2030-03-01T13:00:00Z".parse().unwrap(), "").as_deref(), Some("38.7,-9.1"));
         s.edit(|e| e.set(SETTING, "value", "off")).unwrap();
         d = Data::from(&s, std::env::temp_dir()).unwrap();

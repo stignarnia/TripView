@@ -198,6 +198,14 @@ pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, t
     Some(asked.map_or(now, |a| a + jiff::SignedDuration::from_secs(wait)))
 }
 
+/// The user wants to know now: a flight of these days that may still change is asked about before its turn. Not again within minutes, for each question is one of a few.
+pub fn wanted_now(flight: &Record, answer: Option<&Record>, now: Timestamp, today: bool) -> bool {
+    let Some(next) = next_question(flight, answer, now, today) else { return false };
+    let asked = answer.and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
+    let near = ["departs_expected", "departs"].iter().find_map(|k| flight.moment(k)?.instant()).is_some_and(|t| t.duration_since(now).as_secs() < 3 * 24 * HOUR);
+    next <= now || near && asked.is_some_and(|a| now.duration_since(a).as_secs() > 300)
+}
+
 /// "2030-03-01 10:05+01:00" with the zone of the airport.
 fn moment(v: &Value, zone: Option<&str>) -> Option<Value> {
     let text = v["local"].as_str()?;
@@ -388,6 +396,12 @@ mod tests {
         // On the runway or at the gate? It does not say, so it is no time at the gate. And the timetable again is no news.
         assert_eq!((&f["departed"], &f["took_off"]["local"], &f["arrives_expected"]), (&Value::Null, &json!("2030-03-01T10:20:00"), &Value::Null));
         // Not before the day itself begins, in Oslo.
+        // Pressed: before its turn, but not twice in a row, nor on a day the service does not know yet, nor for what is final or far away.
+        let known = |asked: &str, last: bool| { let mut s = Store::in_memory().unwrap(); s.edit(|e| e.set("answer:p", "answer", json!({ "asked": asked, "final": last }))).unwrap(); s.get("answer:p").unwrap().unwrap() };
+        let press = |asked: &str, now: &str, today| wanted_now(&flight(), Some(&known(asked, false)), at(now), today);
+        assert_eq!((press("2030-02-28T12:00:00Z", "2030-02-28T12:20:00Z", false), press("2030-02-28T12:00:00Z", "2030-02-28T12:03:00Z", false)), (true, false));
+        assert!(next_question(&flight(), Some(&known("2030-02-28T12:00:00Z", false)), at("2030-02-28T12:20:00Z"), false).unwrap() > at("2030-02-28T12:20:00Z"));
+        assert!(!wanted_now(&flight(), None, at("2030-02-28T12:00:00Z"), true) && !wanted_now(&flight(), Some(&known("2030-02-28T12:00:00Z", true)), at("2030-02-28T12:20:00Z"), false) && !press("2030-02-20T12:00:00Z", "2030-02-20T13:00:00Z", false));
         assert_eq!(next_question(&flight(), None, at("2030-02-28T12:00:00Z"), true), Some(at("2030-02-28T23:05:00Z")));
     }
     #[test]
