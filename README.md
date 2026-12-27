@@ -77,7 +77,7 @@ cd app
 cargo run --release
 ```
 
-For Android you also need the Android SDK and NDK, a current JDK, Gradle and `cargo-ndk`. The exact steps are in [CLAUDE.md](CLAUDE.md).
+For Android you also need the Android SDK and NDK, a current JDK and `cargo-ndk`. Gradle comes by itself, through `gradlew`. The exact steps are in [CLAUDE.md](CLAUDE.md).
 
 | Folder | What is in it |
 |---|---|
