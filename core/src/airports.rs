@@ -17,6 +17,13 @@ static ALL: LazyLock<HashMap<&'static str, Airport>> = LazyLock::new(|| {
     }).map(|a| (a.code, a)).collect()
 });
 
+/// What else is known of an airport with regular flights. From OurAirports as well.
+pub struct About { /** Four letters, for pilots. */ pub icao: &'static str, /** Metres over the sea. */ pub height: Option<i64>, /** Name and metres, the longest first. */ pub runways: Vec<(&'static str, u32)> }
+pub fn about(code: &str) -> Option<About> {
+    let line = include_str!("../data/about.tsv").lines().find(|l| l.split('\t').next() == Some(code))?;
+    let mut c = line.split('\t').skip(1);
+    Some(About { icao: c.next()?, height: c.next()?.parse().ok(), runways: c.next()?.split(' ').filter_map(|r| { let (n, m) = r.split_once(':')?; Some((n, m.parse().ok()?)) }).collect() })
+}
 pub fn airport(code: &str) -> Option<&'static Airport> { ALL.get(code) }
 /// The time zone of a place far from any airport we know of: that of its city, or of its country if that has only one.
 pub fn zone_of(country: &str, city: &str) -> Option<&'static str> {
@@ -44,12 +51,25 @@ pub fn by_words(words: &[String]) -> Option<&'static Airport> {
     let mut all = NAMES.iter().filter(|n| words.iter().all(|w| n.0.iter().any(|x| x == w))).map(|n| n.1);
     all.next().filter(|_| all.next().is_none())
 }
+/// Those that may be meant while somebody types, at most so many: the one with that code first, then those whose city begins so, then all that have words beginning so.
+pub fn search(typed: &str, most: usize) -> Vec<&'static Airport> {
+    let typed = typed.trim().to_lowercase();
+    let words: Vec<&str> = typed.split_whitespace().collect();
+    if typed.chars().count() < 3 { return vec![] }
+    let mut all: Vec<_> = NAMES.iter().filter(|n| n.1.code.eq_ignore_ascii_case(&typed) || words.iter().all(|w| n.0.iter().any(|x| x.starts_with(w)))).map(|n| n.1).collect();
+    all.sort_by_key(|a| (!a.code.eq_ignore_ascii_case(&typed), !a.city.to_lowercase().starts_with(&typed), a.city, a.code));
+    all.truncate(most);
+    all
+}
 /// The airport of a city, by its name in English. None if there is none, or more than one.
 pub fn only_one_in(city: &str) -> Option<&'static Airport> {
     let city = city.to_lowercase();
     let mut all = ALL.values().filter(|a| !city.is_empty() && a.city.to_lowercase() == city);
     all.next().filter(|_| all.next().is_none())
 }
+
+/// The airport one is at: the nearest within these kilometres.
+pub fn nearest(at: [f64; 2], km: f64) -> Option<&'static Airport> { ALL.values().map(|a| (a, distance([a.lon, a.lat], at))).filter(|a| a.1 <= km).min_by(|a, b| a.1.total_cmp(&b.1)).map(|a| a.0) }
 
 /// Kilometres over the surface, from `[longitude, latitude]` to another.
 pub fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
@@ -98,5 +118,22 @@ mod tests {
         let (a, b) = (airport("LHR").unwrap(), airport("JFK").unwrap());
         assert_eq!((a.zone, b.zone), ("Europe/London", "America/New_York"));
         assert!((distance([a.lon, a.lat], [b.lon, b.lat]) - 5540.).abs() < 15.);
+    }
+    #[test]
+    fn what_is_known_of_an_airport_makes_sense() {
+        for l in include_str!("../data/about.tsv").lines() {
+            let (code, parts) = l.split_once('\t').unwrap(); let a = about(code).unwrap();
+            assert!(airport(code).is_some() && parts.split('\t').count() == 3, "{l}");
+            assert!(a.runways.is_sorted_by(|a, b| a.1 >= b.1) && a.runways.iter().all(|r| (300..6000).contains(&r.1)), "{l}");
+        }
+        let a = about("OSL").unwrap(); assert_eq!((a.icao, a.runways[0]), ("ENGM", ("01L/19R", 3600)));
+        assert!(about("???").is_none());
+    }
+    #[test]
+    fn one_is_found_while_typing() {
+        let of = |t: &str| super::search(t, 5).iter().map(|a| a.code).collect::<Vec<_>>();
+        assert_eq!(of("osl")[0], "OSL");
+        assert!(of("milano").contains(&"LIN") && of("milano").contains(&"MXP") && of("milan lin") == ["LIN"]);
+        assert_eq!((of("mi"), of("no such place"), of("san").len()), (vec![], vec![], 5));
     }
 }

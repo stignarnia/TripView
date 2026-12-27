@@ -2518,6 +2518,7 @@ dependencies = [
  "android_logger",
  "anyhow",
  "flate2",
+ "geo-types",
  "gpui",
  "gpui-maps",
  "gpui-mobile",

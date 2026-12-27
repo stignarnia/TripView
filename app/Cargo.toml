@@ -12,6 +12,7 @@ jiff = "1"
 anyhow = "1"
 gpui = { version = "=0.3.0", default-features = false }
 gpui-maps = { path = "../vendor/gpui-maps", default-features = false, features = ["sprite_http_fetch"] }
+geo-types = "0.7"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 unicode-segmentation = "1"

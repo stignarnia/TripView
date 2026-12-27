@@ -143,7 +143,7 @@ impl App_ {
     fn small_logo(&self, flight: &str, flew: bool, look: Look) -> AnyElement {
         let logo = self.data.as_ref().ok().and_then(|d| { let r = d.get(flight)?; match d.operated_by(r).filter(|_| flew) { Some(o) => o.1, None => d.logo(r) } });
         match logo {
-            Some(p) => div().size(px(28.)).rounded(px(8.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(img(p).size(px(24.)).object_fit(ObjectFit::Contain)).into_any_element(),
+            Some(p) => div().size(px(28.)).rounded(px(8.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(crisp(p, 24.).size(px(24.)).object_fit(ObjectFit::Contain)).into_any_element(),
             None => icon("flight", 18., mix(BLUE, 0x8db4ffff, look.night)).into_any_element(),
         }
     }

@@ -1,5 +1,7 @@
 mod add;
+mod alone;
 mod codes;
+mod correct;
 mod mail;
 #[cfg(not(target_os = "android"))]
 pub mod mcp;
@@ -19,16 +21,25 @@ mod edit;
 mod frame;
 mod fly;
 mod icons;
+mod licences;
 mod live;
 mod logos;
+mod maps;
 mod motion;
 mod sync;
 mod two;
 mod ui;
+#[cfg(target_os = "linux")]
+pub use ui::widget;
 mod taps;
 mod track;
 mod text;
+mod gates;
+mod money;
+mod weather;
 mod words;
+/// Inter, brought along: not every system has it, and GPUI draws the variable one in a single weight.
+pub(crate) const FONTS: [&[u8]; 2] = [include_bytes!("../fonts/Inter-Regular.otf"), include_bytes!("../fonts/Inter-Bold.otf")];
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
 use ui::App_;
@@ -62,11 +73,17 @@ fn unpack(app: &android_activity::AndroidApp, to: PathBuf) -> std::io::Result<()
     Ok(())
 }
 
-/// `data` is the folder that holds the user's records and files.
-pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
+fn runtime() -> tokio::runtime::Handle {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().expect("runtime");
     let handle = runtime.handle().clone();
     std::mem::forget(runtime); // lives as long as the process
+    handle
+}
+/// `data` is the folder that holds the user's records and files.
+pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
+    alone::hold(&data);
+    let handle = runtime();
+    if let Err(e) = cx.text_system().add_fonts(FONTS.map(std::borrow::Cow::Borrowed).to_vec()) { log::error!("the fonts: {e:#}") }
     cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();
 }
 

@@ -1,4 +1,4 @@
-use crate::{archive, places, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -20,6 +20,15 @@ use stats_page::Chosen;
 mod add_page;
 #[path = "share_page.rs"]
 mod share_page;
+#[path = "edit_page.rs"]
+mod edit_page;
+#[path = "airport_page.rs"]
+mod airport_page;
+#[cfg(target_os = "linux")]
+#[path = "widget.rs"]
+pub mod widget;
+#[path = "licences_page.rs"]
+mod licences_page;
 use add_page::Adding;
 
 const ORANGE: u32 = 0xff8a00ff;
@@ -28,13 +37,13 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String) }
+pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Star, Airport(String), KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
-enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String) }
+enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
 /// Meeting the other devices on the user's server.
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
@@ -43,19 +52,22 @@ struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed
     taken: Vec<(String, Instant)> }
 
 enum Server { Unasked, Asking, /** Said in English here, and translated when it is shown. */ Good(&'static str), Bad(String) }
+/// What a press on the sync button sets going: the server, then every service, before their turns.
+struct Round { since: Instant, /** The server was met, or could not be. */ met: bool, alone: bool, troubles: Vec<String> }
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
-    aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
+    aloft: Option<(String, live::Aloft)>, /** The one a flight waits for, and when that was asked. */ awaited: Option<(String, live::Aloft, jiff::Timestamp)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
 /// The same for a row and its pin, so that they answer together.
 fn id_of(what: &impl Hash) -> usize { let mut h = DefaultHasher::new(); std::any::type_name_of_val(what).hash(&mut h); what.hash(&mut h); h.finish() as usize }
 
+#[derive(Clone)]
 struct Pin { at: Spot, name: String, go: Page, chosen: bool }
 /// `times`: how often it was travelled, in either direction.
 struct Route { from: Spot, to: Spot, air: bool, times: usize }
@@ -87,8 +99,13 @@ fn worn(times: usize, most: usize) -> [f32; 3] {
 
 #[derive(Clone, Copy)]
 struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: Hsla, wave: Hsla }
+impl Look { fn of(night: f32) -> Self { Self { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) } } }
 
 pub struct App_ {
+    /// Nobody sees it: it only looks after the trips for a moment.
+    round_only: bool,
+    /// Where the map comes from, and the gate that is shown on a page.
+    tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
     folder: PathBuf,
@@ -123,6 +140,7 @@ pub struct App_ {
     counting: bool,
     chosen: Chosen,
     adding: Adding,
+    editing: Option<edit_page::Editing>,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -139,6 +157,7 @@ pub struct App_ {
     sheet_at: f32,
     /// The sync sign goes round since then.
     turning: Option<Instant>,
+    round: Option<Round>,
     /// How high the cards are that grow.
     tall: std::collections::HashMap<usize, f32>,
     grip: Option<Grip>,
@@ -188,14 +207,44 @@ fn keep_sync_file(store: &Store, folder: &Path) {
 
 fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     let kind = if dark { Basemap::SwatDark } else { Basemap::Liberty };
-    basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style")
+    let mut b = basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style");
+    b.style.layers.extend(gates::signs());
+    if let Some(folder) = kept_maps(cache) { b.source = Arc::new(maps::Kept { folder, inner: b.source }) }
+    b
 }
+/// The small signs of the map, which it is given once they are there.
+fn fetch_signs(map: WeakEntity<MapView>, base: String, cache: &Option<PathBuf>, runtime: &tokio::runtime::Handle, cx: &mut App) {
+    let folder = cache.as_ref().and_then(|c| Some(c.parent()?.join("signs")));
+    let task = runtime.spawn(async move { maps::signs(&base, folder).await });
+    let epoch = map.upgrade().map(|m| m.read(cx).style_epoch());
+    cx.spawn(async move |cx| match task.await {
+        Ok(Ok(signs)) => { let _ = map.update(cx, |m, cx| if basemaps::sprites_land(m, epoch, Arc::new(signs)) { cx.notify() }); }
+        Ok(Err(e)) => log::warn!("the signs of the map: {e:#}"),
+        Err(_) => {}
+    }).detach();
+}
+/// Where the maps of trips are, beside those that were only looked at.
+fn kept_maps(cache: &Option<PathBuf>) -> Option<PathBuf> { Some(cache.as_ref()?.parent()?.join("maps")) }
 
 fn mix(a: u32, b: u32, t: f32) -> Hsla {
     let part = |s: u32| { let (x, y) = ((a >> s & 255) as f32, (b >> s & 255) as f32); (x + (y - x) * t.clamp(0., 1.)).round() as u32 };
     rgba(part(24) << 24 | part(16) << 16 | part(8) << 8 | part(0)).into()
 }
 fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b): (Rgba, Rgba) = (a.into(), b.into()); let m = |x: f32, y: f32| x + (y - x) * t.min(1.); Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into() } }
+/// A logo at the size it is shown, made smaller with care: the graphics device only looks at some points of a large picture, and lines break. Twice the size, for sharp screens.
+fn crisp(path: PathBuf, side: f32) -> Img {
+    thread_local! { static MADE: std::cell::RefCell<std::collections::HashMap<(PathBuf, u32), Option<Arc<RenderImage>>>> = Default::default(); }
+    let most = (side * 2.).round() as u32;
+    let made = MADE.with_borrow_mut(|all| all.entry((path.clone(), most)).or_insert_with(|| {
+        let whole = image::open(&path).ok()?;
+        if whole.width().max(whole.height()) <= most { return None }
+        let mut small = whole.resize(most, most, image::imageops::FilterType::Lanczos3).into_rgba8();
+        // As GPUI wants it: blue first.
+        for p in small.pixels_mut() { p.0.swap(0, 2) }
+        Some(Arc::new(RenderImage::new(vec![image::Frame::new(small)])))
+    }).clone());
+    match made { Some(i) => img(i), None => img(path) }
+}
 /// A picture as wide as the panel. It keeps to its height, whatever its own shape.
 fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
 fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
@@ -262,6 +311,7 @@ impl App_ {
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
         speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
         use_miles(data.as_ref().ok().and_then(|d| d.get("setting:distances")?.text("value")) == Some("miles"));
+        use_fahrenheit(data.as_ref().ok().and_then(|d| d.get(weather::DEGREES)?.text("value")) == Some("F"));
         let dark = kept("dark") == "yes";
         let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
         let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
@@ -279,6 +329,7 @@ impl App_ {
             }));
         }
         let b = load(dark, &cache);
+        let tiles = b.source.clone();
         let map = cx.new(|_| {
             let mut m = MapView::new(10., 34., 1.2, 760., 800., b.style, b.source, runtime.clone());
             m.set_zoom_range(0.6, 19.5);
@@ -287,7 +338,7 @@ impl App_ {
             m.set_brand_mark(None); // their trademark policy allows it; the credit to the map data stays
             m
         });
-        if let Some(s) = b.sprite { basemaps::spawn_sprites(map.downgrade(), s, None, runtime.clone(), cx) }
+        if let Some(s) = b.sprite { fetch_signs(map.downgrade(), s, &cache, &runtime, cx) }
         // A countdown on screen moves once a minute. Without one, nothing is drawn.
         cx.spawn(async move |this, cx| { let mut known = 0; loop { known = crate::keyboard_moves(known).await; if this.update(cx, |_, cx| cx.notify()).is_err() { break } } }).detach();
         cx.spawn(async move |this, cx| loop {
@@ -333,7 +384,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => a.sync.server = Some(s), Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();
@@ -344,12 +395,12 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            place_service, pass: None, folder, store, data, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
-            counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, Page::Item), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
+            round_only: false, tiles, at_gate: None, place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
-            sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
+            sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
-            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None }, key, open: None,
+            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: None, seeking: false, sought: None }, key, open: None,
         }
     }
 
@@ -426,6 +477,7 @@ impl App_ {
         self.chosen.forget();
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting) = (None, false);
+        if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.
@@ -467,13 +519,62 @@ impl App_ {
         let angle = self.turning.map_or(0., |t| {
             let turns = t.elapsed().as_secs_f32() / 0.9;
             // The last turn ends where it began.
-            if !self.sync.busy && turns.fract() > 0.9 || turns > 60. { self.turning = None; 0. } else { window.request_animation_frame(); -turns.fract() * std::f32::consts::TAU }
+            if !self.sync.busy && self.round.is_none() && turns.fract() > 0.9 || turns > 140. { self.turning = None; 0. } else { window.request_animation_frame(); -turns.fract() * std::f32::consts::TAU }
         });
         let colour = if self.sync.bad.is_some() { rgb(0xe11d48).into() } else { look.soft };
         icon("sync", 22., mix_h(colour, rgba(ORANGE).into(), level.max(0.))).with_transformation(Transformation::rotate(radians(angle)))
     }
-    /// Pressed: they meet now. Without a server, it leads to where one is entered.
-    fn meet(&mut self, window: &Window, cx: &mut Context<Self>) { if self.sync.server.is_some() { self.sync_now(window, cx); cx.notify() } else { self.go(Page::Settings, window, cx) } }
+    /// Pressed: the devices meet now, and then every service is asked, without waiting for its turn.
+    fn meet(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.round.is_some() || self.script.is_some() { return }
+        self.round = Some(Round { since: Instant::now(), met: false, alone: false, troubles: vec![] });
+        // What failed before is tried again.
+        self.live.rest.clear(); self.shown.rest.clear(); self.live.sought = None;
+        self.turning.get_or_insert(Instant::now());
+        self.sync_now(window, cx);
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_millis(250)).await;
+            if !this.update_in(cx, |a, w, cx| a.go_round(w, cx)).unwrap_or(false) { break }
+        }).detach();
+    }
+    /// One step of it. False once all is asked.
+    fn go_round(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let Some(r) = &mut self.round else { return false };
+        let long = r.since.elapsed() > Duration::from_secs(120);
+        if self.sync.busy && !r.met && !long { return true }
+        if !r.met {
+            r.met = true;
+            r.alone = self.sync.server.is_none() || self.sync.good.as_ref().is_none_or(|g| g.0 < r.since);
+            if self.sync.server.is_none() { r.troubles.push(tr("Your devices do not meet yet: enter a server in the settings.").into()) } else if let Some(b) = &self.sync.bad { r.troubles.push(b.clone()) }
+            // The archive takes minutes for each flight: it goes on by itself.
+            self.dig(window, cx);
+        }
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx);
+        let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
+        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || waits) && !long { return true }
+        let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
+        said.extend(self.not_asked());
+        said.dedup();
+        let text = if said.is_empty() { tr("Everything is up to date.").to_string() } else { format!("{}\n{}", tr("Everything was asked, except:"), said.join("\n")) };
+        self.say_so(&text, cx);
+        false
+    }
+    /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
+    fn not_asked(&self) -> Option<String> {
+        let (d, now, month) = (self.data.as_ref().ok()?, jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
+        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { let (n, of) = d.spent(k.shop(), &month); say("Flights: {} of {} questions to {} are used this month.", &[&n.to_string(), &of.to_string(), k.shop().name]) })
+    }
+    fn trouble(&mut self, text: String) { if let Some(r) = &mut self.round { r.troubles.push(text) } }
+    /// Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached, unless the user asks for it.
+    fn may_ask(&self) -> bool {
+        if let Some(r) = &self.round { return r.met }
+        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
+        !synced || !self.sync.busy && self.sync.good.as_ref().is_some_and(|g| g.0.elapsed() <= Duration::from_secs(90))
+    }
+    /// Where a question is marked as taken, and by whom. Nowhere if the user asks without the server.
+    fn met(&self) -> Option<(dav::Server, String)> { if self.round.as_ref().is_some_and(|r| r.alone) { return None } self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string())) }
 
     /// Takes in what the other devices changed, and sends what changed here.
     fn sync_now(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -505,6 +606,7 @@ impl App_ {
                     if let Ok(d) = &a.data {
                         if let Some(l) = d.get("setting:language").and_then(|r| by_code(r.text("value")?)) { speak(l) }
                         use_miles(d.get("setting:distances").and_then(|r| r.text("value")) == Some("miles"));
+                        use_fahrenheit(d.get(weather::DEGREES).and_then(|r| r.text("value")) == Some("F"));
                     }
                 }
                 if !taken.back.is_empty() { a.say_so(tr("A trip deleted on another device is back: something in it was changed meanwhile."), cx) }
@@ -554,7 +656,7 @@ impl App_ {
         self.look_for(cx);
         self.take_keys(cx);
         if let Ok(d) = &self.data {
-            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
+            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) | Page::Edit(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
             self.past.retain(|p| there(&p.0));
             if !there(&self.page) { let (page, at) = self.past.pop().unwrap_or((Page::Trips, Point::default())); return self.enter(page, at, window, cx) }
         }
@@ -586,9 +688,11 @@ impl App_ {
     fn say_so(&mut self, text: &str, cx: &mut Context<Self>) {
         self.toast = Some(Toast { text: text.into(), undo: vec![], since: Instant::now() });
         cx.notify();
+        // Longer where there is more to read.
+        let while_ = Duration::from_secs(3 + 3 * text.lines().count().saturating_sub(1) as u64);
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.undo.is_empty() && t.since.elapsed() >= Duration::from_secs(3)) { a.toast = None; cx.notify() });
+            cx.background_executor().timer(while_).await;
+            let _ = this.update(cx, |a, cx| if a.toast.as_ref().is_some_and(|t| t.undo.is_empty() && t.since.elapsed() >= while_) { a.toast = None; cx.notify() });
         }).detach();
     }
     fn undo(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -698,7 +802,11 @@ impl App_ {
                 let spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
                 match fit(&spots, room) { Some(p) if p.zoom > 2.2 && (self.rails || matches!(self.page, Page::Person(_))) => p, _ if self.page == Page::Trips => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Settings | Page::Add => Self::world(room, &[]),
+            Page::Airport(p) => {
+                (pins, routes) = network(d, d.at_airport(p).into_iter());
+                match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
+            }
+            Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
                 (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)));
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
@@ -717,7 +825,7 @@ impl App_ {
                 }
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[]))
             }
-            Page::Item(i) | Page::Pass(i) => match d.get(i) {
+            Page::Item(i) | Page::Pass(i) | Page::Edit(i) => match d.get(i) {
                 Some(r) => {
                     routes.extend(route(i));
                     let (a, b) = d.ends_at(r);
@@ -733,10 +841,33 @@ impl App_ {
                 None => Self::world(room, &[]),
             },
         };
+        if let Some((_, p)) = self.at_gate.as_ref().filter(|g| g.0 == self.page) { pins.push(p.clone()) }
         (self.pins, self.routes) = (pins, routes);
         view
     }
 
+    /// The gates of an airport from close by, or one of them, on the map.
+    fn show_gates(&mut self, place: &str, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
+        let Some(at) = self.data.as_ref().ok().and_then(|d| d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat)))) else { return };
+        let (tiles, runtime, page) = (self.tiles.clone(), self.runtime.clone(), self.page.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(gates::around(tiles, at)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                if a.page != page { return }
+                let all = match got { Ok(all) => all, Err(e) => { log::warn!("the gates: {e}"); return a.say_so(tr("The map could not be fetched. Try again later."), cx) } };
+                let near = |at: Spot, zoom: f64| Pose { lon: at.0, lat: at.1, zoom, pitch: 0.6, bearing: 0. };
+                match &gate {
+                    Some(g) => {
+                        let Some(at) = gates::find(&all, g) else { return a.say_so(tr("The map does not know where this gate is."), cx) };
+                        a.at_gate = Some((page, Pin { at, name: say("Gate {}", &[g]), go: a.page.clone(), chosen: true }));
+                        a.marks(window); a.labels(cx);
+                        a.fly(near(at, 17.), window, cx);
+                    }
+                    None => { let Some(at) = gates::middle(&all) else { return a.say_so(tr("The map does not know the gates of this airport."), cx) }; a.fly(near(at, 15.6), window, cx) }
+                }
+            });
+        }).detach();
+    }
     fn face_north(&mut self, window: &Window, cx: &mut Context<Self>) {
         let to = Pose { pitch: 0., bearing: 0., ..self.pose(cx) };
         self.fly(to, window, cx);
@@ -808,7 +939,7 @@ impl App_ {
     fn load_style(&mut self, cx: &mut Context<Self>) {
         let b = load(self.dark, &self.cache);
         self.map.update(cx, |m, cx| { m.set_style(b.style); cx.notify() });
-        if let Some(s) = b.sprite { basemaps::spawn_sprites(self.map.downgrade(), s, None, self.runtime.clone(), cx) }
+        if let Some(s) = b.sprite { fetch_signs(self.map.downgrade(), s, &self.cache, &self.runtime, cx) }
         self.labels(cx);
     }
 
@@ -952,6 +1083,14 @@ impl App_ {
             if t > 12. { cx.quit() }
             return
         }
+        // The licences: what is not a library, the letters, one letter, one text.
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "licences") {
+            let want = if t < 6. { Page::Licences } else if t < 9. { Page::Libraries('G') } else { Page::Licence(crate::licences::libraries().iter().position(|l| l.name == "gpui").unwrap_or(0)) };
+            if self.page != want { self.go(want, window, cx) }
+            if (3. ..6.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y)) }
+            if t > 12. { cx.quit() }
+            return
+        }
         // The settings, with each list unfolded.
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "settings") {
             if self.page != Page::Settings { self.go(Page::Settings, window, cx) }
@@ -985,6 +1124,30 @@ impl App_ {
             if t > 17. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=keep:<id of a trip>`: its map is kept, really.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("keep:").map(String::from)) {
+            if self.page != Page::Trip(one.clone()) { self.go(Page::Trip(one), window, cx) } else if t > 2. && self.shown.map.is_none() && self.toast.is_none() { self.keep_map(&one, window, cx) }
+            if t > 45. { cx.quit() }
+            return
+        }
+        // `TRIP_SCRIPT=search:<words>`: the first page, and what is found for them after five seconds.
+        if let Some(words) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("search:").map(String::from)) {
+            if self.page != Page::Trips { self.go(Page::Trips, window, cx) }
+            if t > 5. && self.search.read(cx).text() != words { self.search.update(cx, |f, cx| f.set(&words, cx)); self.look_for(cx) }
+            if t > 12. { cx.quit() }
+            return
+        }
+        // `TRIP_SCRIPT=edit:<id>`: its page to correct, up and down; then its hour is typed over and saved, only ever on a copy of the data.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("edit:").map(String::from)) {
+            if t < 9. { if self.page != Page::Edit(one.clone()) { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one.clone()), window, cx) } self.go(Page::Edit(one), window, cx) } }
+            else if let Page::Edit(_) = self.page { self.type_hour("09:30", cx); self.save_edits(window, cx) }
+            if (3. ..9.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 3.) / 3.).min(1.))) }
+            if t > 12. && self.ask.is_none() && self.toast.is_some() { self.toast = None; self.ask(Ask::Delete(std::env::var("TRIP_SCRIPT").unwrap_or_default()[5..].into()), window, cx) }
+            if t > 17. { cx.quit() }
+            if t > 12. { return }
+            if t > 14. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pass:").map(String::from)) {
             let want = if t < 5. { Page::Item(one) } else { Page::Pass(one) };
@@ -994,8 +1157,14 @@ impl App_ {
             return
         }
         // One item by its id, by day and in the dark.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s.starts_with("place:") && d.airport(s).is_some()) {
+            if self.page != Page::Airport(one.clone()) { self.go(Page::Airport(one), window, cx) }
+            if t > 10. { cx.quit() }
+            return
+        }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| d.get(s).is_some()) {
-            if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) }
+            let page = if d.trip(&one).is_some() { Page::Trip(one) } else { Page::Item(one) };
+            if self.page != page { self.go(page, window, cx) }
             if t > 8. { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 8.) / 3.).min(1.))) }
             // Along its track, as if pointed at.
             if let Some(k) = &self.shown.track && t > 3. {
@@ -1097,14 +1266,13 @@ impl App_ {
     fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs asks nobody.
         if self.live.busy || self.script.is_some() { return }
-        // Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        let pressed = self.round.is_some();
         // The first service that has something to be asked, and room for it this month.
         let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
-            let (f, (spent, limit)) = (d.to_ask(now, k.shop())?, d.spent(k.shop(), &month));
+            let (f, (spent, limit)) = (d.to_ask(now, k.shop(), pressed)?, d.spent(k.shop(), &month));
             let numbers = d.known_as(f, k.shop());
             // A third of the month is left to the flights still to come.
             let room = if live::late(f, now) { limit - limit / 3 } else { limit };
@@ -1112,6 +1280,7 @@ impl App_ {
         });
         let Some((key, f, numbers)) = due else {
             // Nothing is due: since when does a plane fly? Once for each, and only while plenty is left for the flights.
+            if pressed { return }
             let Some(tail) = d.plane_unknown().map(String::from) else { return };
             let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && { let (n, of) = d.spent(k.shop(), &month); n + of / 3 < of }).cloned() else { return };
             self.live.busy = true;
@@ -1135,7 +1304,7 @@ impl App_ {
         self.live.busy = true;
         // The same words on every device that knows the same.
         let question = format!("{} {} {}", key.shop().service, flight.id, d.get(&live::answer_id(&flight.id, key.shop().service)).and_then(|a| a.get("answer")?["asked"].as_str()).unwrap_or("never"));
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
             let shop = key.shop();
@@ -1171,7 +1340,7 @@ impl App_ {
                     Err(e) => {
                         // Try again later, not every minute.
                         let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (3600, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
-                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name));
+                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
                         Ok(false)
                     }
                 });
@@ -1221,7 +1390,7 @@ impl App_ {
             }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.busy = false;
-                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
+                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.trouble(tr("The way a plane flew: the service did not answer.").into()); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
                 if flying {
                     a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else { 600 }));
                     if let Some(t) = live && a.shown.flight == flight {
@@ -1256,14 +1425,14 @@ impl App_ {
     }
     /// Looks in the archive for the track of a flight that was added late, one at a time, and each once for all devices.
     fn find_places(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.shown.finding || self.script.is_some() { return }
+        // Not more than one question a second: their rule.
+        if self.shown.finding || self.script.is_some() || self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) { return }
         // Another device may have it already.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let Some(service) = places::service(d) else { return };
         let Some(sought) = places::missing(d).into_iter().find(|s| self.shown.rest.get(&s.place).is_none_or(|t| *t < Instant::now())) else { return };
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         self.shown.finding = true;
         let (runtime, now) = (self.runtime.clone(), jiff::Timestamp::now());
         cx.spawn_in(window, async move |this, cx| {
@@ -1279,30 +1448,134 @@ impl App_ {
             let s = sought.clone();
             let got = runtime.spawn(async move { places::ask(&service, &s).await }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
-                a.shown.finding = false;
+                a.shown.finding = false; a.shown.found = Some(Instant::now());
                 let kept = got.and_then(|mut v| { v["asked"] = now.to_string().into(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&places::answer_id(&sought.place), "answer", v)).map_err(|e| format!("{e:#}")) });
                 match kept {
                     Ok(_) => a.reload(window, cx),
-                    Err(e) => { log::warn!("looking for a place: {e}"); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
+                    Err(e) => { log::warn!("looking for a place: {e}"); a.trouble(refused(&e, tr("New places: the service did not answer."))); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
                 }
             });
         }).detach();
+    }
+    /// Asks about the weather of the trips to come, one place at a time.
+    fn look_at_the_sky(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.sky || self.script.is_some() { return }
+        // Another device may have it already.
+        if !self.may_ask() { return }
+        let Ok(d) = &self.data else { return };
+        let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
+        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, rest) else { return };
+        let meet = self.met();
+        // The same for all who look within the same hour, and another one later.
+        let question = format!("weather {key} {}", now.as_second() / if self.round.is_some() { 60 } else { 3600 });
+        self.shown.sky = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let id = weather::answer_id(&key);
+            if let Some((server, device)) = meet {
+                let took = runtime.spawn(async move { sync::take(&server, &question, &device, now).await }).await;
+                let mine = this.update(cx, |a, _| match took {
+                    Ok(Ok(Some(path))) => { a.sync.taken.push((path, Instant::now())); true }
+                    other => { if !matches!(other, Ok(Ok(None))) { log::warn!("taking the weather: {other:?}") } a.shown.sky = false; a.shown.rest.insert(id.clone(), Instant::now() + Duration::from_secs(900)); false }
+                });
+                if !matches!(mine, Ok(true)) { return }
+            }
+            let got = runtime.spawn(async move { weather::ask(&key, now).await }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.sky = false;
+                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&id, "answer", v)).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
+            });
+        }).detach();
+    }
+    /// What foreign money is worth, once a day while a trip needs it.
+    fn look_at_money(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.money || self.script.is_some() || !self.may_ask() || self.shown.rest.get(money::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
+        let Ok(d) = &self.data else { return };
+        let now = jiff::Timestamp::now();
+        if !money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }) { return }
+        self.shown.money = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(money::ask(now)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.money = false;
+                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(money::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+            });
+        }).detach();
+    }
+    /// The money of these countries, a line each, with what it is worth if that is known.
+    fn money_of(&self, lands: &[&str], look: Look) -> Option<Div> {
+        let d = self.data.as_ref().ok()?;
+        let all: std::collections::BTreeSet<_> = lands.iter().filter_map(|l| money::of(l)).filter(|m| m.code != "EUR").collect();
+        let worth: Vec<_> = all.iter().map(|m| (m, money::worth(d, m.code, jiff::Timestamp::now()))).collect();
+        let day_of = worth.iter().find_map(|w| w.1.as_ref().map(|w| w.day));
+        (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(worth.iter().map(|(m, w)| div().flex().justify_between().gap_3()
+            .child(div().min_w_0().truncate().child(format!("{} ({})", m.name(), m.code))).children(w.as_ref().map(|w| div().flex_none().font_weight(FontWeight::BOLD).child(w.text.clone())))))
+            .children(day_of.map(|t| div().pt_1().text_xs().text_color(look.soft).child(format!("{} · {}", money::CREDIT, day(t))))))
+    }
+    fn keep_setting(&mut self, id: &str, to: &str, window: &Window, cx: &mut Context<Self>) {
+        if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
+        self.reload(window, cx);
+    }
+    /// Fetches the map around the places of a trip, for when there is no internet.
+    fn keep_map(&mut self, trip: &str, window: &Window, cx: &mut Context<Self>) {
+        let (Some(folder), Ok(d), None) = (kept_maps(&self.cache), &self.data, &self.shown.map) else { return };
+        if maps::is_kept(&folder, trip) { return self.say_so(tr("The map of this trip is on this device already."), cx) }
+        let tiles = maps::tiles(&maps::spots(d, trip));
+        if tiles.is_empty() { return self.say_so(tr("Nothing of this trip is on the map yet."), cx) }
+        let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        self.shown.map = Some((trip.into(), done.clone(), tiles.len()));
+        let (runtime, trip) = (self.runtime.clone(), trip.to_string());
+        let task = runtime.spawn(async move { maps::keep(maps::service(), folder, &trip, tiles, done).await });
+        cx.spawn_in(window, async move |this, cx| {
+            // How far it is, some times a second.
+            while !task.is_finished() { cx.background_executor().timer(Duration::from_millis(250)).await; if this.update(cx, |_, cx| cx.notify()).is_err() { return } }
+            let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update(cx, |a, cx| {
+                a.shown.map = None; a.shown.maps = None;
+                match got { Ok((_, all)) => a.say_so(tr(if all { "The map of this trip is now on this device." } else { "Most of the map is here. No more is allowed at once: press again for the rest." }), cx), Err(e) => { log::warn!("keeping the map: {e}"); a.say_so(tr("The map could not be fetched. What came is kept: try again later."), cx) } }
+            });
+        }).detach();
+        cx.notify();
+    }
+    /// The days of a trip that the weather is known of: one narrow column each, with the town where it changes.
+    fn forecast(&self, trip: &str, look: Look) -> Option<Div> {
+        let d = self.data.as_ref().ok()?;
+        if !weather::wanted(d) { return None }
+        let now = jiff::Timestamp::now();
+        let mut town = String::new();
+        let days: Vec<Div> = weather::days(d, trip, self.today).into_iter().filter_map(|(day, place)| {
+            let w = weather::on(d, &place, day, now)?;
+            let here = d.city(&place);
+            // A hotel is not a town: only where one can be named, and only when it is another.
+            let here = if d.code(&place).is_some() { here } else { d.get(&place).and_then(|p| p.text("city")).unwrap_or_default().into() };
+            let new = !here.is_empty() && here != town; if new { town = here }
+            let rainy = w.rain.filter(|r| *r >= 20);
+            Some(div().w(px(62.)).flex().flex_col().items_center().gap_1().text_xs()
+                .child(div().w_full().h(px(18.)).text_center().truncate().text_color(look.soft).when(new, |e| e.child(town.clone())))
+                .child(div().font_weight(FontWeight::BOLD).child(format!("{} {}", crate::words::weekday_name(day.weekday().to_monday_zero_offset() as usize), day.day())))
+                .child(icon(weather::called(w.code).1, 20., sky_colour(w.code, look)))
+                .child(div().flex().gap_1().child(div().font_weight(FontWeight::BOLD).child(warm(w.high))).child(div().text_color(look.soft).child(warm(w.low))))
+                .child(div().h(px(18.)).text_color(mix(BLUE, 0x8db4ffff, look.night)).children(rainy.map(|r| format!("{r}%")))))
+        }).collect();
+        (!days.is_empty()).then(|| card(look).child(div().flex().flex_wrap().gap_y_3().children(days)).child(div().pt_1().text_xs().text_color(look.soft).child(weather::CREDIT)))
     }
     fn set_places(&mut self, to: &str, window: &Window, cx: &mut Context<Self>) {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(places::SETTING.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
         self.reload(window, cx);
     }
     fn dig(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.shown.digging.is_some() || self.script.is_some() { return }
+        if self.shown.digging.is_some() || self.script.is_some() || self.round_only { return }
         // Another device may have it already, as with the questions about flights.
-        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
-        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let now = jiff::Timestamp::now();
         let page = match &self.page { Page::Item(i) => Some(i.as_str()), _ => None };
         let Some((flight, leg)) = d.to_dig(page, now).find(|(r, _)| self.shown.rest.get(&r.id).is_none_or(|t| *t < Instant::now())).map(|(r, l)| (r.id.clone(), l)) else { return };
         let known = d.get(&track::hex_id(&leg.tail)).and_then(|a| a.get("answer")?["hex"].as_str().map(String::from));
-        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        let meet = self.met();
         self.shown.digging = Some(flight.clone()); cx.notify();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -1410,7 +1683,7 @@ impl App_ {
         let (now, high) = (window.focused(cx), crate::keyboard());
         if self.typing.0 != now || self.typing.1 != high { self.typing = (now, high, Some(Instant::now())) }
         if high == 0 || !self.typing.2.is_some_and(|t| t.elapsed() < Duration::from_millis(900)) { return }
-        let typed = [&self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
+        let typed = [&self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).chain(self.editing.iter().flat_map(|e| e.fields())).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
         if let Some(b) = typed {
             let seen = self.scroll.bounds();
             // Room for the button below it, too.
@@ -1423,10 +1696,14 @@ impl App_ {
     /// Follows the plane while it flies. Costs nothing and needs no key.
     fn watch_plane(&mut self, cx: &mut Context<Self>) {
         if self.live.seeking || self.script.is_some() { return }
-        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(jiff::Timestamp::now())).and_then(|r| Some((r.id.clone(), r.text("registration")?.to_string())));
-        let Some((flight, tail)) = flying else { if self.live.aloft.take().is_some() { cx.notify() } return };
-        // Once a minute is enough: a day has 500 questions for all.
-        if self.live.sought.is_some_and(|t| t.elapsed() < Duration::from_secs(55)) { return }
+        let (now, tail_of) = (jiff::Timestamp::now(), |r: &tripview_core::Record| Some((r.id.clone(), r.text("registration")?.to_string())));
+        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(now)).and_then(tail_of);
+        if flying.is_none() && self.live.aloft.take().is_some() { cx.notify() }
+        // Nobody is on the way: then where the plane is that the next flight waits for.
+        let waits = flying.is_none();
+        let Some((flight, tail)) = flying.or_else(|| self.data.as_ref().ok().and_then(|d| d.awaited(now, 4)).and_then(tail_of)) else { if self.live.awaited.take().is_some() { cx.notify() } return };
+        // Once a minute is enough, or every five for one that is waited for: a day has 500 questions for all.
+        if self.live.sought.is_some_and(|t| t.elapsed() < Duration::from_secs(if waits { 295 } else { 55 })) { return }
         self.live.sought = Some(Instant::now());
         // The track on the page says it already.
         if self.shown.flight == flight && self.shown.whole.is_some() { return }
@@ -1437,9 +1714,11 @@ impl App_ {
             let _ = this.update(cx, |a, cx| {
                 a.live.seeking = false;
                 match found {
+                    // One that is not heard now was heard before: that stays, for a while.
+                    Ok(Ok(p)) if waits => { if let Some(p) = p { a.live.awaited = Some((flight, p, now)); cx.notify() } }
                     // On the ground it is not drawn: it may not have left yet, or be there already.
                     Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
-                    Ok(Err(e)) => log::warn!("where the plane is: {e:?}"),
+                    Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
                     Err(e) => log::warn!("where the plane is: {e}"),
                 }
             });
@@ -1496,12 +1775,7 @@ impl App_ {
 
     fn mark(&self, item: &str, look: Look) -> AnyElement {
         let Ok(d) = &self.data else { return div().into_any_element() };
-        let Some(r) = d.get(item) else { return div().into_any_element() };
-        let tile = div().flex_none().size(px(38.)).rounded(px(10.)).flex().items_center().justify_center().overflow_hidden();
-        match d.logo(r) {
-            Some(p) => tile.bg(white()).child(img(p).size(px(32.)).object_fit(ObjectFit::Contain)).into_any_element(),
-            None => tile.bg(mix(0x2563eb18, 0x6b9bff2c, look.night)).child(icon(icons::of(r.kind()), 20., mix(BLUE, 0x8db4ffff, look.night))).into_any_element(),
-        }
+        d.get(item).map_or_else(|| div().into_any_element(), |r| mark(d, r, look))
     }
 
     fn trip_row(&mut self, n: usize, trip: &str, look: Look, cx: &mut Context<Self>) -> AnyElement {
@@ -1524,9 +1798,17 @@ impl App_ {
         let mut out = vec![card(look).py_2().flex().items_center().gap_2().child(look_glass).child(div().flex_1().min_w_0().child(self.search.clone())).into_any_element()];
         if let Some(f) = &self.found {
             mine = d.trips.iter().filter(|t| f.contains(&t.id)).map(|t| (t.id.clone(), t.start, t.end)).collect();
-            if mine.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            let ports: Vec<_> = tripview_core::airports::search(self.search.read(cx).text(), 5).into_iter().map(|a| format!("place:{}", a.code)).map(|p| (d.airport_town(&p), p)).collect();
+            if mine.is_empty() && ports.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            if !ports.is_empty() { let n = out.len(); out.push(self.heading(n, tr("Airports"), look)) }
+            for (town, p) in ports {
+                let n = out.len();
+                let inside = div().px_3().py_2().flex().items_center().gap_3().child(div().w(px(44.)).font_weight(FontWeight::BOLD).child(p[6..].to_string())).child(div().flex_1().min_w_0().text_sm().truncate().child(town));
+                out.push(self.row(n, Page::Airport(p), look, inside, cx));
+            }
         }
-        if mine.is_empty() { let add = self.pill(Button::AddFlights, tr("Add a flight"), true, look, |a, w, cx| a.go_add(w, cx), cx); return vec![div().p_6().flex().flex_col().gap_3().text_color(look.soft).child(tr("No trips yet.")).child(add).into_any_element()] }
+        let Ok(d) = &self.data else { return out };
+        if mine.is_empty() && self.found.is_none() { let add = self.pill(Button::AddFlights, tr("Add a flight"), true, look, |a, w, cx| a.go_add(w, cx), cx); return vec![div().p_6().flex().flex_col().gap_3().text_color(look.soft).child(tr("No trips yet.")).child(add).into_any_element()] }
         let next = mine.iter().rev().filter(|_| self.found.is_none()).find(|t| t.2.or(t.1).is_some_and(|e| e >= self.today)).map(|t| t.0.clone());
         if let Some(t) = next.as_ref().and_then(|t| d.trip(t)) {
             let start = t.items.iter().find_map(|i| { let r = d.get(i)?; Some([time(&d.begins(r)?), d.title(r)].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ")) }).unwrap_or_default();
@@ -1539,6 +1821,11 @@ impl App_ {
             out.push(self.row(0, Page::Trip(next.clone().unwrap()), look, inside, cx));
         }
         if let Some(c) = self.counts.get(ME).filter(|_| self.found.is_none()) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(ME.into()), look, inside, cx)) }
+        let stars: Vec<_> = self.data.as_ref().ok().filter(|_| self.found.is_none()).map(|d| d.favourites().into_iter().map(|p| (d.airport_town(&p), p)).collect()).unwrap_or_default();
+        if !stars.is_empty() {
+            let chips: Vec<_> = stars.into_iter().map(|(town, p)| self.pill(Button::Airport(p.clone()), &format!("{} · {town}", &p[6..]), false, look, move |a, w, cx| a.go(Page::Airport(p.clone()), w, cx), cx)).collect();
+            let n = out.len(); out.push(self.heading(n, tr("Your airports"), look)); out.push(self.come(n + 1, div().flex().flex_wrap().gap_2().children(chips)));
+        }
         let mut year = None;
         for (id, start, _) in mine {
             if Some(&id) == next.as_ref() { continue }
@@ -1569,10 +1856,22 @@ impl App_ {
         let mut buttons = vec![];
         let id = trip.to_string();
         if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
+        buttons.push(self.edit_pills(&id, look, cx).0);
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
+        if let Some(folder) = kept_maps(&self.cache) {
+            let going = self.shown.map.as_ref().map(|(t, done, of)| (t == trip, done.load(std::sync::atomic::Ordering::Relaxed) * 100 / (*of).max(1)));
+            let words = match going { Some((true, n)) => say("Fetching the map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Map kept").into(), _ => tr("Keep the map").to_string() };
+            let id = trip.to_string();
+            buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
+        }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
+        if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
+        if self.data.as_ref().is_ok_and(|d| d.trip(trip).is_some_and(|t| t.end.is_none_or(|e| e >= self.today))) {
+            let lands = self.data.as_ref().map(|d| money::lands(d, trip)).unwrap_or_default();
+            if let Some(m) = self.money_of(&lands.iter().map(String::as_str).collect::<Vec<_>>(), look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }
+        }
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
         for (day, rows) in days {
             let n = out.len();
@@ -1639,7 +1938,10 @@ impl App_ {
         let head = card(look).p_4().child(self.ticket(&legs, look, true));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
         let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, false)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
-        let mut out = vec![self.come(0, head), self.heading(1, title, look)];
+        let owed = d.owed_on_the_way(&legs).map(|(sign, n)| say(if d.missed(&legs).is_some() { "A connection was missed: you may be owed {} in compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed {} in compensation: ask the airline, unless the cause was out of its control" }, &[&format!("{sign}{n}")]));
+        let mut out = vec![self.come(0, head)];
+        if let Some(o) = owed { let c = late_colour(5, look); out.push(self.come(1, card(look).flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon("clock", 16., c))).child(div().flex_1().min_w_0().child(o)))) }
+        let n = out.len(); out.push(self.heading(n, title, look));
         for (id, inside, change) in rows {
             let n = out.len();
             out.push(self.row(n, Page::Item(id), look, inside, cx));
@@ -1667,7 +1969,7 @@ impl App_ {
             div().flex().items_center().gap_1().children(logo.map(|p| {
                 // Square pictures of wide logos: the empty part above and below is left out. Four are too high for that.
                 let wide = if p.file_stem().is_some_and(|n| ["AT", "EY", "JL", "LO"].iter().any(|t| *t == n)) { 24. } else { 60. };
-                div().flex_none().w(px(wide + 8.)).h(px(26.)).rounded(px(7.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(img(p).flex_none().size(px(wide)).object_fit(ObjectFit::Contain))
+                div().flex_none().w(px(wide + 8.)).h(px(26.)).rounded(px(7.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(crisp(p, wide).flex_none().size(px(wide)).object_fit(ObjectFit::Contain))
             })).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name))
         })));
         let took = if legs.len() > 1 { d.way_minutes(legs) } else { d.minutes(a) };
@@ -1685,6 +1987,23 @@ impl App_ {
                 .child(corner(&to, true, large, look)))
     }
 
+    /// Where the plane is that this flight waits for, and what follows if it cannot be there in time.
+    fn plane_before(&self, r: &tripview_core::Record) -> Option<(String, Option<String>)> {
+        let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
+        let (_, p, asked) = self.live.awaited.as_ref().filter(|a| a.0 == r.id && d.state(&[r], now) == State::Planned)?;
+        // What it was when it was heard, and how old that is now.
+        let p = live::Aloft { old: p.old + now.duration_since(*asked).as_secs() as f64, ..p.clone() };
+        let (from, leaves) = (r.text("from")?, crate::data::leaves(r)?);
+        let s = d.spot(from)?;
+        let (at, late) = live::before(&p, [s.0, s.1], leaves, now)?;
+        let text = match at {
+            live::Before::Here => tr("The plane is at the airport already").to_string(),
+            live::Before::At(code) => say("The plane is still at {}", &[&tripview_core::airports::airport(code).map_or(code.into(), |a| format!("{} ({code})", a.city))]),
+            live::Before::Flying(km) => say("The plane is in the air, {} away", &[&format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" })]),
+        };
+        let zone = r.moment("departs").and_then(|m| m.zone).and_then(|z| jiff::tz::TimeZone::get(&z).ok());
+        Some((text, late.zip(zone).map(|(t, z)| say("With it you cannot leave before {}", &[&z.to_datetime(t).strftime("%H:%M").to_string()]))))
+    }
     /// The page of a flight, a train, a bus or a car.
     fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
@@ -1695,10 +2014,17 @@ impl App_ {
         let flight = r.kind() == "flight";
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
         let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
+        let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
+        let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
+        let before = self.plane_before(r);
+        let phases = d.phases(r);
+        let deadlines = d.deadlines(r, jiff::Timestamp::now());
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
         let page = d.check_in_page(r, jiff::Timestamp::now());
+        // Only for a flight still to come: what the rules were for an old one is not known.
+        let bags = d.airline(r).filter(|_| d.state(&[r], jiff::Timestamp::now()) == State::Planned).and_then(|f| crate::airlines::cabin(f.brand.code));
         let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Go to check-in"), true, look, move |_, _, cx| cx.open_url(u), cx)));
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
@@ -1715,10 +2041,11 @@ impl App_ {
             let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
             div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         });
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).children(before.map(|(text, late)| div().mt_1().text_center().text_sm().text_color(look.soft).child(text).children(late.map(|l| div().text_color(late_colour(15, look)).child(l))))).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
+        let (change, booked) = self.edit_pills(item, look, cx);
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().child(share))];
+        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(booked).child(share))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
@@ -1726,15 +2053,44 @@ impl App_ {
             let n = out.len(); out.push(self.heading(n, title, look));
             let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
         }
+        if let Some(all) = phases {
+            let n = out.len(); out.push(self.heading(n, tr("From gate to gate"), look));
+            let whole = all.iter().map(|p| p.1).sum::<i64>().max(1) as f32;
+            let ink = |up: bool| if up { mix(BLUE, 0x8db4ffff, look.night) } else { Hsla::from(rgba(ORANGE)) };
+            // As long as they took, but never too short to be seen.
+            let bar = div().flex().gap_1().h(px(8.)).children(all.map(|(_, m, up)| { let mut e = div().h_full().min_w(px(6.)).rounded_full().bg(ink(up)); e.style().flex_grow = Some(m as f32 / whole); e.style().flex_basis = Some(px(0.).into()); e }));
+            let words = div().pt_2().flex().justify_between().gap_2().children(all.into_iter().enumerate().map(|(i, (name, m, _))| div().when(i == 1, |e| e.text_center()).when(i == 2, |e| e.text_right())
+                .child(div().text_sm().font_weight(FontWeight::BOLD).child(length(m as u64))).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))));
+            out.push(self.come(n + 1, card(look).child(bar).child(words)));
+        }
         let mut notes = vec![];
+        if let Some((code, c)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say("{}, {} when you arrive", &[tr(word), &warm(c)]))) }
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
         if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
+        if !hindered.is_empty() {
+            let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
+            let c = late_colour(5, look);
+            out.push(self.come(n + 1, card(look).flex().flex_col().gap_2().children(hindered.into_iter().map(|(sign, text, word)| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(sign, 16., c))).child(div().flex_1().min_w_0().child(say(text, &[&word])))))));
+        }
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
+        }
+        if let Some((all, page)) = deadlines {
+            let n = out.len(); out.push(self.heading(n, tr("At the airport"), look));
+            let inside = div().p_3().flex().flex_col().gap_2().children(all.into_iter().map(|(name, at)| div().flex().items_center().justify_between().text_sm().child(tr(name).to_string()).child(div().font_weight(FontWeight::BOLD).child(at))))
+                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(tr("As the airline said in December 2026: see its page").to_string()).child(icon("open", 14., look.soft)));
+            out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
+        }
+        if let Some(b) = bags {
+            let n = out.len(); out.push(self.heading(n, tr("Hand baggage"), look));
+            let line = |name: &str, size: String, about: &str| div().flex().items_start().justify_between().gap_3().child(div().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(name).to_string())).child(div().text_xs().text_color(look.soft).child(tr(about).to_string()))).child(div().flex_none().text_sm().child(size));
+            let inside = div().p_3().flex().flex_col().gap_3().child(line("Under the seat", b.under.to_string(), "With every ticket")).child(line("Above the seats", b.above.to_string(), if b.always { "With every ticket" } else { "Depends on the ticket" }))
+                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(tr("As the airline said in December 2026: see its page").to_string()).child(icon("open", 14., look.soft)));
+            let page = b.page; out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
         }
         self.papers(item, papers, &mut out, look, cx);
         self.all(rest, &mut out, look, cx);
@@ -1749,6 +2105,10 @@ impl App_ {
         let place = end.code.as_ref().map_or(end.town.clone(), |c| format!("{} · {c}", end.town));
         let tile = div().flex_none().size(px(38.)).rounded(px(12.)).flex().items_center().justify_center().bg(colour.opacity(0.13)).child(icon(sign, 20., colour));
         let place = self.copyable(&format!("{leaving} place"), place.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).truncate().child(place), cx);
+        let place = div().flex().items_center().gap_1().child(div().min_w_0().child(place)).children(end.airport.clone().map(|p| {
+            let id = id_of(&(leaving, "airport")); let level = self.level(id).max(0.);
+            div().id(id).relative().flex_none().size(px(24.)).rounded_full().flex().items_center().justify_center().cursor_pointer().child(touchable(id, cx.entity(), 12., look.wave)).child(icon("open", 14. + 2. * level, mix_h(mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into(), level))).on_click(cx.listener(move |a, _, w, cx| a.go(Page::Airport(p.clone()), w, cx)))
+        }));
         let day = self.copyable(&format!("{leaving} date"), end.date.clone(), look, div().text_xs().text_color(look.soft).child(end.date), cx);
         let clock = self.copyable(&format!("{leaving} time"), shown.clone(), look, div().flex().items_baseline().justify_end().gap_2()
             .when(moved, |e| e.child(div().text_sm().text_color(look.soft).line_through().child(end.planned.unwrap_or_default()))).child(div().text_2xl().font_weight(FontWeight::BOLD).text_color(colour).child(shown)), cx);
@@ -1758,7 +2118,9 @@ impl App_ {
             let c = late.map_or(look.text, |m| late_colour(m, look));
             out = out.child(self.copyable(&format!("{leaving} {name}"), value.clone(), look, div().pt_2().flex().text_sm().child(div().flex_1().text_color(look.soft).child(name)).child(div().font_weight(FontWeight::BOLD).text_color(c).child(value)), cx));
         }
+        let gate = end.signs.iter().find(|s| s.0.ends_with("_gate")).map(|s| s.2.clone()).zip(end.airport);
         if !end.signs.is_empty() { let signs: Vec<_> = end.signs.into_iter().map(|(k, n, v)| self.sign(k, n, v, look, cx)).collect(); out = out.child(div().pt_3().flex().flex_wrap().gap_2().children(signs)) }
+        if let Some((g, p)) = gate { let go = self.pill(Button::Stat(format!("gate {leaving}")), tr("Show it on the map"), false, look, move |a, w, cx| a.show_gates(&p, Some(g.clone()), w, cx), cx); out = out.child(div().pt_3().flex().child(go)) }
         out
     }
 
@@ -1890,7 +2252,7 @@ impl App_ {
         let saved = self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty()) || self.sync.server.is_some();
         let asking = matches!(self.server, Server::Asking);
         let mut buttons = vec![self.pill(Button::Check, if asking { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check(w, cx), cx)];
-        if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.sync_now(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
+        if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.meet(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
         let answer = match &self.server { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let state = match &self.sync { s if s.bad.is_some() => s.bad.as_ref().map(|e| (say("Not in sync: {}", &[e]), rgb(0xe11d48))), s if s.good.is_some() => s.good.as_ref().map(|g| (say("Synced at {} · {}", &[&g.1, &count(s.devices.max(1), "device")]), rgb(0x16a34a))), s if s.busy => Some((tr("Syncing…").into(), rgb(0x64748b))), _ => None };
         let sync = div().text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring.")))
@@ -1926,8 +2288,20 @@ impl App_ {
                 .child(div().pt_2().text_xs().text_color(look.soft).child("© OpenStreetMap contributors, ODbL"));
         }
         let lookup = self.growing("places", true, lookup, look, cx);
+        let shows = self.data.as_ref().is_ok_and(weather::wanted);
+        let skies = self.choice(vec![("Show the weather", shows), ("Leave it off", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
+        let degrees = self.choice(vec![("Celsius", !fahrenheit()), ("Fahrenheit", fahrenheit())], look, |a, i, w, cx| { use_fahrenheit(i == 1); a.keep_setting(weather::DEGREES, if i == 1 { "F" } else { "C" }, w, cx) }, cx);
+        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when."))).child(skies)
+            .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
+        let skies = self.growing("weather", true, skies, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Your data").to_string(), look), self.come(13, card(look).text_sm().child(here))]
+        // Counted once, for it looks at every file.
+        let room = kept_maps(&self.cache).map(|f| *self.shown.maps.get_or_insert_with(|| maps::size(&f))).filter(|n| *n > 0).map(|n| {
+            let away = self.pill(Button::ForgetMaps, tr("Take away"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
+            div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Maps kept for your trips: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
+        });
+        let licences = self.row(16, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Weather").to_string(), look), self.come(13, skies), self.heading(14, tr("Your data").to_string(), look), self.come(15, card(look).text_sm().child(here).children(room)), licences]
     }
 
     /// What is being asked, over the panel.
@@ -1955,6 +2329,19 @@ impl App_ {
                 picks.push(("away".into(), tr("Take it away from here").into(), String::new()));
                 (tr("What is it?"), None, None)
             }
+            Ask::Move(item) => {
+                let (this, from) = (d.get(item)?, d.begins(d.get(item)?).map(|m| m.local.date()));
+                let far = |t: &Trip| match (t.start, from) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
+                let mut near: Vec<_> = d.trips.iter().filter(|t| Some(t.id.as_str()) != this.text("trip")).collect();
+                near.sort_by_key(|t| far(t));
+                picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
+                (tr("Into which trip?"), None, None)
+            }
+            Ask::Delete(id) => {
+                let all = d.trip(id).map_or(0, |t| t.items.len());
+                picks.push(("yes".into(), tr("Delete it").into(), if all > 0 { say("With all that is in it: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
+                (tr("Delete it?"), Some(tr("On all your devices. Right after it, it can be undone.")), None)
+            }
             Ask::Whose(trip) => {
                 let this = d.trip(trip)?;
                 picks.extend(d.people.iter().filter(|p| **p != this.owner && *p != ME).map(|p| (p.clone(), d.person(p), String::new())));
@@ -1969,7 +2356,10 @@ impl App_ {
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
                 let Ok(d) = &a.data else { return };
                 let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return };
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return,
+                    Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)), Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
+                // The page of what was edited is over.
+                if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
                 a.change(text, steps, w, cx)
             }), cx));
         }
@@ -1988,6 +2378,13 @@ impl App_ {
                 .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
     }
 
+    /// To correct a thing, and its booking if it has one.
+    fn edit_pills(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        let booking = self.data.as_ref().ok().and_then(|d| Some(d.get(d.get(item)?.text("booking")?)?.id.clone()));
+        let id = item.to_string();
+        let change = self.pill(Button::Edit(id.clone()), tr("Edit"), false, look, move |a, w, cx| a.go(Page::Edit(id.clone()), w, cx), cx);
+        (change, booking.map(|b| self.pill(Button::Edit(b.clone()), tr("Booking"), false, look, move |a, w, cx| a.go(Page::Edit(b.clone()), w, cx), cx)))
+    }
     fn item_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
@@ -2001,7 +2398,8 @@ impl App_ {
         let address = address.map(|a| div().pt_2().child(self.copyable("address", a.clone(), look, div().text_sm().child(a), cx)));
         let chips: Vec<_> = chips.into_iter().map(|(k, n, v)| self.sign(k, n.into(), v, look, cx)).collect();
         let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
-        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
+        let (change, booked) = self.edit_pills(item, look, cx);
+        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().gap_2().child(change).children(booked))];
         self.papers(item, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
@@ -2013,7 +2411,7 @@ impl App_ {
         for p in papers {
             let (n, id) = (out.len(), p.id);
             let (whose, sorted) = (of.to_string(), id.clone());
-            let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
+            let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(crisp(p, 36.).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
             let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about)));
             // Two emails may bring the same picture, so the place in the list is part of the name.
             let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx);
@@ -2079,7 +2477,7 @@ impl App_ {
             if !long { value = value.flex_1().text_right() }
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
             let row = div().py_2().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(div().flex_none().max_w(px(170.)).text_sm().text_color(look.soft).child(l.name)).child(value)
-                .children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain))));
+                .children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(crisp(p, 72.).size_full().object_fit(ObjectFit::Contain))));
             // A web page is copied whole, not as the word that stands for it.
             let copy = l.link.clone().filter(|u| u.starts_with("http")).unwrap_or(l.value);
             let row = self.copyable(&key, copy, look, row, cx);
@@ -2117,7 +2515,7 @@ impl App_ {
         let (together, alone): (Vec<_>, Vec<_>) = (together.iter().map(|t| t.id.clone()).collect(), alone.iter().map(|t| t.id.clone()).collect());
         let (sections, papers) = d.get(person).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
-        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); out.push(self.come(1, div().flex().justify_center().child(b))) }
+        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); let (change, _) = self.edit_pills(person, look, cx); out.push(self.come(1, div().flex().justify_center().gap_2().child(change).child(b))) }
         if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("A friend's flights, without a name yet. Open a trip to say whose it was.")))) }
         if let Some(c) = self.counts.get(person) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(person.into()), look, inside, cx)) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
@@ -2135,6 +2533,10 @@ fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
     div().flex_1().min_w_0().child(div().text_xs().text_color(look.soft).child(name.to_string())).child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.as_ref().map(time).unwrap_or_default())).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
 }
 /// Green on time or early, amber from 5 minutes, red from 15, where airlines too begin to count.
+/// Warm for the sun, blue for what falls, grey for clouds.
+fn sky_colour(code: u64, look: Look) -> Hsla { match weather::called(code).1 { "sun" => rgba(ORANGE).into(), "cloud" => look.soft, "bolt" => mix(0x7c3aedff, 0xc4b5fdff, look.night), _ => mix(BLUE, 0x8db4ffff, look.night) } }
+/// Why a service did not answer: it says itself if that was once too often.
+fn refused(e: &str, text: &str) -> String { if e.ends_with("429") { format!("{}: {}", text.split(':').next().unwrap_or(text), tr("The service says it was asked too often.")) } else { text.into() } }
 fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
 fn cap(w: &str) -> String { let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() }
 fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }
@@ -2151,6 +2553,14 @@ fn stars(wide: f32, high: f32) -> Vec<Div> {
 }
 fn late_chip(m: i64, look: Look) -> Div { let c = late_colour(m, look); div().flex().items_center().gap_1().px_2().rounded(px(8.)).bg(c.opacity(0.13)).text_xs().font_weight(FontWeight::BOLD).text_color(c).child(div().size(px(5.)).rounded_full().bg(c)).child(late_words(m)) }
 /// An end on the ticket: the code large, the town, and the time in the colour of how it went.
+/// The logo of who runs it, or the sign of its kind.
+fn mark(d: &Data, r: &Record, look: Look) -> AnyElement {
+    let tile = div().flex_none().size(px(38.)).rounded(px(10.)).flex().items_center().justify_center().overflow_hidden();
+    match d.logo(r) {
+        Some(p) => tile.bg(white()).child(crisp(p, 32.).size(px(32.)).object_fit(ObjectFit::Contain)).into_any_element(),
+        None => tile.bg(mix(0x2563eb18, 0x6b9bff2c, look.night)).child(icon(icons::of(r.kind()), 20., mix(BLUE, 0x8db4ffff, look.night))).into_any_element(),
+    }
+}
 fn corner(e: &End, right: bool, large: bool, look: Look) -> Div {
     let colour = e.late.map_or(look.text, |m| late_colour(m, look));
     let moved = e.real.is_some() && e.real != e.planned;
@@ -2308,7 +2718,7 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
         }
         // The plane in the air, and the one under the pointer on its track, turned the way they fly on the screen.
         let planes: Vec<(f64, f64, f64, Hsla)> = { let a = app.read(cx); let r = |c: [f32; 3]| Hsla::from(Rgba { r: c[0], g: c[1], b: c[2], a: 1. });
-            a.live.aloft.as_ref().map(|(_, p)| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
+            a.live.aloft.as_ref().map(|(_, p)| p).or(a.live.awaited.as_ref().filter(|w| a.page == Page::Item(w.0.clone())).map(|w| &w.1)).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
         for (lon, lat, way, colour) in planes {
             let Some((x, y)) = projector.project(lon, lat) else { continue };
             let way = way.to_radians();
@@ -2391,13 +2801,13 @@ impl Render for App_ {
         self.keep_in_view(window, cx);
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
-        let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
-        for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
+        let look = Look::of(night);
+        for (f, hint) in [(&self.search, tr("Search your trips and airports")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

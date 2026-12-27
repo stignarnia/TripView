@@ -116,12 +116,14 @@ pub fn numbers(number: &str, brand: Option<&str>, known: Option<&str>) -> Vec<St
     match brand { Some("FR") if own != "FR" => vec![format!("FR{rest}")], Some(b) if b.len() == 2 && b != own => vec![number.clone(), format!("{b}{rest}")], _ => vec![number] }
 }
 
-/// The type as the app writes it, "Airbus A320neo (A20N)", from its code. One that is not here is only its code.
-fn named(code: &str) -> Value {
-    const TYPES: &[(&str, &str)] = &[("A19N", "Airbus A319neo"), ("A20N", "Airbus A320neo"), ("A21N", "Airbus A321neo"), ("A318", "Airbus A318"), ("A319", "Airbus A319"), ("A320", "Airbus A320"), ("A321", "Airbus A321"), ("A332", "Airbus A330-200"), ("A333", "Airbus A330-300"),
+/// The type as the app writes it, from its code or its name as somebody typed it. What is not known stays as it is.
+pub fn plane_typed(t: &str) -> String { let t = t.trim(); TYPES.iter().find(|x| x.0.eq_ignore_ascii_case(t) || x.1.eq_ignore_ascii_case(t)).map_or_else(|| t.into(), |x| format!("{} ({})", x.1, x.0)) }
+const TYPES: &[(&str, &str)] = &[("A19N", "Airbus A319neo"), ("A20N", "Airbus A320neo"), ("A21N", "Airbus A321neo"), ("A318", "Airbus A318"), ("A319", "Airbus A319"), ("A320", "Airbus A320"), ("A321", "Airbus A321"), ("A332", "Airbus A330-200"), ("A333", "Airbus A330-300"),
         ("A339", "Airbus A330-900neo"), ("A343", "Airbus A340-300"), ("A359", "Airbus A350-900"), ("A35K", "Airbus A350-1000"), ("A388", "Airbus A380-800"), ("AT72", "ATR 72"), ("AT75", "ATR 72-500"), ("AT76", "ATR 72-600"), ("B38M", "Boeing 737 MAX 8"), ("B39M", "Boeing 737 MAX 9"), ("B734", "Boeing 737-400"),
         ("B737", "Boeing 737-700"), ("B738", "Boeing 737-800"), ("B739", "Boeing 737-900"), ("B744", "Boeing 747-400"), ("B763", "Boeing 767-300"), ("B772", "Boeing 777-200"), ("B77W", "Boeing 777-300ER"), ("B788", "Boeing 787-8"), ("B789", "Boeing 787-9"), ("B78X", "Boeing 787-10"),
         ("BCS1", "Airbus A220-100"), ("BCS3", "Airbus A220-300"), ("CRJ9", "Bombardier CRJ900"), ("DH8D", "De Havilland Dash 8-400"), ("E170", "Embraer E170"), ("E75L", "Embraer E175"), ("E75S", "Embraer E175"), ("E190", "Embraer E190"), ("E195", "Embraer E195"), ("E290", "Embraer E190-E2"), ("E295", "Embraer E195-E2")];
+/// The type as the app writes it, "Airbus A320neo (A20N)", from its code. One that is not here is only its code.
+fn named(code: &str) -> Value {
     if code.is_empty() { return Value::Null }
     TYPES.iter().find(|t| t.0 == code).map_or_else(|| code.into(), |t| format!("{} ({code})", t.1).into())
 }
@@ -194,6 +196,14 @@ pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, t
     let wait = good_for(leaves.duration_since(now).as_secs(), now.duration_since(lands).as_secs(), today)?;
     let asked = known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok());
     Some(asked.map_or(now, |a| a + jiff::SignedDuration::from_secs(wait)))
+}
+
+/// The user wants to know now: a flight of these days that may still change is asked about before its turn. Not again within minutes, for each question is one of a few.
+pub fn wanted_now(flight: &Record, answer: Option<&Record>, now: Timestamp, today: bool) -> bool {
+    let Some(next) = next_question(flight, answer, now, today) else { return false };
+    let asked = answer.and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
+    let near = ["departs_expected", "departs"].iter().find_map(|k| flight.moment(k)?.instant()).is_some_and(|t| t.duration_since(now).as_secs() < 3 * 24 * HOUR);
+    next <= now || near && asked.is_some_and(|a| now.duration_since(a).as_secs() > 300)
 }
 
 /// "2030-03-01 10:05+01:00" with the zone of the airport.
@@ -294,6 +304,24 @@ pub struct Aloft { pub lon: f64, pub lat: f64, pub track: Option<f64>, /// Metre
     pub height: Option<f64>, pub km_h: Option<f64>, /// Seconds since it was heard.
     pub old: f64, pub callsign: String }
 
+/// Where the plane is that a flight waits for.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Before { Here, /** At another airport, by its code. */ At(&'static str), /** Kilometres away, in the air. */ Flying(f64) }
+/// Faster than any airliner flies over a whole way, and quicker than any is made ready: what is worked out with them is the earliest, never a guess.
+const FASTEST: f64 = 1000.;
+const READY: f64 = 20.;
+/// Where it is, seen from the airport it is to leave from, and the earliest it could leave again if that is later than planned.
+pub fn before(p: &Aloft, from: [f64; 2], leaves: Timestamp, now: Timestamp) -> Option<(Before, Option<Timestamp>)> {
+    // Heard too long ago, it may be anywhere.
+    if p.old > 900. { return None }
+    let km = tripview_core::airports::distance([p.lon, p.lat], from);
+    let at = match p.height { Some(_) => Before::Flying(km), None if km < 6. => Before::Here, None => Before::At(tripview_core::airports::nearest([p.lon, p.lat], 6.)?.code) };
+    if at == Before::Here { return Some((at, None)) }
+    let earliest = now + std::time::Duration::from_secs(((km / FASTEST * 60. + READY) * 60.) as u64);
+    // Some minutes do not count: they are lost and found again.
+    Some((at, (earliest.duration_since(leaves).as_secs() > 300).then_some(earliest)))
+}
+
 /// Reads what adsb.lol says of one plane.
 pub fn aloft(reply: &Value) -> Option<Aloft> {
     let a = reply["ac"].as_array()?.iter().find(|a| a["lat"].is_number() && a["lon"].is_number())?;
@@ -386,6 +414,12 @@ mod tests {
         // On the runway or at the gate? It does not say, so it is no time at the gate. And the timetable again is no news.
         assert_eq!((&f["departed"], &f["took_off"]["local"], &f["arrives_expected"]), (&Value::Null, &json!("2030-03-01T10:20:00"), &Value::Null));
         // Not before the day itself begins, in Oslo.
+        // Pressed: before its turn, but not twice in a row, nor on a day the service does not know yet, nor for what is final or far away.
+        let known = |asked: &str, last: bool| { let mut s = Store::in_memory().unwrap(); s.edit(|e| e.set("answer:p", "answer", json!({ "asked": asked, "final": last }))).unwrap(); s.get("answer:p").unwrap().unwrap() };
+        let press = |asked: &str, now: &str, today| wanted_now(&flight(), Some(&known(asked, false)), at(now), today);
+        assert_eq!((press("2030-02-28T12:00:00Z", "2030-02-28T12:20:00Z", false), press("2030-02-28T12:00:00Z", "2030-02-28T12:03:00Z", false)), (true, false));
+        assert!(next_question(&flight(), Some(&known("2030-02-28T12:00:00Z", false)), at("2030-02-28T12:20:00Z"), false).unwrap() > at("2030-02-28T12:20:00Z"));
+        assert!(!wanted_now(&flight(), None, at("2030-02-28T12:00:00Z"), true) && !wanted_now(&flight(), Some(&known("2030-02-28T12:00:00Z", true)), at("2030-02-28T12:20:00Z"), false) && !press("2030-02-20T12:00:00Z", "2030-02-20T13:00:00Z", false));
         assert_eq!(next_question(&flight(), None, at("2030-02-28T12:00:00Z"), true), Some(at("2030-02-28T23:05:00Z")));
     }
     #[test]
@@ -422,6 +456,20 @@ mod tests {
         let k = Key::read("RapidAPI ab 12").unwrap();
         assert_eq!((k.shop().service, k.key.as_str()), ("aerodatabox", "ab 12"));
         assert!(Key::read("Nobody ab12").is_none() && Key::read("RapidAPI").is_none());
+    }
+    #[test]
+    fn the_plane_one_waits_for_is_somewhere() {
+        let (now, osl) = (at("2030-03-01T08:00:00Z"), [11.1, 60.19]);
+        let p = |lon, lat, height, old| Aloft { lon, lat, track: None, height, km_h: None, old, callsign: String::new() };
+        let leaves = at("2030-03-01T09:00:00Z");
+        assert_eq!(before(&p(11.09, 60.2, None, 3.), osl, leaves, now), Some((Before::Here, None)));
+        // In Milan an hour before: it cannot be there in time, not even at full speed.
+        let (b, late) = before(&p(9.28, 45.45, None, 3.), osl, leaves, now).unwrap();
+        assert_eq!(b, Before::At("LIN")); assert!(late.is_some_and(|t| t > at("2030-03-01T09:55:00Z") && t < at("2030-03-01T10:05:00Z")));
+        assert_eq!(before(&p(9.28, 45.45, None, 3.), osl, at("2030-03-01T13:00:00Z"), now).unwrap().1, None);
+        // Near, but still flying.
+        assert!(matches!(before(&p(11.1, 59.2, Some(3000.), 3.), osl, leaves, now), Some((Before::Flying(km), None)) if km > 100. && km < 120.));
+        assert_eq!((before(&p(11.1, 60.2, None, 4000.), osl, leaves, now), before(&p(0., 0., None, 3.), osl, leaves, now)), (None, None));
     }
     #[test]
     fn a_plane_in_the_air_is_read() {
