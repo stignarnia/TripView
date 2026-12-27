@@ -1026,8 +1026,11 @@ impl<'a> PdfCIDFont<'a> {
                     let c_first = w[i].as_i64().expect("first should be num");
                     let c_last = w[i + 1].as_i64().expect("last should be num");
                     let c_width = as_num(&w[i + 2]);
-                    for id in c_first..=c_last {
-                        widths.insert(id as CharCode, c_width);
+                    // CIDs are at most 16 bits: a wider range is a broken file, and would fill the memory.
+                    if c_first <= c_last && c_last.saturating_sub(c_first) <= 0xFFFF {
+                        for id in c_first..=c_last {
+                            widths.insert(id as CharCode, c_width);
+                        }
                     }
                     i += 3;
                 }
@@ -2415,7 +2418,7 @@ fn output_doc_inner<'a>(page_num: u32, object_id: ObjectId, doc: &'a Document, p
     let art_box = get::<Option<Vec<f64>>>(&doc, page_dict, b"ArtBox")
         .map(|x| (x[0], x[1], x[2], x[3]));
     output.begin_page(page_num, &media_box, art_box)?;
-    p.process_stream(&doc, doc.get_page_content(object_id).unwrap(), resources, &media_box, output, page_num)?;
+    p.process_stream(&doc, doc.get_page_content(object_id), resources, &media_box, output, page_num)?;
     output.end_page()?;
     Ok(())
 }
