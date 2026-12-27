@@ -28,6 +28,8 @@ mod motion;
 mod sync;
 mod two;
 mod ui;
+#[cfg(target_os = "linux")]
+pub use ui::widget;
 mod taps;
 mod track;
 mod text;

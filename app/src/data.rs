@@ -237,6 +237,15 @@ impl Data {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
             .filter(|r| { let known = self.get(&live::answer_id(&r.id, shop.service)); if pressed { live::wanted_now(r, known, now, shop.today) } else { live::next_question(r, known, now, shop.today).is_some_and(|t| t <= now) } }).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
+    /// What the user needs to know of next: a journey that is under way or near, else where they are staying, else whatever comes first.
+    pub fn ahead(&self, now: jiff::Timestamp) -> Option<&Record> {
+        let mine = self.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| self.get(i)).filter(|r| r.get("cancelled") != Some(&Value::Bool(true)));
+        let mut all: Vec<_> = mine.filter_map(|r| { let b = self.begins(r)?; let e = self.ends(r).unwrap_or_else(|| b.clone()); Some((b.order(), e.order(), r)) }).collect();
+        all.sort_by_key(|x| x.0);
+        // Half an hour after landing one is still looking for the belt.
+        let journey = all.iter().find(|x| self.shape(x.2) == Shape::Journey && x.2.kind() != "car" && now.duration_since(x.1).as_secs() < 1800);
+        journey.filter(|x| x.0.duration_since(now).as_hours() < 36).or_else(|| all.iter().find(|x| self.shape(x.2) == Shape::Stay && x.0 <= now && now < x.1)).or_else(|| all.iter().find(|x| x.0 > now)).or(journey).map(|x| x.2)
+    }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
@@ -808,6 +817,22 @@ pub mod tests {
         let (a, b) = (d.end(day, true), d.end(night, true));
         assert_eq!((a.planned, a.date.as_str(), a.late), (None, "1 Mar 2030", None));
         assert_eq!((b.planned.as_deref(), d.minutes(day), d.wait(day, night)), (Some("00:00"), None, None));
+    }
+    #[test]
+    fn the_card_on_the_desktop_shows_what_is_needed_next() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            let at = |t: &str| serde_json::json!({ "local": t, "zone": "Europe/Oslo" });
+            for (id, a, b) in [("flight:1", "2030-03-01T10:00", "2030-03-01T12:00"), ("stay:1", "2030-03-01T15:00", "2030-03-08T10:00"), ("flight:2", "2030-03-08T14:00", "2030-03-08T16:00"), ("flight:3", "2030-03-02T10:00", "2030-03-02T12:00")] {
+                let t = if id == "flight:3" { "trip:2" } else { "trip:1" };
+                e.set(id, "trip", t)?; e.set(id, if id.starts_with("stay") { "arrives" } else { "departs" }, at(a))?; e.set(id, if id.starts_with("stay") { "departs" } else { "arrives" }, at(b))?;
+            }
+            e.set("trip:1", "people/person:me", true)?; e.set("trip:2", "people/person:x", true)
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-ahead-{}", std::process::id()))).unwrap();
+        let of = |t: &str| d.ahead(t.parse().unwrap()).map(|r| r.id.as_str());
+        // Weeks before, in the air, at the belt, in the hotel, the day before the way home, and after all. Never the flight of somebody else.
+        assert_eq!(["2030-01-01T10:00:00Z", "2030-03-01T10:00:00Z", "2030-03-01T11:20:00Z", "2030-03-02T09:30:00Z", "2030-03-07T10:00:00Z", "2030-04-01T10:00:00Z"].map(of), [Some("flight:1"), Some("flight:1"), Some("flight:1"), Some("stay:1"), Some("flight:2"), None]);
     }
     #[test]
     fn a_flight_has_three_parts_once_all_its_times_are_known() {

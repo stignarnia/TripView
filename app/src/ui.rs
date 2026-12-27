@@ -24,6 +24,9 @@ mod share_page;
 mod edit_page;
 #[path = "airport_page.rs"]
 mod airport_page;
+#[cfg(target_os = "linux")]
+#[path = "widget.rs"]
+pub mod widget;
 #[path = "licences_page.rs"]
 mod licences_page;
 use add_page::Adding;
@@ -96,6 +99,7 @@ fn worn(times: usize, most: usize) -> [f32; 3] {
 
 #[derive(Clone, Copy)]
 struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: Hsla, wave: Hsla }
+impl Look { fn of(night: f32) -> Self { Self { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) } } }
 
 pub struct App_ {
     /// Where the map comes from, and the gate that is shown on a page.
@@ -225,6 +229,20 @@ fn mix(a: u32, b: u32, t: f32) -> Hsla {
     rgba(part(24) << 24 | part(16) << 16 | part(8) << 8 | part(0)).into()
 }
 fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b): (Rgba, Rgba) = (a.into(), b.into()); let m = |x: f32, y: f32| x + (y - x) * t.min(1.); Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into() } }
+/// A logo at the size it is shown, made smaller with care: the graphics device only looks at some points of a large picture, and lines break. Twice the size, for sharp screens.
+fn crisp(path: PathBuf, side: f32) -> Img {
+    thread_local! { static MADE: std::cell::RefCell<std::collections::HashMap<(PathBuf, u32), Option<Arc<RenderImage>>>> = Default::default(); }
+    let most = (side * 2.).round() as u32;
+    let made = MADE.with_borrow_mut(|all| all.entry((path.clone(), most)).or_insert_with(|| {
+        let whole = image::open(&path).ok()?;
+        if whole.width().max(whole.height()) <= most { return None }
+        let mut small = whole.resize(most, most, image::imageops::FilterType::Lanczos3).into_rgba8();
+        // As GPUI wants it: blue first.
+        for p in small.pixels_mut() { p.0.swap(0, 2) }
+        Some(Arc::new(RenderImage::new(vec![image::Frame::new(small)])))
+    }).clone());
+    match made { Some(i) => img(i), None => img(path) }
+}
 /// A picture as wide as the panel. It keeps to its height, whatever its own shape.
 fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
 fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
@@ -1755,12 +1773,7 @@ impl App_ {
 
     fn mark(&self, item: &str, look: Look) -> AnyElement {
         let Ok(d) = &self.data else { return div().into_any_element() };
-        let Some(r) = d.get(item) else { return div().into_any_element() };
-        let tile = div().flex_none().size(px(38.)).rounded(px(10.)).flex().items_center().justify_center().overflow_hidden();
-        match d.logo(r) {
-            Some(p) => tile.bg(white()).child(img(p).size(px(32.)).object_fit(ObjectFit::Contain)).into_any_element(),
-            None => tile.bg(mix(0x2563eb18, 0x6b9bff2c, look.night)).child(icon(icons::of(r.kind()), 20., mix(BLUE, 0x8db4ffff, look.night))).into_any_element(),
-        }
+        d.get(item).map_or_else(|| div().into_any_element(), |r| mark(d, r, look))
     }
 
     fn trip_row(&mut self, n: usize, trip: &str, look: Look, cx: &mut Context<Self>) -> AnyElement {
@@ -1954,7 +1967,7 @@ impl App_ {
             div().flex().items_center().gap_1().children(logo.map(|p| {
                 // Square pictures of wide logos: the empty part above and below is left out. Four are too high for that.
                 let wide = if p.file_stem().is_some_and(|n| ["AT", "EY", "JL", "LO"].iter().any(|t| *t == n)) { 24. } else { 60. };
-                div().flex_none().w(px(wide + 8.)).h(px(26.)).rounded(px(7.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(img(p).flex_none().size(px(wide)).object_fit(ObjectFit::Contain))
+                div().flex_none().w(px(wide + 8.)).h(px(26.)).rounded(px(7.)).bg(white()).flex().items_center().justify_center().overflow_hidden().child(crisp(p, wide).flex_none().size(px(wide)).object_fit(ObjectFit::Contain))
             })).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name))
         })));
         let took = if legs.len() > 1 { d.way_minutes(legs) } else { d.minutes(a) };
@@ -2389,7 +2402,7 @@ impl App_ {
         for p in papers {
             let (n, id) = (out.len(), p.id);
             let (whose, sorted) = (of.to_string(), id.clone());
-            let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
+            let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(crisp(p, 36.).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
             let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about)));
             // Two emails may bring the same picture, so the place in the list is part of the name.
             let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx);
@@ -2455,7 +2468,7 @@ impl App_ {
             if !long { value = value.flex_1().text_right() }
             if l.link.is_some() { value = value.text_color(mix(BLUE, 0x8db4ffff, look.night)) }
             let row = div().py_2().flex().gap_3().when(long, |e| e.flex_col().gap_1()).child(div().flex_none().max_w(px(170.)).text_sm().text_color(look.soft).child(l.name)).child(value)
-                .children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(img(p).size_full().object_fit(ObjectFit::Contain))));
+                .children(l.picture.map(|p| div().h(px(32.)).w(px(72.)).flex_none().rounded(px(6.)).bg(white()).child(crisp(p, 72.).size_full().object_fit(ObjectFit::Contain))));
             // A web page is copied whole, not as the word that stands for it.
             let copy = l.link.clone().filter(|u| u.starts_with("http")).unwrap_or(l.value);
             let row = self.copyable(&key, copy, look, row, cx);
@@ -2531,6 +2544,14 @@ fn stars(wide: f32, high: f32) -> Vec<Div> {
 }
 fn late_chip(m: i64, look: Look) -> Div { let c = late_colour(m, look); div().flex().items_center().gap_1().px_2().rounded(px(8.)).bg(c.opacity(0.13)).text_xs().font_weight(FontWeight::BOLD).text_color(c).child(div().size(px(5.)).rounded_full().bg(c)).child(late_words(m)) }
 /// An end on the ticket: the code large, the town, and the time in the colour of how it went.
+/// The logo of who runs it, or the sign of its kind.
+fn mark(d: &Data, r: &Record, look: Look) -> AnyElement {
+    let tile = div().flex_none().size(px(38.)).rounded(px(10.)).flex().items_center().justify_center().overflow_hidden();
+    match d.logo(r) {
+        Some(p) => tile.bg(white()).child(crisp(p, 32.).size(px(32.)).object_fit(ObjectFit::Contain)).into_any_element(),
+        None => tile.bg(mix(0x2563eb18, 0x6b9bff2c, look.night)).child(icon(icons::of(r.kind()), 20., mix(BLUE, 0x8db4ffff, look.night))).into_any_element(),
+    }
+}
 fn corner(e: &End, right: bool, large: bool, look: Look) -> Div {
     let colour = e.late.map_or(look.text, |m| late_colour(m, look));
     let moved = e.real.is_some() && e.real != e.planned;
@@ -2771,7 +2792,7 @@ impl Render for App_ {
         self.keep_in_view(window, cx);
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
-        let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
+        let look = Look::of(night);
         for (f, hint) in [(&self.search, tr("Search your trips and airports")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
         let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
