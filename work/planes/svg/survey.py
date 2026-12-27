@@ -1,7 +1,7 @@
 """survey.py <e190|crj9|…> <x0,y0,x1,y1 in inches> [step]: part of the maker's side view with a grid in inches from the nose (x) and below the roof (y), in /tmp/planes/g.png, to measure on. Nothing of these pages goes into a picture: the shapes are drawn anew from what is measured."""
 import sys,math,pymupdf as F; from PIL import Image,ImageDraw
 # File, page, where the side view lies on the page, how many inches it is long, points where nose and tail end, roof, turn in degrees.
-D={'e190':('refs/maker/e190.pdf',18,1426.8),'crj9':('refs/maker/crj.pdf',38,1318.8),'b734':('refs/maker/737cl.pdf',34,1387),'b733':('refs/maker/737cl.pdf',32,1267),'b712':('refs/maker/717.pdf',12,1352),'atr5':('refs/maker/atr500.pdf',1,1069.5)}
+D={'e190':('refs/maker/e190.pdf',18,1426.8),'crj9':('refs/maker/crj.pdf',38,1318.8),'b734':('refs/maker/737cl.pdf',34,1387),'b733':('refs/maker/737cl.pdf',32,1267),'b712':('refs/maker/717.pdf',12,1352),'b77w':('refs/maker/777.pdf',18,2877),'b744':('refs/maker/747.pdf',31,2705),'atr5':('refs/maker/atr500.pdf',1,1069.5)}
 import json,os
 S=json.load(open('refs/maker/scale.json')) if os.path.exists('refs/maker/scale.json') else {}
 def page(k,box,st,out='/tmp/planes/g.png'):

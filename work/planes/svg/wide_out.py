@@ -8,6 +8,10 @@ def ux():
 def ba787():
     import british787 as M
     put('G-ZBKN-2026-01-27',M.draw('G-ZBKN'),'BA','B789',D7,'measured on photos of G-ZBKN, 17 June 2025 and 27 January 2026, left side','2025-06-17','2026-02-15',near=[{"tail":"G-ZBKN"}],also='Letters, ribbon and arms after the logo of the airline.')
+def af():
+    import af777 as M; T7="Shape: drawn for this app from measures, after Boeing's D6-58329-2, details after photos"; W='measured on photos of F-GSQS, 31 August 2019, right side, and 13 January 2020, left side'; E='Letters, sign and seahorse after the logo of the airline.'
+    put('F-GSQS-2019-08-31',M.draw('F-GSQS'),'AF','B77W',T7,W+'; the same on 22 April 2018','2018-04-22','2020-01-19',near=[{"tail":"F-GSQS","from":"2010-09-04"}],also=E,notes=N+' On 3 September 2010 it still had the livery before this one.')
+    put('like-AF-B77W',M.draw('F-GSQS',plain=True),'AF','B77W',T7,W+', without tail number; the same on F-GSQA, 14 August 2010 and 12 December 2014','2010-08-14','2020-12-31',every=True,also=E,notes=N+' Stands for planes of this airline and type that have no picture of their own.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

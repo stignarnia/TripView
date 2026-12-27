@@ -1,0 +1,18 @@
+{
+ "airline": "AF",
+ "type": "B77W",
+ "size": [
+  2975.0,
+  735.0
+ ],
+ "from": "2010-08-14",
+ "until": "2020-12-31",
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Boeing's D6-58329-2, details after photos",
+  "Livery: measured on photos of F-GSQS, 31 August 2019, right side, and 13 January 2020, left side, without tail number; the same on F-GSQA, 14 August 2010 and 12 December 2014",
+  "Letters, sign and seahorse after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out. Stands for planes of this airline and type that have no picture of their own."
+}
