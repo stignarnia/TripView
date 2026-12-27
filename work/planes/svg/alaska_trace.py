@@ -12,7 +12,7 @@ for x in B734.windows:
 s=3; g3=g[::s,::s]/255; f=fill(g3,w[::s,::s]); f=np.asarray(Image.fromarray((np.clip(f,0,1)*255).astype('uint8')).resize((g.shape[1],g.shape[0]),3)).astype(float); g=np.where(w,f,g); g=N.gaussian_filter(g,2)
 lit=N.maximum_filter(N.gaussian_filter(g,6),size=90); lit=N.gaussian_filter(lit,20); m=g<lit*.66
 def region(p,box): r_=np.zeros(m_shape,bool); r,c=polygon([(y-box[1])*K for _,y in p],[(x-box[0])*K for x,_ in p],m_shape); r_[r,c]=True; return r_
-m_shape=m.shape; KEEP=region([(136,104),(138,92),(170,76),(230,68),(300,22),(362,22),(362,60),(385,60),(405,22),(452,22),(452,60),(500,62),(489,96),(486,109),(470,109),(466,126),(354,127),(339,137),(333,137),(331,127),(160,129),(140,134)],box)
+m_shape=m.shape; KEEP=region([(136,104),(138,92),(170,76),(230,68),(300,22),(362,22),(362,60),(385,60),(405,22),(452,22),(452,60),(500,62),(489,96),(486,109),(470,109),(466,126),(354,127),(338,133.500),(334,133.500),(331,127),(160,129),(140,134)],box)
 q=lambda *p:[(130+x/3.0233,14+y/3.0233) for x,y in p]
 KEEP&=~region(q((0,264),(154,264),(92,330),(0,330)),box)   # The stripes that end at the first letter.
 door=np.zeros(m_shape,bool); door[:,int((163-130)*K):int((206-130)*K)]=True; c=N.binary_closing(m,structure=np.ones((3,27)),iterations=1); m|=c&door&KEEP
