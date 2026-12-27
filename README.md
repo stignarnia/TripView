@@ -1,5 +1,16 @@
 # TripView
 
+> [!WARNING]
+> This project was written with the help of AI.
+
+> **Work in progress.** This README describes the finished app. Working today, on Linux: trips, people,
+> statistics, the map, adding and editing, documents, the weather, and sync with a WebDAV server.
+> **Not finished yet:** live flight status (never followed a real flight so far), delay prediction,
+> baggage rules for most airlines, and reminders while the app is closed on Android.
+> **Android** builds and runs, but much of it has not been tried on a phone yet.
+> There are no releases: you build it yourself.
+> [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
+
 Your trips, on one beautiful map. Flights, trains, hotels, cars and everything in between, for you and the people you care about, on Linux and Android.
 
 TripView is built around the **trip**, not the flight. Open one and you see the whole story: where you land, where you sleep, what you booked, who is coming, and what happens next.
