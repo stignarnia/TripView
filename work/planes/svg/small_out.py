@@ -30,6 +30,9 @@ def atr():
     import finnair_atr as M; E='Word after the logo of the airline.'
     put('OH-ATP-2024-10-24',M.draw('OH-ATP'),'AY','AT75',AT,'measured on a photo of OH-ATP, 24 October 2024, left side','2024-07-30','2024-10-24',near=[{"tail":"OH-ATP"}],also=E)
     put('OH-ATF-2024-12-08',M.draw('OH-ATF'),'AY','AT75',AT,'measured on photos of OH-ATP, 24 October 2024, and OH-ATF, 8 December 2024, left side, and compared with its right side, 25 June 2024','2024-06-25','2024-12-08',near=[{"tail":"OH-ATF"}],also=E)
+def mke():
+    import bra_free as M
+    put('SE-MKE-2026-03-05',M.draw('SE-MKE'),'SK','AT76',AT,'measured on photos of SE-MKE, 5 March 2026, left side, and 7 May 2026, right side: the livery of Braathens (BRA), which flies it','2026-03-05','2026-07-21',near=[{"tail":"SE-MKE"}])
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
