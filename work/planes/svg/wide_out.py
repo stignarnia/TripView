@@ -30,6 +30,9 @@ def aza():
     import alitalia330 as M
     for r,d,a,b,t in (('EI-EJG','2019-06-24','2016-08-12','2021-10-07','measured on a photo of EI-EJG, 24 June 2019, left side'),('EI-EJP','2019-04-21','2014-10-19','2021-10-07','measured on photos of EI-EJP, 21 April 2019, right side, and 19 October 2014, left side')):
         put(f'{r}-{d}',M.draw(r),'AZA','A332',A3,t,a,b,near=[{"tail":r}],notes=N,also='Word after the logo of the airline.')
+def ab():
+    import airberlin330 as M
+    put('like-AB-A332',M.draw(),'AB','A332',A3,'measured on photos of D-ALPI, 20 July 2015, left side, and 11 March 2016, right side, without tail number','2015-03-04','2017-10-27',every=True,also='Letters and sign after the logo of the airline.',notes=N+' Stands for planes of this airline and type that have no picture of their own.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
