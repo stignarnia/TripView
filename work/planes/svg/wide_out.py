@@ -56,6 +56,9 @@ A21=' The A320 of the drawing lengthened by the two rings of hull that Airbus gi
 def ib():
     import iberia321 as M,out
     out.put('EC-HUH-2022-05-08',M.draw('EC-HUH'),'IB','A321','Airbus A320 v1.0','measured on a photo of EC-HUH, 8 May 2022, left side; compared with photos from 16 January to 5 July 2022. Name: Benidorm','2022-01-16','2022-07-05',near=[{"tail":"EC-HUH"}],notes='Landing gear left out.'+A21,also='Word and sign after the logo of the airline.')
+def vna():
+    import vietnam321 as M,out
+    out.put('VN-A356-2025-11-18',M.draw('VN-A356'),'VN','A321','Airbus A320 v1.0','measured on a photo of VN-A356, 18 November 2025, left side; compared with photos of 3 January and 7 November 2026. It wore another livery until 2025','2025-11-18','2026-11-07',near=[{"tail":"VN-A356"}],notes='Landing gear left out.'+A21,also='Small lotus and word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
