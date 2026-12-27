@@ -4,7 +4,7 @@ set -e; cd "$(dirname "$0")"; export PYTHONDONTWRITEBYTECODE=1; /tmp/v/bin/pytho
 python3 -I svg/small.py ready/*.svg
 for f in ready/*.svg; do rsvg-convert -w 400 "$f" -o "${f%.svg}.check.png"; done
 for f in ready/like-*.svg; do [ -e "$f" ] && rm "${f%.svg}.check.png" && mkdir -p ready/like && cp "${f%.svg}.json" "$f" ready/like/; done
-python3 -I check.py ready > /tmp/planes/check.txt || true; cat /tmp/planes/check.txt; ! grep "too large\|has <\|not valid\|has data" /tmp/planes/check.txt; ! grep -v "^like-" /tmp/planes/check.txt | grep -v " ok$"
+python3 -I check.py ready > /tmp/planes/check.txt || true; cat /tmp/planes/check.txt; if grep "too large\|has <\|not valid\|has data" /tmp/planes/check.txt || grep -v "^like-" /tmp/planes/check.txt | grep -v " ok$"; then echo "NOT TAKEN IN"; exit 1; fi
 rm -rf ready/like; cd ../..; git pull -q --rebase --autostash origin main; python3 -I planes/index.py work/planes/ready
 [ -z "$4" ] || python3 - "$4" <<'P'
 import sys; p='work/planes/night.md'; s=open(p).read(); a,b=s.split('\n## Who does what',1); open(p,'w').write(a.rstrip()+'\n- '+sys.argv[1]+'\n\n## Who does what'+b)

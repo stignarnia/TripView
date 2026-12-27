@@ -16,6 +16,6 @@ def path(m,turd):
     return d
 hx=lambda c:'#%02x%02x%02x'%tuple(int(v*255+.5) for v in np.clip(lab2rgb(c[None,None])[0,0],0,1)); order=np.argsort([-(lab==k).sum() for k in range(len(C))]); out=[[hx(C[order[0]]),path(deer,60)]]
 for k in order[1:]:
-    m=N.gaussian_filter((lab==k).astype(float),3.9)>.42; m=N.binary_dilation(m)&deer; out.append([hx(C[k]),path(m,320)])
+    m=N.gaussian_filter((lab==k).astype(float),4.4)>.42; m=N.binary_dilation(m)&deer; out.append([hx(C[k]),path(m,420)])
 out=[[c if c!=hx(min((c for c in C if c[0]>70),key=lambda c:np.hypot(c[1],c[2]))) else '#dfdcd7',d] for c,d in out]
 json.dump(out,open('refs/logos/deer.json','w')); print([(c,len(d)) for c,d in out],sum(len(d) for _,d in out))
