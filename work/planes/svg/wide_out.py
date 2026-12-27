@@ -12,6 +12,11 @@ def af():
     import af777 as M; T7="Shape: drawn for this app from measures, after Boeing's D6-58329-2, details after photos"; W='measured on photos of F-GSQS, 31 August 2019, right side, and 13 January 2020, left side'; E='Letters, sign and seahorse after the logo of the airline.'
     put('F-GSQS-2019-08-31',M.draw('F-GSQS'),'AF','B77W',T7,W+'; the same on 22 April 2018','2018-04-22','2020-01-19',near=[{"tail":"F-GSQS","from":"2010-09-04"}],also=E,notes=N+' On 3 September 2010 it still had the livery before this one.')
     put('like-AF-B77W',M.draw('F-GSQS',plain=True),'AF','B77W',T7,W+', without tail number; the same on F-GSQA, 14 August 2010 and 12 December 2014','2010-08-14','2020-12-31',every=True,also=E,notes=N+' Stands for planes of this airline and type that have no picture of their own.')
+def ba747():
+    import british747 as M; T="Shape: drawn for this app from measures, after Boeing's D6-58326-1, engines and windows after photos"; W='measured on photos of G-CIVW, 20 March 2019, right side, 24 July 2019 and 18 July 2015, left side'; E='Letters, ribbon and arms after the logo of the airline.'; S=' Stands for planes of this airline and type that have no picture of their own.'
+    put('G-CIVW-2019-03-20',M.draw('G-CIVW'),'BA','B744',T,W,'2015-07-18','2019-07-24',near=[{"tail":"G-CIVW"}],also=E,notes=N+' On 6 July 2013 it did not have the arms behind the title yet.')
+    put('like-BA-B744-old',M.draw('G-CIVW',plain=True,arms=False),'BA','B744',T,W+', without tail number and arms; the same on G-BNLU, 8 August 2011, and G-CIVW, 6 July 2013','2011-08-08','2013-12-31',every=True,also=E,notes=N+S)
+    put('like-BA-B744',M.draw('G-CIVW',plain=True),'BA','B744',T,W+', without tail number','2014-01-01',None,every=True,also=E,notes=N+S)
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

@@ -49,6 +49,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - EC-MIH and EC-MMY (UX 787-8): b787.py is the shape, aireuropa787.py the livery; view.py lays the grid over side views that come as pictures
 - G-ZBKN (BA 787-9): british787.py, whose stripes, ribbon and letters also serve the 747 and the A340 of Air Belgium's lease, if it wears them
 - F-GSQS (AF 777-300ER) and like-AF-B77W, for 2013 and 2019: b777.py, af777.py
+- G-CIVW (BA 747-400) and like-BA-B744, -old without the arms (2011): b747.py, british747.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

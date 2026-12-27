@@ -38,8 +38,9 @@ def plane(s,hull='',tail='',top='',defs='',colours=WHITE,parts={},cowl='',tip=''
     A(f'<g clip-path="url(#b)"><path d="M-20,-40H{s.W}V{s.high+60}H-20z" fill="url(#hull)"/>{hull}</g><path d="{s.body}" fill="none" {e}/>'+(f'<clipPath id="bb"><path d="{s.belly}"/></clipPath><g clip-path="url(#bb)"><path d="M-20,-40H{s.W}V{s.high+60}H-20z" fill="url(#hull)"/>{hull}</g><path d="{s.belly}" fill="none" stroke="{belly_line or ink}" stroke-width="1" stroke-linejoin="round"/>' if s.belly else '')+top)
     ring_=lambda x0,y0,x1,y1,r,w=1.1:ring(x0,y0,x1,y1,r,w); R=''
     for x0,y0,x1,y1,r,t in s.doors: R+=ring_(x0,y0,x1,y1,r)+(ring_((x0+x1)/2-2.8,y0+.36*(y1-y0),(x0+x1)/2+2.8,y0+.36*(y1-y0)+5.6,2.8,.9)+f'M{x0-1:.1f},{y1-.3:.1f}h{x1-x0+2:.1f}v2.600h{-(x1-x0+2):.1f}z' if t=='door' else '')
-    pane=lambda x:f'M{x-w/2:.1f},{s.row-h*.12:.1f}a{w/2:.2f},{h*.38:.2f} 0 0 1 {w},0v{h*.24:.2f}a{w/2:.2f},{h*.38:.2f} 0 0 1 {-w},0z'
+    pane=lambda x,r=s.row:f'M{x-w/2:.1f},{r-h*.12:.1f}a{w/2:.2f},{h*.38:.2f} 0 0 1 {w},0v{h*.24:.2f}a{w/2:.2f},{h*.38:.2f} 0 0 1 {-w},0z'
     W=''.join(pane(x) for i,x in enumerate(s.windows) if i not in blind)
+    if hasattr(s,'upper'): W+=''.join(pane(x,s.upper[0]) for x in s.upper[1])   # The upper deck: its row and its windows.
     A((f'<g clip-path="url(#p)" fill="none" stroke="#f6f8f9"><path d="{W}" stroke-width="3"/></g>' if white_doors else '')+f'<path d="{W}" fill="url(#glass)" stroke="{ink}" stroke-width=".8"/>'+(f'<path d="{"".join(pane(s.windows[i]) for i in blind)}" fill="#f1f2f2" stroke="{door}" stroke-width=".8"/>' if blind else '')+(f'<path d="{"".join(s.glass)}" fill="none" stroke="{frame}" stroke-width="4.500" stroke-linejoin="round"/>' if frame else '')+''.join(f'<path d="{d}" fill="url(#glass)" {e}/>' for d in s.glass)+f'<path d="{"".join(s.lines)}" fill="none" stroke="{ink}" stroke-width=".8"/><path d="{R}" fill="{door}" fill-rule="evenodd"/>'+(f'<g clip-path="url(#p)"><path d="{R}" fill="#f6f8f9" stroke="#f6f8f9" stroke-width=".8" fill-rule="evenodd"/></g>' if white_doors else ''))
     for n,d,c in s.parts:
         if n[0]=='<': continue
