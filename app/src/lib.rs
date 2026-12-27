@@ -31,6 +31,7 @@ mod ui;
 mod taps;
 mod track;
 mod text;
+mod gates;
 mod money;
 mod weather;
 mod words;

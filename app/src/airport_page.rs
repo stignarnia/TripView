@@ -32,7 +32,9 @@ impl App_ {
             if let Some(s) = &mut a.store { if let Err(e) = edit::apply(s, &[Step::Set(crate::data::FAVOURITES.into(), id.clone(), (!starred).into())]) { log::error!("{e:#}") } }
             a.reload(w, cx);
         }, cx);
-        let mut out = vec![self.come(0, head), self.come(1, div().flex().justify_center().child(star))];
+        let id = place.to_string();
+        let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
+        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(star).child(gates))];
         if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
         if !long.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));

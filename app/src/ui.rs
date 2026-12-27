@@ -1,4 +1,4 @@
-use crate::{archive, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -64,6 +64,7 @@ struct Toast { text: String, undo: Vec<Step>, since: Instant }
 /// The same for a row and its pin, so that they answer together.
 fn id_of(what: &impl Hash) -> usize { let mut h = DefaultHasher::new(); std::any::type_name_of_val(what).hash(&mut h); what.hash(&mut h); h.finish() as usize }
 
+#[derive(Clone)]
 struct Pin { at: Spot, name: String, go: Page, chosen: bool }
 /// `times`: how often it was travelled, in either direction.
 struct Route { from: Spot, to: Spot, air: bool, times: usize }
@@ -97,6 +98,8 @@ fn worn(times: usize, most: usize) -> [f32; 3] {
 struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: Hsla, wave: Hsla }
 
 pub struct App_ {
+    /// Where the map comes from, and the gate that is shown on a page.
+    tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
     folder: PathBuf,
@@ -199,6 +202,7 @@ fn keep_sync_file(store: &Store, folder: &Path) {
 fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     let kind = if dark { Basemap::SwatDark } else { Basemap::Liberty };
     let mut b = basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style");
+    b.style.layers.extend(gates::signs());
     if let Some(folder) = kept_maps(cache) { b.source = Arc::new(maps::Kept { folder, inner: b.source }) }
     b
 }
@@ -305,6 +309,7 @@ impl App_ {
             }));
         }
         let b = load(dark, &cache);
+        let tiles = b.source.clone();
         let map = cx.new(|_| {
             let mut m = MapView::new(10., 34., 1.2, 760., 800., b.style, b.source, runtime.clone());
             m.set_zoom_range(0.6, 19.5);
@@ -370,8 +375,8 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
-            counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, Page::Item), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
+            tiles, at_gate: None, place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
@@ -816,10 +821,33 @@ impl App_ {
                 None => Self::world(room, &[]),
             },
         };
+        if let Some((_, p)) = self.at_gate.as_ref().filter(|g| g.0 == self.page) { pins.push(p.clone()) }
         (self.pins, self.routes) = (pins, routes);
         view
     }
 
+    /// The gates of an airport from close by, or one of them, on the map.
+    fn show_gates(&mut self, place: &str, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
+        let Some(at) = self.data.as_ref().ok().and_then(|d| d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat)))) else { return };
+        let (tiles, runtime, page) = (self.tiles.clone(), self.runtime.clone(), self.page.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(gates::around(tiles, at)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                if a.page != page { return }
+                let all = match got { Ok(all) => all, Err(e) => { log::warn!("the gates: {e}"); return a.say_so(tr("The map could not be fetched. Try again later."), cx) } };
+                let near = |at: Spot, zoom: f64| Pose { lon: at.0, lat: at.1, zoom, pitch: 0.6, bearing: 0. };
+                match &gate {
+                    Some(g) => {
+                        let Some(at) = gates::find(&all, g) else { return a.say_so(tr("The map does not know where this gate is."), cx) };
+                        a.at_gate = Some((page, Pin { at, name: say("Gate {}", &[g]), go: a.page.clone(), chosen: true }));
+                        a.marks(window); a.labels(cx);
+                        a.fly(near(at, 17.), window, cx);
+                    }
+                    None => { let Some(at) = gates::middle(&all) else { return a.say_so(tr("The map does not know the gates of this airport."), cx) }; a.fly(near(at, 15.6), window, cx) }
+                }
+            });
+        }).detach();
+    }
     fn face_north(&mut self, window: &Window, cx: &mut Context<Self>) {
         let to = Pose { pitch: 0., bearing: 0., ..self.pose(cx) };
         self.fly(to, window, cx);
@@ -2068,7 +2096,9 @@ impl App_ {
             let c = late.map_or(look.text, |m| late_colour(m, look));
             out = out.child(self.copyable(&format!("{leaving} {name}"), value.clone(), look, div().pt_2().flex().text_sm().child(div().flex_1().text_color(look.soft).child(name)).child(div().font_weight(FontWeight::BOLD).text_color(c).child(value)), cx));
         }
+        let gate = end.signs.iter().find(|s| s.0.ends_with("_gate")).map(|s| s.2.clone()).zip(end.airport);
         if !end.signs.is_empty() { let signs: Vec<_> = end.signs.into_iter().map(|(k, n, v)| self.sign(k, n, v, look, cx)).collect(); out = out.child(div().pt_3().flex().flex_wrap().gap_2().children(signs)) }
+        if let Some((g, p)) = gate { let go = self.pill(Button::Stat(format!("gate {leaving}")), tr("Show it on the map"), false, look, move |a, w, cx| a.show_gates(&p, Some(g.clone()), w, cx), cx); out = out.child(div().pt_3().flex().child(go)) }
         out
     }
 
