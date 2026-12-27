@@ -51,8 +51,10 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
 - Session A (it did EI-HOI): all that the kits can draw (A319, A320, A320neo, 737-800), then the types smaller than those (ATR, Embraer, CRJ, A220, 717, MD-82, 737-300 and -400, AW139).
 - Session B (it did HP-1523CMP): A321, A321neo and A321LR, then the 737 MAX, then the wide ones (A330, A340, A350, A380, 747, 777, 787).
+- 27 December, 00:55 UTC: Session A is through with its share. Session B has pushed nothing since 22:23, so A goes on with the wide ones from the end: 787, 777, 747, then A380, A350, A340, A330; then the 737 MAX; last the A321s EC-HUH, VN-A356, VN-A327. If B is at work on one of these, it says so here and pushes.
 Pull before each plane. Whoever ends first writes here what it takes next.
 
 ## Not possible, and why
+- LID AW139 I-LIDE, 2026: the only photo that may be fetched is of 22 August 2014, at an angle, with the middle hidden behind a cart, and with "Regione Puglia" on it. It has flown the line to the Tremiti only since April 2019. How it looks in 2026 is not proven. AirHistory.net has a photo of 2 April 2019 (number 435823), but refuses programs.
 - AB Embraer ERJ-190, 2016: no photo of an E190 in airberlin's paint was found. The seven of the group flew in Niki's, and were to go to Helvetic Airways. Who flew it for airberlin, and in which livery, is not proven.
 
