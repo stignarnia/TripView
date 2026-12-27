@@ -143,12 +143,12 @@ mod tests {
         s.edit(|e| e.set(weather::SETTING, "value", "on")).unwrap();
         let d = open(&s);
         assert_eq!(whys(&d, "flight:1", &shop, false), [("cloud", Why::Again), ("flight", Why::Again), ("flight", Why::Again), ("clock", Why::Again)]);
-        assert_eq!(whys(&d, "flight:2", &shop, false), [("cloud", Why::Old), ("flight", Why::Old), ("flight", Why::NoTail)]);
+        assert_eq!(whys(&d, "flight:2", &shop, false), [("cloud", Why::Again), ("flight", Why::Old), ("flight", Why::NoTail)]);
         assert_eq!(whys(&d, "flight:3", &shop, false)[0], ("cloud", Why::Early));
         // What is said to be asked again is what the weather asks about.
         assert!(weather::due(&d, now, today, weather::PRESSED, None, |_| false).is_some());
         let h = Here { now, today, shops: &shop, month: "2030-03", seen: false };
-        assert_eq!((of_trip(&d, "trip:1", &h).len(), of_trip(&d, "trip:2", &h)[0].why), (1, Why::Old));
+        assert_eq!((of_trip(&d, "trip:1", &h).len(), of_trip(&d, "trip:2", &h)[0].why), (1, Why::Again));
         let there = of_airport(&d, "place:OSL", "NO", today, &h);
         assert_eq!(there.iter().map(|l| l.why).collect::<Vec<_>>(), [Why::Again, Why::Again]);
         assert!(money::due(&d, now, today, money::PRESSED, Some("NO")) && !money::due(&d, now, today, money::PRESSED, None), "the page that is open is asked for too");

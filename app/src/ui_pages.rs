@@ -434,7 +434,7 @@ impl App_ {
         let shows = self.data.as_ref().is_ok_and(weather::wanted);
         let skies = self.choice(vec![("Show the weather", shows), ("Leave it off", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
         let degrees = self.choice(vec![("Celsius", !fahrenheit()), ("Fahrenheit", fahrenheit())], look, |a, i, w, cx| { use_fahrenheit(i == 1); a.keep_setting(weather::DEGREES, if i == 1 { "F" } else { "C" }, w, cx) }, cx);
-        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. Each day is kept, so that you still know how it was. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when."))).child(skies)
+        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. Each day is kept, so that you still know how it was. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is. For trips of more than three months ago the days are sent too."))).child(skies)
             .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
         let skies = self.growing("weather", true, skies, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();

@@ -1,6 +1,6 @@
 //! The weather where a trip goes, for as many days as it can be known: from Open-Meteo, which needs no key (free where nothing is sold, CC BY 4.0, less than 10 000 questions a day).
 //! Each day of a trip is kept once it is over, so that one still knows how it was.
-//! Only if the user has turned it on. It is told a spot, rounded to some ten kilometres, and nothing else: not whose trip it is, nor when.
+//! Only if the user has turned it on. It is told a spot, rounded to some ten kilometres, not whose trip it is, nor when. Only for trips of more than three months ago it is told the days too, for its archive needs them.
 use crate::{data::{Data, Spot}, lacking::Why};
 use jiff::{Timestamp, civil::Date};
 use serde_json::{Value, json};
@@ -12,6 +12,10 @@ pub const DEGREES: &str = "setting:degrees";
 pub const CREDIT: &str = "Open-Meteo.com, CC BY 4.0";
 pub const SITE: &str = "https://open-meteo.com/";
 const SERVICE: &str = "https://api.open-meteo.com/v1/forecast";
+/// How it was, from 1940 on. It must be told the day.
+const ARCHIVE: &str = "https://archive-api.open-meteo.com/v1/archive";
+/// Spots and days in one question to it.
+const AT_ONCE: usize = 40;
 /// Today and those after it.
 const DAYS: i32 = 16;
 /// How far back the service goes without being told a day.
@@ -48,7 +52,7 @@ fn spot(d: &Data, place: &str) -> Option<Spot> { d.spot(place).or_else(|| d.airp
 /// Why the weather of a day is not there. None: it is not known where that is.
 pub fn why(d: &Data, place: &str, day: Date, today: Date) -> Option<Why> {
     d.spot(place)?;
-    Some(if !wanted(d) { Why::Off } else if day > later(today, DAYS - 1) { Why::Early } else if day < later(today, -BACK) { Why::Old } else { Why::Again })
+    Some(if !wanted(d) { Why::Off } else if day > later(today, DAYS - 1) { Why::Early } else if is_kept(d, &key(d.spot(place)?), day) { Why::Unsaid } else { Why::Again })
 }
 fn between(d: &Data, trip: &str, first: Date, last: Date) -> Vec<(Date, String)> {
     let Some(t) = d.trip(trip) else { return vec![] };
@@ -136,9 +140,17 @@ fn needed(d: &Data, first: Date, last: Date) -> BTreeMap<String, (Spot, BTreeSet
 /// The days of trips that are over, but not kept yet, as far back as can be asked.
 fn missing(d: &Data, today: Date) -> BTreeMap<String, (Spot, BTreeSet<Date>)> {
     let mut all = needed(d, later(today, -BACK), later(today, -1));
-    for (k, (_, days)) in &mut all { days.retain(|day| d.get(&day_id(k, *day)).and_then(|r| r.get("answer")).is_none_or(|a| a["over"] != true)) }
+    for (k, (_, days)) in &mut all { days.retain(|day| !is_kept(d, k, *day)) }
     all.retain(|_, (_, days)| !days.is_empty());
     all
+}
+/// Whether it is known how it was: nothing more to ask.
+fn is_kept(d: &Data, key: &str, day: Date) -> bool { d.get(&day_id(key, day)).and_then(|r| r.get("answer")).is_some_and(|a| a["over"] == true) }
+/// What is kept of the day with this number in an answer. How likely rain was says nothing once the day is over.
+fn one_day(said: &Value, n: usize, over: bool) -> Value {
+    let l = &said["days"][n];
+    let hours = |k: &str| said[k].as_array().map(|v| v.iter().skip(n * 24).take(24).cloned().collect::<Vec<_>>()).unwrap_or_default();
+    json!({ "by": said["by"], "over": over, "day": [l[0], l[1], l[2], l[3], if over { Value::Null } else { l[4].clone() }], "codes": hours("codes"), "warm": hours("warm") })
 }
 /// How many days back to ask for. Only a few steps, so that it does not tell the day.
 pub fn back(d: &Data, key: &str, today: Date) -> i32 {
@@ -151,17 +163,12 @@ pub fn keep(d: &Data, key: &str, said: &Value) -> Vec<(String, Value)> {
     let list = |k: &str| said[k].as_array().cloned().unwrap_or_default();
     let (all, codes, warm) = (list("days"), list("codes"), list("warm"));
     let date = |l: &Value| l[0].as_str().and_then(|t| t.parse::<Date>().ok());
-    let part = |v: &[Value], n: usize| v.iter().skip(n * 24).take(24).cloned().collect::<Vec<_>>();
     let first = all.iter().position(|l| date(l) >= Some(here)).unwrap_or(0);
     let mut out = vec![(answer_id(key), json!({ "by": said["by"], "asked": said["asked"], "days": all[first..], "from": format!("{here}T00:00"), "codes": codes.get(first * 24..), "warm": warm.get(first * 24..) }))];
     let wanted = needed(d, later(here, -BACK), here).remove(key).map(|n| n.1).unwrap_or_default();
     for (n, l) in all.iter().enumerate() {
         let Some(day) = date(l).filter(|day| wanted.contains(day)) else { continue };
-        let id = day_id(key, day);
-        if d.get(&id).and_then(|r| r.get("answer")).is_some_and(|a| a["over"] == true) { continue }
-        let over = day < here;
-        // How likely rain was says nothing once the day is over.
-        out.push((id, json!({ "by": said["by"], "over": over, "day": [l[0], l[1], l[2], l[3], if over { Value::Null } else { l[4].clone() }], "codes": part(&codes, n), "warm": part(&warm, n) })));
+        if !is_kept(d, key, day) { out.push((day_id(key, day), one_day(said, n, day < here))) }
     }
     out
 }
@@ -183,14 +190,56 @@ pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>
 
 /// `back`: days that are over, too.
 pub async fn ask(key: &str, now: Timestamp, back: i32) -> Result<Value, String> {
-    let lost = |e: reqwest::Error| e.without_url().to_string();
     let (lat, lon) = key.split_once(',').ok_or("no spot")?;
-    let mut url: reqwest::Url = SERVICE.parse().map_err(|_| "no web address".to_string())?;
-    url.query_pairs_mut().append_pair("latitude", lat).append_pair("longitude", lon).append_pair("daily", "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max").append_pair("hourly", "weather_code,temperature_2m").append_pair("timezone", "auto").append_pair("forecast_days", &DAYS.to_string()).append_pair("past_days", &back.to_string());
+    let v = fetch(SERVICE, &[("latitude", lat), ("longitude", lon), ("daily", "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max"), ("timezone", "auto"), ("forecast_days", &DAYS.to_string()), ("past_days", &back.to_string())]).await?;
+    read(&v, now).ok_or_else(|| "not a forecast".into())
+}
+async fn fetch(service: &str, with: &[(&str, &str)]) -> Result<Value, String> {
+    let lost = |e: reqwest::Error| e.without_url().to_string();
+    let mut url: reqwest::Url = service.parse().map_err(|_| "no web address".to_string())?;
+    url.query_pairs_mut().extend_pairs(with).append_pair("hourly", "weather_code,temperature_2m");
     let client = reqwest::Client::builder().timeout(Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
     let r = client.get(url).send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
-    read(&serde_json::from_slice(&r.bytes().await.map_err(lost)?).map_err(|e| e.to_string())?, now).ok_or_else(|| "not a forecast".into())
+    serde_json::from_slice(&r.bytes().await.map_err(lost)?).map_err(|e| e.to_string())
+}
+
+/// Days in a row at one spot, longer ago than the forecast goes back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Past { key: String, first: Date, last: Date }
+/// The next of them to ask the archive about, the latest first: many at once, so that a life of trips takes a few questions.
+pub fn long_ago(d: &Data, today: Date) -> Vec<Past> {
+    if !wanted(d) { return vec![] }
+    let mut out: Vec<Past> = vec![];
+    for (key, (_, days)) in needed(d, jiff::civil::date(1940, 1, 1), later(today, -BACK - 1)) {
+        for day in days.into_iter().filter(|day| !is_kept(d, &key, *day)) {
+            match out.last_mut() { Some(p) if p.key == key && later(p.last, 1) == day && later(p.first, 30) >= day => p.last = day, _ => out.push(Past { key: key.clone(), first: day, last: day }) }
+        }
+    }
+    out.sort_by(|a, b| b.last.cmp(&a.last).then(a.key.cmp(&b.key)));
+    out.truncate(AT_ONCE);
+    out
+}
+/// Asks the archive, which must be told the days: the user said yes to that on 27 December 2026. What it says is what to keep.
+pub async fn ask_long_ago(of: &[Past], now: Timestamp) -> Result<Vec<(String, Value)>, String> {
+    let list = |f: &dyn Fn(&Past) -> String| of.iter().map(f).collect::<Vec<_>>().join(",");
+    let half = |p: &Past, n: usize| p.key.split(',').nth(n).unwrap_or_default().to_string();
+    let v = fetch(ARCHIVE, &[("latitude", &list(&|p| half(p, 0))), ("longitude", &list(&|p| half(p, 1))), ("start_date", &list(&|p| p.first.to_string())), ("end_date", &list(&|p| p.last.to_string())), ("daily", "weather_code,temperature_2m_min,temperature_2m_max"), ("timezone", &list(&|_| "auto".into()))]).await?;
+    read_long_ago(of, &v, now).ok_or_else(|| "not what was asked".into())
+}
+/// One answer for each, in the same order. A lone one comes without a list.
+fn read_long_ago(of: &[Past], v: &Value, now: Timestamp) -> Option<Vec<(String, Value)>> {
+    let all = v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
+    if all.len() != of.len() { return None }
+    let mut out = vec![];
+    for (p, v) in of.iter().zip(&all) {
+        let said = read(v, now)?;
+        for (n, l) in said["days"].as_array()?.iter().enumerate() {
+            let day: Date = l[0].as_str()?.parse().ok()?;
+            if (p.first..=p.last).contains(&day) { out.push((day_id(&p.key, day), one_day(&said, n, true))) }
+        }
+    }
+    Some(out)
 }
 /// Only what is shown, so that little goes to the other devices.
 fn read(v: &Value, now: Timestamp) -> Option<Value> {
@@ -287,6 +336,46 @@ mod tests {
         assert_eq!(on(&open(&s), "place:OSL", day("2030-03-02"), years).unwrap().code, 3);
         // What was kept is not written again.
         assert_eq!(keep(&d, osl, &read(&raw, now).unwrap()).len(), 2);
+    }
+    #[test]
+    fn a_trip_of_long_ago_is_filled_in_from_the_archive() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (p, x, y) in [("LIN", 9.28, 45.45), ("OSL", 11.1, 60.19)] { e.set(&format!("place:{p}"), "code", p)?; e.set(&format!("place:{p}"), "at", json!([x, y]))? }
+            for (id, a, b, day) in [("1", "LIN", "OSL", "2019-03-01"), ("2", "OSL", "LIN", "2019-03-03")] { for (k, v) in [("trip", json!("trip:1")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", json!({ "local": format!("{day}T08:00"), "zone": "Europe/Oslo" })), ("arrives", json!({ "local": format!("{day}T10:40"), "zone": "Europe/Oslo" }))] { e.set(&format!("flight:{id}"), k, v)? } }
+            e.set("trip:1", "name", "North")
+        }).unwrap();
+        let open = |s: &Store| Data::from(s, std::env::temp_dir()).unwrap();
+        let (now, today): (Timestamp, Date) = ("2030-03-03T06:00:00Z".parse().unwrap(), "2030-03-03".parse().unwrap());
+        assert!(long_ago(&open(&s), today).is_empty(), "nothing is asked while it is turned off");
+        s.edit(|e| e.set(SETTING, "value", "on")).unwrap();
+        let d = open(&s);
+        let past = |k: &str, a: &str, b: &str| Past { key: k.into(), first: a.parse().unwrap(), last: b.parse().unwrap() };
+        let all = long_ago(&d, today);
+        // Three days in Oslo are one, and nothing else is told: only the days that are shown.
+        assert_eq!(all, [past("45.5,9.3", "2019-03-03", "2019-03-03"), past("60.2,11.1", "2019-03-01", "2019-03-03")]);
+        assert_eq!(why(&d, "place:OSL", "2019-03-02".parse().unwrap(), today), Some(Why::Again));
+        let said = |days: &[&str], code: Value| json!({ "utc_offset_seconds": 3600, "daily": { "time": days, "weather_code": vec![code.clone(); days.len()], "temperature_2m_min": vec![-3.5; days.len()], "temperature_2m_max": vec![1.; days.len()] }, "hourly": { "time": [format!("{}T00:00", days[0])], "weather_code": vec![code; days.len() * 24], "temperature_2m": (0..days.len() * 24).collect::<Vec<_>>() } });
+        let answer = json!([said(&["2019-03-03"], Value::Null), said(&["2019-03-01", "2019-03-02", "2019-03-03"], json!(73))]);
+        assert!(read_long_ago(&all, &answer[1], now).is_none(), "one answer for two is none");
+        let got = read_long_ago(&all, &answer, now).unwrap();
+        assert_eq!(got.len(), 4);
+        s.edit(|e| { for (id, v) in got { e.set(&id, "answer", v)? } Ok(()) }).unwrap();
+        let d = open(&s);
+        assert_eq!(on(&d, "place:OSL", "2019-03-02".parse().unwrap(), now), Some(Day { code: 73, low: -3.5, high: 1., rain: None }));
+        assert_eq!(on_arrival(&d, d.get("flight:1").unwrap(), now), Some((73, 11.)));
+        // What the archive does not know is not asked again, and that is said.
+        assert_eq!((long_ago(&d, today), why(&d, "place:LIN", "2019-03-03".parse().unwrap(), today)), (vec![], Some(Why::Unsaid)));
+    }
+    #[test]
+    #[ignore = "asks the real service"]
+    fn the_archive_answers() {
+        let day = |t: &str| t.parse::<Date>().unwrap();
+        let of = [Past { key: "10.0,20.0".into(), first: day("2016-07-01"), last: day("2016-07-02") }, Past { key: "20.0,30.0".into(), first: day("2019-03-05"), last: day("2019-03-05") }];
+        let ask = |of: &[Past]| tokio::runtime::Runtime::new().unwrap().block_on(ask_long_ago(of, Timestamp::now())).unwrap();
+        let (all, one) = (ask(&of), ask(&of[..1]));
+        assert_eq!((all.len(), one.len()), (3, 2));
+        assert!(all.iter().all(|a| a.1["codes"].as_array().unwrap().len() == 24 && a.1["day"][1].is_u64()), "{all:?}");
     }
     #[test]
     #[ignore = "asks the real service"]

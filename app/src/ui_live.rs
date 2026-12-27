@@ -485,7 +485,7 @@ impl App_ {
         if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
-        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, match &self.page { Page::Airport(p) => Some(p.as_str()), _ => None }, rest) else { return };
+        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, match &self.page { Page::Airport(p) => Some(p.as_str()), _ => None }, rest) else { return self.look_back(window, cx) };
         let back = weather::back(d, &key, self.today);
         let meet = self.met();
         // The same for all who look within the same hour, and another one later.
@@ -508,6 +508,33 @@ impl App_ {
                 a.shown.sky = false;
                 let kept = got.and_then(|v| { let all = a.data.as_ref().map(|d| weather::keep(d, &key, &v)).unwrap_or_default(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
                 match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
+            });
+        }).detach();
+    }
+    /// Trips of long ago: many places in one question to the archive.
+    fn look_back(&mut self, window: &Window, cx: &mut Context<Self>) {
+        const REST: &str = "answer:sky";
+        if self.shown.rest.get(REST).is_some_and(|t| *t > Instant::now()) { return }
+        let Ok(d) = &self.data else { return };
+        let (now, past) = (jiff::Timestamp::now(), weather::long_ago(d, self.today));
+        // Nothing to ask: looking for it again now and then is enough.
+        if past.is_empty() { self.shown.rest.insert(REST.into(), Instant::now() + Duration::from_secs(60)); return }
+        let meet = self.met();
+        let question = format!("sky {} {past:?}", now.as_second() / if self.round.is_some() { 60 } else { 3600 });
+        self.shown.sky = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(async move {
+                let path = match meet { None => None, Some((server, device)) => match sync::take(&server, &question, &device, now).await { Ok(Some(path)) => Some(path), Ok(None) => return Ok(None), Err(e) => return Err(format!("{e:?}")) } };
+                Ok(Some((path, weather::ask_long_ago(&past, now).await)))
+            }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.sky = false;
+                let mut rest = |a: &mut Self, s| { a.shown.rest.insert(REST.into(), Instant::now() + Duration::from_secs(s)); };
+                let (path, said) = match got { Ok(Some(g)) => g, other => { if let Err(e) = other { log::warn!("taking the weather of long ago: {e}") } return rest(a, 900) } };
+                a.sync.taken.extend(path.map(|p| (p, Instant::now())));
+                let kept = said.and_then(|all| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather of long ago: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); rest(a, 1800) } }
             });
         }).detach();
     }
