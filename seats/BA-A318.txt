@@ -1,0 +1,14 @@
+# Airbus A318: 32 seats
+airline BA
+type A318
+from 2013-01-23
+until 2025-08-15
+wing 3-5
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A318.php, as the Internet Archive kept it
+
+wc galley
+exit
+wc galley
+1-8 AB JK
+exit
+galley galley

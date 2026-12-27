@@ -1,0 +1,14 @@
+# Airbus A318: 131 seats
+airline AF
+type A318
+from 2014-10-18
+until 2016-01-18
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A318_A.php, as the Internet Archive kept it
+
+1 - DEF
+2 ABC DEF more:ABC
+3-9 ABC DEF
+10 ABC DEF more
+11-12 ABC DEF
+14-23 ABC DEF
+24 -BC -

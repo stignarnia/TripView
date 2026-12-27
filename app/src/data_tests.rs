@@ -449,7 +449,7 @@ fn a_seat_that_is_not_there_rules_the_map_out() {
         e.set("trip:1", "name", "Example")?; e.set("trip:1", &format!("people/{ME}"), true)
     }).unwrap();
     let data = |s: &Store| Data::from(s, std::env::temp_dir().join(format!("tripview-seat-{}", std::process::id()))).unwrap();
-    let at = |d: &Data, i: &str, now: &[String]| match d.cabin(d.get(&format!("flight:{i}")).unwrap(), now) { Some(Ok((_, similar))) => format!("map, similar {similar}"), Some(Err((seat, day))) => format!("{seat} {}", day.is_some()), None => "none".into() };
+    let at = |d: &Data, i: &str, now: &[String]| match d.cabins(d.get(&format!("flight:{i}")).unwrap(), now) { Ok(all) if all.is_empty() => "none".to_string(), Ok(all) => format!("map, similar {}", all[0].1), Err((seat, day)) => format!("{seat} {}", day.is_some()) };
     let d = data(&s);
     // 34C of the fourth flight says nothing about the 737-800, but it does about every MAX.
     assert_eq!((at(&d, "1", &[]), at(&d, "3", &[]), at(&d, "4", &["34C".into()])), ("map, similar false".into(), "34C true".into(), "34C false".into()));
@@ -458,4 +458,17 @@ fn a_seat_that_is_not_there_rules_the_map_out() {
     assert_eq!((st.mapped.len(), st.special.iter().map(|g| (g.name.as_str(), g.flights.len())).collect::<Vec<_>>().len()), (2, 3));
     s.edit(|e| e.set("flight:4", &format!("people/{ME}/seat"), "33C")).unwrap();
     assert_eq!(at(&data(&s), "3", &[]), "map, similar true");
+}
+/// `TRIPVIEW_DATA=$PWD/../data cargo test --lib which_flights_have_a_seat_map -- --ignored --nocapture`: by airline and type, how many have their own map, a similar one, one ruled out by a seat, or none.
+#[test]
+#[ignore]
+fn which_flights_have_a_seat_map() {
+    let folder = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+    let d = Data::from(&Store::open(&folder.join("tripview.db")).unwrap(), folder).unwrap();
+    let mut all: BTreeMap<(&str, String), usize> = BTreeMap::new();
+    for r in d.records.values().filter(|r| r.kind() == "flight") {
+        let how = match d.cabins(r, &[]) { Err((s, _)) => format!("ruled out by {s}"), Ok(a) if a.is_empty() => "none".into(), Ok(a) => format!("{}{}", if a[0].1 { "similar" } else { "own" }, if a.len() > 1 { format!(", {} to choose from", a.len()) } else { String::new() }) };
+        *all.entry((d.flew(r).map_or("?", |f| f.brand.code), format!("{} {how}", type_code(r).unwrap_or("?")))).or_default() += 1;
+    }
+    for ((a, k), n) in all { println!("{n:3} {a} {k}") }
 }

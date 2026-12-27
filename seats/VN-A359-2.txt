@@ -1,0 +1,30 @@
+# Airbus A350-900: 305 seats
+airline VN
+type A359
+from 2018-07-26
+until 2025-10-16
+wing 12-22
+source seatguru.com/airlines/Vietnam_Airlines/Vietnam_Airlines_Airbus_A350-900_V2.php, as the Internet Archive kept it
+
+galley - -
+- galley wc
+class business
+1-7 A DG K
+8 A galley -
+wc galley wc
+class premium
+10 AC DEFG HK more
+11-12 AC DEFG HK
+14 AC DEFG HK
+15 - DEFG -
+class economy
+16 ABC DEF GHK more
+17-27 ABC DEF GHK
+wc wc wc
+28 - DEF - more
+29 ABC DEF GHK more:ABCGHK exit:ABCHK
+30-42 ABC DEF GHK
+43 wc DEF wc
+- galley -
+exit
+- galley -

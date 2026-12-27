@@ -1,0 +1,14 @@
+# ATR 72-600: 72 seats
+airline AF
+type AT76
+from 2017-02-15
+until 2025-07-17
+wing 8-11
+source seatguru.com/airlines/Air_France/Air_France_ATR-72-600.php, as the Internet Archive kept it
+
+exit
+1 AC DF more exit
+2-12 AC DF
+14-19 AC DF
+exit
+wc -

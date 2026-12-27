@@ -1,0 +1,24 @@
+# Airbus A330-200: 283 seats
+airline AZA
+type A332
+from 2013-04-07
+until 2015-10-31
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Airbus_A330-200_B.php, as the Internet Archive kept it
+
+class business
+1 AB DF JK more:AB
+2-3 AB DF JK
+4 - DF -
+class economy
+10 AB DEFG JK more
+11-12 AB DEFG JK
+14-16 AB DEFG JK
+18-30 AB DEFG JK
+31-32 - DEFG -
+33 AB DEFG - more
+34-36 AB DEFG JK more:JK
+37 AB DEFG -
+38 AB DEFG JK more:JK
+39-42 AB DEFG JK
+43-45 AB DEF- JK
+46-47 - DEF- -

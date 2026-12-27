@@ -1,0 +1,29 @@
+# Boeing 777-200ER: 309 seats
+airline AF
+type B772
+from 2016-02-02
+until 2025-07-16
+wing 12-31
+source seatguru.com/airlines/Air_France/Air_France_Boeing_777-200_B.php, as the Internet Archive kept it
+
+exit
+class business
+1-5 AB EFG KL
+exit
+galley - galley
+wc - -
+class premium
+10 AB EFGH KL more
+11-12 AB EFGH KL
+class economy
+19 AB-EFGH - -KL more
+20 ABCEFGH - JKL more:CJ
+21-31 ABCEFGH - JKL
+exit
+35 ABC---- - JKL more:BCJK dark:AL exit
+36-43 ABCEFGH - JKL
+44-47 AB-EFGH - -KL
+48 AB----- - -KL
+galley - -
+exit
+wc - -

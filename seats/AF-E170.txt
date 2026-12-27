@@ -1,0 +1,17 @@
+# Embraer E-170 Air France: 76 seats
+airline AF
+type E170
+from 2013-01-25
+until 2025-07-17
+wing 9-15
+source seatguru.com/airlines/Air_France/Air_France_Embraer_ERJ-170.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1-5 AC DF
+class economy
+6-12 AC DF
+14-20 AC DF
+exit
+wc -

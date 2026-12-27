@@ -1,0 +1,20 @@
+# Bombardier CRJ-1000 Air France: 100 seats
+airline AF
+type CRJ2
+from 2013-01-23
+until 2025-07-11
+wing 16-20
+source seatguru.com/airlines/Air_France/Air_France_CRJ-1000.php, as the Internet Archive kept it
+
+- galley
+exit
+- wc
+1 AC DF more
+2-12 AC DF
+14-16 AC DF
+exit
+17 AC DF more exit
+exit
+18 AC DF more exit
+19-26 AC DF
+- wc

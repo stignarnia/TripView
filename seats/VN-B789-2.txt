@@ -1,0 +1,31 @@
+# Boeing 787-9: 274 seats
+airline VN
+type B789
+from 2016-06-24
+until 2025-10-16
+wing 10-24
+source seatguru.com/airlines/Vietnam_Airlines/Vietnam_Airlines_Boeing_787-9.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley wc
+class business
+1-7 A DG K
+galley galley galley
+wc - wc
+class premium
+10-12 AC DEF GK
+14-15 AC DEF GK
+class economy
+16-24 ABC DEF GHK
+wc wc wc
+25 - DEF - more
+26 ABC DEF GHK more:ABCGHK exit:ABCGHK
+27-36 ABC DEF GHK
+37 ABC DEF GHK dark:AK
+38 ABC DEF GHK
+39 A-C DEF G-K
+40 - DEF -
+wc - wc
+- galley -
+exit

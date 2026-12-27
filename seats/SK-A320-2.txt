@@ -1,0 +1,11 @@
+# Airbus A320: 168 seats
+airline SK
+type A320
+from 2013-09-20
+until 2013-09-26
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A320.php, as the Internet Archive kept it
+
+1 ABC DEF more exit
+2-9 ABC DEF
+10-11 ABC DEF more exit
+12-28 ABC DEF

@@ -1,0 +1,25 @@
+# Airbus A321: 184 seats
+airline AF
+type A321
+from 2016-02-23
+until 2025-06-20
+wing 10-19
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A321_Europe.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1-7 AC DF
+8 AC DF dark:AF
+exit
+class economy
+9 ABC -EF more exit
+10-12 ABC DEF
+14-21 ABC DEF
+22 -BC DE-
+exit
+23 ABC -EF more dark:AF exit
+24-35 ABC DEF
+wc -
+exit
+galley galley

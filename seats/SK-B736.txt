@@ -1,0 +1,16 @@
+# Boeing 737-600: 123 seats
+airline SK
+type B736
+from 2014-06-17
+until 2019-12-16
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Boeing_737-600_B.php, as the Internet Archive kept it
+
+1 ABC -
+2-5 ABC DEF
+6-7 ABC DEF dark:AF
+8-9 ABC DEF
+10 -BC DE- exit
+11 ABC DEF more:AF exit
+12 ABC DEF
+14-22 ABC DEF
+23 -BC -

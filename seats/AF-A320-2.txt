@@ -1,0 +1,20 @@
+# Airbus A320: 165 seats
+airline AF
+type A320
+from 2019-05-31
+until 2025-08-18
+wing 11-18
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Caribbean_Interiors.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC -
+2 ABC DEF more:DEF
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-29 ABC DEF
+exit
+galley galley

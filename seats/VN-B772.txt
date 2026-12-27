@@ -1,0 +1,33 @@
+# Boeing 777-200ER: 309 seats
+airline VN
+type B772
+from 2016-06-24
+until 2019-09-19
+wing 14-41
+source seatguru.com/airlines/Vietnam_Airlines/Vietnam_Airlines_Boeing_777-200ER_Version_2.php, as the Internet Archive kept it
+
+wc galley -
+wc - galley
+exit
+class business
+1-3 AC DEG HK
+4 AC - HK
+5 - galley HK
+- - wc
+class premium
+10 ABC DEG HJK more exit
+11-12 ABC DEG HJK
+14-16 ABC DEG HJK
+class economy
+30 ABC DEG HJK more
+31-41 ABC DEG HJK
+42 wc DEG wc
+- wc -
+- galley -
+45 ABC - HJK more exit
+46 ABC DEG HJK more:DEG
+47-57 ABC DEG HJK
+58 wc DEG wc
+- galley -
+exit
+- galley -

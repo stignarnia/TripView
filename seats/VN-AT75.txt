@@ -1,0 +1,15 @@
+# ATR 72-500: 66 seats
+airline VN
+type AT75
+from 2016-07-06
+until 2025-10-16
+wing 9-14
+source seatguru.com/airlines/Vietnam_Airlines/Vietnam_Airlines_ATR_72-500.php, as the Internet Archive kept it
+
+exit
+1 AB CD more exit
+2-12 AB CD
+14-17 AB CD
+18 AB galley
+exit
+wc -

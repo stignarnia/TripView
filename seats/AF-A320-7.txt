@@ -1,0 +1,17 @@
+# Airbus A320: 166 seats
+airline AF
+type A320
+from 2013-01-23
+until 2016-01-24
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Caribbean_Interiors.php, as the Internet Archive kept it
+
+class economy
+1 A-C -
+class premium
+2 AC DF more:DF
+3 AC DF
+class economy
+4-11 ABC DEF
+12 ABC DEF more
+14 ABC DEF more
+15-30 ABC DEF

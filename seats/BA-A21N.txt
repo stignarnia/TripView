@@ -1,0 +1,24 @@
+# Airbus A321neo: 210 seats
+airline BA
+type A21N
+from 2019-09-18
+until 2025-08-04
+wing 11-20
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A321neo_V5.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-5 AC DF
+class economy
+6-15 ABC DEF
+exit
+16 ABC DEF more exit
+17-25 ABC DEF
+26 -BC DE-
+exit
+27 ABC DEF exit
+28-37 ABC DEF
+galley galley
+wc wc
+galley galley

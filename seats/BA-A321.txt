@@ -1,0 +1,24 @@
+# Airbus A321: 205 seats
+airline BA
+type A321
+from 2015-08-20
+until 2025-08-02
+wing 11-18
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A321_E.php, as the Internet Archive kept it
+
+wc galley
+exit
+wc galley
+1-7 ABC DEF
+8 -BC DE-
+exit
+9 ABC DEF more:ACDEF dark:AF exit
+10-20 ABC DEF
+21 ABC DE-
+22 -BC DE-
+exit
+23 ABC DEF more dark:AF exit
+24-35 ABC DEF
+wc wc
+exit
+galley galley

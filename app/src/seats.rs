@@ -4,7 +4,9 @@
 #[derive(Clone, Debug, PartialEq)]
 pub enum Block { Seats(String), Toilet, Galley, Nothing }
 #[derive(Clone, Debug, PartialEq)]
-pub enum Line { /** `more`: the seats with more room for the legs. */ Row { n: u8, blocks: Vec<Block>, more: String }, Exit, Rooms(Vec<Block>) }
+pub enum Line { /** `more`: the seats with more room for the legs. `dark`: those at the side, but without a window. `exit`: those at an emergency exit. */ Row { n: u8, blocks: Vec<Block>, more: String, dark: String, exit: String }, Exit, /** What begins here, as it is in `CLASSES`. */ Class(&'static str), /** Another deck begins. */ Deck(bool), Rooms(Vec<Block>) }
+/// As they are written in the files, and as the class of a traveller is.
+const CLASSES: &[(&str, &str)] = &[("first", "first"), ("business", "business"), ("premium", "premium economy"), ("economy", "economy")];
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cabin { /** The most seats of each group. */ pub groups: Vec<usize>, pub lines: Vec<Line>, /** The rows between the wings. */ pub wing: Option<(u8, u8)> }
 
@@ -19,16 +21,18 @@ impl Cabin {
         for l in body.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let mut words: Vec<&str> = l.split_whitespace().collect();
             if words == ["exit"] { lines.push(Line::Exit); continue }
+            if let ["class", c] = words[..] { lines.extend(CLASSES.iter().find(|x| x.0 == c).map(|x| Line::Class(x.1))); continue }
+            if let ["deck", d] = words[..] { lines.push(Line::Deck(d == "upper")); continue }
             let Some((a, b)) = span(words[0]) else { lines.push(Line::Rooms(words.into_iter().map(block).collect())); continue };
             words.remove(0);
-            let more = words.last().and_then(|w| w.strip_prefix("more")).map(|m| m.trim_start_matches(':').to_string());
-            if more.is_some() { words.pop(); }
+            let mut mark = |name: &str| { let at = words.iter().position(|w| w.split(':').next() == Some(name))?; Some(words.remove(at).split_once(':').map_or(String::new(), |m| m.1.to_string())) };
+            let marks = [mark("more"), mark("dark"), mark("exit")];
             let blocks: Vec<Block> = words.into_iter().map(block).collect();
             let all: String = blocks.iter().filter_map(|b| match b { Block::Seats(s) => Some(s.replace('-', "")), _ => None }).collect();
-            let more = match more { Some(m) if m.is_empty() => all, Some(m) => m, None => String::new() };
-            lines.extend((a..=b).map(|n| Line::Row { n, blocks: blocks.clone(), more: more.clone() }));
+            let [more, dark, exit] = marks.map(|m| match m { Some(m) if m.is_empty() => all.clone(), Some(m) => m, None => String::new() });
+            lines.extend((a..=b).map(|n| Line::Row { n, blocks: blocks.clone(), more: more.clone(), dark: dark.clone(), exit: exit.clone() }));
         }
-        let wide = lines.iter().map(|l| match l { Line::Row { blocks, .. } | Line::Rooms(blocks) => blocks.len(), Line::Exit => 0 }).max()?;
+        let wide = lines.iter().map(|l| match l { Line::Row { blocks, .. } | Line::Rooms(blocks) => blocks.len(), _ => 0 }).max()?;
         let mut groups = vec![0; wide];
         for l in &lines { if let Line::Row { blocks, .. } = l { for (i, b) in blocks.iter().enumerate() { if let Block::Seats(s) = b { groups[i] = groups[i].max(s.chars().count()) } } } }
         let c = Self { groups, lines, wing };
@@ -42,11 +46,11 @@ impl Cabin {
         let has = |l: &Line, c: char| matches!(l, Line::Row { blocks, .. } if blocks.iter().any(|b| matches!(b, Block::Seats(s) if s.contains(c))));
         let Some(c) = seat.chars().last() else { return vec![] };
         let Some(at) = self.lines.iter().position(|l| has(l, c) && matches!(l, Line::Row { n, .. } if format!("{n}{c}") == seat)) else { return vec![] };
-        let Line::Row { n, more, .. } = &self.lines[at] else { return vec![] };
+        let Line::Row { n, more, dark, exit, .. } = &self.lines[at] else { return vec![] };
         let (first, last) = (!self.lines[..at].iter().any(|l| has(l, c)), !self.lines[at + 1..].iter().any(|l| has(l, c)));
         // The door before the first row is no emergency exit one sits at.
-        let door = !first && self.lines[at - 1] == Line::Exit;
-        [(more.contains(c), "More legroom"), (door, "Exit row"), (first, "First row"), (last, "Last row"), (self.wing.is_some_and(|(a, b)| (a..=b).contains(n)), "Over the wing")].into_iter().filter_map(|(is, w)| is.then_some(w)).collect()
+        let door = !first && exit.contains(c);
+        [(more.contains(c), "More legroom"), (dark.contains(c), "No window"), (door, "Exit row"), (first, "First row"), (last, "Last row"), (self.wing.is_some_and(|(a, b)| (a..=b).contains(n)), "Over the wing")].into_iter().filter_map(|(is, w)| is.then_some(w)).collect()
     }
     pub fn count(&self) -> usize { self.seats().count() }
     pub fn has(&self, seat: &str) -> bool { self.seats().any(|s| s == seat) }

@@ -1,0 +1,34 @@
+# Airbus A340-300: 275 seats
+airline AF
+type A343
+from 2013-04-26
+until 2025-07-20
+wing 19-31
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A340-300_International_Long_Haul.php, as the Internet Archive kept it
+
+exit
+class business
+1 - EF JK exit
+2-5 AB EF JK
+6 - EF -
+wc - wc
+exit
+galley - galley
+class premium
+14 AB DEF JK more
+15-16 AB DEF JK
+class economy
+18 AB DEF- JK
+19 AB DEFG JK more:DG
+20-29 AB DEFG JK
+30 AB - JK
+31 AB wc JK
+- wc -
+wc - wc
+exit
+32 - DEFG -
+33-42 AB DEFG JK
+43-47 AB DEF- JK
+48 AB - -
+exit
+- galley -

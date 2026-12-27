@@ -1,0 +1,13 @@
+# Airbus A320 Metropole Version 2 Air France: 172 seats
+airline AF
+type A320
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Metropole_V2.php, as the Internet Archive kept it
+
+1 ABC DEF more
+2-11 ABC DEF
+12 ABC DEF more
+14 ABC DEF more
+15-29 ABC DEF
+30 AB- -EF

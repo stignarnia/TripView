@@ -1,0 +1,23 @@
+# Airbus A320: 180 seats
+airline W6
+type A320
+from 2013-08-23
+until 2025-10-30
+wing 10-18
+source seatguru.com/airlines/Wizzair/Wizz_Air_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more exit
+2-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+13 ABC DEF more exit
+14-19 ABC DEF
+20 ABC DEF dark:AF
+21-29 ABC DEF
+30 ABC DEF dark:AF
+wc wc
+exit
+galley galley

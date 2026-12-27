@@ -1,0 +1,36 @@
+# Airbus A350-900: 300 seats
+airline SK
+type A359
+from 2020-06-29
+until 2025-08-26
+wing 9-36
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A350-900.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-8 A DF H
+- galley -
+exit
+wc galley -
+9-10 A DF H
+class premium
+20 AB CDEF GH more
+21-23 AB CDEF GH
+class economy
+30 A-C DEF G-J more
+31 ABC DEF GHJ more:CG
+32-38 ABC DEF GHJ
+39 ABC - GHJ
+wc - -
+exit
+40 -BC DEF - more exit
+41 ABC DEF GHJ more:AGHJ exit:AGHJ
+42-55 ABC DEF GHJ
+56 wc DEF wc
+- galley -
+exit
+- galley -
+galley - galley
+- galley -

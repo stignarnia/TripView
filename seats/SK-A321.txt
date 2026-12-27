@@ -1,0 +1,27 @@
+# Airbus A321: 198 seats
+airline SK
+type A321
+from 2013-08-19
+until 2025-08-17
+wing 14-21
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A321.php, as the Internet Archive kept it
+
+- galley
+exit
+- galley
+1 - DEF
+2 ABC DEF more:C
+3-7 ABC DEF
+8 ABC DEF dark:AF
+exit
+9 -BC - more dark exit
+10 ABC DEF more:AEF exit:ADEF
+11-12 ABC DEF
+14-23 ABC DEF
+exit
+24 -BC -EF more exit
+25 ABC DEF more:AD exit:AD
+26-35 ABC DEF
+36 - DEF
+exit
+galley galley

@@ -1,0 +1,31 @@
+# Boeing 787-9: 276 seats
+airline AF
+type B789
+from 2017-11-05
+until 2017-11-05
+wing 10-25
+source seatguru.com/airlines/Air_France/Air_France_Boeing_787-900.php, as the Internet Archive kept it
+
+wc - galley
+exit
+galley galley -
+class business
+1 A - K
+2-8 A DG K
+- galley -
+exit
+galley galley galley
+class premium
+10 AB DEG JK more
+11-12 AB DEG JK
+class economy
+15 ABC DEG HJK more
+16-24 ABC DEG HJK
+25 ABC - HJK
+wc wc wc
+exit
+30 ABC DEG HJK more
+31-43 ABC DEG HJK
+44 wc DEG galley
+- galley -
+exit

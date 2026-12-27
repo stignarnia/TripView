@@ -1,0 +1,14 @@
+# ATR 42-500: 48 seats
+airline AF
+type AT45
+from 2017-02-15
+until 2025-06-20
+wing 4-6
+source seatguru.com/airlines/Air_France/Air_France_ATR-42-500.php, as the Internet Archive kept it
+
+1 - DF more
+exit
+2 AC DF more:AC exit:AC
+3-12 AC DF
+14 AC -
+exit

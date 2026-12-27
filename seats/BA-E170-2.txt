@@ -1,0 +1,13 @@
+# Embraer E-170 UK Domestic British Airways: 76 seats
+airline BA
+type E170
+from 2013-01-23
+until 2025-08-06
+wing 8-14
+source seatguru.com/airlines/British_Airways/British_Airways_Embraer_170_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-19 AB CD
+exit
+galley wc

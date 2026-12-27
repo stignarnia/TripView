@@ -1,0 +1,19 @@
+# Airbus A319: 142 seats
+airline AF
+type A319
+from 2013-01-23
+until 2025-06-23
+wing 8-15
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A319_Metropole.php, as the Internet Archive kept it
+
+- galley
+exit
+1 ABC DEF more
+2-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-24 ABC DEF
+25 AB- -EF
+exit
+galley galley

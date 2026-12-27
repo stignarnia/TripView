@@ -1,0 +1,22 @@
+# Embraer E-190 Alitalia: 100 seats
+airline AZA
+type E190
+from 2013-04-07
+until 2025-09-12
+wing 9-16
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Embraer_190_new.php, as the Internet Archive kept it
+
+wc -
+class business
+1 AC DF more exit
+2-4 AC DF more
+class economy
+5 AC DF more
+6-10 AC DF
+exit
+11 AC DF more exit
+12 AC DF
+14-16 AC DF
+18-27 AC DF
+exit
+wc -

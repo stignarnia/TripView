@@ -1,0 +1,13 @@
+# Airbus A330-300: 8 seats
+airline SK
+type A333
+from 2013-04-30
+until 2013-05-21
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A330.php, as the Internet Archive kept it
+
+class business
+1 A - H
+class premium
+15-16 A - H
+class economy
+41 C - F

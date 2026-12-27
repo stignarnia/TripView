@@ -1,0 +1,39 @@
+# Boeing 777-200ER: 293 seats
+airline AZA
+type B772
+from 2013-04-07
+until 2016-10-20
+wing 14-29
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Boeing_777-200.php, as the Internet Archive kept it
+
+exit
+class business
+1 A EG L
+2 C DH J
+3 A EG L
+4 C DG J
+5 A EG L
+- - wc
+exit
+9 A EG L
+10 C DH J
+11 - EG -
+class premium
+14 AB DEGH KL more
+15 AB DEGH KL more dark:AL
+16 AB DEGH KL more
+class economy
+18 AB- - -KL more
+19 ABC DEGH - more:C
+20 ABC DEGH JKL more:JKL
+21-29 ABC DEGH JKL
+30 ABC - -
+- wc -
+exit
+- wc -
+31 ABC - JKL more
+32-39 ABC DEGH JKL
+40-43 ABC -EGH JKL
+44 - -EGH wc
+- galley -
+exit

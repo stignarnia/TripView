@@ -1,0 +1,22 @@
+# Airbus A319: 129 seats
+airline AF
+type A319
+from 2016-02-01
+until 2025-06-20
+wing 7-14
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A319_Europe.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1-7 AC DF
+class economy
+8-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-24 ABC DEF
+25 ABC -
+26 AB- - dark:A
+exit
+galley galley

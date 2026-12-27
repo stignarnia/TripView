@@ -1,0 +1,25 @@
+# Airbus A319: 126 seats
+airline BA
+type A319
+from 2013-01-23
+until 2015-07-12
+wing 7-14
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A319_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class economy
+1 A-C D-F
+class business
+2-3 A-C D-F
+class economy
+4 ABC DEF more:ACDF
+class business
+5-7 ABC DEF
+class economy
+8 ABC DEF
+9 ABC DEF more
+10-22 ABC DEF
+wc wc
+exit
+galley galley

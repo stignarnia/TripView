@@ -1,0 +1,56 @@
+# Airbus A380-800: 516 seats
+airline AF
+type A388
+from 2015-03-02
+until 2025-09-05
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A380_V2.php, as the Internet Archive kept it
+
+deck main
+- - galley
+exit
+class first
+1 A - galley exit
+2-3 A EF L
+- - wc
+exit
+class economy
+10 -BC galley JK- dark:BK exit
+11 ABC - JKL more:AL
+12 ABC wc JKL
+14 ABC - JKL
+15-26 ABC DEFG JKL
+27 ABC - JKL
+wc wc wc
+exit
+30 ABC DEFG JKL more:ABCJKL dark:AL exit
+31-32 ABC DEFG JKL
+33 ABC -EFG JKL
+34 ABC DEFG JKL more:D
+35-40 ABC DEFG JKL
+41-42 ABC - JKL
+exit
+galley galley galley
+45-51 ABC DEFG JKL
+52 - DEFG -
+exit
+- wc -
+deck upper
+class business
+60-63 AB EF KL
+64 AB - galley
+exit
+galley - galley
+wc - wc
+65-73 AB EF KL
+exit
+class premium
+80 - EFG - exit
+81 AB EFG KL more:ABKL exit:ABKL
+82-85 AB EFG KL
+class economy
+88-89 AB DEFG KL
+exit
+90 - DEFG - more exit
+91 AB DEFG KL more:ABKL dark:AL exit:ABKL
+92-93 AB DEFG KL
+94 wc galley KL

@@ -1,0 +1,20 @@
+# Airbus A319: 156 seats
+airline U2
+type A319
+from 2014-01-22
+until 2025-08-17
+wing 7-15
+source seatguru.com/airlines/EasyJet_Airlines/easyJet_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more exit:ABC
+2-9 ABC DEF
+exit
+10 ABC DEF more exit
+exit
+11 ABC DEF more exit
+12-25 ABC DEF
+26 ABC DEF dark
+exit
+wc galley

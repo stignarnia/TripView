@@ -1,0 +1,39 @@
+# Boeing 777-300: 299 seats
+airline BA
+type B773
+from 2016-05-21
+until 2025-08-13
+wing 15-29
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_777_300.php, as the Internet Archive kept it
+
+galley galley -
+exit
+class first
+1-2 A EF K
+3 A - K
+4 A EF K
+- galley wc
+exit
+- galley -
+class business
+10 AB DEFG JK more:BDGJ
+11-16 AB DEFG JK
+wc wc -
+exit
+class premium
+21 - DEFG - more
+22 AB DEFG JK more:ABJK dark:AK exit:ABJK
+23-26 AB DEFG JK
+class economy
+28 AB- DEF -JK
+29 ABC DEF HJK more:CH
+30-33 ABC DEF HJK
+34 - DEF HJK
+35 - DEF -JK
+- wc -
+exit
+37 ABC DEF HJK more:ABCHJK dark:AK exit:ABCHJK
+38-48 ABC DEF HJK
+49-50 AB- DEF -JK
+- galley -
+galley - galley

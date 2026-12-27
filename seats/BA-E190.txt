@@ -1,0 +1,20 @@
+# Embraer E-190 European British Airways: 98 seats
+airline BA
+type E190
+from 2013-01-23
+until 2025-08-02
+wing 8-15
+source seatguru.com/airlines/British_Airways/British_Airways_Embraer_190_B.php, as the Internet Archive kept it
+
+wc galley
+class business
+1 AB -
+2 AB CD more:CD
+3-10 AB CD
+class economy
+11 AB CD
+exit
+12 AB CD more exit
+13-25 AB CD
+exit
+wc galley

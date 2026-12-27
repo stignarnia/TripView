@@ -1,0 +1,11 @@
+# Boeing 737-800: 180 seats
+airline SK
+type B738
+from 2014-06-17
+until 2017-02-07
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Boeing_737-800_C.php, as the Internet Archive kept it
+
+1-12 ABC DEF
+14 ABC DEF
+15-16 ABC DEF more exit
+17-31 ABC DEF

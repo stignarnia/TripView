@@ -1,0 +1,32 @@
+# Boeing 767-300: 248 seats
+airline BA
+type B763
+from 2013-01-23
+until 2017-02-08
+wing 12-24
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_767-300_B.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1 - D- F--
+2-4 AB D- FJK
+5 AB DE FJK
+class economy
+6-9 AB DEF JK
+wc galley wc
+exit
+- galley -
+exit
+12 AB DEF JK more
+13-25 AB DEF JK
+exit
+26 - DEF -
+27 AB DEF JK more:ABJK
+28-38 AB DEF JK
+39 AB DEF wc
+40 - DEF -
+exit
+- - wc
+galley galley galley

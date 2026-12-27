@@ -1,0 +1,15 @@
+# Boeing 767-300: 252 seats
+airline BA
+type B763
+from 2013-01-23
+until 2016-08-02
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_767-300_C.php, as the Internet Archive kept it
+
+1 - DEF -
+2-9 AB DEF JK
+12-25 AB DEF JK
+26 - DEF -
+27 AB DEF JK more:ABJK
+28-38 AB DEF JK
+39 AB DEF -
+40 - DEF -

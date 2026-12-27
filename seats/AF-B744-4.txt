@@ -1,0 +1,40 @@
+# Boeing 747-400 Air France: 435 seats
+airline AF
+type B744
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/Air_France/Air_France_Boeing_747-400.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- BK -L
+2 AB K -L
+3 AB - KL
+4 AB -F- KL
+5-7 AB EFG KL
+8 - - KL
+class economy
+14 ABC - JKL more:BCJK
+15-18 ABC - JKL
+19-22 ABC EFGH JKL
+23 ABC EFGH JKL dark:AL
+24 ABC EFGH JKL
+25 AB- EFGH JKL
+26 ABC - JKL
+28 -BC - JK-
+29 ABC EFGH JKL more:AL
+30-36 ABC EFGH JKL
+37 ABC - JKL
+38 ABC - -
+40 ABC - - more:BC
+41-42 ABC - -
+43 ABC - JKL
+44-52 ABC EFGH JKL
+53-55 -BC EFGH JK-
+56-57 - EFGH -
+deck upper
+class business
+60-64 ABC - JKL
+class economy
+65 ABC - JKL more
+66-69 ABC - JKL

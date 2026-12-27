@@ -1,0 +1,12 @@
+# Bombardier CRJ-200: 50 seats
+airline SK
+type CRJ2
+from 2013-07-21
+until 2015-10-23
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Canadair_CRJ200.php, as the Internet Archive kept it
+
+1 AC DF more
+2-7 AC DF
+8 AC DF more exit
+9-12 AC DF
+14 AC -

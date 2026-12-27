@@ -1,0 +1,22 @@
+# Airbus A321: 154 seats
+airline BA
+type A321
+from 2017-02-08
+until 2017-02-08
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A321_C.php, as the Internet Archive kept it
+
+class business
+1 A- DF
+2 AC -F
+3 A- DF
+4 AC -F
+5 A- DF
+6 AC -F
+7 A- -F exit
+8 AC -F
+class economy
+9-12 ABC DEF
+14-18 ABC DEF
+19 ABC DE-
+20 ABC DEF more exit
+21-31 ABC DEF

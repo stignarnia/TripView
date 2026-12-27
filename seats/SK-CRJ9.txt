@@ -1,0 +1,19 @@
+# Bombardier CRJ-900: 88 seats
+airline SK
+type CRJ9
+from 2025-08-23
+until 2025-08-23
+wing 12-19
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Canadair_CRJ900.php, as the Internet Archive kept it
+
+1 AC wc more exit
+2 AC -
+3 AC DF more:DF
+4-12 AC DF
+14 AC DF
+15 AC DF dark:AF
+16-17 AC DF more exit
+18 AC DF dark:AF
+19-23 AC DF
+24 AC DF dark:F
+- wc

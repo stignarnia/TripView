@@ -1,0 +1,10 @@
+# Boeing 737-400: 150 seats
+airline SK
+type B734
+from 2013-09-20
+until 2015-10-29
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Boeing_737-400.php, as the Internet Archive kept it
+
+1-10 ABC DEF
+11-12 ABC DEF more exit
+13-25 ABC DEF

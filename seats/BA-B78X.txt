@@ -1,0 +1,33 @@
+# Boeing 787-10: 256 seats
+airline BA
+type B78X
+from 2020-09-27
+until 2025-08-12
+wing 12-24
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_787-10.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley galley
+class first
+1-2 A EF K
+class business
+5-10 A EF K
+11 A galley K
+exit
+galley galley galley
+wc wc wc
+12-16 A EF K
+17 - EF -
+class premium
+20 AB DEF JK more
+21-24 AB DEF JK
+wc wc wc
+exit
+class economy
+30 ABC DEF HJK more dark:AK exit
+31-45 ABC DEF HJK
+46-48 -BC DEF HJ-
+- wc -
+exit
+galley galley galley

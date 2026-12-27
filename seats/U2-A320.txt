@@ -1,0 +1,17 @@
+# Airbus A320: 186 seats
+airline U2
+type A320
+from 2018-02-20
+until 2025-08-13
+wing 10-18
+source seatguru.com/airlines/EasyJet_Airlines/EasyJet_Airlines_Airbus_A320_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more exit
+2-11 ABC DEF
+12-13 ABC DEF more exit
+14-30 ABC DEF
+31 ABC DEF dark
+exit
+wc wc

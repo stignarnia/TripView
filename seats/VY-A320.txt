@@ -1,0 +1,20 @@
+# Airbus A320: 174 seats
+airline VY
+type A320
+from 2013-08-23
+until 2025-09-09
+wing 10-18
+source seatguru.com/airlines/Vueling_Airlines/Vueling_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 A-C D-F more exit
+2-3 A-C D-F
+4-11 ABC DEF
+12 ABC DEF more exit
+14 ABC DEF more exit
+15-30 ABC DEF
+31 ABC DEF dark:AF
+wc wc
+exit
+galley galley

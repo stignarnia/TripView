@@ -1,0 +1,22 @@
+# Airbus A320: 178 seats
+airline AF
+type A320
+from 2013-01-23
+until 2025-06-21
+wing 11-19
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Metropole_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 - DEF exit
+2 ABC DEF more:ABC
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-30 ABC DEF
+31 AB- DEF
+32 AB- -
+exit
+- galley

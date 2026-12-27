@@ -1,0 +1,14 @@
+# Embraer ERJ-145 Air France: 50 seats
+airline AF
+type E145
+from 2013-01-23
+until 2025-06-22
+wing 11-16
+source seatguru.com/airlines/Air_France/Air_France_Embraer_ERJ-145.php, as the Internet Archive kept it
+
+1 A galley
+2 A -
+3-11 A DF
+exit
+12 A DF more exit
+14-19 A DF

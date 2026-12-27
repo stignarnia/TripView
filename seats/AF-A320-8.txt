@@ -1,0 +1,16 @@
+# Airbus A320: 146 seats
+airline AF
+type A320
+from 2013-01-23
+until 2016-01-08
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Africa_Middle_East.php, as the Internet Archive kept it
+
+class business
+1 AC -
+2 AC DF more:DF
+3-7 AC DF
+class economy
+8-10 ABC DEF
+11-12 ABC DEF more
+14-27 ABC DEF
+28-29 - DEF

@@ -1,0 +1,12 @@
+# Boeing 737-400: 148 seats
+airline BA
+type B734
+from 2013-01-23
+until 2015-10-26
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_737-400.php, as the Internet Archive kept it
+
+1 - D-F
+2-3 A-C D-F
+4-10 ABC DEF
+11-12 ABC DEF more
+13-26 ABC DEF

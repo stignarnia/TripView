@@ -76,6 +76,12 @@ impl Pictures {
         }
         self.blank.iter().find(|b| Some(b.0.as_str()) == kind).map(|b| b.1.clone())
     }
+    /// Where one airline has several for one type at one time, as with seats: all that may be meant. Those for this very tail number, else those of the type, else a similar one.
+    pub fn all(&self, airline: Option<&str>, kind: Option<&str>, tail: Option<&str>, day: Option<Date>) -> Vec<Picture> {
+        let mine = |l: &&Link| l.same && l.days.hold(day) && l.kind.as_ref().is_some_and(|(a, k)| Some(a.as_str()) == airline && Some(k.as_str()) == kind);
+        let of = |tailed: bool| self.links.iter().filter(mine).filter(|l| if tailed { l.tail.is_some() && l.tail.as_deref() == tail } else { l.tail.is_none() }).filter_map(|l| self.named(&l.to).cloned()).collect::<Vec<_>>();
+        [of(true), of(false)].into_iter().find(|a| !a.is_empty()).unwrap_or_else(|| self.find(airline, kind, tail, day).into_iter().collect())
+    }
 }
 
 /// "XX-ABC-2024-05-01"

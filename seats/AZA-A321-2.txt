@@ -1,0 +1,26 @@
+# Airbus A321: 184 seats
+airline AZA
+type A321
+from 2013-04-07
+until 2025-09-08
+wing 14-22
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Airbus_A321_B_new.php, as the Internet Archive kept it
+
+wc -
+exit
+galley galley
+class business
+1-7 AC DF
+class economy
+8 A-C D-F
+9 ABC -EF more exit
+10 ABC DEF more:D
+11-12 ABC DEF
+14-16 ABC DEF
+18-22 ABC DEF
+23 -BC DE-
+24 ABC -EF more exit
+25 ABC DEF more:D
+26-36 ABC DEF
+wc wc
+exit

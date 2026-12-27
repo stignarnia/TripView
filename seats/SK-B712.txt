@@ -1,0 +1,13 @@
+# Boeing 717-200: 115 seats
+airline SK
+type B712
+from 2014-05-05
+until 2015-10-09
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Boeing_717.php, as the Internet Archive kept it
+
+1 AB DEF more
+2-12 AB DEF
+14 AB DEF
+15-16 AB DEF more exit
+17-23 AB DEF
+24 AB DEF dark:AF

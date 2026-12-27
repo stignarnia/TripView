@@ -1,0 +1,24 @@
+# Airbus A321neo easyJet: 235 seats
+airline U2
+type A21N
+from 2019-09-18
+until 2025-08-07
+wing 16-23
+source seatguru.com/airlines/EasyJet_Airlines/easyJet_Airbus_A321neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC -
+2 ABC DEF more:DEF
+3-17 ABC DEF
+exit
+18 ABC DEF more exit
+exit
+19 ABC DEF more exit
+20-27 ABC DEF
+28 -BC DE-
+exit
+29 ABC DEF more exit
+30-40 ABC DEF
+exit
+wc galley

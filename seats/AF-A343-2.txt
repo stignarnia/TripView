@@ -1,0 +1,23 @@
+# Airbus A340-300 International Long Haul Air France: 275 seats
+airline AF
+type A343
+from 2013-01-23
+until 2013-04-20
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A340-300_International_Long_Haul.php, as the Internet Archive kept it
+
+class business
+1 - EF -
+2 - AB EFJK
+3-5 AB EF --JK
+6 EF JK -
+class premium
+14-16 AB DEF JK
+class economy
+18 AB DEF- JK
+19 AB DEFG JK more:DG
+20-29 AB DEFG JK
+30-31 AB - JK
+32 - DEFG -
+33-42 AB DEFG JK
+43-47 AB DEF- JK
+48 AB - -

@@ -1,0 +1,25 @@
+# Airbus A321: 212 seats
+airline AF
+type A321
+from 2013-01-23
+until 2025-08-16
+wing 12-21
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A321_Metropole.php, as the Internet Archive kept it
+
+- galley
+exit
+1 ABC DEF more
+2-8 ABC DEF
+9 ABC DEF dark:AF
+exit
+10 ABC -EF more exit
+11 ABC DEF more:D
+12 ABC DEF
+14-23 ABC DEF
+24 -BC DE-
+exit
+25 ABC -EF more dark exit
+26-37 ABC DEF
+wc -
+exit
+galley galley

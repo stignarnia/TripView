@@ -1,0 +1,10 @@
+# Boeing 737-500: 120 seats
+airline SK
+type B735
+from 2013-09-20
+until 2015-07-17
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Boeing_737-500.php, as the Internet Archive kept it
+
+1-9 ABC DEF
+10 ABC DEF more exit
+11-20 ABC DEF

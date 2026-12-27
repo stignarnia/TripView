@@ -1,0 +1,18 @@
+# Airbus A319: 144 seats
+airline VY
+type A319
+from 2013-08-21
+until 2025-09-09
+wing 11-19
+source seatguru.com/airlines/Vueling_Airlines/Vueling_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more exit
+2-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-25 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,29 @@
+# Airbus A321LR: 171 seats
+airline TP
+type A21N
+from 2019-07-17
+until 2025-10-18
+wing 10-17
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Airbus_A321LR.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more
+2 B E
+3 AC DF
+4 B E
+5 AC DF
+wc galley
+class economy
+6 ABC DEF more
+7-11 ABC DEF
+exit
+12 ABC DEF more exit
+13-21 ABC DEF
+exit
+22 ABC -EF more exit
+23-31 ABC DEF
+wc wc
+exit
+galley galley

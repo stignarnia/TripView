@@ -1,0 +1,39 @@
+# Airbus A340-300: 250 seats
+airline SK
+type A343
+from 2016-03-29
+until 2025-09-15
+wing 20-38
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A340.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+class business
+1 A DF H more
+2-8 A DF H
+- galley -
+wc galley wc
+9 A DF H more
+10 A DF H
+class premium
+20 AB DEF GH more
+21-23 AB DEF GH
+class economy
+30 AB CDEF GH more
+31-37 AB CDEF GH
+38 - CDEF -
+- wc -
+40 AB - GH more exit
+41 AB CDEF GH more:CDEF
+42-43 AB CDEF GH
+44 AB CDEF G-
+45-50 AB CDEF GH
+51 AB -DEF GH
+52 AB -DEF -
+53 AB -DEF GH
+54 AB -DEF -
+55 AB -DEF GH
+- galley -
+exit
+- galley -

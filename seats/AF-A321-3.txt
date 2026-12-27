@@ -1,0 +1,20 @@
+# Airbus A321: 180 seats
+airline AF
+type A321
+from 2013-01-23
+until 2016-01-28
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A321_Europe.php, as the Internet Archive kept it
+
+class business
+1-7 AC DF
+8 AC DF dark:AF
+9 AC -F more
+10 AC DF dark:AF
+class premium
+11-12 ABC DEF
+14-19 ABC DEF
+class economy
+20-21 ABC DEF
+22 -BC DE-
+23 ABC -EF more:BCE dark:AF
+24-35 ABC DEF

@@ -1,22 +1,23 @@
-# Ryanair, Boeing 737-800: 189 seats
+# Boeing 737-800: 189 seats
 airline FR
 type B738
-from 2017-09-21
-near FR B738
-near FR B38M
-source seatguru.com/airlines/Ryanair/Ryanair_Boeing_737-800.php, as the Internet Archive kept it: the picture of 2017-09-21, all seats from 2019-07-02 to 2025-10-09
+from 2014-06-29
+until 2025-10-09
 wing 15-22
+source seatguru.com/airlines/Ryanair/Ryanair_Boeing_737-800.php, as the Internet Archive kept it
 
 wc galley
 exit
-1 ABC galley more
+1 ABC galley more exit
 2 ABC DEF more:DEF
-3-12 ABC DEF
+3-10 ABC DEF
+11 ABC DEF dark:A
+12 ABC DEF dark:F
 14-15 ABC DEF
 exit
-16 ABC DEF more
+16 ABC DEF more exit
 exit
-17 ABC DEF more
+17 ABC DEF more exit
 18-33 ABC DEF
 wc wc
 exit

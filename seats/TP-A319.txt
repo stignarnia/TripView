@@ -1,0 +1,21 @@
+# Airbus A319: 140 seats
+airline TP
+type A319
+from 2017-11-08
+until 2025-07-16
+wing 8-15
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Airbus_A319_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-9 ABC DEF
+10 ABC DEF more exit
+11-24 ABC DEF
+wc wc
+exit
+galley galley

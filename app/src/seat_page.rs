@@ -1,6 +1,6 @@
 //! The seats of the plane, seen from above, to choose one. What is where is in `seats/`, the drawing is ours.
 use super::*;
-use crate::seats::{self, Block, Cabin, Line};
+use crate::seats::{self, Block, Line};
 
 const ROOM: u32 = 0x16a34aff;
 /// How high a row is, a door, and what is no seat.
@@ -37,13 +37,14 @@ impl App_ {
     /// The map of the plane of the flight that is being corrected.
     pub(super) fn seat_map(&mut self, f: &Entity<Field>, text: &str, look: Look, cx: &mut Context<Self>) -> Div {
         let now: Vec<String> = self.editing.iter().flat_map(|e| &e.all).filter(|x| x.0.key.ends_with("/seat")).filter_map(|x| Some(x.1.as_ref()?.read(cx).text().to_string())).collect();
-        let cabin = match (&self.page, &self.data) { (Page::Edit(i), Ok(d)) => d.get(i).and_then(|r| d.cabin(r, &now)), _ => None };
+        let cabin = match (&self.page, &self.data) { (Page::Edit(i), Ok(d)) => d.get(i).map_or(Ok(vec![]), |r| d.cabins(r, &now)), _ => Ok(vec![]) };
         let note = |t: String| div().px_1().text_sm().text_color(look.soft).child(t);
+        let mut several = vec![];
         let (cabin, similar) = match cabin {
-            Some(Ok(c)) => c,
-            Some(Err((seat, None))) => return note(say("The map we have is not of this plane: {} is not on it. The seat you typed stays.", &[&seat])),
-            Some(Err((seat, Some(day)))) => return note(say("The map we have is not of this plane: {} is not on it, and it was a seat on {}.", &[&seat, &date(day)])),
-            None => return note(tr("There is no map of this plane yet: type the seat.").into()),
+            Ok(all) if all.is_empty() => return note(tr("There is no map of this plane yet: type the seat.").into()),
+            Ok(all) => { several = all.iter().map(|c| c.0.count()).collect::<Vec<_>>(); let n = self.which.min(all.len() - 1); all.into_iter().nth(n).unwrap() }
+            Err((seat, None)) => return note(say("The map we have is not of this plane: {} is not on it. The seat you typed stays.", &[&seat])),
+            Err((seat, Some(day))) => return note(say("The map we have is not of this plane: {} is not on it, and it was a seat on {}.", &[&seat, &date(day)])),
         };
         let (id, chosen) = (f.entity_id(), seats::typed(text));
         // The number of the row stands in the aisle. The widest cabins get smaller seats.
@@ -51,7 +52,7 @@ impl App_ {
         let aisle = 30.;
         let side = ((PANEL - 110. - aisles * aisle) / across).min(30.);
         let wide = across * side + aisles * aisle + 18.;
-        let tall = |l: &Line| if *l == Line::Exit { DOOR } else { ROW };
+        let tall = |l: &Line| match l { Line::Exit => DOOR, Line::Class(_) => 22., Line::Deck(_) => 44., _ => ROW };
         let mut y = NOSE;
         let mut wing: Option<(f32, f32)> = None;
         for l in &cabin.lines {
@@ -68,20 +69,22 @@ impl App_ {
                     let sign = |s: &'static str| div().text_lg().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(s);
                     row = row.justify_between().child(sign("‹")).child(div().text_xs().text_color(look.soft).child(tr("Exit"))).child(sign("›"));
                 }
+                Line::Class(c) => row = row.child(div().text_xs().font_weight(FontWeight::BOLD).text_color(look.soft).child(cap(crate::words::t(c)))),
+                Line::Deck(up) => row = row.items_end().pb_1().border_t_1().border_color(line).child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(if *up { "Upper deck" } else { "Main deck" }))),
                 Line::Row { blocks, .. } | Line::Rooms(blocks) => for (i, block) in blocks.iter().enumerate() {
                     if i > 0 { row = row.child(div().w(px(aisle)).flex_none().text_center().text_xs().text_color(look.soft).children(match l { Line::Row { n, .. } => Some(n.to_string()), _ => None })) }
                     let room = cabin.groups[i] as f32 * side;
-                    let group = div().w(px(room)).flex_none().flex().justify_center();
+                    let group = div().w(px(room)).flex_none().flex().justify_around();
                     row = row.child(match (block, l) {
-                        (Block::Seats(s), Line::Row { n, more, .. }) => {
+                        (Block::Seats(s), Line::Row { n, more, dark, .. }) => {
                             let mut group = group;
                             for c in s.chars() {
                                 if c == '-' { group = group.child(div().size(px(side))); continue }
                                 let (seat, f) = (format!("{n}{c}"), f.clone());
-                                let (lit, more) = (chosen.as_ref() == Some(&seat), more.contains(c));
+                                let (lit, more, dark) = (chosen.as_ref() == Some(&seat), more.contains(c), dark.contains(c));
                                 let edge: Hsla = if more { rgba(ROOM).into() } else { line };
                                 let one = self.cell(format!("{id} seat {seat}"), lit, look, c.to_string(), move |a, _, cx| { f.update(cx, |f, cx| f.set(&seat, cx)); a.fold_help(cx); }, cx);
-                                group = group.child(div().size(px(side)).p(px(1.5)).child(one.size_full().rounded(px(7.)).border_1().border_color(edge).when(more && !lit, |e| e.bg(Hsla::from(rgba(ROOM)).opacity(0.14)))));
+                                group = group.child(div().size(px(side)).p(px(1.5)).child(one.size_full().rounded(px(7.)).border_1().border_color(edge).when(more && !lit, |e| e.bg(Hsla::from(rgba(ROOM)).opacity(0.14))).when(dark && !lit, |e| e.bg(look.text.opacity(0.14)))));
                             }
                             group
                         }
@@ -92,11 +95,15 @@ impl App_ {
             }
             rows = rows.child(row);
         }
-        let more = cabin.lines.iter().any(|l| matches!(l, Line::Row { more, .. } if !more.is_empty()));
+        let marks: Vec<(Hsla, Hsla, &str)> = [(cabin.lines.iter().any(|l| matches!(l, Line::Row { more, .. } if !more.is_empty())), rgba(ROOM).into(), Hsla::from(rgba(ROOM)).opacity(0.14), "More legroom"), (cabin.lines.iter().any(|l| matches!(l, Line::Row { dark, .. } if !dark.is_empty())), line, look.text.opacity(0.14), "No window")].into_iter().filter(|m| m.0).map(|m| (m.1, m.2, m.3)).collect();
+        // This airline had more than one such cabin, and nothing tells which.
+        let which = self.which.min(several.len().saturating_sub(1));
+        let choose = (several.len() > 1).then(|| { let mut pills = div().flex().flex_wrap().gap_2(); for (i, n) in several.iter().enumerate() { let name = format!("{} · {}", i + 1, say("{} seats", &[&n.to_string()])); pills = pills.child(self.pill(Button::Pick(format!("{id} cabin {i}")), &name, i == which, look, move |a, _, cx| { a.which = i; cx.notify() }, cx)) } div().child(note(tr("This airline had several such planes: which one?").into()).pb_2()).child(pills) });
         div().flex().flex_col().gap_2()
+            .children(choose)
             .when(similar, |e| e.child(note(tr("This map is of a similar plane: rows may differ").into()).text_color(rgba(ORANGE))))
             .child(div().px_1().flex().items_center().justify_between().text_xs().text_color(look.soft).child(say("{} seats", &[&cabin.count().to_string()]))
-                .when(more, |e| e.child(div().flex().items_center().gap_1().child(div().size(px(14.)).rounded(px(4.)).border_1().border_color(rgba(ROOM)).bg(Hsla::from(rgba(ROOM)).opacity(0.14))).child(tr("More legroom")))))
+                .children(marks.into_iter().map(|(edge, inside, name)| div().flex().items_center().gap_1().child(div().size(px(14.)).rounded(px(4.)).border_1().border_color(edge).bg(inside)).child(tr(name)))))
             .child(div().relative().child(shape).child(rows))
     }
 }

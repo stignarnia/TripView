@@ -1,0 +1,16 @@
+# ATR 72-500: 66 seats
+airline AF
+type AT75
+from 2019-08-18
+until 2025-08-13
+wing 8-11
+source seatguru.com/airlines/Air_France/Air_France_ATR_72-500_A.php, as the Internet Archive kept it
+
+exit
+1 AC DF more exit
+2-12 AC DF
+14-17 AC DF
+18 AC -
+wc -
+exit
+wc -

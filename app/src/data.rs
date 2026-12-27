@@ -19,7 +19,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabin` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -118,7 +118,7 @@ fn type_of(aircraft: &str) -> Option<&str> {
 /// When it leaves, as far as is known now: to the minute, or not at all.
 pub fn leaves(r: &Record) -> Option<jiff::Timestamp> { ["departs_expected", "departs"].iter().find_map(|k| r.moment(k))?.instant() }
 /// The seats of a plane, and whether they are only those of a similar one. Or the seat that proves the map wrong, and the day of its flight.
-pub type Aboard = Option<Result<(Cabin, bool), (String, Option<Date>)>>;
+pub type Aboard = Result<Vec<(Cabin, bool)>, (String, Option<Date>)>;
 impl Data {
     pub fn from(store: &Store, folder: PathBuf) -> Result<Self> {
         let files = Files::open(folder.join("files"))?;
@@ -221,31 +221,44 @@ impl Data {
         Some(match digits { Some(d) if f.brand.code.len() == 2 => format!("{}{d}", f.brand.code), _ => n.into() })
     }
     /// For the plane of a flight: that of the one that flew it, not of the one that sold it.
-    fn nearest(&self, of: &Pictures, r: &Record) -> Option<Picture> { of.find(self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r), r.text("registration"), self.begins(r).map(|m| m.local.date())) }
-    /// The seats of its plane, and whether they are only those of a similar one. `now`: the seats on this flight as they are being typed.
-    /// A seat that is not there proves the map wrong for that airline and type: then it is that seat, and the day if it was on another flight.
-    pub fn cabin(&self, r: &Record, now: &[String]) -> Aboard {
-        let found = { let known = self.found.lock().unwrap().get(&r.id).cloned(); known.unwrap_or_else(|| { let c = self.cabin_of(r); self.found.lock().unwrap().insert(r.id.clone(), c.clone()); c }) };
-        match found {
-            Some(Ok((c, _))) if let Some(s) = now.iter().find_map(|s| seats::typed(s).filter(|s| !c.has(s))) => Some(Err((s, None))),
-            f => f,
+    fn nearest(&self, of: &Pictures, r: &Record) -> Option<Picture> { of.find(self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code).or_else(|| r.text("airline")?.strip_prefix("company:")), type_code(r), r.text("registration"), self.begins(r).map(|m| m.local.date())) }
+    /// The seats of its plane: more than one where the airline had several such cabins at that time. `now`: the seats on this flight as they are being typed.
+    /// A cabin that has not all the seats is not the one. If none has, the maps are wrong for that airline and type: then it is that seat, and the day if it was on another flight.
+    pub fn cabins(&self, r: &Record, now: &[String]) -> Aboard {
+        let found = { let known = self.found.lock().unwrap().get(&r.id).cloned(); known.unwrap_or_else(|| { let c = self.cabins_of(r); self.found.lock().unwrap().insert(r.id.clone(), c.clone()); c }) };
+        let Ok(mut all) = found else { return found };
+        for s in now.iter().filter_map(|s| seats::typed(s)) {
+            if !all.is_empty() && !all.iter().any(|c| c.0.has(&s)) { return Err((s, None)) }
+            all.retain(|c| c.0.has(&s));
         }
+        Ok(all)
     }
-    /// What is special about the seat this person had, if anything. None if it is not known: only by the map of that very plane, never by that of a similar one.
+    /// What is special about the seat this person had, if anything. None if it is not known: only by the map of that very plane, never by that of a similar one. If several may be meant, what is true of all.
     pub fn seat_is(&self, r: &Record, person: &str) -> Option<Vec<&'static str>> {
         let seat = r.text(&format!("people/{person}/seat"))?;
-        match self.cabin(r, &[seat.into()]) { Some(Ok((c, false))) => seats::typed(seat).map(|s| c.special(&s)), _ => None }
+        let (all, seat) = (self.cabins(r, &[seat.into()]).ok()?, seats::typed(seat)?);
+        if all.is_empty() || all.iter().any(|c| c.1) { return None }
+        let each: Vec<_> = all.iter().map(|c| c.0.special(&seat)).collect();
+        Some(each[0].iter().copied().filter(|w| each.iter().all(|e| e.contains(w))).collect())
     }
-    fn cabin_of(&self, r: &Record) -> Aboard {
-        if r.kind() != "flight" { return None }
-        let p = self.nearest(&self.cabins, r)?;
-        let cabin = Cabin::read(&std::fs::read_to_string(&p.path).ok()?)?;
-        let astray = |s: &str| seats::typed(s).filter(|s| !cabin.has(s));
-        let of = |r: &Record| (self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r).map(String::from));
-        let mine = of(r);
-        let other = self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && of(o) == mine && self.nearest(&self.cabins, o).is_some_and(|q| q.path == p.path && q.near == p.near))
-            .find_map(|o| Some((o.members("people").find_map(|w| astray(o.text(&format!("people/{w}/seat"))?))?, self.begins(o).map(|m| m.local.date()))));
-        Some(match other { Some(o) => Err(o), None => Ok((cabin, p.near != Match::Same)) })
+    fn cabins_of(&self, r: &Record) -> Aboard {
+        if r.kind() != "flight" { return Ok(vec![]) }
+        let who = |r: &Record| (self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code.to_string()).or_else(|| Some(r.text("airline")?.strip_prefix("company:")?.into())), type_code(r).map(String::from));
+        let maps = |r: &Record| { let (a, k) = who(r); self.cabins.all(a.as_deref(), k.as_deref(), r.text("registration"), self.begins(r).map(|m| m.local.date())) };
+        let read = |p: &Picture| Some((Cabin::read(&std::fs::read_to_string(&p.path).ok()?)?, p.near != Match::Same));
+        let had = |o: &Record| o.members("people").filter_map(|w| seats::typed(o.text(&format!("people/{w}/seat"))?)).collect::<Vec<_>>();
+        let (mine, files) = (who(r), maps(r));
+        let mut all: Vec<_> = files.iter().filter_map(read).collect();
+        if all.is_empty() { return Ok(all) }
+        for o in self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && who(o) == mine) {
+            let seats = had(o);
+            if seats.is_empty() || maps(o).iter().map(|p| &p.path).ne(files.iter().map(|p| &p.path)) { continue }
+            let on = self.begins(o).map(|m| m.local.date());
+            if let Some(s) = seats.iter().find(|s| !all.iter().any(|c| c.0.has(s))) { return Err((s.clone(), on)) }
+            // The same plane, so the same cabin.
+            if r.text("registration").is_some() && o.text("registration") == r.text("registration") && all.iter().any(|c| seats.iter().all(|s| c.0.has(s))) { all.retain(|c| seats.iter().all(|s| c.0.has(s))) }
+        }
+        Ok(all)
     }
     pub fn plane(&self, r: &Record) -> Option<Plane> {
         if r.kind() != "flight" { return None }

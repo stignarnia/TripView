@@ -1,0 +1,25 @@
+# Airbus A321-200: 184 seats
+airline VN
+type A321
+from 2019-07-18
+until 2025-09-19
+wing 17-25
+source seatguru.com/airlines/Vietnam_Airlines/Vietnam_Airlines_Airbus_A321-200_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AC DG
+class economy
+10-12 ABC DEG
+14 ABC DEG
+15 ABC -EG more exit
+16 ABC DEG more:D
+17-27 ABC DEG
+28 ABC -EG more exit
+29 ABC DEG more:D
+30-38 ABC DEG
+39 wc -EG
+wc wc
+exit
+galley galley

@@ -1,0 +1,37 @@
+# Airbus A350-900: 324 seats
+airline AF
+type A359
+from 2019-11-12
+until 2025-06-20
+wing 11-29
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A350-900.php, as the Internet Archive kept it
+
+galley - galley
+exit
+- galley -
+class business
+1 C - J
+2 A EF L
+3 C DH J
+4 A EF L
+5 C DH J
+6 A EF L
+7 C DH J
+8 A EF L
+9 C DH J
+- galley -
+exit
+galley galley -
+class premium
+10-12 AC DEGH JL
+class economy
+16 ABC DEH JKL more:DEH
+17-29 ABC DEH JKL
+- wc -
+exit
+30 A-C DEH J-L more exit
+31 ABC DEH JKL more:AL
+32-44 ABC DEH JKL
+45 A-C DEH J-L
+exit
+galley - galley

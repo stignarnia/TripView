@@ -1,0 +1,34 @@
+# Boeing 787-9: 216 seats
+airline BA
+type B789
+from 2017-02-08
+until 2025-08-02
+wing 10-19
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_787-9.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class first
+1-2 A EF K
+class business
+6-7 AB DEF JK
+galley galley galley
+exit
+- galley wc
+galley galley -
+- wc -
+10-13 AB DEF JK
+class premium
+16-20 AB DEF JK
+21 AB - JK dark:AK
+- wc -
+exit
+class economy
+30 ABC DEF HJK more dark:AK exit
+31-40 ABC DEF HJK
+41 ABC DEF HJK dark:AK
+42 ABC DEF HJK
+43 -BC DEF HJ-
+44 wc DEF wc
+- galley -
+exit

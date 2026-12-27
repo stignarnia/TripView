@@ -1,0 +1,21 @@
+# Airbus A320: 158 seats
+airline AF
+type A320
+from 2017-02-08
+until 2025-06-18
+wing 9-18
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A320_Europe_V2.php, as the Internet Archive kept it
+
+exit
+class business
+1 AC DF more
+2-8 AC DF
+class economy
+9-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+14-30 ABC DEF
+wc -
+exit

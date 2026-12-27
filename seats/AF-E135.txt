@@ -1,0 +1,13 @@
+# Embraer ERJ-135 Air France: 37 seats
+airline AF
+type E135
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/Air_France/Air_France_Embraer_ERJ-135.php, as the Internet Archive kept it
+
+1 A - more
+2 A DF more:DF
+3-8 A DF
+9 A DF more
+10-12 A DF
+14 A DF

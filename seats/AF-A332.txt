@@ -1,0 +1,30 @@
+# Airbus A330-200: 224 seats
+airline AF
+type A332
+from 2019-07-21
+until 2025-08-28
+wing 5-29
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+class business
+1-4 AC DH JL
+- galley -
+exit
+galley galley wc
+5-6 AC DH JL
+class premium
+19-21 AC DEH JL
+class economy
+23-29 AC DEGH JL
+30 AC wc JL
+- wc -
+wc - wc
+exit
+31 AC DEGH JL more:ACJL exit:ACJL
+32-39 AC DEGH JL
+40-44 AC DE-H JL
+galley galley galley
+exit
+galley - galley

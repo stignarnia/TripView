@@ -1,0 +1,23 @@
+# Airbus A318: 118 seats
+airline AF
+type A318
+from 2016-02-14
+until 2025-08-26
+wing 9-15
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A318_A.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1 - DF
+2 AC DF more:AC
+3-7 AC DF
+class economy
+8-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-23 ABC DEF
+24 -BC -
+exit
+wc galley

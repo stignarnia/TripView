@@ -1,0 +1,18 @@
+# Embraer E-175 Alitalia: 88 seats
+airline AZA
+type E75S
+from 2013-04-07
+until 2025-09-10
+wing 8-18
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Embraer_175_new.php, as the Internet Archive kept it
+
+wc -
+class business
+1 AC DF more exit
+2-5 AC DF more
+class economy
+6-12 AC DF
+14-16 AC DF
+18-24 AC DF
+exit
+wc -

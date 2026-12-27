@@ -1,0 +1,20 @@
+# Airbus A321: 220 seats
+airline VY
+type A321
+from 2019-08-19
+until 2025-09-08
+wing 18-26
+source seatguru.com/airlines/Vueling_Airlines/Vueling_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more:ACDF
+2-9 ABC DEF
+10 -BC DE-
+12 ABC DEF more exit
+15-27 ABC DEF
+28 ABC DEF more exit
+29-40 ABC DEF
+wc wc
+exit
+galley galley

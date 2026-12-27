@@ -1,0 +1,27 @@
+# Boeing 777-300 Version 3 Air France: 468 seats
+airline AF
+type B773
+from 2013-01-25
+until 2013-02-05
+source seatguru.com/airlines/Air_France/Air_France_Boeing_777-300_F.php, as the Internet Archive kept it
+
+class business
+1-2 AB EFG KL
+class premium
+5-8 AB EFGH KL
+class economy
+10 ABC EFGH JKL
+11 ABC EFGH JKL dark:AL
+12 ABC EFGH JKL
+14-22 ABC EFGH JKL
+23 ABC EFGH JKL dark:AL
+24-26 ABC EFGH JKL
+27 ABC - JKL
+30 ABC - JKL more:BCJK
+31 ABC - JKL
+32-42 ABC EFGH JKL
+43-44 - - JKL
+45 ABC EFGH JKL more:BCJK
+46-54 ABC EFGH JKL
+55-57 AB- EFGH -KL
+58 AB- - -KL

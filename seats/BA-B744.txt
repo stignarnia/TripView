@@ -1,0 +1,52 @@
+# Boeing 747-400: 345 seats
+airline BA
+type B744
+from 2016-01-08
+until 2025-08-20
+wing 17-37
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_747-400_C.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2-3 A - K
+4-5 A EF K
+- galley -
+exit
+- galley galley
+class premium
+11 - - JK more
+12 AB DEFG JK more:ABDEFG
+13-15 AB DEFG JK
+16 - - JK
+- galley -
+exit
+galley galley galley
+class business
+17-20 AB DEFG JK
+exit
+class economy
+28 -BC DEFG HJ- more
+29 ABC DEFG HJK more:AK
+30-37 ABC DEFG HJK
+- galley wc
+exit
+- galley -
+39 - - HJK
+40 ABC DEFG HJK more:ABDEFG
+41-50 ABC DEFG HJK
+51-53 -BC DEFG HJ-
+54-55 - DEFG -
+exit
+- wc -
+- wc -
+deck upper
+- - wc
+60-61 AB - JK
+62 AB - JK more:AK
+exit
+63 AB - JK more:BJ exit
+64 AB - JK
+- - wc
+- - galley
+galley - -

@@ -1,0 +1,37 @@
+# Boeing 777-200: 284 seats
+airline BA
+type B772
+from 2016-03-24
+until 2025-08-13
+wing 12-25
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_777-200ER.php, as the Internet Archive kept it
+
+- wc galley
+- wc -
+exit
+galley - galley
+class business
+1 - -EF- -
+2 AB DEFG JK more:BJ
+3 AB DEFG JK
+4 AB D--G JK
+galley galley galley
+- wc -
+exit
+- wc -
+10-11 AB DEFG JK
+class premium
+12 AB DEFG JK more
+13-14 AB DEFG JK
+class economy
+15 AB- DEF -JK more
+16 ABC DEF HJK more:CH
+17-25 ABC DEF HJK
+wc wc wc
+exit
+26 ABC DEF HJK more exit:ABCHJK
+27-38 ABC DEF HJK
+39 wc DEF wc
+40 - DEF -
+exit
+- - wc

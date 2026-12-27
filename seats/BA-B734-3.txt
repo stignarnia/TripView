@@ -1,0 +1,11 @@
+# Boeing 737-400 Domestic British Airways: 153 seats
+airline BA
+type B734
+from 2013-01-23
+until 2013-03-12
+source seatguru.com/airlines/British_Airways/British_Airways_Boeing_737-400_B.php, as the Internet Archive kept it
+
+1 - DEF
+2-9 ABC DEF
+10-11 ABC DEF more
+12-26 ABC DEF

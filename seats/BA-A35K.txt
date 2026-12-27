@@ -1,0 +1,33 @@
+# Airbus A350-1000: 331 seats
+airline BA
+type A35K
+from 2019-08-17
+until 2025-08-02
+wing 16-34
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A350-1000.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-11 A EF K
+- wc -
+exit
+15-17 A EF K
+class premium
+20 AB DEFG JK more
+21-26 AB DEFG JK
+class economy
+30 AB- - -JK more
+31 ABC DEF HJK more:CDEFH
+32-35 ABC DEF HJK
+- wc -
+exit
+40 - DEF - exit
+41 ABC DEF HJK more:ABCHJK exit:ABCHJK
+42-58 ABC DEF HJK
+59 -BC DEF -
+- galley -
+exit
+- - wc
+- - galley

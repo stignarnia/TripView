@@ -1,0 +1,60 @@
+# Airbus A380-800: 469 seats
+airline BA
+type A388
+from 2016-01-11
+until 2025-09-10
+wing 10-23
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A380_new.php, as the Internet Archive kept it
+
+deck main
+exit
+wc - wc
+class first
+1 A - K
+2-4 A EF K
+- galley -
+exit
+- galley -
+galley - galley
+- galley -
+class business
+10-11 AB DEFG JK
+12 AB DEFG JK dark:AK
+13-14 AB DEFG JK
+15 AB - JK
+- wc wc
+exit
+class economy
+20 ABC DEFG HJK more:BCHJ exit
+21-23 ABC DEFG HJK
+24 ABC -EFG HJK
+25 ABC DEFG HJK more:D
+26-31 ABC DEFG HJK
+galley galley galley
+exit
+- galley -
+35-42 ABC DEFG HJK
+exit
+deck upper
+wc - -
+class business
+50 AB - JK dark:AK
+51-53 AB DEF JK
+galley galley galley
+exit
+galley - -
+56-59 AB DEF JK
+class premium
+60 - DEF - more
+61 AB DEF JK more:ABJK
+62-67 AB DEF JK
+68 - DEF -
+exit
+class economy
+70 AB DEFG JK more:BJ dark:AK exit
+71-78 AB DEFG JK
+exit
+80 AB DEFG JK more:BDEFGJ exit
+81-83 AB DEFG JK
+galley - galley
+- galley -

@@ -1,0 +1,10 @@
+# Fokker F-50 Air France: 50 seats
+airline AF
+type F50
+from 2013-05-05
+until 2016-01-08
+source seatguru.com/airlines/Air_France/Air_France_Fokker_50.php, as the Internet Archive kept it
+
+1 AB -
+2 AB CD more:CD
+3-13 AB CD

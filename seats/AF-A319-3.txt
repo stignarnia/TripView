@@ -1,0 +1,22 @@
+# Airbus A319: 125 seats
+airline AF
+type A319
+from 2013-01-23
+until 2016-01-01
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A319_Europe.php, as the Internet Archive kept it
+
+class business
+1 AC -
+2 AC DF more:DF
+3-7 AC DF
+class premium
+8 ABC DEF
+class economy
+9 ABC DEF
+10 ABC DEF more
+class premium
+11-12 ABC DEF
+14 ABC DEF
+class economy
+15-24 ABC DEF
+25 ABC -

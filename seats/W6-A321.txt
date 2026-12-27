@@ -1,0 +1,26 @@
+# Airbus A321: 230 seats
+airline W6
+type A321
+from 2016-06-10
+until 2025-10-28
+wing 11-23
+source seatguru.com/airlines/Wizzair/Wizz_Air_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more
+2-9 ABC DEF
+10 ABC DEF more:ABC
+exit
+11 -BC DE- more exit
+12 ABC DEF more:ABCF
+13-17 ABC DEF
+18 ABC DEF dark:AF
+19-24 ABC DEF
+25 -BC DE-
+exit
+26 ABC DEF more dark:AF exit
+27-39 ABC DEF
+wc wc
+exit
+galley galley

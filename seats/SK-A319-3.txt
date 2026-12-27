@@ -1,0 +1,18 @@
+# Airbus A319: 135 seats
+airline SK
+type A319
+from 2013-04-26
+until 2013-04-26
+wing 9-14
+source seatguru.com/airlines/SAS_Airlines/SAS_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-9 ABC DEF
+10 ABC DEF more
+11-12 ABC DEF
+14-23 ABC DEF
+24 ABC wc
+wc -
+exit
+galley galley

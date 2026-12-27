@@ -1,0 +1,21 @@
+# Embraer E-190 Air France: 100 seats
+airline AF
+type E190
+from 2013-01-25
+until 2025-06-20
+wing 9-15
+source seatguru.com/airlines/Air_France/Air_France_Embraer_ERJ-190.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1 AC DF more
+2-7 AC DF
+class economy
+8-10 AC DF
+exit
+11 AC DF more exit
+12 AC DF
+14-26 AC DF
+exit
+- wc

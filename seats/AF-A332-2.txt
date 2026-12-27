@@ -1,0 +1,32 @@
+# Airbus A330-200: 208 seats
+airline AF
+type A332
+from 2013-01-23
+until 2025-08-20
+wing 7-28
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A330-200_International_Long_Haul.php, as the Internet Archive kept it
+
+exit
+class business
+1 - EF JK
+2-4 AB EF JK
+galley - galley
+exit
+wc - -
+5 AB EF JK
+6 AB EF JK dark:AK
+7 AB EF JK
+class premium
+19-21 AB DEF JK
+class economy
+23 AB DEF- JK
+24 AB DEFG JK more:DG
+25-27 AB DEFG JK
+28 AB - JK
+exit
+29 AB DEFG JK more:ABJK
+30-37 AB DEFG JK
+38-41 AB DEF- JK
+42 AB - JK
+exit
+- galley -

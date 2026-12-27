@@ -1,0 +1,19 @@
+# RJ-85 Avroliner: 95 seats
+airline AF
+type RJ85
+from 2013-05-06
+until 2025-09-04
+wing 6-10
+source seatguru.com/airlines/Air_France/Air_France_Avro_RJ85.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+1 A-C -
+2 ABC DEF more:DEF exit:DEF
+3-5 ABC DEF
+6 ABC DEF dark:AF
+7-14 ABC DEF
+15-17 A-C DEF
+exit
+wc -

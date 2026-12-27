@@ -1,0 +1,18 @@
+# Airbus A318: 118 seats
+airline AF
+type A318
+from 2015-05-03
+until 2016-01-13
+source seatguru.com/airlines/Air_France/Air_France_Airbus_A318_B.php, as the Internet Archive kept it
+
+class business
+1 - DF more
+2 AC DF more:AC
+3-7 AC DF
+class premium
+8-9 ABC DEF
+10 ABC DEF more
+11-12 ABC DEF
+class economy
+14-23 ABC DEF
+24 -BC -

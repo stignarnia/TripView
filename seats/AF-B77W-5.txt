@@ -1,0 +1,36 @@
+# Boeing 777-300ER: 383 seats
+airline AF
+type B77W
+from 2013-01-23
+until 2017-02-08
+wing 20-32
+source seatguru.com/airlines/Air_France/Air_France_Boeing_777-300_D.php, as the Internet Archive kept it
+
+- - galley
+exit
+class business
+1-4 AB EFG KL
+- galley wc
+5-6 AB EFG KL
+class premium
+14 AB EFGH KL more
+15-16 AB EFGH KL
+class economy
+18 AB- EFGH -KL more
+19 ABC EFGH JKL more:CJ
+20-24 ABC EFGH JKL
+25 ABC - wc
+- wc -
+26 ABC EFGH JKL more:BCJK dark:AL
+27-37 ABC EFGH JKL
+38 ABC galley JKL
+39 wc - -KL
+- galley -
+41 ABC - JKL more:BCJK
+42 ABC - JKL
+43 ABC EFGH JKL more:EFGH
+44-49 ABC EFGH JKL
+50-53 AB- EFGH -KL
+54 AB- wc -KL
+exit
+wc galley wc

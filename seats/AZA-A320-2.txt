@@ -1,0 +1,21 @@
+# Airbus A320: 148 seats
+airline AZA
+type A320
+from 2013-04-07
+until 2025-08-16
+wing 10-18
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Airbus_A320_B_new.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC galley
+2-9 AC DF
+class economy
+10 ABC DEF
+11-12 ABC DEF more exit
+14-16 ABC DEF
+18-30 ABC DEF
+wc wc
+exit
+galley galley

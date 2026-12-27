@@ -1,0 +1,19 @@
+# Airbus A320: 168 seats
+airline BA
+type A320
+from 2015-07-28
+until 2025-10-03
+wing 8-15
+source seatguru.com/airlines/British_Airways/British_Airways_Airbus_A320-200_C.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-28 ABC DEF
+wc -
+exit
+galley galley
