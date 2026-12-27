@@ -1,3 +1,3 @@
-{"airline": "AZA", "type": "MD82", "size": [1802, 314], "from": "2005-01-01", "until": null, "for": true,
+{"airline": "AZA", "type": "MD82", "size": [1802, 314], "from": "2005-01-01", "until": null, "for": false,
  "sources": ["Boeing: MD-80 Airplane Characteristics for Airport Planning (MDC J2904)", "Three photos of I-DAWC, one of 23 May 2007", "Wikimedia Commons: left sides of I-DATG (2007), I-DATS (2008) and I-DAWD"],
  "notes": "The left side of 2007 is known from sister planes; the photo of I-DAWC of that day shows the right side."}
