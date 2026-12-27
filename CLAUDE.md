@@ -149,6 +149,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - The map may stay blank if the graphics device is reset, because it keeps the old one. Untested.
 - Alerts and sync while the app is closed need Android code of our own.
 - GPUI cannot show PDFs or HTML emails: they open in another program.
+- On Android the flags sit too high beside their words, at every size: in the countries and airports of the statistics, and likely wherever a flag is (seen on the Pixel 7a, 2026-12-27). On Linux the same code draws them straight, so the phone's own font of flags is suspected, not proven. To do: with the phone connected, measure that font (`/system/fonts/`) against Noto Color Emoji.
 
 ## Sync and API calls
 
