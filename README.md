@@ -15,6 +15,22 @@ Your trips, on one beautiful map. Flights, trains, hotels, cars and everything i
 
 TripView is built around the **trip**, not the flight. Open one and you see the whole story: where you land, where you sleep, what you booked, who is coming, and what happens next.
 
+## Screenshots
+
+Every trip in these pictures is made up.
+
+![The first page on Linux: the next trip, numbers and past trips beside the globe](screenshots/trips.png)
+
+| A trip | A flight |
+|---|---|
+| ![A trip with its weather, money and days beside the map](screenshots/trip.png) | ![A flight with its plane, times and countdown](screenshots/flight.png) |
+
+On Android:
+
+| Trips | A trip | A flight |
+|---|---|---|
+| ![The globe over the list of trips](screenshots/android-trips.png) | ![The map over the days of a trip](screenshots/android-trip.png) | ![The plane and the ticket of a flight](screenshots/android-flight.png) |
+
 ## What it does
 
 ### Every trip in one place
