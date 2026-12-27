@@ -44,6 +44,16 @@ pub fn by_words(words: &[String]) -> Option<&'static Airport> {
     let mut all = NAMES.iter().filter(|n| words.iter().all(|w| n.0.iter().any(|x| x == w))).map(|n| n.1);
     all.next().filter(|_| all.next().is_none())
 }
+/// Those that may be meant while somebody types, at most so many: the one with that code first, then those whose city begins so, then all that have words beginning so.
+pub fn search(typed: &str, most: usize) -> Vec<&'static Airport> {
+    let typed = typed.trim().to_lowercase();
+    let words: Vec<&str> = typed.split_whitespace().collect();
+    if typed.chars().count() < 3 { return vec![] }
+    let mut all: Vec<_> = NAMES.iter().filter(|n| n.1.code.eq_ignore_ascii_case(&typed) || words.iter().all(|w| n.0.iter().any(|x| x.starts_with(w)))).map(|n| n.1).collect();
+    all.sort_by_key(|a| (!a.code.eq_ignore_ascii_case(&typed), !a.city.to_lowercase().starts_with(&typed), a.city, a.code));
+    all.truncate(most);
+    all
+}
 /// The airport of a city, by its name in English. None if there is none, or more than one.
 pub fn only_one_in(city: &str) -> Option<&'static Airport> {
     let city = city.to_lowercase();
@@ -98,5 +108,12 @@ mod tests {
         let (a, b) = (airport("LHR").unwrap(), airport("JFK").unwrap());
         assert_eq!((a.zone, b.zone), ("Europe/London", "America/New_York"));
         assert!((distance([a.lon, a.lat], [b.lon, b.lat]) - 5540.).abs() < 15.);
+    }
+    #[test]
+    fn one_is_found_while_typing() {
+        let of = |t: &str| super::search(t, 5).iter().map(|a| a.code).collect::<Vec<_>>();
+        assert_eq!(of("osl")[0], "OSL");
+        assert!(of("milano").contains(&"LIN") && of("milano").contains(&"MXP") && of("milan lin") == ["LIN"]);
+        assert_eq!((of("mi"), of("no such place"), of("san").len()), (vec![], vec![], 5));
     }
 }

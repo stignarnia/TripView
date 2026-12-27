@@ -202,6 +202,7 @@ mod tests {
                 let id = format!("flight:demo{id}"); let at = |h: i32, m: i32| json!({ "local": format!("2024-03-{:02}T{h:02}:{m:02}", late), "zone": "Europe/Rome" });
                 for (k, v) in [("trip", json!("trip:old")), ("number", json!("SK4711")), ("airline", json!("company:SK")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", at(8, 0)), ("departed", at(8, late)), ("arrives", at(10, 45)), ("people/person:me", json!(true))] { e.set(&id, k, v)? }
             }
+            for p in ["place:LIN", "place:MXP"] { e.set(crate::data::FAVOURITES, p, true)? }
             e.set("trip:old", "name", "Oslo")?; e.set("trip:old", "people/person:me", true)?;
             e.set(SETTING, "value", "on")?;
             for (id, v) in known { e.set(&id, "answer", v)? }

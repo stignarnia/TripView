@@ -35,7 +35,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Star, Airport(String), KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String) }
@@ -575,7 +575,7 @@ impl App_ {
         self.look_for(cx);
         self.take_keys(cx);
         if let Ok(d) = &self.data {
-            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) | Page::Airport(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
+            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
             self.past.retain(|p| there(&p.0));
             if !there(&self.page) { let (page, at) = self.past.pop().unwrap_or((Page::Trips, Point::default())); return self.enter(page, at, window, cx) }
         }
@@ -721,7 +721,7 @@ impl App_ {
             }
             Page::Airport(p) => {
                 (pins, routes) = network(d, d.at_airport(p).into_iter());
-                match d.spot(p) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
+                match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }
             Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
@@ -1024,6 +1024,13 @@ impl App_ {
             if t > 45. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=search:<words>`: the first page, and what is found for them after five seconds.
+        if let Some(words) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("search:").map(String::from)) {
+            if self.page != Page::Trips { self.go(Page::Trips, window, cx) }
+            if t > 5. && self.search.read(cx).text() != words { self.search.update(cx, |f, cx| f.set(&words, cx)); self.look_for(cx) }
+            if t > 12. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pass:").map(String::from)) {
             let want = if t < 5. { Page::Item(one) } else { Page::Pass(one) };
@@ -1033,7 +1040,7 @@ impl App_ {
             return
         }
         // One item by its id, by day and in the dark.
-        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s.starts_with("place:") && d.get(s).is_some()) {
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s.starts_with("place:") && d.airport(s).is_some()) {
             if self.page != Page::Airport(one.clone()) { self.go(Page::Airport(one), window, cx) }
             if t > 10. { cx.quit() }
             return
@@ -1647,9 +1654,17 @@ impl App_ {
         let mut out = vec![card(look).py_2().flex().items_center().gap_2().child(look_glass).child(div().flex_1().min_w_0().child(self.search.clone())).into_any_element()];
         if let Some(f) = &self.found {
             mine = d.trips.iter().filter(|t| f.contains(&t.id)).map(|t| (t.id.clone(), t.start, t.end)).collect();
-            if mine.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            let ports: Vec<_> = tripview_core::airports::search(self.search.read(cx).text(), 5).into_iter().map(|a| format!("place:{}", a.code)).map(|p| (d.airport_town(&p), p)).collect();
+            if mine.is_empty() && ports.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            if !ports.is_empty() { let n = out.len(); out.push(self.heading(n, tr("Airports"), look)) }
+            for (town, p) in ports {
+                let n = out.len();
+                let inside = div().px_3().py_2().flex().items_center().gap_3().child(div().w(px(44.)).font_weight(FontWeight::BOLD).child(p[6..].to_string())).child(div().flex_1().min_w_0().text_sm().truncate().child(town));
+                out.push(self.row(n, Page::Airport(p), look, inside, cx));
+            }
         }
-        if mine.is_empty() { let add = self.pill(Button::AddFlights, tr("Add a flight"), true, look, |a, w, cx| a.go_add(w, cx), cx); return vec![div().p_6().flex().flex_col().gap_3().text_color(look.soft).child(tr("No trips yet.")).child(add).into_any_element()] }
+        let Ok(d) = &self.data else { return out };
+        if mine.is_empty() && self.found.is_none() { let add = self.pill(Button::AddFlights, tr("Add a flight"), true, look, |a, w, cx| a.go_add(w, cx), cx); return vec![div().p_6().flex().flex_col().gap_3().text_color(look.soft).child(tr("No trips yet.")).child(add).into_any_element()] }
         let next = mine.iter().rev().filter(|_| self.found.is_none()).find(|t| t.2.or(t.1).is_some_and(|e| e >= self.today)).map(|t| t.0.clone());
         if let Some(t) = next.as_ref().and_then(|t| d.trip(t)) {
             let start = t.items.iter().find_map(|i| { let r = d.get(i)?; Some([time(&d.begins(r)?), d.title(r)].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ")) }).unwrap_or_default();
@@ -1662,6 +1677,11 @@ impl App_ {
             out.push(self.row(0, Page::Trip(next.clone().unwrap()), look, inside, cx));
         }
         if let Some(c) = self.counts.get(ME).filter(|_| self.found.is_none()) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(ME.into()), look, inside, cx)) }
+        let stars: Vec<_> = self.data.as_ref().ok().filter(|_| self.found.is_none()).map(|d| d.favourites().into_iter().map(|p| (d.airport_town(&p), p)).collect()).unwrap_or_default();
+        if !stars.is_empty() {
+            let chips: Vec<_> = stars.into_iter().map(|(town, p)| self.pill(Button::Airport(p.clone()), &format!("{} · {town}", &p[6..]), false, look, move |a, w, cx| a.go(Page::Airport(p.clone()), w, cx), cx)).collect();
+            let n = out.len(); out.push(self.heading(n, tr("Your airports"), look)); out.push(self.come(n + 1, div().flex().flex_wrap().gap_2().children(chips)));
+        }
         let mut year = None;
         for (id, start, _) in mine {
             if Some(&id) == next.as_ref() { continue }
@@ -2560,12 +2580,12 @@ impl Render for App_ {
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
-        for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
+        for (f, hint) in [(&self.search, tr("Search your trips and airports")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
         let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Airport(p), Ok(d)) => d.town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Airport(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

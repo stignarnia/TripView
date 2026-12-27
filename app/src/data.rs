@@ -26,6 +26,8 @@ pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub p
 pub struct Line { pub name: String, pub value: String, pub link: Option<String>, pub picture: Option<PathBuf>, pub of: Vec<(String, String)> }
 /// What a document can be, in the order they are shown: how it is kept, and its name.
 pub const SORTS: &[(&str, &str)] = &[("boarding", "Boarding pass"), ("booking", "Booking"), ("insurance", "Insurance"), ("visa", "Visa"), ("other", "Something else")];
+/// The airports with a star: a field for each, so that two devices can each add one.
+pub const FAVOURITES: &str = "setting:favourites";
 /// What to be reminded of: `key` is the same for the same thing, so that it is said once.
 #[derive(Debug, PartialEq)]
 pub struct Reminder { pub key: String, pub item: String, pub text: &'static str, pub minutes: i64 }
@@ -354,6 +356,18 @@ impl Data {
     pub fn flown<'a>(&'a self, person: &'a str, today: Date) -> impl Iterator<Item = &'a Record> {
         self.trips_of(person).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))
             .filter(move |r| r.kind() == "flight" && r.members("people").any(|p| p == person) && self.begins(r).is_some_and(|m| m.local.date() <= today))
+    }
+    /// The airport a place is, one nobody has flown to yet too.
+    pub fn airport(&self, place: &str) -> Option<&'static airports::Airport> { airports::airport(self.code(place).or_else(|| place.strip_prefix("place:"))?) }
+    pub fn airport_town(&self, place: &str) -> String {
+        if self.get(place).is_some() { return self.town(place) }
+        self.airport(place).map_or("?".into(), |a| match airports::which(a.code) { Some(w) if !a.city.contains(w) => format!("{} {w}", a.city), _ => a.city.into() })
+    }
+    /// The airports with a star, by their names.
+    pub fn favourites(&self) -> Vec<String> {
+        let mut all: Vec<_> = self.get(FAVOURITES).into_iter().flat_map(|r| r.fields().filter(|f| r.get(f) == Some(&Value::Bool(true))).map(String::from).collect::<Vec<_>>()).filter(|p| self.airport(p).is_some()).collect();
+        all.sort_by_key(|p| self.airport_town(p));
+        all
     }
     /// The user's own flights from and to an airport, those to come too, in order of time.
     pub fn at_airport(&self, place: &str) -> Vec<&Record> {
@@ -961,6 +975,11 @@ pub mod tests {
         assert_eq!(d.at_airport("place:LIN").iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["flight:1", "flight:2", "flight:3", "flight:4"]);
         assert_eq!([d.usually_late("place:LIN", true), d.usually_late("place:OSL", true), d.usually_late("place:LIN", false)], [Some(12), None, None]);
         assert_eq!(d.end(d.get("flight:1").unwrap(), true).airport.as_deref(), Some("place:LIN"));
+        // One nobody flew to has a page as well, and a star taken away is gone.
+        assert_eq!((d.airport("place:MXP").unwrap().code, d.airport_town("place:MXP").contains("Malpensa"), d.airport("place:hotel").is_none()), ("MXP", true, true));
+        s.edit(|e| { for (p, on) in [("place:OSL", true), ("place:MXP", true), ("place:LIN", false), ("place:hotel", true)] { e.set(FAVOURITES, p, on)? } Ok(()) }).unwrap();
+        let mut stars = Data::from(&s, std::env::temp_dir()).unwrap().favourites(); stars.sort();
+        assert_eq!(stars, ["place:MXP", "place:OSL"]);
     }
     #[test]
     fn a_missed_connection_counts_to_the_end_of_the_booking() {
