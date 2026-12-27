@@ -1,0 +1,23 @@
+{
+ "airline": "AZA",
+ "type": "A332",
+ "size": [
+  2464.61812,
+  700.0
+ ],
+ "from": "2016-08-12",
+ "until": "2021-10-07",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A330, details after photos",
+  "Livery: measured on a photo of EI-EJG, 24 June 2019, left side",
+  "Word after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "EI-EJG"
+  }
+ ]
+}

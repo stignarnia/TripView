@@ -25,6 +25,11 @@ def vn():
     import vietnam350 as M
     for r,a,b,t in (('VN-A889','2024-10-04','2026-12-26','measured on a photo of VN-A889, 4 October 2024, left side, checked on photos of 3 October and 26 December 2026'),('VN-A898','2025-11-24','2025-11-24','measured on a photo of VN-A889, 4 October 2024, left side, checked on a photo of VN-A898, 24 November 2025, right side')):
         put(f'{r}-{b}',M.draw(r),'VN','A359',A5,t,a,b,near=[{"tail":r}],also='Small lotus and word after the logo of the airline.')
+A3="Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A330, details after photos"
+def aza():
+    import alitalia330 as M
+    for r,d,a,b,t in (('EI-EJG','2019-06-24','2016-08-12','2021-10-07','measured on a photo of EI-EJG, 24 June 2019, left side'),('EI-EJP','2019-04-21','2014-10-19','2021-10-07','measured on photos of EI-EJP, 21 April 2019, right side, and 19 October 2014, left side')):
+        put(f'{r}-{d}',M.draw(r),'AZA','A332',A3,t,a,b,near=[{"tail":r}],notes=N,also='Word after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
