@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// How near the picture is to the plane one flew on. What is not the same is said on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Match { Same, Similar, Blank }
+pub enum Match { Same, /** The very plane, but on a day no photo proves it looked so: that of the picture. */ Then(Date), Similar, Blank }
 /// A place for the tail number, in pixels of the picture. `y` is the line it stands on. `short`: only its end.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark { pub x: f32, pub y: f32, pub size: f32, pub colour: u32, pub anchor: f32, pub short: bool }
@@ -64,7 +64,10 @@ impl Pictures {
         // One for this tail number says more than one for the whole airline.
         let mut links: Vec<_> = self.links.iter().filter(link).collect();
         links.sort_by_key(|l| l.tail.is_none());
-        if let Some(p) = links.first().and_then(|l| self.named(&l.to)) { return Some(Picture { near: if p.near == Match::Blank { Match::Blank } else { Match::Similar }, ..p.clone() }) }
+        if let Some(p) = links.first().and_then(|l| self.named(&l.to)) { 
+            let own = self.own.iter().find(|o| Some(o.tail.as_str()) == tail && o.picture.path == p.path);
+            return Some(Picture { near: if let Some(o) = own { Match::Then(o.day) } else if p.near == Match::Blank { Match::Blank } else { Match::Similar }, ..p.clone() })
+        }
         self.blank.iter().find(|b| Some(b.0.as_str()) == kind).map(|b| b.1.clone())
     }
 }
@@ -96,18 +99,19 @@ mod tests {
     fn the_very_plane_then_a_similar_one_then_no_livery() {
         let f = std::env::temp_dir().join(format!("tripview-planes-{}", std::process::id()));
         std::fs::create_dir_all(&f).unwrap();
-        for n in ["XX-ABC-2010-01-01", "XX-ABC-2020-01-01", "XX-OLD-2005-01-01", "blank-A320"] { std::fs::write(f.join(format!("{n}.svg")), "").unwrap() }
+        for n in ["XX-ABC-2010-01-01", "XX-ABC-2020-01-01", "XX-OLD-2005-01-01", "XX-NOW-2018-01-01", "blank-A320"] { std::fs::write(f.join(format!("{n}.svg")), "").unwrap() }
         std::fs::write(f.join("index.json"), r##"{"pictures":{
             "XX-ABC-2010-01-01":{"size":[2400,460],"until":"2016-05-31","marks":[{"x":3,"y":6,"size":4,"colour":"#112233","anchor":"end"}]},
             "XX-ABC-2020-01-01":{"size":[2400,460],"from":"2016-06-01"},
-            "XX-OLD-2005-01-01":{"size":[2400,460]}, "blank-A320":{"size":[2400,460]}, "XX-GONE-2005-01-01":{"size":[2400,460]}},
-            "links":[{"airline":"XX","type":"A320","from":"2008-01-01","to":"XX-ABC-2020-01-01"},{"tail":"XX-DEF","to":"XX-OLD-2005-01-01"},{"tail":"XX-NOT","to":"XX-GONE-2005-01-01"}]}"##).unwrap();
+            "XX-OLD-2005-01-01":{"size":[2400,460]}, "XX-NOW-2018-01-01":{"size":[2400,460],"until":"2019-01-01"}, "blank-A320":{"size":[2400,460]}, "XX-GONE-2005-01-01":{"size":[2400,460]}},
+            "links":[{"airline":"XX","type":"A320","from":"2008-01-01","to":"XX-ABC-2020-01-01"},{"tail":"XX-DEF","to":"XX-OLD-2005-01-01"},{"tail":"XX-NOW","to":"XX-NOW-2018-01-01"},{"tail":"XX-NOT","to":"XX-GONE-2005-01-01"}]}"##).unwrap();
         let p = Pictures::open(&f);
         let look = |a, k, t, y| p.find(a, k, t, Some(date(y, 5, 1))).map(|p| (p.path.file_stem().unwrap().to_str().unwrap().to_string(), p.near));
         let is = |n: &str, m| Some((n.to_string(), m));
         assert_eq!(look(Some("XX"), Some("A320"), Some("XX-ABC"), 2014), is("XX-ABC-2010-01-01", Match::Same));
         assert_eq!(look(Some("XX"), Some("A320"), Some("XX-ABC"), 2017), is("XX-ABC-2020-01-01", Match::Same));
         assert_eq!(look(Some("XX"), Some("A320"), Some("XX-DEF"), 2017), is("XX-OLD-2005-01-01", Match::Similar));
+        assert_eq!(look(Some("XX"), Some("A320"), Some("XX-NOW"), 2026), is("XX-NOW-2018-01-01", Match::Then(date(2018, 1, 1))));
         assert_eq!(look(Some("XX"), Some("A320"), None, 2017), is("XX-ABC-2020-01-01", Match::Similar));
         assert_eq!(look(Some("XX"), Some("A320"), None, 2007), is("blank-A320", Match::Blank));
         assert_eq!(look(Some("YY"), Some("A320"), Some("XX-NOT"), 2017), is("blank-A320", Match::Blank));

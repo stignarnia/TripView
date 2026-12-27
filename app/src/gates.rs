@@ -85,6 +85,14 @@ pub fn find(all: &[(String, Spot)], gate: &str) -> Option<Spot> {
     let first = *here.first()?;
     here.iter().all(|s| distance([s.0, s.1], [first.0, first.1]) < 0.25).then_some(first)
 }
+/// The gate of the same letters whose number is nearest, for one that is not on the map: up to five away.
+pub fn beside(all: &[(String, Spot)], gate: &str) -> Option<(String, Spot)> {
+    let cut = |n: &str| { let at = n.find(|c: char| c.is_ascii_digit())?; Some((n[..at].to_string(), n[at..].parse::<i64>().ok()?)) };
+    let [wanted] = &names(gate)[..] else { return None };
+    let (letters, number) = cut(wanted)?;
+    all.iter().flat_map(|g| names(&g.0).into_iter().map(move |n| (n, g.1))).filter_map(|(n, at)| { let (l, m) = cut(&n)?; (l == letters && (m - number).abs() <= 5).then_some(((m - number).abs(), n, at)) })
+        .min_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1))).map(|b| (b.1, b.2))
+}
 /// The middle of them, where the terminal is.
 pub fn middle(all: &[(String, Spot)]) -> Option<Spot> {
     if all.is_empty() { return None }
@@ -100,6 +108,8 @@ mod tests {
         assert_eq!((names("b04"), names("E/F14"), names("12;13"), names("A 7"), names("E3-5")), (vec!["B4".to_string()], vec!["E14".into(), "F14".into()], vec!["12".into(), "13".into()], vec!["A7".into()], vec!["E3".into(), "E4".into(), "E5".into()]));
         let all: Vec<(String, Spot)> = [("B4", 11.), ("B4", 11.001), ("E/F14", 11.01), ("C1", 11.), ("C1", 11.03)].map(|(n, x)| (n.to_string(), (x, 60.))).to_vec();
         assert_eq!([find(&all, "B04"), find(&all, "F14"), find(&all, "C1"), find(&all, "B5"), find(&all, "")], [Some((11., 60.)), Some((11.01, 60.)), None, None, None]);
+        let near = |g| beside(&all, g).map(|b| b.0);
+        assert_eq!([near("B6"), near("F18"), near("C9"), near("Z1")], [Some("B4".to_string()), Some("F14".into()), None, None]);
         assert_eq!((middle(&all), middle(&[])), (Some((11.001, 60.)), None));
     }
     #[test]

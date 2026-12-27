@@ -35,6 +35,7 @@ mod taps;
 mod track;
 mod text;
 mod floors;
+mod signs;
 mod gates;
 mod money;
 mod weather;
