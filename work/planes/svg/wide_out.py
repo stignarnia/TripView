@@ -36,6 +36,9 @@ def ab():
 def dl():
     import delta330 as M
     for t in ('A333','A332'): put(f'like-DL-{t}',M.draw(f'like-DL-{t}'),'DL',t,A3,'measured on photos of N812NW, 2 June 2013, left side, and N855NW, 30 June 2013, left side, without tail number and number of the fleet; checked on photos of 14 July 2012 and November 2026','2012-07-14',None,every=True,also='Letters and sign after the logo of the airline.',notes=N+' Stands for planes of this airline and type that have no picture of their own.')
+def kf():
+    import airbelgium343 as M
+    put('OO-ABA-2019-04-11',M.draw(),'KF','A343',A3.replace('of the A330','of the A340-200/-300'),'measured on a photo of OO-ABA, 11 April 2019, left side, compared with photos of 19 and 25 March 2018 and 19 October 2019','2018-03-19','2019-10-19',near=[{"tail":"OO-ABA"}],notes=N,also='Letters, crown and name after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

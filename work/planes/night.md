@@ -55,6 +55,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - EI-EJG (2015 livery with stripes), EI-EJP (green band) (AZA A330-200): a330.py, alitalia330.py. The feed's own shape, GE engines; other engines go in by engine()
 - like-AB-A332: airberlin330.py, after D-ALPI. PW4000 engine: A332P in a330.py
 - like-DL-A333, like-DL-A332: delta330.py. The A330-300 (A333 in a330.py) is the -200 made longer, with its own fin
+- OO-ABA (Air Belgium's A340-300, as it flew for BA): airbelgium343.py, A343 in a330.py. A photo of March 2018 proves the livery
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

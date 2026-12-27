@@ -51,4 +51,11 @@ def longer(parts,**more):
       doors=[A332.doors[0],(673.500,44.500,717.500,120.500,7,'door'),(1392,47.500,1425,120.500,6,'door'),(1981.500,34,2025.500,109.500,7,'door')],
       parts=[(n,_S(d,212 if n in('cone','tailplane') else 126),c) for n,d,c in parts],marks={'finl':(2136.5,-71.7),'finlt':(2382,-325.6),'fintt':(2506.7,-332.7),'fintf':(2369,8),'conet':(2470.5,16),'coneb':(2473,38.7),'tipt':(1660.2,5.7)},**more)
 A333=longer(A332P.parts)
+def cfm(a,b,n):
+    """A CFM56-5C of the A340: a, b: how far it lies from the inner one. Measured on figure 2-7-0-991-008."""
+    k=lambda d:moved(d,lambda x,y:(T(x)+a,y+b)); return [('nozzle','url(#hot)',k('M1101,177L1114,181L1119,190C1121,205 1121,217 1118,231L1100,239z')),(f'cowl{n}',f'url(#cowl{n})',k('M880,166.500C884,164.500 888,164 892,164C912,162.600 932,162 952,162.200C975,162.500 998,164 1018,166L1108,177.600C1109,198 1108,218 1105.600,238.800C1050,250 995,256.500 940,257.800C922,257.500 905,256 889,253C885,251 884,249 884,246C882,220 880,193 880,166.500z')),
+      ('lip','#c6ccd1',k('M880,166.500C884,164.500 888,164 892,164L895,163.800C894,193 897,224 901,255L889,253C885,251 884,249 884,246C882,220 880,193 880,166.500z'))]
+A343=longer([p for p in A332.parts if p[0] not in('plug','nozzle','cowl','lip')]); _e=[(n,d,c) for n,c,d in cfm(0,0,1)+cfm(264,-45,2)]
+_i=[i for i,p in enumerate(A343.parts) if p[0]=='pod'][-1]+1; A343.parts=[p for p in A343.parts[:_i] if p[0]!='pylon']+[('pylon','M925,163L1048,139L1090,136L1150,140L1142,168L1112,181L1090,176z','#e4e8ea')]+_e+A343.parts[_i:]
+CFM_DEFS=grad('cowl1',162,258,'#fbfcfc','#eef0f2','#c6ccd1','#8e979e')+grad('cowl2',117,213,'#fbfcfc','#eef0f2','#c6ccd1','#8e979e')
 if __name__=='__main__': run(lambda r:plane({'A332':A332,'A333':A333}[r]),['A332','A333'])
