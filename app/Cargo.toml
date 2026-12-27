@@ -1,3 +1,4 @@
+# The versions, and where each comes from, are in the Cargo.toml of the folder above.
 [package]
 name = "gpui-trips"
 version = "0.3.0"
@@ -7,32 +8,31 @@ license = "MIT"
 name = "gpui_trips"
 crate-type = ["cdylib", "rlib"]
 [dependencies]
-tripview-core = { path = "../core" }
-jiff = "1"
-anyhow = "1"
-gpui = { version = "=0.3.0", default-features = false }
-gpui-maps = { path = "../vendor/gpui-maps", default-features = false, features = ["sprite_http_fetch"] }
-geo-types = "0.7"
-tokio = { version = "1", features = ["rt-multi-thread"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
-unicode-segmentation = "1"
-serde_json = "1"
-log = "0.4"
-resvg = "0.51"
-pdf-extract = { path = "../vendor/pdf-extract" }
-# The bar codes of boarding passes: Aztec, PDF417, QR and Data Matrix.
-rxing = { version = "0.9.4", default-features = false, features = ["aztec", "pdf417", "qrcode", "datamatrix", "decoders", "multi_barcode_readers", "encoding_rs"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
-roxmltree = "0.21"
-flate2 = "1"
+tripview-core.workspace = true
+anyhow.workspace = true
+flate2.workspace = true
+geo-types.workspace = true
+gpui.workspace = true
+gpui-maps.workspace = true
+image.workspace = true
+jiff.workspace = true
+log.workspace = true
+pdf-extract.workspace = true
+reqwest.workspace = true
+resvg.workspace = true
+roxmltree.workspace = true
+rxing.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+unicode-segmentation.workspace = true
 [dev-dependencies]
-rxing = { version = "0.9.4", default-features = false, features = ["encoders"] }
+rxing = { workspace = true, features = ["encoders"] }
 [target.'cfg(not(target_os = "android"))'.dependencies]
-notify-rust = "4.19.1"
-gpui_platform = { version = "=0.3.0", features = ["wayland"] }
+gpui_platform.workspace = true
+notify-rust.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
-gpui-mobile = { path = "../vendor/gpui-mobile", default-features = false }
-android_logger = "0.15"
-android-activity = { version = "0.6.1", features = ["native-activity"] }
-jni = "0.22"
-rustls-platform-verifier = "0.7" # the one reqwest uses: `trust` in lib.rs starts it
+android-activity.workspace = true
+android_logger.workspace = true
+gpui-mobile.workspace = true
+jni.workspace = true
+rustls-platform-verifier.workspace = true

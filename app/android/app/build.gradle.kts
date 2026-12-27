@@ -26,6 +26,8 @@ val pack = tasks.register<Sync>("pack") {
 android.sourceSets.getByName("main").assets.directories.add(packed.get().asFile.path)
 tasks.named("preBuild") { dependsOn(pack) }
 
-// The Java half of what checks certificates (`trust` in `lib.rs`). Its version has to be the one in Cargo.lock.
-val lock = providers.fileContents(layout.projectDirectory.file("../../../Cargo.lock")).asText
-dependencies { implementation("org.rustls:rustls-platform-verifier:" + Regex("name = \"rustls-platform-verifier-android\"\nversion = \"([^\"]+)\"").find(lock.get())!!.groupValues[1]) }
+// The Java of the libraries: `settings.gradle.kts` finds it.
+android.sourceSets.getByName("main").java.directories.add((gradle.extra["gpuiMobile"] as File).path)
+dependencies { implementation(gradle.extra["rustls"] as String) }
+// The activity with a splash screen, which needs a library of its own. Ours is `TripActivity`.
+tasks.withType<JavaCompile>().configureEach { exclude("**/GpuiActivity.java") }

@@ -1,2 +1,3 @@
 -keep class dev.gpui.mobile.** { *; }
+-keep class test.gpui.trips.** { *; }
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

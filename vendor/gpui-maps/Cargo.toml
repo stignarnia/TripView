@@ -199,8 +199,7 @@ gpui = { package = "gpui", version = "=0.3.0" }
 anyhow = "1"
 gpui_wgpu = { package = "gpui_renderer_wgpu", version = "=0.3.0" }
 geo-types = "0.7"
-# Not released yet: 0.12.0 on crates.io is still for an older wgpu.
-glyphon = { git = "https://github.com/grovesNL/glyphon", rev = "8c1c2abdac42b08a4d835022809cd0be13d7fe06" }
+glyphon = "0.12"
 lru = "0.19"
 async-trait = "0.1"
 # `tile_source::wms` reads GetCapabilities. Already in the graph (usvg).

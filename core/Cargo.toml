@@ -1,3 +1,4 @@
+# The versions, and where each comes from, are in the Cargo.toml of the folder above.
 [package]
 name = "tripview-core"
 version = "0.1.0"
@@ -5,10 +6,10 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
-anyhow = "1.0.105"
-getrandom = "0.4.4"
-jiff = { version = "1.1.1", features = ["serde"] }
-rusqlite = { version = "0.44.0", features = ["bundled"] }
-serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157", features = ["float_roundtrip"] } # positions are kept to the last digit
-sha2 = "0.11.3"
+anyhow.workspace = true
+getrandom.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

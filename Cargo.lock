@@ -2418,6 +2418,7 @@ dependencies = [
 [[package]]
 name = "gpui-mobile"
 version = "0.1.0"
+source = "git+https://github.com/stignarnia/gpui-mobile?rev=1b927eaca3367ea677f15a41bb75b05f9ce76312#1b927eaca3367ea677f15a41bb75b05f9ce76312"
 dependencies = [
  "accesskit_android",
  "android-activity",
@@ -2439,7 +2440,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "objc2 0.6.5",
- "parking_lot 0.13.0",
+ "parking_lot 0.12.5",
  "pathfinder_geometry",
  "raw-window-handle",
  "rustc-hash 2.1.5",

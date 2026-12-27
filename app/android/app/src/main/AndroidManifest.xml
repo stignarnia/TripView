@@ -4,7 +4,7 @@
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <application android:label="TripView" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:hardwareAccelerated="true" android:theme="@style/AppTheme">
-        <activity android:name="dev.gpui.mobile.GpuiInputActivity" android:exported="true"
+        <activity android:name=".TripActivity" android:exported="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|locale|layoutDirection|fontScale|fontWeightAdjustment|colorMode|touchscreen|mcc|mnc">
             <meta-data android:name="android.app.lib_name" android:value="gpui_trips" />
@@ -13,11 +13,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name="dev.gpui.mobile.GpuiRestart" android:exported="false" android:process=":restart"
+        <activity android:name=".Restart" android:exported="false" android:process=":restart"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name="dev.gpui.mobile.GpuiPathPicker" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <provider android:name="dev.gpui.mobile.GpuiOpener" android:authorities="${applicationId}.opener"
+        <provider android:name="dev.gpui.mobile.GpuiOpener" android:authorities="${applicationId}.gpui.opener"
             android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

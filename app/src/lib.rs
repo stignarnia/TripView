@@ -103,18 +103,18 @@ pub(crate) async fn keyboard_moves(known: u32) -> u32 {
 /// Called by `GpuiInputActivity`.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeKeyboard(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void, high: i32) {
+extern "C" fn Java_test_gpui_trips_TripActivity_nativeKeyboard(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void, high: i32) {
     KEYBOARD.store(high.max(0) as u32, std::sync::atomic::Ordering::Release);
     if let Some(w) = KEYBOARD_WAITS.lock().unwrap().take() { w.wake() }
 }
 
-/// Hands a picture to `GpuiOpener.java`: to share it, or to keep it among the pictures of the phone.
+/// Hands a picture to `Pictures.java`: to share it, or to keep it among the pictures of the phone.
 #[cfg(target_os = "android")]
 pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> {
     use gpui_mobile::android::jni::{activity, find_app_class, with_env};
     use jni::{jni_sig, jni_str};
     with_env(|env| {
-        let class = find_app_class(env, "dev.gpui.mobile.GpuiOpener")?;
+        let class = find_app_class(env, "test.gpui.trips.Pictures")?;
         let activity = activity(env)?;
         let path = env.new_string(path.to_string_lossy()).map_err(|e| e.to_string())?;
         env.call_static_method(&class, if share { jni_str!("share") } else { jni_str!("keep") }, jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"), &[(&activity).into(), (&path).into()])
