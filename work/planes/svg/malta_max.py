@@ -20,6 +20,6 @@ def draw(reg,plain=False):
     top=f'<path d="{"".join(MALTA+AIR)}" fill="url(#lt)" fill-rule="evenodd"/>'
     if not plain: top+=flags(reg,1014.500,75.800,11.400,17)+letters(reg,1057,75.800,11.600,' id="tail"',colour='#2b3035',wide=.98,w=15)
     cowl='<path d="M530,154H670V200H530z" fill="#a4abb0"/><path d="M530,162.500H670V200H530z" fill="url(#rd2)"/>'+fit(MALTA+AIR,549,648,130,144,RED)
-    return plane(MAX,hull=hull,tail=fin(),top=top,cowl=cowl,tip=f'<path d="M910,50.500H985V65H910z" fill="{GOLD}"/>'+tip_word(MALTA,'#eef0ea',943,38,46),fin_colour='#eef0f1',lead='#fbfcfc',parts={'fairing':'url(#rd)','tip':'url(#tp)','scimitar':GOLD,'cone':'#59626a'},
+    return plane(MAX,hull=hull,tail=fin(),top=top,cowl=cowl,tip=tip_word(MALTA,'#eef0ea',922.500,26.500,48),fin_colour='#eef0f1',lead='#fbfcfc',parts={'fairing':'url(#rd)','tip':'url(#tp)','scimitar':GOLD,'cone':'#59626a'},
       defs=grad('rd',105,160,(0,'#d0112b'),(.5,'#b80e24'),(1,'#7c0817'))+grad('rd2',160,192,(0,'#c60f28'),(1,'#7c0817'))+grad('lt',17,85,(0,'#e02338'),(.6,'#d0112b'),(1,'#c00f26'))+grad('tp',-28,57,(0,'#b30d23'),(1,'#d0112b')))
 if __name__=='__main__': run(draw,PLANES)
