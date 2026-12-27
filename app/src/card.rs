@@ -125,6 +125,7 @@ pub fn png(svg: &str) -> anyhow::Result<Vec<u8>> {
     // Reading the system's fonts takes a while: once is enough.
     static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(|| usvg::FontdbResolver::new(|| {
         let mut all = usvg::fontdb::Database::new();
+        for f in crate::FONTS { all.load_font_data(f.to_vec()) }
         all.load_system_fonts();
         // On Android it knows of no fonts, and the card would have no words at all.
         if cfg!(target_os = "android") { all.load_fonts_dir("/system/fonts"); all.set_sans_serif_family("Roboto") }

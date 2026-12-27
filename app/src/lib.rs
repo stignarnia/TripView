@@ -32,6 +32,8 @@ mod track;
 mod text;
 mod weather;
 mod words;
+/// Inter, brought along: not every system has it, and GPUI draws the variable one in a single weight.
+pub(crate) const FONTS: [&[u8]; 2] = [include_bytes!("../fonts/Inter-Regular.otf"), include_bytes!("../fonts/Inter-Bold.otf")];
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
 use ui::App_;
@@ -70,6 +72,7 @@ pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().expect("runtime");
     let handle = runtime.handle().clone();
     std::mem::forget(runtime); // lives as long as the process
+    if let Err(e) = cx.text_system().add_fonts(FONTS.map(std::borrow::Cow::Borrowed).to_vec()) { log::error!("the fonts: {e:#}") }
     cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();
 }
 

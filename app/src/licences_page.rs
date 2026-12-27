@@ -1,6 +1,6 @@
 //! The pages with the licences: what is not a library, then the libraries by their letter, then the text of one.
 use super::*;
-use crate::licences::{self, LOGOS, OURS, THANKS};
+use crate::licences::{self, LETTERS, LOGOS, OURS, THANKS};
 
 /// A long text, each paragraph of its own, so that it is not one block to lay out.
 fn words(text: &str, look: Look) -> Div { card(look).text_xs().text_color(look.soft).children(licences::lines(text).into_iter().map(|l| if l.is_empty() { div().h(px(8.)) } else { div().child(l) })) }
@@ -13,6 +13,7 @@ impl App_ {
             let inside = div().p_3().flex().items_center().gap_3().child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(what).to_string())).child(div().text_xs().text_color(look.soft).child(tr(whose).to_string()))).child(icon("open", 16., look.soft));
             out.push(self.press_row(n, id_of(&Button::Link(from.to_string())), look, inside, move |_, _, cx| cx.open_url(from), cx));
         }
+        let n = out.len(); out.push(self.heading(n, tr("Letters"), look)); out.push(self.come(n + 1, words(LETTERS, look)));
         let n = out.len(); out.push(self.heading(n, tr("Logos"), look)); out.push(self.come(n + 1, words(LOGOS, look)));
         let n = out.len(); out.push(self.heading(n, tr("Libraries"), look));
         for (letter, many) in licences::letters() {

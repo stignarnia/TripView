@@ -36,6 +36,7 @@ pub fn lines(text: &str) -> Vec<String> {
 
 /// The app itself.
 pub const OURS: &str = include_str!("../../LICENSE");
+pub const LETTERS: &str = include_str!("../fonts/LICENSE.txt");
 pub const LOGOS: &str = include_str!("../../logos/LICENSE");
 /// What is not a library: what it is, whose it is and under what, and where it is from.
 pub const THANKS: &[(&str, &str, &str)] = &[
@@ -43,6 +44,7 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Pictures of planes", "Their shapes after drawings by Julien Scavini, Wikimedia Commons, CC BY-SA 3.0, or after measures: each picture says which. All under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
     ("Weather", crate::weather::CREDIT, crate::weather::SITE),
     ("Signs", "Material Design Icons, Google, Apache-2.0", "https://github.com/google/material-design-icons"),
+    ("Letters", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),
     ("Airports", "OurAirports, public domain", "https://ourairports.com/data/"),
     ("Time zones of airports", "timezone-boundary-builder, from OpenStreetMap, ODbL", "https://github.com/evansiroky/timezone-boundary-builder"),
     ("Outlines of the continents", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
@@ -53,6 +55,14 @@ pub const THANKS: &[(&str, &str, &str)] = &[
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+    #[test]
+    fn the_letters_come_along_in_both_weights() {
+        let mut all = resvg::usvg::fontdb::Database::new();
+        for f in crate::FONTS { all.load_font_data(f.to_vec()) }
+        let mut have: Vec<_> = all.faces().map(|f| (f.families[0].0.clone(), f.weight.0)).collect(); have.sort();
+        assert_eq!(have, [("Inter".into(), 400), ("Inter".into(), 700)]);
+        assert!(LETTERS.contains("SIL OPEN FONT LICENSE"));
+    }
     #[test]
     fn a_text_flows_again_as_it_was_written() {
         assert_eq!(lines("MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software\n\n  1. Short\n  2. Short"), ["MIT License", "", "Permission is hereby granted, free of charge, to any person obtaining a copy of this software", "", "1. Short", "2. Short"]);
