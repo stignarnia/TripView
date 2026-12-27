@@ -21,7 +21,7 @@ impl App_ {
     fn help_of(&self, field: EntityId) -> Option<&Picking> { self.picking.iter().chain(&self.folding).find(|p| p.id == field) }
 
     /// A thing to press inside: a day, an hour, a sign.
-    fn cell(&mut self, key: String, lit: bool, look: Look, inside: impl IntoElement, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn cell(&mut self, key: String, lit: bool, look: Look, inside: impl IntoElement, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> Stateful<Div> {
         let id = id_of(&Button::Pick(key));
         let (level, on_) = (self.level(id).clamp(0., 1.), self.springs.to(Kind::Selected, id, if lit { 1. } else { 0. }).clamp(0., 1.));
         div().id(id).relative().top(px(-1.5 * level)).h(px(34.)).min_w_0().rounded(px(10.)).flex().items_center().justify_center().cursor_pointer().text_sm().text_color(mix_h(look.text, white(), on_))
@@ -47,13 +47,13 @@ impl App_ {
                 line = line.child(self.cell(format!("{id} star {n}"), false, look, icon("star", 15. + 3. * glow, mix_h(look.soft.opacity(0.4), rgba(ORANGE).into(), glow.clamp(0., 1.))), move |_, _, cx| f.update(cx, |f, cx| f.set(&if one { String::new() } else { n.to_string() }, cx)), cx).size(px(24.)).flex_none());
             },
             _ => {
-                let sign = match what { Rich::Day => "calendar", Rich::Hour => "clock", _ => "more" };
+                let sign = match what { Rich::Day => "calendar", Rich::Hour => "clock", Rich::Seat => "seat", _ => "more" };
                 line = line.child(self.cell(format!("{id} open"), false, look, icon(sign, 18., mix_h(look.soft, rgba(ORANGE).into(), t.clamp(0., 1.))).when(sign == "more", |e| e.with_transformation(Transformation::rotate(radians(std::f32::consts::PI * t)))), move |a, _, cx| if open { a.fold_help(cx); } else { a.pick_at(id, cx) }, cx).size(px(26.)).flex_none());
             }
         }
         let edge = mix_h(look.line, rgba(ORANGE).into(), t.clamp(0., 1.));
         let field = div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(name.to_string())).child(div().pl_3().pr_1().h(px(40.)).flex().flex_col().justify_center().rounded(px(10.)).border_1().border_color(edge).bg(look.back).text_sm().child(line));
-        let help = (open || t > 0.01).then(|| match what { Rich::Day => Some(self.month_page(f, &text, look, cx)), Rich::Hour => Some(self.clock_face(f, &text, look, cx)), Rich::Money => Some(self.monies(f, &text, look, cx)), Rich::Count | Rich::Stars => None, _ => self.offered(f, what, &text, look, cx) }).flatten().map(|inside| {
+        let help = (open || t > 0.01).then(|| match what { Rich::Day => Some(self.month_page(f, &text, look, cx)), Rich::Hour => Some(self.clock_face(f, &text, look, cx)), Rich::Money => Some(self.monies(f, &text, look, cx)), Rich::Count | Rich::Stars => None, Rich::Seat => Some(self.seat_map(f, &text, look, cx)), _ => self.offered(f, what, &text, look, cx) }).flatten().map(|inside| {
             // It pushes what is below away as it unfolds, and is as high as what is in it, which also changes softly.
             let (tall, app) = (id_of(&("help tall", id)), cx.entity());
             let measure = canvas(move |b, _, cx| {

@@ -437,3 +437,25 @@ fn only_flights_already_flown_count_and_only_for_who_was_on_them() {
     assert_eq!((c.trips, c.flights, c.airports), (1, 1, 2)); assert!((8300. ..8500.).contains(&c.km), "{}", c.km);
     assert_eq!(d.count("person:bob", "2030-04-01".parse().unwrap()).flights, 0);
 }
+
+/// A seat that is not on the map proves it wrong for that airline and type, until it is corrected. What is special about a seat is counted only by a sure map.
+#[test]
+fn a_seat_that_is_not_there_rules_the_map_out() {
+    let mut s = Store::in_memory().unwrap();
+    s.edit(|e| {
+        for (i, day, kind, seat) in [("1", "2024-05-01", "Boeing 737-800 (B738)", "16A"), ("2", "2024-06-01", "Boeing 737-800 (B738)", "7C"), ("3", "2024-07-01", "Boeing 737 MAX 200 (B38M)", "16A"), ("4", "2024-08-01", "Boeing 737 MAX 200 (B38M)", "34C")] {
+            for (k, v) in [("trip", json!("trip:1")), ("airline", json!("company:FR")), ("number", json!("FR 1")), ("aircraft", json!(kind)), ("departs", json!({ "local": format!("{day}T10:00"), "zone": "Europe/Rome" })), (&format!("people/{ME}"), json!(true)), (&format!("people/{ME}/seat"), json!(seat))] { e.set(&format!("flight:{i}"), k, v)? }
+        }
+        e.set("trip:1", "name", "Example")?; e.set("trip:1", &format!("people/{ME}"), true)
+    }).unwrap();
+    let data = |s: &Store| Data::from(s, std::env::temp_dir().join(format!("tripview-seat-{}", std::process::id()))).unwrap();
+    let at = |d: &Data, i: &str, now: &[String]| match d.cabin(d.get(&format!("flight:{i}")).unwrap(), now) { Some(Ok((_, similar))) => format!("map, similar {similar}"), Some(Err((seat, day))) => format!("{seat} {}", day.is_some()), None => "none".into() };
+    let d = data(&s);
+    // 34C of the fourth flight says nothing about the 737-800, but it does about every MAX.
+    assert_eq!((at(&d, "1", &[]), at(&d, "3", &[]), at(&d, "4", &["34C".into()])), ("map, similar false".into(), "34C true".into(), "34C false".into()));
+    assert_eq!(at(&d, "1", &["40A".into()]), "40A false");
+    let st = d.stats(ME, jiff::civil::date(2026, 1, 1), &Default::default());
+    assert_eq!((st.mapped.len(), st.special.iter().map(|g| (g.name.as_str(), g.flights.len())).collect::<Vec<_>>().len()), (2, 3));
+    s.edit(|e| e.set("flight:4", &format!("people/{ME}/seat"), "33C")).unwrap();
+    assert_eq!(at(&data(&s), "3", &[]), "map, similar true");
+}

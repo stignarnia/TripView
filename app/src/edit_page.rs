@@ -3,7 +3,7 @@ use super::*;
 use crate::{correct::{self, Entry, Part}, pick, words::t};
 
 /// What is being corrected. It is made anew each time the page is opened.
-pub struct Editing { id: String, all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, _listening: Vec<Subscription> }
+pub struct Editing { id: String, pub(super) all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, _listening: Vec<Subscription> }
 impl Editing {
     /// The fields that are typed in, one after the other.
     pub fn fields(&self) -> impl Iterator<Item = &Entity<Field>> { self.all.iter().filter_map(|e| e.1.as_ref()) }

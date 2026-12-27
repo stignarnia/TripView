@@ -1,9 +1,9 @@
 //! What the screens show, worked out from the records.
-use crate::{airlines::{self, Found}, archive, live, logos::Logos, places, track, planes::{Picture, Pictures}, words::{count, date, day, moment, say, short_moment, t}};
+use crate::{airlines::{self, Found}, archive, live, logos::Logos, places, track, planes::{Match, Picture, Pictures}, seats::{self, Cabin}, words::{count, date, day, moment, say, short_moment, t}};
 use anyhow::Result;
 use jiff::civil::Date;
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet}, path::PathBuf};
+use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::PathBuf, sync::Mutex};
 use tripview_core::{Files, Moment, Record, Store, airports::{self, distance}, kinds::{self, KINDS, ME, Shape, TRAVELLER, Type}};
 
 pub type Spot = (f64, f64);
@@ -19,7 +19,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, pub logos: Logos }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabin` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -117,6 +117,8 @@ fn type_of(aircraft: &str) -> Option<&str> {
 
 /// When it leaves, as far as is known now: to the minute, or not at all.
 pub fn leaves(r: &Record) -> Option<jiff::Timestamp> { ["departs_expected", "departs"].iter().find_map(|k| r.moment(k))?.instant() }
+/// The seats of a plane, and whether they are only those of a similar one. Or the seat that proves the map wrong, and the day of its flight.
+pub type Aboard = Option<Result<(Cabin, bool), (String, Option<Date>)>>;
 impl Data {
     pub fn from(store: &Store, folder: PathBuf) -> Result<Self> {
         let files = Files::open(folder.join("files"))?;
@@ -130,7 +132,7 @@ impl Data {
         // And where a station or hotel was found, as long as it is called what was asked for.
         let found: Vec<_> = records.values().filter(|r| r.kind() == "place" && r.get("at").is_none()).filter_map(|r| Some((r.id.clone(), records.get(&places::answer_id(&r.id))?.clone()))).collect();
         for (id, a) in found { if let Some((r, v)) = records.get_mut(&id).zip(a.get("answer")) && v["for"] == places::words(r).as_str() && let Some(f) = v["fields"].as_object() { r.fill(&a, f) } }
-        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), logos: Logos::nearby(), folder };
+        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), cabins: Pictures::beside("seats"), found: Default::default(), logos: Logos::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
         for r in d.records.values().filter(|r| kinds::kind(r.kind()).is_some_and(|k| k.item)) { if let Some(t) = r.text("trip") { items.entry(t).or_default().push(r) } }
@@ -218,12 +220,38 @@ impl Data {
         let digits = [code, "EJU", "EZY", "EZS"].iter().filter_map(|c| n.strip_prefix(c)).find(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
         Some(match digits { Some(d) if f.brand.code.len() == 2 => format!("{}{d}", f.brand.code), _ => n.into() })
     }
+    /// For the plane of a flight: that of the one that flew it, not of the one that sold it.
+    fn nearest(&self, of: &Pictures, r: &Record) -> Option<Picture> { of.find(self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r), r.text("registration"), self.begins(r).map(|m| m.local.date())) }
+    /// The seats of its plane, and whether they are only those of a similar one. `now`: the seats on this flight as they are being typed.
+    /// A seat that is not there proves the map wrong for that airline and type: then it is that seat, and the day if it was on another flight.
+    pub fn cabin(&self, r: &Record, now: &[String]) -> Aboard {
+        let found = { let known = self.found.lock().unwrap().get(&r.id).cloned(); known.unwrap_or_else(|| { let c = self.cabin_of(r); self.found.lock().unwrap().insert(r.id.clone(), c.clone()); c }) };
+        match found {
+            Some(Ok((c, _))) if let Some(s) = now.iter().find_map(|s| seats::typed(s).filter(|s| !c.has(s))) => Some(Err((s, None))),
+            f => f,
+        }
+    }
+    /// What is special about the seat this person had, if anything. None if it is not known: only by the map of that very plane, never by that of a similar one.
+    pub fn seat_is(&self, r: &Record, person: &str) -> Option<Vec<&'static str>> {
+        let seat = r.text(&format!("people/{person}/seat"))?;
+        match self.cabin(r, &[seat.into()]) { Some(Ok((c, false))) => seats::typed(seat).map(|s| c.special(&s)), _ => None }
+    }
+    fn cabin_of(&self, r: &Record) -> Aboard {
+        if r.kind() != "flight" { return None }
+        let p = self.nearest(&self.cabins, r)?;
+        let cabin = Cabin::read(&std::fs::read_to_string(&p.path).ok()?)?;
+        let astray = |s: &str| seats::typed(s).filter(|s| !cabin.has(s));
+        let of = |r: &Record| (self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r).map(String::from));
+        let mine = of(r);
+        let other = self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && of(o) == mine && self.nearest(&self.cabins, o).is_some_and(|q| q.path == p.path && q.near == p.near))
+            .find_map(|o| Some((o.members("people").find_map(|w| astray(o.text(&format!("people/{w}/seat"))?))?, self.begins(o).map(|m| m.local.date()))));
+        Some(match other { Some(o) => Err(o), None => Ok((cabin, p.near != Match::Same)) })
+    }
     pub fn plane(&self, r: &Record) -> Option<Plane> {
         if r.kind() != "flight" { return None }
         let (aircraft, registration) = (r.text("aircraft"), r.text("registration"));
         let flown = registration.map_or(0, |n| self.records.values().filter(|o| o.id != r.id && o.kind() == "flight" && o.text("registration") == Some(n) && o.members("people").any(|p| p == ME)).count());
-        // In the livery of the one that flew it.
-        let picture = self.pictures.find(self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code), type_code(r), registration, self.begins(r).map(|m| m.local.date()));
+        let picture = self.nearest(&self.pictures, r);
         if aircraft.is_none() && registration.is_none() { return None }
         Some(Plane { age: self.age(r), model: aircraft.map(|a| a.split(" (").next().unwrap_or(a).into()), registration: registration.map(Into::into), flown, picture })
     }

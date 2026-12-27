@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 use tripview_core::airports;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Rich { Day, Hour, Port, Airline, /** Of things of this kind. */ Company(&'static str), /** Where things of this kind begin and end. */ Place(&'static str), Plane, Money, /** One more or one less. */ Count, Stars }
+pub enum Rich { Day, Hour, Port, Airline, /** Of things of this kind. */ Company(&'static str), /** Where things of this kind begin and end. */ Place(&'static str), Plane, Money, /** One more or one less. */ Count, Stars, /** On the map of the plane. */ Seat }
 /// The kind as it is written in the program, for those that have stations or companies of their own.
 fn known(kind: &str) -> &'static str { ["train", "bus", "ferry", "transfer", "car", "stay", "activity", "note", "booking"].into_iter().find(|k| *k == kind).unwrap_or("") }
 
@@ -20,6 +20,7 @@ pub fn of(part: Part, key: &str, kind: &str) -> Option<Rich> {
         Part::Number if key == "stars" => Rich::Stars,
         Part::Number if ["guests", "rooms"].contains(&key) => Rich::Count,
         Part::Words if key == "aircraft" => Rich::Plane,
+        Part::Words if kind == "flight" && key.ends_with("/seat") => Rich::Seat,
         _ => return None,
     })
 }

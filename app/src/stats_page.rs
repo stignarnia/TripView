@@ -435,7 +435,12 @@ impl App_ {
             let known: usize = all.iter().map(|g| g.flights.len()).sum();
             sat = sat.child(div().px_1().pt_2().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr(name).to_string()).when(known < s.flights.len(), |e| e.child(say("known for {} of {} flights", &[&known.to_string(), &s.flights.len().to_string()])))).child(self.shares(name, parts, look, cx));
         }
-        if s.seats.len() + s.cabins.len() + s.purposes.len() > 0 { block(self, tr("Seat, class and purpose").into(), sat) }
+        // One seat can be several of these: no shares of a whole.
+        if !s.special.is_empty() {
+            sat = sat.child(div().px_1().pt_3().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr("Special seats")).when(s.mapped.len() < s.flights.len(), |e| e.child(say("known for {} of {} flights", &[&s.mapped.len().to_string(), &s.flights.len().to_string()]))));
+            for g in &s.special { let g = Group { name: tr(&g.name).into(), ..g.clone() }; let right = g.flights.len().to_string(); sat = sat.child(self.line("special", &g, icon("seat", 18., orange).into_any_element(), s.mapped.len(), right, look, cx)) }
+        }
+        if s.seats.len() + s.special.len() + s.cabins.len() + s.purposes.len() > 0 { block(self, tr("Seat, class and purpose").into(), sat) }
 
         let known = s.early.len() + s.on_time.len() + s.late.len();
         if known + s.cancelled.len() > 0 {

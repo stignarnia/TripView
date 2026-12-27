@@ -14,6 +14,7 @@ mod airlines;
 mod archive;
 mod card;
 mod pick;
+mod seats;
 mod planes;
 mod stats;
 mod data;
@@ -58,12 +59,12 @@ fn beside(name: &str, proof: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().unwrap_or_default();
     UNPACKED.get().map(PathBuf::as_path).into_iter().chain(exe.ancestors()).map(|a| a.join(name)).find(|p| p.join(proof).exists())
 }
-/// Takes `planes/` and `logos/` out of the package, where only Android can read. Files that are there already stay.
+/// Takes `planes/`, `logos/` and `seats/` out of the package, where only Android can read. Files that are there already stay.
 #[cfg(target_os = "android")]
 fn unpack(app: &android_activity::AndroidApp, to: PathBuf) -> std::io::Result<()> {
     use std::{ffi::CString, io::Read};
     let packed = app.asset_manager();
-    for folder in ["planes", "logos"] {
+    for folder in ["planes", "logos", "seats"] {
         std::fs::create_dir_all(to.join(folder))?;
         let Some(files) = packed.open_dir(&CString::new(folder)?) else { continue };
         for name in files {

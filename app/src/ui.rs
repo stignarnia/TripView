@@ -22,6 +22,8 @@ mod add_page;
 mod share_page;
 #[path = "pick_page.rs"]
 mod pick_page;
+#[path = "seat_page.rs"]
+mod seat_page;
 #[path = "edit_page.rs"]
 mod edit_page;
 #[path = "airport_page.rs"]

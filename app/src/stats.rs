@@ -51,7 +51,7 @@ pub struct Stats {
     pub lost: u64, pub worst: Option<Peak>,
     pub countries: Vec<Group>, pub airports: Vec<Group>, pub airlines: Vec<Group>, /// By who flew. Empty if that was always the one that sold it.
     pub operators: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
-    pub seats: Vec<Group>, pub cabins: Vec<Group>, pub purposes: Vec<Group>,
+    pub seats: Vec<Group>, pub cabins: Vec<Group>, /** Seats with something special, such as more legroom. */ pub special: Vec<Group>, /** Flights whose seat was found on the map of its plane. */ pub mapped: Flights, pub purposes: Vec<Group>,
 }
 
 #[derive(Default)]
@@ -85,7 +85,7 @@ pub fn sovereign(code: &str) -> bool { static ALL: LazyLock<BTreeSet<&str>> = La
 impl Data {
     pub fn stats(&self, person: &str, today: Date, sieve: &Sieve) -> Stats {
         let mut s = Stats::default();
-        let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers]: [Count; 11] = Default::default();
+        let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers, mut special]: [Count; 12] = Default::default();
         let mut others = false;
         let mut years: BTreeMap<i16, Flights> = BTreeMap::new();
         let (mut months, mut weekdays): ([Flights; 12], [Flights; 7]) = Default::default();
@@ -134,6 +134,7 @@ impl Data {
             if let Some(a) = self.age(f) { s.age += a; s.aged.push(own()); peaks(&mut s.by_age, id, a) }
             if let Some(t) = f.text("registration") { tails.add(id, t, t, model.unwrap_or_default()) }
             for (what, field) in [(&mut seats, "seat_type"), (&mut cabins, "cabin")] { if let Some(v) = f.text(&format!("people/{person}/{field}")) { let v = v.to_lowercase(); what.add(id, v.clone(), v, "") } }
+            if let Some(all) = self.seat_is(f, person) { s.mapped.push(own()); for w in all { special.add(id, w, w, "") } }
             if let Some(p) = self.purpose(f) { why.add(id, p, p, "") }
 
             if let Some(m) = self.end(f, false).late.filter(|_| f.moment("arrived").is_some()) {
@@ -145,7 +146,7 @@ impl Data {
         s.months = months.into_iter().enumerate().map(|(i, flights)| Column { foot: month_name(i).chars().take(1).flat_map(char::to_uppercase).collect(), name: crate::words::whole_month(i), flights }).collect();
         s.weekdays = weekdays.into_iter().enumerate().map(|(i, flights)| Column { foot: weekday_name(i), name: crate::words::whole_weekday(i), flights }).collect();
         s.columns = if s.years.len() > 1 { s.years.clone() } else { s.months.clone() };
-        [s.countries, s.airports, s.airlines, s.alliances, s.models, s.tails, s.routes, s.seats, s.cabins, s.purposes] = [lands, ports, lines, groups, models, tails, routes, seats, cabins, why].map(Count::ranked);
+        [s.countries, s.airports, s.airlines, s.alliances, s.models, s.tails, s.routes, s.seats, s.cabins, s.special, s.purposes] = [lands, ports, lines, groups, models, tails, routes, seats, cabins, special, why].map(Count::ranked);
         if others { s.operators = flyers.ranked() }
         s
     }

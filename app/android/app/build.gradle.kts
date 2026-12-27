@@ -21,7 +21,7 @@ android {
 val packed = layout.buildDirectory.dir("packed")
 val pack = tasks.register<Sync>("pack") {
     into(packed)
-    for (folder in listOf("planes", "logos")) from(rootDir.resolve("../../$folder")) { into(folder); include("*.svg", "*.png", "*.webp", "index.json", "LICENSE") }
+    for (folder in listOf("planes", "logos", "seats")) from(rootDir.resolve("../../$folder")) { into(folder); include("*.txt", "*.svg", "*.png", "*.webp", "index.json", "LICENSE") }
 }
 android.sourceSets.getByName("main").assets.directories.add(packed.get().asFile.path)
 tasks.named("preBuild") { dependsOn(pack) }

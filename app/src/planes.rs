@@ -2,6 +2,7 @@
 //! - `<tail number>-<date>.svg`: that very plane, as it looked on that day.
 //! - `blank-<type>.svg`: the type without any livery.
 //! - `index.json`: about each picture, and the links to a similar one for planes that have none of their own.
+//! The seat maps in `seats/` are found in the same way: there a picture is a text that `seats.rs` reads.
 use jiff::civil::Date;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,8 @@ impl Days {
 }
 struct Own { tail: String, day: Date, days: Days, picture: Picture }
 /// For one tail number, or for an airline and type.
-struct Link { tail: Option<String>, kind: Option<(String, String)>, days: Days, to: String }
+/// `same`: it is no similar one but the very thing, as the seats of all planes of that airline and type are.
+struct Link { tail: Option<String>, kind: Option<(String, String)>, days: Days, same: bool, to: String }
 #[derive(Default)]
 pub struct Pictures { own: Vec<Own>, /// An airline's type without tail number or name (`like-<airline>-<type>`): only ever linked to.
     like: Vec<Picture>, blank: Vec<(String, Picture)>, links: Vec<Link> }
@@ -33,21 +35,25 @@ pub struct Pictures { own: Vec<Own>, /// An airline's type without tail number o
 impl Pictures {
     /// The folder is beside the app, or above it.
     pub fn nearby() -> Self {
-        crate::beside("planes", "index.json").map(|p| Self::open(&p)).unwrap_or_default()
+        Self::beside("planes")
+    }
+    pub fn beside(folder: &str) -> Self {
+        crate::beside(folder, "index.json").map(|p| Self::open(&p)).unwrap_or_default()
     }
     pub fn open(folder: &Path) -> Self {
-        let index: Value = std::fs::read(folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("planes/index.json: {e}")).ok()).unwrap_or_default();
+        let index: Value = std::fs::read(folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("{}/index.json: {e}", folder.display())).ok()).unwrap_or_default();
         let mut all = Self::default();
         for (name, about) in index["pictures"].as_object().into_iter().flatten() {
             let Some((days, picture)) = Days::of(about).zip(picture(folder, name, about)) else { log::warn!("planes: {name} is not right"); continue };
             if let Some(kind) = name.strip_prefix("blank-") { all.blank.push((kind.into(), Picture { near: Match::Blank, ..picture })) }
             else if name.starts_with("like-") { all.like.push(picture) }
             else if let Some((tail, day)) = tail_and_day(name) { all.own.push(Own { tail: tail.into(), day, days, picture }) }
+            else if picture.path.extension().is_some_and(|e| e == "txt") { all.like.push(picture) }
             else { log::warn!("planes: {name} is not a tail number and a date") }
         }
         for l in index["links"].as_array().into_iter().flatten() {
             let s = |k: &str| l[k].as_str().map(String::from);
-            let link = Days::of(l).zip(s("to")).map(|(days, to)| Link { tail: s("tail"), kind: s("airline").zip(s("type")), days, to });
+            let link = Days::of(l).zip(s("to")).map(|(days, to)| Link { tail: s("tail"), kind: s("airline").zip(s("type")), days, same: l["same"] == true, to });
             match link { Some(l) if (l.tail.is_some() || l.kind.is_some()) && all.named(&l.to).is_some() => all.links.push(l), _ => log::warn!("planes: a link leads nowhere: {l}") }
         }
         all
@@ -64,9 +70,9 @@ impl Pictures {
         // One for this tail number says more than one for the whole airline.
         let mut links: Vec<_> = self.links.iter().filter(link).collect();
         links.sort_by_key(|l| l.tail.is_none());
-        if let Some(p) = links.first().and_then(|l| self.named(&l.to)) { 
+        if let Some((l, p)) = links.first().and_then(|l| Some((l, self.named(&l.to)?))) {
             let own = self.own.iter().find(|o| Some(o.tail.as_str()) == tail && o.picture.path == p.path);
-            return Some(Picture { near: if let Some(o) = own { Match::Then(o.day) } else if p.near == Match::Blank { Match::Blank } else { Match::Similar }, ..p.clone() })
+            return Some(Picture { near: if l.same { Match::Same } else if let Some(o) = own { Match::Then(o.day) } else if p.near == Match::Blank { Match::Blank } else { Match::Similar }, ..p.clone() })
         }
         self.blank.iter().find(|b| Some(b.0.as_str()) == kind).map(|b| b.1.clone())
     }
@@ -79,6 +85,8 @@ fn tail_and_day(name: &str) -> Option<(&str, Date)> {
     Some((tail, day.strip_prefix('-')?.parse().ok()?)).filter(|t| !t.0.is_empty())
 }
 fn picture(folder: &Path, name: &str, about: &Value) -> Option<Picture> {
+    let text = folder.join(format!("{name}.txt"));
+    if text.exists() { return Some(Picture { path: text, wide: 0., high: 0., marks: vec![], near: Match::Same }) }
     let path = folder.join(format!("{name}.svg"));
     let n = |v: &Value| v.as_f64().map(|v| v as f32);
     let (wide, high) = (n(&about["size"][0])?, n(&about["size"][1])?);
