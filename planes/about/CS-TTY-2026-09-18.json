@@ -2,7 +2,7 @@
  "airline": "TP",
  "type": "E195",
  "size": [
-  1564.8999999999999,
+  1570.0,
   420.0
  ],
  "from": "2026-05-24",
@@ -10,7 +10,7 @@
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, lengths after the Airport Planning Manual APM-1901 of Embraer, heights and details after photos",
+  "Shape: lifted from the side view in Embraer's own 195 Airport Planning Manual, APM-1997, revision 15, figure 2.1",
   "Livery: measured on photos of CS-TTW, 22 March 2025, left side, and of CS-TTY, 24 May 2026, left side, and 18 September 2026, right side",
   "The sign after the logo of the airline."
  ],

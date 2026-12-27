@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "E190",
+ "size": [
+  1470.0,
+  420.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in Embraer's own 190 Airport Planning Manual, APM-1901, revision 21, figure 2.1, its heights set right by the hull of the 195"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

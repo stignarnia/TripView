@@ -19,6 +19,6 @@ def draw(reg,plain=False):
     up=[(x,y-6) for x,y in EDGE]; hull=f'<path d="{smooth(up)}V200H50z" fill="#a4abb0"/><path d="{smooth(EDGE)}V200H50z" fill="url(#rd)"/>'; w=lambda ds,a,b,c,d,k:fit(ds,a,b,c,d,k)
     top=f'<path d="{"".join(MALTA+AIR)}" fill="url(#lt)" fill-rule="evenodd"/>'
     if not plain: top+=flags(reg,1014.500,75.800,11.400,17)+letters(reg,1057,75.800,11.600,' id="tail"',colour='#2b3035',wide=.98,w=15)
-    cowl='<path d="M530,154H670V200H530z" fill="#a4abb0"/><path d="M530,162.500H670V200H530z" fill="url(#rd2)"/>'+fit(MALTA+AIR,549,648,130,144,RED)
-    return plane(MAX,hull=hull,tail=fin(),top=top,cowl=cowl,tip=tip_word(MALTA,'#eef0ea',922.500,26.500,48),fin_colour='#eef0f1',lead='#fbfcfc',parts={'fairing':'url(#rd)','tip':'url(#tp)','scimitar':GOLD,'cone':'#59626a'},
+    cowl='<path d="M505,154H670V200H505z" fill="#a4abb0"/><path d="M505,162.500H670V200H505z" fill="url(#rd2)"/>'+fit(MALTA+AIR,549,648,130,144,RED)
+    return plane(MAX,hull=hull,tail=f'<g transform="translate(-6,0)">{fin()}</g>',top=top,cowl=cowl,tip=tip_word(MALTA,'#eef0ea',950.6,46.5,56.7,-61.9),fin_colour='#eef0f1',lead='#fbfcfc',parts={'fairing':'url(#rd)','skid':'#7c0817','tip':'url(#tp)','scimitar':GOLD,'cone':'#59626a'},
       defs=grad('rd',105,160,(0,'#d0112b'),(.5,'#b80e24'),(1,'#7c0817'))+grad('rd2',160,192,(0,'#c60f28'),(1,'#7c0817'))+grad('lt',17,85,(0,'#e02338'),(.6,'#d0112b'),(1,'#c00f26'))+grad('tp',-28,57,(0,'#b30d23'),(1,'#d0112b')))

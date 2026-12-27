@@ -3,14 +3,14 @@
  "type": "A359",
  "size": [
   2720.0,
-  680.0
+  690.0
  ],
  "from": "2024-09-21",
  "until": "2025-11-17",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A350, details after photos",
+  "Shape: lifted from Airbus's own 3-view of the A350-900, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); the front door and the window behind it after its A350 Aircraft Characteristics, figure 2-7-0-991-001",
   "Livery: measured on photos of D-AIXP, 21 September 2024, right side, and 14 June 2025, left side",
   "Crane and word after the logo of the airline."
  ],

@@ -108,7 +108,12 @@ fn station(name: &str) -> String {
 }
 
 /// "Airbus A320 (A320)": the name, and the code of its type.
-fn type_code(r: &Record) -> Option<&str> { r.text("aircraft")?.rsplit_once('(')?.1.strip_suffix(')') }
+/// "Airbus A320neo (A20N)" and "Airbus A320neo" are both A20N. The 717 was built in one size only. An A330 that does not say which is shown as the -200: the user wants a picture, not none.
+fn type_code(r: &Record) -> Option<&str> { type_of(r.text("aircraft")?) }
+fn type_of(aircraft: &str) -> Option<&str> {
+    let code = match aircraft.rsplit_once('(') { Some((_, c)) => c.strip_suffix(')')?, None => live::type_named(aircraft)? };
+    Some(match code { "B717" => "B712", "A330" => "A332", c => c })
+}
 
 /// When it leaves, as far as is known now: to the minute, or not at all.
 pub fn leaves(r: &Record) -> Option<jiff::Timestamp> { ["departs_expected", "departs"].iter().find_map(|k| r.moment(k))?.instant() }
@@ -1088,6 +1093,10 @@ pub mod tests {
         let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-moved-{}", std::process::id()))).unwrap();
         assert_eq!(d.trips[0].ways, vec![vec!["flight:1".to_string(), "flight:2".into()]]);
         assert_eq!(d.moved(d.get("flight:1").unwrap(), d.get("flight:2").unwrap()).unwrap().1, "MXP");
+    }
+    #[test]
+    fn a_type_is_known_by_code_or_by_name() {
+        assert_eq!(["Airbus A320neo (A20N)", "Boeing 737-800", "Boeing 717 (B717)", "Airbus A330 (A330)", "Something else"].map(type_of), [Some("A20N"), Some("B738"), Some("B712"), Some("A332"), None]);
     }
     /// The same for real data: `TRIPVIEW_DATA=folder cargo test --lib -- --ignored --nocapture`
     #[test]

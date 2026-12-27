@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "A343",
+ "size": [
+  2590.0,
+  636.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Airbus's own 3-view of the A340-300, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings)"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

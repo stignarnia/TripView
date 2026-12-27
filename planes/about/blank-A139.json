@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "A139",
+ "size": [
+  686.0,
+  228.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Agusta's own side view of the AW139, as printed in the Japan Transport Safety Board's report on JA139F, appended figure 1, https://jtsb.mlit.go.jp/eng-air_report/JA139F.pdf"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

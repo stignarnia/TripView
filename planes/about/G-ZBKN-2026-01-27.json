@@ -2,15 +2,15 @@
  "airline": "BA",
  "type": "B789",
  "size": [
-  2540.0,
-  665.0
+  2520.0,
+  695.0
  ],
  "from": "2025-06-17",
  "until": "2026-02-15",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Boeing's D6-58333, details after photos",
+  "Shape: lifted from Boeing's own drawing of the 787-9, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of G-ZBKN, 17 June 2025 and 27 January 2026, left side",
   "Letters, ribbon and arms after the logo of the airline."
  ],

@@ -2,15 +2,15 @@
  "airline": "AZ",
  "type": "BCS3",
  "size": [
-  1617.5,
-  490.0
+  1599.0,
+  470.0
  ],
  "from": "2026-03-29",
  "until": "2026-06-14",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures taken on photos of EI-HLE, 24 October 2024 and 1 May 2025, and EI-HHS, 14 June 2026, with the length published by Airbus; nose and cockpit on photos of EI-HLB, 15 January 2024, and EI-HLA, 21 April 2025",
+  "Shape: lifted from the side view of the A220-300 in Airbus's A220 Aircraft Characteristics Publication BD500-3AB48-13800-00, December 2026, figure 10; windows and rear door after its cabin plan and figure 11",
   "Livery: measured on photos of EI-HHS, 29 March 2026, left side, and 14 June 2026, right side; the pattern of the tail traced from a photo of EI-HLE",
   "Letters after the logo of the airline."
  ],

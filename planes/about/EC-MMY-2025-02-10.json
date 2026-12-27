@@ -2,15 +2,15 @@
  "airline": "UX",
  "type": "B788",
  "size": [
-  2300.0,
-  665.0
+  2280.0,
+  695.0
  ],
  "from": "2024-01-28",
  "until": "2025-08-15",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Boeing's D6-58333, details after photos",
+  "Shape: lifted from Boeing's own drawing of the 787-8, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of EC-MMY, 2 February 2024 and 10 February 2025, left side, and EC-MIH, 26 January 2025, right side, and 14 September 2025, left side",
   "Letters and sign after the logo of the airline."
  ],

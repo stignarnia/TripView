@@ -1,6 +1,7 @@
-"""Alitalia's MD-82 without tail number: from the drawing of I-DAWC in planes/. That of before 2005, with a black word and the red sign TEAM, measured on I-DAWI, 3 November 2002, left side."""
-import re,sys; from kit import H,text
-S=(H.parents[2]/'planes/I-DAWC-2007-05-23.svg').read_text()
+"""Alitalia's MD-82 without tail number: from I-DAWC (alitalia_md82.svg: its paint, measured on photos of 23 May 2007). That of before 2005, with a black word and the red sign TEAM, measured on I-DAWI, 3 November 2002, left side."""
+import re,pathlib; from kit import H,text; from md80 import shaped
+S=shaped(pathlib.Path(__file__).with_suffix('.svg').read_text())
+def dawc(): return re.sub(r'<desc>.*?</desc>','',S,flags=re.S)
 def group(s,start):
     """The whole of the group that begins at start."""
     d=0

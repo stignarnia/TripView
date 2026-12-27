@@ -25,16 +25,18 @@ class Form:
             if n in k: k[n]=moved(k[n],f)
         for n in ('lines','fin_lines','glass','aerials'): k[n]=[moved(d,f) for d in k[n]]
         k['parts']=[(n,moved(d,f),c) for n,d,c in k['parts']]; k['windows']=[fx(x) for x in k['windows']]; k['doors']=[(fx(a),fy(b),fx(a)+c-a,fy(d),r,t) for a,b,c,d,r,t in k['doors']]; k['row']=fy(k['row']); k['W']=k['W']+fx(k['long'])-k['long']; k['long']=fx(k['long']); k.update(more); return Form(**k)
-def plane(s,hull='',tail='',top='',defs='',colours=WHITE,parts={},cowl='',tip='',dome=None,door='#87919a',ink='#3a444c',white_doors='',fin_colour='#f2f4f5',blind=(),under='',lead=None,ends=None,belly_line=None,frame=None):
-    """parts: colours by name of part. blind: numbers of windows that are closed. ends: gradient ends of the hull."""
+def plane(s,hull='',tail='',top='',defs='',colours=WHITE,parts={},cowl='',tip='',dome=None,door='#87919a',ink='#3a444c',white_doors='',fin_colour='#f2f4f5',blind=(),under='',lead=None,ends=None,belly_line=None,frame=None,over_parts={}):
+    """parts: colours by name of part. blind: numbers of windows that are closed. ends: gradient ends of the hull. over_parts: paint laid on parts, by their name."""
     o=[];A=o.append; a,b=ends or (0,s.high); w,h=s.pane; e=f'stroke="{ink}" stroke-width="1" stroke-linejoin="round"'; C=dict(parts)
-    A(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 {s.sky} {s.W} {s.deep}"><defs>'+grad('hull',a,b,*colours)+grad('cowl',*s.cowl,'#fbfcfc','#eef0f2','#c6ccd1','#8e979e')+grad('hot',*s.cowl,'#5b6268','#a7aeb3','#6b7277','#3a4045')+grad('glass',s.row-h*.7,s.row+h*.7,'#46535f','#141b22')+defs+(grad('cone',s.row-28,s.row+16,'#8d8882','#a39c94','#6a6560','#3b3835') if any(n=='cone' for n,_,_ in s.parts) else '')
+    A(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{getattr(s,"left",-20)} {s.sky} {s.W} {s.deep}"><defs>'+grad('hull',a,b,*colours)+grad('cowl',*s.cowl,'#fbfcfc','#eef0f2','#c6ccd1','#8e979e')+grad('hot',*s.cowl,'#5b6268','#a7aeb3','#6b7277','#3a4045')+grad('glass',s.row-h*.7,s.row+h*.7,'#46535f','#141b22')+defs+(grad('cone',s.row-28,s.row+16,'#8d8882','#a39c94','#6a6560','#3b3835') if any(n=='cone' for n,_,_ in s.parts) else '')
       +f'<clipPath id="b"><path d="{s.body}"/>'+(f'<path d="{s.belly}"/>' if s.belly else '')+f'</clipPath><clipPath id="f"><path d="{s.fin}"/></clipPath>'+''.join(f'<clipPath id="{i}"><path d="{d}"/></clipPath>' for i,n in (('e','cowl'),('w','tip')) for m,d,_ in s.parts if m==n)+(f'<clipPath id="p">{white_doors}</clipPath>' if white_doors else '')+'</defs>')
     A(under+''.join(f'<path d="{d}" fill="#eceff1" {e}/>' for d in s.aerials))
     for x,y in ([] if not dome else dome if isinstance(dome[0],tuple) else [dome]):
         t=s.roof(x) if hasattr(s,'roof') else 0; A(f'<path d="M{x},{t+3}C{x+.18*(y-x):.1f},{t-6} {x+.28*(y-x):.1f},{t-11} {(x+y)/2},{t-11}C{y-.28*(y-x):.1f},{t-11} {y-.18*(y-x):.1f},{t-6} {y},{t+3}z" fill="#eceff1" {e}/>')
     for n,d,c in s.parts:   # What stands behind the hull.
-        if n[0]=='<': A(f'<path d="{d}" fill="{C.get(n[1:],c)}" {e}/>')
+        if n[0]=='<':
+            A(f'<path d="{d}" fill="{C.get(n[1:],c)}" {e}/>')
+            if n[1:] in over_parts: i=f'o{len(o)}'; A(f'<clipPath id="{i}"><path d="{d}"/></clipPath><g clip-path="url(#{i})">{over_parts[n[1:]]}</g><path d="{d}" fill="none" {e}/>')
     A(f'<g clip-path="url(#f)"><path d="{s.fin}" fill="{fin_colour}"/>{tail}'+(f'<path d="{s.lead}" fill="none" stroke="{lead}" stroke-width="4"/>' if lead else '')+f'</g><path d="{s.fin}{"".join(s.fin_lines)}" fill="none" {e}/>')
     A(f'<g clip-path="url(#b)"><path d="M-20,-40H{s.W}V{s.high+60}H-20z" fill="url(#hull)"/>{hull}</g><path d="{s.body}" fill="none" {e}/>'+(f'<clipPath id="bb"><path d="{s.belly}"/></clipPath><g clip-path="url(#bb)"><path d="M-20,-40H{s.W}V{s.high+60}H-20z" fill="url(#hull)"/>{hull}</g><path d="{s.belly}" fill="none" stroke="{belly_line or ink}" stroke-width="1" stroke-linejoin="round"/>' if s.belly else '')+top)
     ring_=lambda x0,y0,x1,y1,r,w=1.1:ring(x0,y0,x1,y1,r,w); R=''
@@ -49,4 +51,5 @@ def plane(s,hull='',tail='',top='',defs='',colours=WHITE,parts={},cowl='',tip=''
     for n,d,c in s.parts:
         if n[0]=='<': continue
         A(f'<path d="{d}" fill="{C.get(n,c)}"/>'+(f'<g clip-path="url(#{"e" if n=="cowl" else "w"})">{cowl if n=="cowl" else tip}</g>' if (n=='cowl' and cowl) or (n=='tip' and tip) else '')+f'<path d="{d}" fill="none" {e}/>')
-    A('</svg>'); return '\n'.join(o)
+    A('</svg>'); o='\n'.join(o); k=getattr(s,'thin',1)   # A small aircraft fills the same space on the screen: its lines are thinner.
+    return o if k==1 else re.sub(r'stroke-width="(1|\.8)"',lambda m:f'stroke-width="{float(m[1])*k:.2f}"',o)

@@ -2,7 +2,7 @@
  "airline": "FR",
  "type": "B38M",
  "size": [
-  1625.0,
+  1600.0,
   505.0
  ],
  "from": "2023-06-07",
@@ -10,7 +10,7 @@
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: wing, flaps and tailplane from Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0; hull, fin, engine, winglet and tail cone drawn for this app from measures, after Boeing's D6-38A004, and photos of 9H-VUR, 16 December 2021 and 17 December 2023",
+  "Shape: lifted from Boeing's own drawing of the 737-8, https://www.boeing.com/content/dam/boeing/v2/airports/dwgs/737_max8.zip; the middle door of the 737-8200 after Boeing's D6-38A004, revision K; aerials on photos of 9H-VUA",
   "Livery: measured on a photo of 9H-VUR, 16 December 2021, left side; compared with photos of 9H-VUX from 2023-06-07 to 2026-08-01",
   "Word and harp after the logo of the airline."
  ],

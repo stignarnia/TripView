@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "CRJ9",
+ "size": [
+  1470.0,
+  310.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in Bombardier's own CRJ Series Airport Planning Manual CSP C-020, 00-02-02, figure 4"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "E195",
+ "size": [
+  1570.0,
+  420.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in Embraer's own 195 Airport Planning Manual, APM-1997, revision 15, figure 2.1"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

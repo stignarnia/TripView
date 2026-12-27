@@ -2,15 +2,15 @@
  "airline": "BPA",
  "type": "B733",
  "size": [
-  1355.0,
-  460.0
+  1357.0,
+  462.0
  ],
  "from": "2016-05-28",
  "until": "2017-07-26",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, lengths, wing, engine and fin after Boeing's D6-58325-6; nose, cockpit and doors after Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Shape: lifted from Boeing's own drawing of the 737-300, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of I-BPAI, 26 July 2017, left side, and 28 May 2016, right side: the livery of its brand blu-express"
  ],
  "notes": "Landing gear and cargo doors left out.",

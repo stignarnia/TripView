@@ -41,7 +41,7 @@ pub const LOGOS: &str = include_str!("../../logos/LICENSE");
 /// What is not a library: what it is, whose it is and under what, and where it is from.
 pub const THANKS: &[(&str, &str, &str)] = &[
     ("Maps", "© OpenStreetMap contributors, ODbL · © OpenMapTiles, CC BY 4.0 · OpenFreeMap", "https://www.openstreetmap.org/copyright"),
-    ("Pictures of planes", "Their shapes after drawings by Julien Scavini, Wikimedia Commons, CC BY-SA 3.0, or after measures: each picture says which. All under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    ("Pictures of planes", "Their shapes after the makers' own drawings, or after those by Julien Scavini, CC BY-SA 3.0: each picture says which. All under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
     ("Weather", crate::weather::CREDIT, crate::weather::SITE),
     ("Signs", "Material Design Icons, Google, Apache-2.0", "https://github.com/google/material-design-icons"),
     ("Letters", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),

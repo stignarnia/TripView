@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "B738",
+ "size": [
+  1600.0,
+  480.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

@@ -115,4 +115,17 @@ mod tests {
         assert_eq!(p.own.iter().find(|o| !o.picture.marks.is_empty()).unwrap().picture.marks[0].colour, 0x112233);
         std::fs::remove_dir_all(f).unwrap();
     }
+    /// An airline new to a type gets that type, never another one.
+    #[test]
+    fn every_type_has_its_blank_and_no_link_leads_to_another_type() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let read = |f: std::path::PathBuf| -> Value { serde_json::from_slice(&std::fs::read(f).unwrap()).unwrap() };
+        let of = |name: &str| read(root.join(format!("planes/about/{name}.json")))["type"].clone();
+        let p = Pictures::open(&root.join("planes"));
+        for kind in read(root.join("tools/planes/types.json")).as_object().unwrap().keys() {
+            let found = p.find(Some("no such airline"), Some(kind), Some("XX-NEW"), Some(date(2030, 1, 1))).unwrap_or_else(|| panic!("{kind} has no blank"));
+            assert_eq!((found.near, found.path.file_stem().unwrap().to_str().unwrap()), (Match::Blank, format!("blank-{kind}").as_str()));
+        }
+        for l in &p.links { if let Some((_, kind)) = &l.kind { assert_eq!(of(&l.to), kind.as_str(), "{}", l.to) } }
+    }
 }

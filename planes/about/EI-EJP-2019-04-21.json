@@ -2,15 +2,15 @@
  "airline": "AZA",
  "type": "A332",
  "size": [
-  2472.5,
-  680.0
+  2390.0,
+  655.0
  ],
  "from": "2014-10-19",
  "until": "2021-10-07",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A330, details after photos",
+  "Shape: lifted from Airbus's own 3-view of the A330-200, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); the nacelle of the PW4000 after its A330 Aircraft Characteristics, December 2026, figure 2-12-0-991-002",
   "Livery: measured on photos of EI-EJP, 21 April 2019, right side, and 19 October 2014, left side",
   "Word after the logo of the airline."
  ],

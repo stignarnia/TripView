@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "B744",
+ "size": [
+  2850.0,
+  745.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Boeing's own drawing of the 747-400, https://www.boeing.com/commercial/airports/3-view; the engine of Rolls-Royce, which Boeing does not draw, traced from a photo of G-CIVW, 20 March 2019"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

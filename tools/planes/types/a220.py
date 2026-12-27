@@ -1,47 +1,27 @@
-"""The Airbus A220-100 and -300. Airbus keeps its measures behind a check for humans, so they are taken from photos: EI-HLE, 24 October 2024, left side (hull, engine, tail), and 1 May 2025, right side (wing, on the ground), scaled by the published length of 35.00 metres. The -300 has five windows more before the wing and two behind, 147 inches, as EI-HHS shows."""
-from form import *; import numpy as np
-S=1.381
+"""The Airbus A220-100 and -300, out of Airbus's own side views (a221.svg, a223.svg). Those show no windows but those in the exits. The rest: for the -100 measured on a photo of EI-HLE, 24 October 2024, and the same to two inches in Airbus's cabin plan (figure 5 of its handbook); for the -300 out of that plan, whose 17, 2 and 21 windows are those counted on photos of EI-HHS, 29 March and 14 June 2026. The rear door of the -300 stands where Airbus's table puts it, 96 ft 8 in from the nose (figure 11): the side view has it 40 inches too far in front, though the table is right for all else."""
+from form import *; from cad import Cad; import numpy as np
+S=1.381; ROW=48.5
 def at(x,y):
-    """From a pixel of the first photo to inches, set level by the line of the windows."""
-    w=float(np.interp(x,(10,200,353,600,729,1010),(299.5,304.5,308,316,321,332))); return round((x-10.5+.030*(y-w))*S,1),round((y-w)*S+43.3,1)
+    """From a pixel of the photo of EI-HLE to inches, set level by the line of the windows. The liveries count so."""
+    w=float(np.interp(x,(10,200,353,600,729,1010),(299.5,304.5,308,316,321,332))); return round((x-10.5+.030*(y-w))*S,1),round((y-w)*S+ROW,1)
 def P(n,t):
-    """Points read off the enlarged parts of that photo: 1 the front, 2 the middle, 3 the tail, 4 the middle on the ground."""
-    o=[]
-    for x,y in pts(t):
-        if n==4:
-            w=float(np.interp(x,(28,311,648,1178),(273,272,268,265))); o.append((round((395.7+(330+x/3.0233-407.7)*1.0682-10.5)*S,1),round((y-w)/3.0233*1.42+43.3,1))); continue
-        k,a,b={1:(.24,0,250),2:(.24,340,220),3:(.22933,680,110)}[n]; o.append(at(a+x*k,b+y*k))
-    return o
-J=lambda p:' '.join('%.1f,%.1f'%q for q in p); poly=lambda n,t:'M'+'L'.join('%.1f,%.1f'%q for q in P(n,t))+'z'; line=lambda n,t:smooth(P(n,t)); px=lambda t:J([at(x,y) for x,y in pts(t)])
-def rect(n,x0,y0,x1,y1): a=P(n,f'{x0},{(y0+y1)/2} {x1},{(y0+y1)/2} {(x0+x1)/2},{y0} {(x0+x1)/2},{y1}'); return a[0][0],a[2][1],a[1][0],a[3][1]
-E='<!--'
-# The nose from the tip to behind the cockpit, in inches: read on EI-HLA, 21 April 2025, right side, and EI-HLB, 15 January 2024, left side, both set level. One sees it a little from behind, the other from the front: what is between them is right.
-_nose='1.900,103.500 2.900,97.300 6.800,90.800 13,84.600 22,77.600 33,70.300 45,63.900 56,57.700 66,51.300 77,44.300 88,37.300 99,30.900 110,25.500 121,21 134,16.600 148,12.500'
-_nose2='124.8,278.3 148.8,273.5 172.8,271.8 216,272.6 250,274.3 300,276.4 400,279.2 560,283.4 700,288 760,289.8 850,293.6 900,297 940,301 975,306 1008.5,311'
-_low='1008,332 960,341.500 900,355 850,366 800,376 760,383.500 700,390.300 660,391.300 600,390 500,387 400,384 300,381 252,379.6 192,377.900 122,374.800 76.800,370.700 48,365.200 24,355.600 14.200,349.500'
-_wl=P(4,'205,350 250,333 375,293 505,243 545,232 562,220 600,185 650,143 690,110 700,106 722,108 715,122 690,180 668,238 600,262 560,300 500,335 430,372 330,366 212,360')
-A221=Form(W=1470,sky=-265,deep=490,high=145,long=1378,row=43.300,pane=(10.400,14.400),cowl=(82,200),
- body=smooth([at(*q) for q in pts(_nose2)])+'L'+smooth([at(*q) for q in pts(_low)]+pts(_nose)+[at(*pts(_nose2)[0])])[1:]+'z',
- fin=through(J(P(3,'306,778 415,750 490,715 545,685 590,645 630,600 741,490 850,375 960,248 1060,135 1100,95')),J(P(3,'1100,95 1125,80 1168,75')),J(P(3,'1168,75 1338,79')),J(P(3,'1342,86 1092,830')),J(P(3,'1092,830 940,820 741,803 524,790 415,785 306,778'))),
- lead=line(3,'590,645 630,600 741,490 850,375 960,248 1060,135'),fin_lines=[],belly=smooth([at(*q) for q in ((362,332.3),(324,334.5),(300,340),(276,348.4),(258,358),(252.7,365),(256.8,374.8),(276,380.8),(297.6,385.5),(350,391.5),(424,396),(508,397),(548.8,394.7),(587,391),(606,385.500),(612.4,379),(599,370),(580,361.6),(553.6,352),(500,341),(430,334),(362,332.3))])+'z',
- lines=[],
- aerials=[poly(1,'1210,102 1225,85 1240,70 1262,66 1250,108'),poly(2,'957,262 1000,231 1012,231 990,268'),poly(3,'178,774 192,752 214,751 206,780')],
- glass=[through('51,63 58,59.300 67,53.100 78,46.200 88,40.300 93,38','93,38 96.800,37','96.800,37 91,45.300 85,53.500','85,53.500 70,57 51,63'),smooth(pts('89.300,55.300 96,46 101,40 105,37 111,35.600 119,35.200 123.800,36.700 126.300,40.500 126.300,46.500 123.800,52.300 118,56 109,57.200 98,57 91,56.600 89.300,55.300'))+'z'],
- windows=[at(x,308)[0] for x in (200,215.4,230.8,246.200,261.600,276.900,292.200,307.500,322.800,338.200,353.400,368.700,395.700,423.300)]+[at(449.500+15.527*i,316)[0] for i in range(19)],
- doors=[(*rect(1,623,118,743,357),6,'door'),(*rect(3,296,822,412,1060),6,'door'),(*rect(2,197,325,270,457),5,'')],
- parts=[('wing','M'+'L'.join('%.1f,%.1f'%q for q in _wl[:4])+'L%.1f,%.1f'%_wl[4]+'L'+'L'.join('%.1f,%.1f'%q for q in _wl[13:])+'z','#c3cad0'),
-  ('pod',poly(4,'500,303 590,303 630,317 590,330 500,320'),'#b3bcc3'),('pod',poly(4,'490,338 560,338 598,348 560,365 470,358'),'#b3bcc3'),('pod',poly(4,'500,370 575,380 605,397 560,405 450,396'),'#b3bcc3'),
-  ('slat',poly(4,'205,350 250,333 375,293 505,243 510,247 380,299 255,339 215,357'),'#eef1f3'),
-  ('tip',through(J(P(4,'500,245 545,232')),J(P(4,'545,232 562,220 600,185 650,143 690,110 700,106 722,108')),J(P(4,'722,108 715,122 690,180 668,238')),J(P(4,'668,238 600,254 520,262'))),'#dfe3e6'),
-  ('pylon',poly(4,'20,364 100,356 205,351 235,385 290,462 210,440 200,408 160,406'),'#eef1f2'),
-  ('nozzle',poly(2,'250,553 300,558 318,585 338,612 336,715 320,755 235,775'),'url(#hot)'),
-  ('cowl',through(J(at_ for at_ in [at(297.6,341.2)]+[at(320,338.6),at(345,337.4),at(372,340.5),at(400,350.5),at(400,353.2)]),J([at(400,353.2),at(397.5,405)]),J([at(397.5,405),at(388,419.6),at(364,421.6),at(340,421.3),at(302,416.3),at(298.2,414.6)]),J([at(298.2,414.6),at(297,380),at(297.6,341.2)])),'url(#cowl)'),
-  ('lip',through(J([at(297.6,341.2),at(302.8,340.4)]),J([at(302.8,340.4),at(301.8,380),at(303.2,416.6)]),J([at(303.2,416.6),at(298.2,414.6)]),J([at(298.2,414.6),at(297,380),at(297.6,341.2)])),'#b9c1c7'),
-  ('plate',through(J(P(3,'718,880 795,877')),J(P(3,'795,877 830,850 915,878')),J(P(3,'915,878 1100,922 1098,962')),J(P(3,'1098,962 990,968 900,1008 825,1020 795,972')),J(P(3,'795,972 718,973'))),'#eef1f2'),
-  ('tailplane',poly(3,'790,915 1200,828 1385,830 1110,935 950,950 800,938'),'#c3cad0'),
-  ('cone',poly(3,'1400,890 1432,882 1428,965 1392,950 1388,915'),'url(#cone)')])
-FR,RE=105.500,42
-_far=lambda x:x+(FR if x>345 else 0)+(RE if x>855 else 0)
-A223=A221.map(fx=_far,windows=[A221.windows[0]+21.2*i for i in range(17)]+[A221.windows[12]+FR,A221.windows[13]+FR]+[A221.windows[14]+FR+21.45*i for i in range(21)])
-A223.parts=[(n,moved(d,lambda x,y:(x+(FR+RE if n in('plate','tailplane','cone') else FR),y)),c) for n,d,c in A221.parts]; A223.belly=moved(A221.belly,lambda x,y:(x+FR,y)); A223.lines=[moved(d,lambda x,y:(x+FR,y)) for d in A221.lines]
-A223.doors=[A221.doors[0]]+[(a+k,b,c+k,d,r,t) for (a,b,c,d,r,t),k in zip(A221.doors[1:],(FR+RE,FR))]
+    """Points read off the enlarged parts of that photo: 1 the front, 2 the middle, 3 the tail."""
+    k,a,b={1:(.24,0,250),2:(.24,340,220),3:(.22933,680,110)}[n]; return [at(a+x*k,b+y*k) for x,y in pts(t)]
+poly=lambda n,t:'M'+'L'.join('%.1f,%.1f'%q for q in P(n,t))+'z'
+FR,RE=84.4,63   # How much longer the -300 is before the wing and behind it.
+def _form(name,far,windows,exits,joins):
+    c=Cad(name,joins=joins); q=lambda *p,**k:c.part(*[(far(x),y) for x,y in p],**k); box=lambda x,y:c.box(far(x),y); rear=c.box(1032,34) if name=='a221' else (1160,15.3,1196.8,92)
+    h=dict(seeds=[(150,100),(916,73),(125,19),(184,145),(1149,104),(1301,66),(1204,4)],roof=[(far(835),far(880))],belly=[(far(330),far(915))]); long=far(1377)
+    pylon=[(560,105),(573,132),(628,134),(591,99)]; core=[(544,154),(561,146),(570,150),(563,140)]; low=[(627,150),(645,130),(751,127)]
+    return Form(W=long+75,sky=-262,deep=470,high=146,long=long,row=ROW,pane=(10.4,14.4),cowl=(98,192),aerials=[],lines=[],
+     body=c.hull([(far(x),y) for x,y in h.pop('seeds')],**h),fin=q((1171,-43),(1248,-24)),lead=c.line((far(1110),-50),(far(1255),-215)),fin_lines=[c.line((far(1202),4),(far(1319),-232))],
+     belly=q((470,85),*pylon,*core,*low,*([] if name=='a221' else [(705,155)]),(676,110),(702,91),(617,87),(544,87)),glass=[c.part((76,50)),c.part((105,50))],windows=windows,
+     doors=[(*c.box(209,32),6,'door'),(*rear,6,'door')]+[(*box(x,65),5,'exit') for x in exits],
+     parts=[('wing',q((617,87)),'#c3cad0'),('slat',q((544,87)),'#eef1f3'),('pylon',q(*pylon),'#eef1f2'),('pod',q((676,110)),'#b3bcc3'),('pod',q((702,91)),'#b3bcc3'),('pod',q((746,77)),'#b3bcc3'),
+      ('plug',q((570,150)),'#2c3035'),('nozzle',q((561,146),(563,140)),'#3a3f45'),('nozzle',q((544,154)),'#6b7277'),('cowl',q((454,144)),'url(#cowl)'),('lip',c.rim((far(454),144),wide=9),'#b9c1c7'),
+      ('tip',q((834,30)),'#dfe3e6'),('plate',q((1183,29)),'#eef1f2'),('tailplane',q((1236,38)),'#c3cad0'),('elevator',q((1275,40)),'#aab3ba'),('elevator',q((1304,19),(1329,18)),'#c3cad0'),('cone',q((1373,47),(1374,34)),'url(#cone)')])
+_w=[at(x,308)[0] for x in (200,215.4,230.8,246.200,261.600,276.900,292.200,307.500,322.800,338.200,353.400,368.700,395.700,423.300)]+[at(449.500+15.527*i,316)[0] for i in range(19)]
+_far=lambda x:x+(FR-1.4 if x>345 else 0)+(RE+1 if x>990 else 0)
+_w3=[240.1,261.4,282.7,303.9,325.1,346.5,367.8,389,410.3,431.6,452.9,474.1,495.4,516.7,537.9,559.2,581.5,None,None,693.4,715.7,738,760.2,782,803.3,824.5,845.8,867.2,888.4,909.7,931,952.2,973.5,994.8,1016,1037.3,1058.6,1079.8,1101.6,1123.8]
+A221=_form('a221',lambda x:x,_w,[526],(((533.6,116.4),(532.6,118)),))
+A223=_form('a223',_far,[round(x*.992,1) for x in _w3 if x]+[613.5,650.2],[533,564],(((616.8,116.4),(615.8,118)),))

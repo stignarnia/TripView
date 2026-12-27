@@ -3,14 +3,14 @@
  "type": "MD82",
  "size": [
   1802.0,
-  314.0
+  332.0
  ],
  "from": "2005-01-01",
  "until": null,
  "for": true,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: that of I-DAWC-2007-05-23, drawn for this app after Boeing: MD-80 Airplane Characteristics for Airport Planning (MDC J2904)",
+  "Shape: fin, wing, engine and tail lifted from Boeing's own drawing of the MD-81, https://www.boeing.com/commercial/airports/3-view; hull after its MD-80 Airplane Characteristics for Airport Planning (MDC J2904), exits, windows and tail cone on photos of I-DAWC",
   "Livery: as I-DAWC, 23 May 2007, without tail number, town and arms; the same on I-DACR, 6 April 2006, and I-DAWL, 5 June 2006, right side"
  ],
  "notes": "Landing gear left out. Stands for planes of this airline and type that have no picture of their own."

@@ -2,7 +2,7 @@
  "airline": "TP",
  "type": "E190",
  "size": [
-  1470.0000000000002,
+  1470.0,
   420.0
  ],
  "from": "2026-03-21",
@@ -10,7 +10,7 @@
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, lengths after the Airport Planning Manual APM-1901 of Embraer, heights and details after photos",
+  "Shape: lifted from the side view in Embraer's own 190 Airport Planning Manual, APM-1901, revision 21, figure 2.1, its heights set right by the hull of the 195",
   "Livery: measured on photos of CS-TTW, 22 March 2025, left side, and of CS-TPW, 21 March 2026, left side",
   "The sign after the logo of the airline."
  ],

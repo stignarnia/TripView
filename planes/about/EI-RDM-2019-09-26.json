@@ -2,7 +2,7 @@
  "airline": "AZA",
  "type": "E75S",
  "size": [
-  1290.0000000000002,
+  1290.0,
   420.0
  ],
  "from": "2018-04-29",
@@ -10,7 +10,7 @@
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures: that of the Embraer 190 after the Airport Planning Manual APM-1901, brought to the length and wheelbase of the 175, places and engine measured on photos of EI-RDM",
+  "Shape: lifted from the side view in Embraer's own 175 Airport Planning Manual, APM-2259, revision 22, figure 2.1, its heights set right by the hull of the 195",
   "Livery: measured on photos of EI-RDM, 31 July 2018 and 26 September 2019, left side, and EI-RNC, 22 May 2019",
   "Letters after the logo of the airline."
  ],

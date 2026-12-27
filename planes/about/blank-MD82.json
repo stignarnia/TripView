@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "MD82",
+ "size": [
+  1802.0,
+  332.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: fin, wing, engine and tail lifted from Boeing's own drawing of the MD-81, https://www.boeing.com/commercial/airports/3-view; hull after its MD-80 Airplane Characteristics for Airport Planning (MDC J2904), exits, windows and tail cone on photos of I-DAWC"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

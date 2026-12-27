@@ -2,15 +2,15 @@
  "airline": "DL",
  "type": "A333",
  "size": [
-  2660.0,
-  670.0
+  2590.0,
+  636.0
  ],
  "from": "2012-07-14",
  "until": null,
  "for": true,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A330, details after photos",
+  "Shape: lifted from Airbus's own 3-views of the A330-300 and, for the wing, the A330-200, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); the nacelle of the PW4000 after its A330 Aircraft Characteristics, December 2026, figure 2-12-0-991-002",
   "Livery: measured on photos of N812NW, 2 June 2013, left side, and N855NW, 30 June 2013, left side, without tail number and number of the fleet; checked on photos of 14 July 2012 and November 2026",
   "Letters and sign after the logo of the airline."
  ],

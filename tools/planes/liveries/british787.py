@@ -26,11 +26,11 @@ def bands():
     return sheen('s1','#d8222d','#ec8f93',[(e(1290,570),20,.72)],v,(e(1060,662),e(1345,560)))+sheen('s2','#1f2f7c','#7f89b4',[(e(1240,700),19,.72)],v,(e(1050,682),e(1262,700)))+sheen('s3','#d8222d','#e9767b',[(e(1012,745),16,.35)],v,(e(960,755),e(1225,810)))
 def draw(reg,plain=False):
     s=PLANES[reg]; a,b,c=flag(fin); tail=f'<path d="{a}" fill="url(#s1)"/><path d="{b}" fill="url(#s2)"/><path d="{c}" fill="url(#s3)"/>'
-    if not plain: x,y=fin(1265,474); tail+=letters(reg[-3:],x,y,13,colour='#30363b',w=13)
+    if not plain: x,y=fin(1265,474); tail+=letters(reg[-3:],x+7,y,13,colour='#30363b',w=13)
     hull=(f'<path d="{smooth(pts("-20,191 94,187 400,184.500 785,184 1465,181 1820,179 1932,181.500 2020,189 2100,202"))}L2130,260H-20z" fill="url(#navy)"/>'
       f'<path d="M2222,30C2252,46 2268,70 2276,95C2284,116 2310,132 2340,150H2480V20z" fill="url(#rc)"/>')
     top=ribbon(176,452,55,112)+fit([BA.WORD1+BA.WORD2],287,672,104,136.500,NAVY)+BA.arms(776,107,23,25)
     if not plain: top+=mail(1774,143)+letters(reg,1819,140.500,13,' id="tail"',colour='#2b3035',wide=.95,w=13)
     cowl='<path d="M876,167h17v26h-17z" fill="#eef0f4"/><path d="M879,176h11M879,183h11" stroke="#26418f" stroke-width="2"/>'
     d=lambda i,*c:grad(i,125,278,*c)
-    return plane(s,hull=hull,tail=tail,top=top,cowl=cowl,dome=(784,858),blind=(2,5,6,9,13,14,15,56),parts={'cowl':'url(#v)','lip':'#c6cbd0','cone':'#59626a'},defs=DEFS+bands()+grad('navy',178,234,(0,'#26387c'),(.4,'#1b2a63'),(1,'#0b1233'))+grad('rc',40,150,(0,'#d9303b'),(1,'#a81824'))+d('v',(0,'#22357f'),(.22,'#3b52a8'),(.55,'#1d2d6d'),(1,'#0a1130')))
+    return plane(s,hull=hull,tail=tail,top=top,cowl=cowl,dome=(784,858),blind=(2,5,6,9,13,14,15,len(B789.windows)-1),parts={'cowl':'url(#v)','lip':'#c6cbd0','cone':'#59626a'},defs=DEFS+bands()+grad('navy',178,234,(0,'#26387c'),(.4,'#1b2a63'),(1,'#0b1233'))+grad('rc',40,150,(0,'#d9303b'),(1,'#a81824'))+d('v',(0,'#22357f'),(.22,'#3b52a8'),(.55,'#1d2d6d'),(1,'#0a1130')))

@@ -2,15 +2,15 @@
  "airline": "KF",
  "type": "A343",
  "size": [
-  2660.0,
-  670.0
+  2590.0,
+  636.0
  ],
  "from": "2018-03-19",
  "until": "2019-10-19",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A340-200/-300, details after photos",
+  "Shape: lifted from Airbus's own 3-view of the A340-300, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings)",
   "Livery: measured on a photo of OO-ABA, 11 April 2019, left side, compared with photos of 19 and 25 March 2018 and 19 October 2019",
   "Letters, crown and name after the logo of the airline."
  ],

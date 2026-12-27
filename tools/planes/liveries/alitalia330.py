@@ -13,7 +13,7 @@ def band():
     return p(green,GREEN)+p('M2134,-157L1967.400,17L1873,115L2001,93.600L2045,87L2072.600,15z',RED)
 PLANES={'EI-EJG':('RAFFAELLO SANZIO',[(469,538),(1464,1541)]),'EI-EJP':('MICHELANGELO BUONARROTI',[(457,515),(1494,1551)])}
 def draw(reg,plain=False):
-    name,dome=PLANES[reg]; s=A332.map(aerials=['M350,2L360,1L369,-14L363,-14z','M1603,1L1613,1L1619,-13L1614,-13z']); s.rows=rows; w=A332.windows; s.windows=[x for i,x in enumerate(w) if i not in (0,12)]
+    name,dome=PLANES[reg]; s=A332.map(aerials=['M350,2L360,1L369,-14L363,-14z','M1603,1L1613,1L1619,-13L1614,-13z']); s.windows=without(s,289,620)
     if reg=='EI-EJG':
         rays,mark=new(); hull,tail=rays+mark,mark+(letters('JG',2200,-335,12,colour='#f3f5f4',w=19) if not plain else ''); top=AL.logo(290,87,236,56)+skyteam(163,77,'#a3a9ad',.62,True)+text('AIRBUS A330',1545,150,4.500,'#8a8f93','SemiBold',width=34)
         if not plain: top+=text(name,143,114,4,'#7c8186','SemiBold',width=50)+letters(reg,1615,146.500,11.500,' id="tail"',colour='#23292d',wide=.93,w=14)

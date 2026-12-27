@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "A359",
+ "size": [
+  2720.0,
+  690.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Airbus's own 3-view of the A350-900, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); the front door and the window behind it after its A350 Aircraft Characteristics, figure 2-7-0-991-001"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

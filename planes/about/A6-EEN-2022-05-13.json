@@ -2,7 +2,7 @@
  "airline": "EK",
  "type": "A388",
  "size": [
-  3010.0,
+  2990.0,
   930.0
  ],
  "from": "2022-05-13",
@@ -10,7 +10,7 @@
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn anew after Julien Scavini, Wikimedia Commons, Airbus A380-800 v1.0, CC BY-SA 3.0, details after photos",
+  "Shape: lifted from Airbus's own 3-view of the A380-800, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); nozzle and cone of the GP7200 after its A380 Aircraft Characteristics, December 2026, figure 2-12-0-991-004",
   "Livery: measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024",
   "Word and sign after the logo of the airline."
  ],

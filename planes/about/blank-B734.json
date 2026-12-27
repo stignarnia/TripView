@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "B734",
+ "size": [
+  1477.0,
+  462.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Boeing's own drawing of the 737-400, https://www.boeing.com/commercial/airports/3-view"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

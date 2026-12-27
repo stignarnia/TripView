@@ -2,15 +2,15 @@
  "airline": "AS",
  "type": "B734",
  "size": [
-  1475.0,
-  460.0
+  1477.0,
+  462.0
  ],
  "from": "2012-03-02",
  "until": "2014-12-22",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, lengths, wing, engine and fin after Boeing's D6-58325-6; nose, cockpit and doors after Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Shape: lifted from Boeing's own drawing of the 737-400, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of N778AS, 1 July 2014, left side, and 22 December 2014, both sides; signature and face traced from the plane, for they differ from the logo of today"
  ],
  "notes": "Landing gear and cargo doors left out.",

@@ -10,12 +10,12 @@ def flags(reg,x=1072.500,y=27.300,h=10.600,w=17):
     if alone: x,w=1098,21
     g=x+w+5.200; o=''.join(f'<path d="M{x+w/n*i:.2f},{y}h{w/n:.2f}v{h}h-{w/n:.2f}z" fill="{c}"/>' for i,c in enumerate(f))+f'<path d="M{x},{y}h{w}v{h}h-{w}z" fill="none" stroke="#9aa3aa" stroke-width=".4"/>'
     return o if alone else o+f'<path d="M{g},{y}h{w}v{h}h-{w}z" fill="#1d3a8c"/>'+''.join(f'<circle cx="{g+w/2+3.4*math.cos(math.pi*i/6):.2f}" cy="{y+h/2+3.4*math.sin(math.pi*i/6):.2f}" r=".600" fill="#f3d34a"/>' for i in range(12))
-def tip_word(d,c,x=921.500,y=28,l=60,a=-55.300):
+def tip_word(d,c,x=942.7,y=39.7,l=67.8,a=-53.6):
     g=box(d); k=l/(g[1]-g[0]); return f'<g transform="translate({x},{y}) rotate({a}) scale({k:.4f}) translate({-g[0]:.2f},{-(g[2]+g[3])/2:.2f})"><path d="{"".join(d)}" fill="{c}" fill-rule="evenodd"/></g>'
 def draw(reg,plain=False):
     low=[(x,y+6.600) for x,y in TOP]; hull=f'<path d="{smooth(TOP)}V200H40z" fill="{GOLD}"/><path d="{smooth(low)}V200H40z" fill="url(#navy)"/>'
     top=fit(HARP,222.400,291.700,21.600,85.700,NAVY)+''.join(fit([WORD[i] for i in ds],a,b,19.500,77,NAVY) for a,b,ds in LET)
     if not plain: top+=flags(reg)+letters(reg,1131.500 if reg[:2]=='EI' else 1123.500,27.300,10.500,' id="tail"',colour='#30363b',wide=1.06,w=13)
     cowl=f'<path d="M500,152.500L670,150V200H500z" fill="{GOLD}"/><path d="M500,161.500L670,159V200H500z" fill="url(#navy2)"/>'
-    return plane(MAX,hull=hull,tail=fit(HARP,1372,1519.600,-157.700,-26.800,GOLD),top=top,cowl=cowl,tip=tip_word(WORD,GOLD),fin_colour=NAVY,lead='#e8ecef',parts={'fairing':'url(#navy)','tip':NAVY,'scimitar':GOLD},white_doors=f'<path d="{smooth(low)}V200H40z"/>',
+    return plane(MAX,hull=hull,tail=fit(HARP,1369,1509,-157.700,-33.500,GOLD),top=top,cowl=cowl,tip=tip_word(WORD,GOLD),fin_colour=NAVY,lead='#e8ecef',parts={'fairing':'url(#navy)','skid':'#050f33','cone':'#4a5057','tip':NAVY,'scimitar':GOLD},white_doors=f'<path d="{smooth(low)}V200H40z"/>',
       defs=grad('navy',60,160,(0,'#122a72'),(.45,'#0c2261'),(1,'#050f33'))+grad('navy2',155,192,(0,'#102768'),(1,'#050f33')))

@@ -2,15 +2,15 @@
  "airline": "DL",
  "type": "B712",
  "size": [
-  1530.0,
-  355.0
+  1540.0,
+  350.0
  ],
  "from": "2013-09-01",
  "until": null,
  "for": true,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Boeing's D6-58330, details after photos",
+  "Shape: lifted from Boeing's own drawing of the 717-200, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of N966AT, 24 June 2014, left side, and N922AT, 8 November 2015, both sides, without tail number and number of the fleet; Delta flew this livery from 2007 on, and the 717 from the autumn of 2013",
   "Letters and sign after the logo of the airline."
  ],

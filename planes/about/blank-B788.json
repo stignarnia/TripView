@@ -1,0 +1,16 @@
+{
+ "airline": null,
+ "type": "B788",
+ "size": [
+  2280.0,
+  695.0
+ ],
+ "from": null,
+ "until": null,
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Boeing's own drawing of the 787-8, https://www.boeing.com/commercial/airports/3-view"
+ ],
+ "notes": "Without a livery: for airlines that have no picture on this type."
+}

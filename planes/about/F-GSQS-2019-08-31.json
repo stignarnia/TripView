@@ -2,15 +2,15 @@
  "airline": "AF",
  "type": "B77W",
  "size": [
-  2975.0,
-  735.0
+  2960.0,
+  715.0
  ],
  "from": "2018-04-22",
  "until": "2020-01-19",
  "for": false,
  "licence": "CC BY-SA 3.0",
  "sources": [
-  "Shape: drawn for this app from measures, after Boeing's D6-58329-2, details after photos",
+  "Shape: lifted from Boeing's own drawing of the 777-300ER, https://www.boeing.com/commercial/airports/3-view",
   "Livery: measured on photos of F-GSQS, 31 August 2019, right side, and 13 January 2020, left side; the same on 22 April 2018",
   "Letters, sign and seahorse after the logo of the airline."
  ],
