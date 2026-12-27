@@ -1,8 +1,31 @@
+# JSON stays private, for the user's data and keys are JSON. What the project needs is named here.
 *.json
+!/vendor/**/*.json
+!/planes/index.json
+!/planes/about/*.json
+!/tools/planes/*.json
+!/tools/planes/logos/**/*.json
+
+# The user's data, and what it was imported from
+/data/
 /import/
 /byair_flights_export_*.csv
-# The libraries need their JSON (map styles); everywhere else JSON stays private.
-!/vendor/**/*.json
+/flightdiary_*.csv
+/byair-apk/
+
+# Recordings of flights, downloads and trials: large, and not part of the app
+/recordings/
+/work/
+/cache/
+
+# What the tools for the planes make and fetch
+/tools/planes/.venv/
+/tools/planes/.cache/
+/tools/planes/out/
+/tools/planes/photos/
+__pycache__/
+
+# Builds
 target/
 *.log
 *.apk
@@ -10,14 +33,3 @@ target/
 /app/android/**/build/
 /app/android/local.properties
 /app/android/app/src/main/jniLibs/
-flightdiary_*.csv
-
-# Recordings of flights, and working files. Large, and not part of the app.
-!/planes/index.json
-!/planes/about/*.json
-!/planes/*.webp
-/recordings/
-/work/
-/data/
-/cache/
-/byair-apk/
