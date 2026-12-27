@@ -196,6 +196,17 @@ fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     if let Some(folder) = kept_maps(cache) { b.source = Arc::new(maps::Kept { folder, inner: b.source }) }
     b
 }
+/// The small signs of the map, which it is given once they are there.
+fn fetch_signs(map: WeakEntity<MapView>, base: String, cache: &Option<PathBuf>, runtime: &tokio::runtime::Handle, cx: &mut App) {
+    let folder = cache.as_ref().and_then(|c| Some(c.parent()?.join("signs")));
+    let task = runtime.spawn(async move { maps::signs(&base, folder).await });
+    let epoch = map.upgrade().map(|m| m.read(cx).style_epoch());
+    cx.spawn(async move |cx| match task.await {
+        Ok(Ok(signs)) => { let _ = map.update(cx, |m, cx| if basemaps::sprites_land(m, epoch, Arc::new(signs)) { cx.notify() }); }
+        Ok(Err(e)) => log::warn!("the signs of the map: {e:#}"),
+        Err(_) => {}
+    }).detach();
+}
 /// Where the maps of trips are, beside those that were only looked at.
 fn kept_maps(cache: &Option<PathBuf>) -> Option<PathBuf> { Some(cache.as_ref()?.parent()?.join("maps")) }
 
@@ -296,7 +307,7 @@ impl App_ {
             m.set_brand_mark(None); // their trademark policy allows it; the credit to the map data stays
             m
         });
-        if let Some(s) = b.sprite { basemaps::spawn_sprites(map.downgrade(), s, None, runtime.clone(), cx) }
+        if let Some(s) = b.sprite { fetch_signs(map.downgrade(), s, &cache, &runtime, cx) }
         // A countdown on screen moves once a minute. Without one, nothing is drawn.
         cx.spawn(async move |this, cx| { let mut known = 0; loop { known = crate::keyboard_moves(known).await; if this.update(cx, |_, cx| cx.notify()).is_err() { break } } }).detach();
         cx.spawn(async move |this, cx| loop {
@@ -822,7 +833,7 @@ impl App_ {
     fn load_style(&mut self, cx: &mut Context<Self>) {
         let b = load(self.dark, &self.cache);
         self.map.update(cx, |m, cx| { m.set_style(b.style); cx.notify() });
-        if let Some(s) = b.sprite { basemaps::spawn_sprites(self.map.downgrade(), s, None, self.runtime.clone(), cx) }
+        if let Some(s) = b.sprite { fetch_signs(self.map.downgrade(), s, &self.cache, &self.runtime, cx) }
         self.labels(cx);
     }
 

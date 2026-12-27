@@ -99,6 +99,26 @@ pub async fn keep(service: &str, folder: PathBuf, trip: &str, tiles: Vec<TileId>
 }
 pub fn service() -> &'static str { TILES }
 
+/// The small signs of a map, out of the two files at `base`: asked for once a week, and otherwise, or without internet, as they were kept in `folder`.
+pub async fn signs(base: &str, folder: Option<PathBuf>) -> anyhow::Result<gpui_maps::sprite::SpriteAtlas> {
+    let build = |list: &[u8], picture: &[u8]| gpui_maps::sprite::slice_atlas(picture, &gpui_maps::sprite::parse_sprite_manifest(list)?);
+    let name = |end: &str| folder.as_ref().map(|f| f.join(format!("{}@2x.{end}", base.rsplit("//").next().unwrap_or(base).replace(['/', ':', '\\'], "-"))));
+    let (list, picture) = (name("json"), name("png"));
+    let kept = || Some((std::fs::read(list.as_ref()?).ok()?, std::fs::read(picture.as_ref()?).ok()?));
+    let young = picture.as_ref().and_then(|p| p.metadata().ok()?.modified().ok()?.elapsed().ok()).is_some_and(|t| t < Duration::from_secs(7 * 86400));
+    if young && let Some(a) = kept().and_then(|(l, p)| build(&l, &p).ok()) { return Ok(a) }
+    let fetch = async {
+        let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).user_agent(concat!("TripView/", env!("CARGO_PKG_VERSION"))).build()?;
+        let mut got = vec![];
+        for end in ["json", "png"] { got.push(client.get(format!("{base}@2x.{end}")).send().await?.error_for_status()?.bytes().await?) }
+        // Only what can be used is kept.
+        let atlas = build(&got[0], &got[1])?;
+        if let (Some(f), Some(l), Some(p)) = (&folder, &list, &picture) { if let Err(e) = std::fs::create_dir_all(f).and_then(|_| std::fs::write(l, &got[0])).and_then(|_| std::fs::write(p, &got[1])) { log::warn!("the signs of the map: {e}") } }
+        anyhow::Ok(atlas)
+    };
+    match fetch.await { Ok(a) => Ok(a), Err(e) => kept().and_then(|(l, p)| build(&l, &p).ok()).ok_or(e) }
+}
+
 fn walk(at: &Path, out: &mut BTreeSet<(PathBuf, u64)>) { for e in std::fs::read_dir(at).into_iter().flatten().flatten() { match e.metadata() { Ok(m) if m.is_dir() => walk(&e.path(), out), Ok(m) => { out.insert((e.path(), m.len())); } _ => {} } } }
 /// How much room they take.
 pub fn size(folder: &Path) -> u64 { let mut all = BTreeSet::new(); walk(folder, &mut all); all.iter().map(|f| f.1).sum() }
@@ -128,6 +148,23 @@ mod tests {
         assert!(tiles(&many).len() > MOST);
         // Across the line where the days change, and at the pole.
         assert!(tiles(&[(179.99, -17.), (0., 89.)]).iter().all(|t| t.x < 1 << t.z && t.y < 1 << t.z));
+    }
+    #[test]
+    fn the_signs_are_kept_too() {
+        let folder = std::env::temp_dir().join(format!("tripview-signs-{}", std::process::id())); let _ = forget(&folder);
+        let mut png = vec![]; image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let server = TcpListener::bind("127.0.0.1:0").unwrap(); let base = format!("http://{}/signs", server.local_addr().unwrap());
+        std::thread::spawn(move || for c in server.incoming().take(2) { let mut c = c.unwrap(); let mut b = [0; 2048]; let n = c.read(&mut b).unwrap();
+            let body = if b[..n].starts_with(b"GET /signs@2x.json ") { br#"{"star":{"x":0,"y":0,"width":4,"height":4,"pixelRatio":2}}"#.to_vec() } else { png.clone() };
+            let _ = c.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes()); let _ = c.write_all(&body); });
+        let run = tokio::runtime::Runtime::new().unwrap();
+        assert!(run.block_on(signs(&base, Some(folder.clone()))).is_ok());
+        // The server answers no more. Young ones are taken as they are, old ones too where nothing else can be had.
+        assert!(run.block_on(signs(&base, Some(folder.clone()))).is_ok());
+        for f in std::fs::read_dir(&folder).unwrap().flatten() { std::fs::File::options().write(true).open(f.path()).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(30 * 86400)).unwrap() }
+        assert!(run.block_on(signs(&base, Some(folder.clone()))).is_ok());
+        assert!(run.block_on(signs(&base, None)).is_err());
+        forget(&folder).unwrap();
     }
     #[test]
     fn kept_tiles_are_there_without_the_internet() {
