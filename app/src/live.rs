@@ -304,6 +304,24 @@ pub struct Aloft { pub lon: f64, pub lat: f64, pub track: Option<f64>, /// Metre
     pub height: Option<f64>, pub km_h: Option<f64>, /// Seconds since it was heard.
     pub old: f64, pub callsign: String }
 
+/// Where the plane is that a flight waits for.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Before { Here, /** At another airport, by its code. */ At(&'static str), /** Kilometres away, in the air. */ Flying(f64) }
+/// Faster than any airliner flies over a whole way, and quicker than any is made ready: what is worked out with them is the earliest, never a guess.
+const FASTEST: f64 = 1000.;
+const READY: f64 = 20.;
+/// Where it is, seen from the airport it is to leave from, and the earliest it could leave again if that is later than planned.
+pub fn before(p: &Aloft, from: [f64; 2], leaves: Timestamp, now: Timestamp) -> Option<(Before, Option<Timestamp>)> {
+    // Heard too long ago, it may be anywhere.
+    if p.old > 900. { return None }
+    let km = tripview_core::airports::distance([p.lon, p.lat], from);
+    let at = match p.height { Some(_) => Before::Flying(km), None if km < 6. => Before::Here, None => Before::At(tripview_core::airports::nearest([p.lon, p.lat], 6.)?.code) };
+    if at == Before::Here { return Some((at, None)) }
+    let earliest = now + std::time::Duration::from_secs(((km / FASTEST * 60. + READY) * 60.) as u64);
+    // Some minutes do not count: they are lost and found again.
+    Some((at, (earliest.duration_since(leaves).as_secs() > 300).then_some(earliest)))
+}
+
 /// Reads what adsb.lol says of one plane.
 pub fn aloft(reply: &Value) -> Option<Aloft> {
     let a = reply["ac"].as_array()?.iter().find(|a| a["lat"].is_number() && a["lon"].is_number())?;
@@ -438,6 +456,20 @@ mod tests {
         let k = Key::read("RapidAPI ab 12").unwrap();
         assert_eq!((k.shop().service, k.key.as_str()), ("aerodatabox", "ab 12"));
         assert!(Key::read("Nobody ab12").is_none() && Key::read("RapidAPI").is_none());
+    }
+    #[test]
+    fn the_plane_one_waits_for_is_somewhere() {
+        let (now, osl) = (at("2030-03-01T08:00:00Z"), [11.1, 60.19]);
+        let p = |lon, lat, height, old| Aloft { lon, lat, track: None, height, km_h: None, old, callsign: String::new() };
+        let leaves = at("2030-03-01T09:00:00Z");
+        assert_eq!(before(&p(11.09, 60.2, None, 3.), osl, leaves, now), Some((Before::Here, None)));
+        // In Milan an hour before: it cannot be there in time, not even at full speed.
+        let (b, late) = before(&p(9.28, 45.45, None, 3.), osl, leaves, now).unwrap();
+        assert_eq!(b, Before::At("LIN")); assert!(late.is_some_and(|t| t > at("2030-03-01T09:55:00Z") && t < at("2030-03-01T10:05:00Z")));
+        assert_eq!(before(&p(9.28, 45.45, None, 3.), osl, at("2030-03-01T13:00:00Z"), now).unwrap().1, None);
+        // Near, but still flying.
+        assert!(matches!(before(&p(11.1, 59.2, Some(3000.), 3.), osl, leaves, now), Some((Before::Flying(km), None)) if km > 100. && km < 120.));
+        assert_eq!((before(&p(11.1, 60.2, None, 4000.), osl, leaves, now), before(&p(0., 0., None, 3.), osl, leaves, now)), (None, None));
     }
     #[test]
     fn a_plane_in_the_air_is_read() {

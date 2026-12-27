@@ -54,7 +54,7 @@ struct Round { since: Instant, /** The server was met, or could not be. */ met: 
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
-    aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
+    aloft: Option<(String, live::Aloft)>, /** The one a flight waits for, and when that was asked. */ awaited: Option<(String, live::Aloft, jiff::Timestamp)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
 struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
@@ -375,7 +375,7 @@ impl App_ {
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
-            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None }, key, open: None,
+            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: None, seeking: false, sought: None }, key, open: None,
         }
     }
 
@@ -1648,10 +1648,14 @@ impl App_ {
     /// Follows the plane while it flies. Costs nothing and needs no key.
     fn watch_plane(&mut self, cx: &mut Context<Self>) {
         if self.live.seeking || self.script.is_some() { return }
-        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(jiff::Timestamp::now())).and_then(|r| Some((r.id.clone(), r.text("registration")?.to_string())));
-        let Some((flight, tail)) = flying else { if self.live.aloft.take().is_some() { cx.notify() } return };
-        // Once a minute is enough: a day has 500 questions for all.
-        if self.live.sought.is_some_and(|t| t.elapsed() < Duration::from_secs(55)) { return }
+        let (now, tail_of) = (jiff::Timestamp::now(), |r: &tripview_core::Record| Some((r.id.clone(), r.text("registration")?.to_string())));
+        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(now)).and_then(tail_of);
+        if flying.is_none() && self.live.aloft.take().is_some() { cx.notify() }
+        // Nobody is on the way: then where the plane is that the next flight waits for.
+        let waits = flying.is_none();
+        let Some((flight, tail)) = flying.or_else(|| self.data.as_ref().ok().and_then(|d| d.awaited(now, 4)).and_then(tail_of)) else { if self.live.awaited.take().is_some() { cx.notify() } return };
+        // Once a minute is enough, or every five for one that is waited for: a day has 500 questions for all.
+        if self.live.sought.is_some_and(|t| t.elapsed() < Duration::from_secs(if waits { 295 } else { 55 })) { return }
         self.live.sought = Some(Instant::now());
         // The track on the page says it already.
         if self.shown.flight == flight && self.shown.whole.is_some() { return }
@@ -1662,6 +1666,8 @@ impl App_ {
             let _ = this.update(cx, |a, cx| {
                 a.live.seeking = false;
                 match found {
+                    // One that is not heard now was heard before: that stays, for a while.
+                    Ok(Ok(p)) if waits => { if let Some(p) = p { a.live.awaited = Some((flight, p, now)); cx.notify() } }
                     // On the ground it is not drawn: it may not have left yet, or be there already.
                     Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
                     Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
@@ -1938,6 +1944,23 @@ impl App_ {
                 .child(corner(&to, true, large, look)))
     }
 
+    /// Where the plane is that this flight waits for, and what follows if it cannot be there in time.
+    fn plane_before(&self, r: &tripview_core::Record) -> Option<(String, Option<String>)> {
+        let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
+        let (_, p, asked) = self.live.awaited.as_ref().filter(|a| a.0 == r.id && d.state(&[r], now) == State::Planned)?;
+        // What it was when it was heard, and how old that is now.
+        let p = live::Aloft { old: p.old + now.duration_since(*asked).as_secs() as f64, ..p.clone() };
+        let (from, leaves) = (r.text("from")?, crate::data::leaves(r)?);
+        let s = d.spot(from)?;
+        let (at, late) = live::before(&p, [s.0, s.1], leaves, now)?;
+        let text = match at {
+            live::Before::Here => tr("The plane is at the airport already").to_string(),
+            live::Before::At(code) => say("The plane is still at {}", &[&tripview_core::airports::airport(code).map_or(code.into(), |a| format!("{} ({code})", a.city))]),
+            live::Before::Flying(km) => say("The plane is in the air, {} away", &[&format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" })]),
+        };
+        let zone = r.moment("departs").and_then(|m| m.zone).and_then(|z| jiff::tz::TimeZone::get(&z).ok());
+        Some((text, late.zip(zone).map(|(t, z)| say("With it you cannot leave before {}", &[&z.to_datetime(t).strftime("%H:%M").to_string()]))))
+    }
     /// The page of a flight, a train, a bus or a car.
     fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
@@ -1950,6 +1973,7 @@ impl App_ {
         let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
         let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
+        let before = self.plane_before(r);
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
@@ -1972,7 +1996,7 @@ impl App_ {
             let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
             div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         });
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).children(before.map(|(text, late)| div().mt_1().text_center().text_sm().text_color(look.soft).child(text).children(late.map(|l| div().text_color(late_colour(15, look)).child(l))))).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
@@ -2623,7 +2647,7 @@ fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoElement {
         }
         // The plane in the air, and the one under the pointer on its track, turned the way they fly on the screen.
         let planes: Vec<(f64, f64, f64, Hsla)> = { let a = app.read(cx); let r = |c: [f32; 3]| Hsla::from(Rgba { r: c[0], g: c[1], b: c[2], a: 1. });
-            a.live.aloft.as_ref().map(|(_, p)| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
+            a.live.aloft.as_ref().map(|(_, p)| p).or(a.live.awaited.as_ref().filter(|w| a.page == Page::Item(w.0.clone())).map(|w| &w.1)).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
         for (lon, lat, way, colour) in planes {
             let Some((x, y)) = projector.project(lon, lat) else { continue };
             let way = way.to_radians();

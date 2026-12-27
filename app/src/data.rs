@@ -110,6 +110,8 @@ fn station(name: &str) -> String {
 /// "Airbus A320 (A320)": the name, and the code of its type.
 fn type_code(r: &Record) -> Option<&str> { r.text("aircraft")?.rsplit_once('(')?.1.strip_suffix(')') }
 
+/// When it leaves, as far as is known now: to the minute, or not at all.
+pub fn leaves(r: &Record) -> Option<jiff::Timestamp> { ["departs_expected", "departs"].iter().find_map(|k| r.moment(k))?.instant() }
 impl Data {
     pub fn from(store: &Store, folder: PathBuf) -> Result<Self> {
         let files = Files::open(folder.join("files"))?;
@@ -239,6 +241,11 @@ impl Data {
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
+    }
+    /// The flight that leaves within these hours and whose plane is known already, the user's own first.
+    pub fn awaited(&self, now: jiff::Timestamp, hours: i64) -> Option<&Record> {
+        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < hours * 3600))
+            .min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
     }
     /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
     pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {

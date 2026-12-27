@@ -61,6 +61,9 @@ pub fn only_one_in(city: &str) -> Option<&'static Airport> {
     all.next().filter(|_| all.next().is_none())
 }
 
+/// The airport one is at: the nearest within these kilometres.
+pub fn nearest(at: [f64; 2], km: f64) -> Option<&'static Airport> { ALL.values().map(|a| (a, distance([a.lon, a.lat], at))).filter(|a| a.1 <= km).min_by(|a, b| a.1.total_cmp(&b.1)).map(|a| a.0) }
+
 /// Kilometres over the surface, from `[longitude, latitude]` to another.
 pub fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     let (p, q) = (a.map(f64::to_radians), b.map(f64::to_radians));
