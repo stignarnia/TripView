@@ -594,6 +594,13 @@ impl Data {
         }
         out
     }
+    /// Until when the bags are taken, and one must be at the gate: counted from the hour on the ticket, for a delay may be made up again. Only where the airline says it.
+    pub fn deadlines(&self, r: &Record, now: jiff::Timestamp) -> Option<(Vec<(&'static str, String)>, &'static str)> {
+        if r.kind() != "flight" || self.state(&[r], now) != State::Planned { return None }
+        let (b, m) = (airlines::before(self.airline(r)?.brand.code)?, r.moment("departs").filter(|m| !m.day_only)?);
+        let at = |min: i64| m.local.saturating_sub(jiff::Span::new().minutes(min)).strftime("%H:%M").to_string();
+        Some((b.bags.map(|b| ("Bags handed in by", at(b))).into_iter().chain([("At the gate by", at(b.gate))]).collect(), b.page))
+    }
     /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
     /// The reason decides, and that is not known here.
     pub fn owed(&self, r: &Record) -> Option<(&'static str, u32)> {
@@ -833,6 +840,16 @@ pub mod tests {
         let of = |t: &str| d.ahead(t.parse().unwrap()).map(|r| r.id.as_str());
         // Weeks before, in the air, at the belt, in the hotel, the day before the way home, and after all. Never the flight of somebody else.
         assert_eq!(["2030-01-01T10:00:00Z", "2030-03-01T10:00:00Z", "2030-03-01T11:20:00Z", "2030-03-02T09:30:00Z", "2030-03-07T10:00:00Z", "2030-04-01T10:00:00Z"].map(of), [Some("flight:1"), Some("flight:1"), Some("flight:1"), Some("stay:1"), Some("flight:2"), None]);
+    }
+    #[test]
+    fn one_is_told_when_to_be_at_the_gate() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| { for (id, c) in [("flight:1", "FR"), ("flight:2", "SK")] { e.set(id, "airline", format!("company:{c}"))?; e.set(id, "departs", serde_json::json!({ "local": "2030-03-01T00:20:00", "zone": "Europe/Rome" }))? } Ok(()) }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-gate-{}", std::process::id()))).unwrap();
+        let of = |id: &str, now: &str| d.deadlines(d.get(id).unwrap(), now.parse().unwrap()).map(|x| x.0);
+        // Before midnight for a flight just after it. Nothing once it has left, nor for an airline that does not say it clearly.
+        assert_eq!(of("flight:1", "2030-02-28T12:00:00Z").unwrap(), [("Bags handed in by", "23:20".to_string()), ("At the gate by", "23:50".into())]);
+        assert_eq!((of("flight:1", "2030-03-02T12:00:00Z"), of("flight:2", "2030-02-28T12:00:00Z")), (None, None));
     }
     #[test]
     fn a_flight_has_three_parts_once_all_its_times_are_known() {

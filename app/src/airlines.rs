@@ -83,6 +83,19 @@ const CHECK_IN_PAGES: &[(&str, &str)] = &[
 ];
 pub fn check_in_page(brand: &str) -> Option<&'static str> { CHECK_IN_PAGES.iter().find(|c| c.0 == brand).map(|c| c.1) }
 
+/// Minutes before leaving at which one must be at the gate, and must have handed in the bags, with the page that says so (27 December 2026).
+/// Where it depends on the airport, the earliest of them. easyJet, TAP and the bags of Ryanair were read there; the gates of Ryanair, Wizz Air and Vueling as a search engine quotes their help pages, which refuse programs.
+/// SAS, ITA Airways and British Airways contradict themselves, or it depends too much on the airport: they are left out.
+pub struct Before { pub gate: i64, pub bags: Option<i64>, pub page: &'static str }
+static BEFORE: &[(&str, Before)] = &[
+    ("FR", Before { gate: 30, bags: Some(60), page: "https://help.ryanair.com/hc/en-gb/sections/12502774638865-Estimated-Times-at-the-Airport" }),
+    ("U2", Before { gate: 30, bags: Some(60), page: "https://www.easyjet.com/en/help/booking-and-check-in/check-in" }),
+    ("TP", Before { gate: 30, bags: Some(60), page: "https://www.flytap.com/en-us/check-in/check-in-times" }),
+    ("W6", Before { gate: 30, bags: None, page: "https://www.wizzair.com/en-gb/help-centre/check-in-and-boarding/boarding/boarding-process" }),
+    ("VY", Before { gate: 20, bags: None, page: "https://help.vueling.com/hc/en-gb/articles/19798808253201-Airport-Check-in-Open-and-Closing-Times" }),
+];
+pub fn before(brand: &str) -> Option<&'static Before> { BEFORE.iter().find(|c| c.0 == brand).map(|c| &c.1) }
+
 /// A bag: its greatest sides in centimetres, handles and wheels with it, and its weight in kilos, where the airline says one.
 pub struct Bag { pub sides: [u8; 3], pub kilos: Option<u8> }
 /// What may be taken on board: under the seat with every ticket, and above it. `always`: that one too with every ticket in the cheapest class, else it depends on the ticket. `page`: where the airline says so.
@@ -149,6 +162,8 @@ mod tests {
         assert_eq!(cabin("W6").unwrap().under.to_string(), "40 × 30 × 20 cm · 10 kg");
         assert!(cabin("XX").is_none());
     }
+    #[test]
+    fn bags_are_handed_in_before_the_gate() { for (code, b) in BEFORE { assert!(BRANDS.iter().any(|x| x.code == *code) && b.page.starts_with("https://") && b.bags.is_none_or(|m| m > b.gate), "{code}") } }
     #[test]
     fn every_code_is_one_airline_and_every_part_has_its_brand() {
         let mut seen = std::collections::BTreeSet::new();
