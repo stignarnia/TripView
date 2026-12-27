@@ -39,7 +39,8 @@ pub struct Count { pub trips: usize, pub flights: usize, pub km: f64, pub airpor
 /// One end of a journey, with how it went. `late`: minutes after the plan, less than none if early.
 #[derive(Debug, Default)]
 pub struct End {
-    pub code: Option<String>, pub town: String, pub date: String, pub planned: Option<String>, pub real: Option<String>, pub late: Option<i64>,
+    /// The airport, where it is one that is known.
+    pub airport: Option<String>, pub code: Option<String>, pub town: String, pub date: String, pub planned: Option<String>, pub real: Option<String>, pub late: Option<i64>,
     /// What else is known of the times: name, time, minutes late.
     pub steps: Vec<(String, String, Option<i64>)>,
     /// Gate, terminal and the like: which field, name, value.
@@ -354,6 +355,21 @@ impl Data {
         self.trips_of(person).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))
             .filter(move |r| r.kind() == "flight" && r.members("people").any(|p| p == person) && self.begins(r).is_some_and(|m| m.local.date() <= today))
     }
+    /// The user's own flights from and to an airport, those to come too, in order of time.
+    pub fn at_airport(&self, place: &str) -> Vec<&Record> {
+        let mut all: Vec<_> = self.trips_of(ME).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))
+            .filter(|r| r.kind() == "flight" && r.members("people").any(|p| p == ME) && r.get("cancelled") != Some(&Value::Bool(true)) && ["from", "to"].iter().any(|k| r.text(k) == Some(place))).collect();
+        all.sort_by_key(|r| (self.begins(r).map(|m| m.order()), &r.id));
+        all.dedup_by(|a, b| a.id == b.id);
+        all
+    }
+    /// How late one usually leaves from there, or lands there: the middle one of all that is known, if it is three at least.
+    pub fn usually_late(&self, place: &str, leaving: bool) -> Option<i64> {
+        let (at, real) = if leaving { ("from", "departed") } else { ("to", "arrived") };
+        let mut m: Vec<i64> = self.at_airport(place).into_iter().filter(|r| r.text(at) == Some(place) && r.moment(real).is_some()).filter_map(|r| self.end(r, leaving).late).collect();
+        m.sort();
+        (m.len() >= 3).then(|| m[m.len() / 2])
+    }
     pub fn count(&self, person: &str, today: Date) -> Count {
         let trips = self.trips_of(person);
         let mut c = Count { trips: trips.iter().filter(|t| t.start.is_some_and(|s| s <= today)).count(), ..Default::default() };
@@ -452,7 +468,7 @@ impl Data {
         let signs: &[(&'static str, &str)] = if leaving { &[("check_in", "Check-in"), ("from_terminal", "Terminal"), ("from_gate", "Gate"), ("from_platform", "Platform")] } else { &[("to_terminal", "Terminal"), ("to_gate", "Gate"), ("to_platform", "Platform"), ("belt", "Baggage belt")] };
         let place = r.text(k[0]);
         End {
-            code: place.and_then(|p| self.code(p)).map(Into::into), town: place.map(|p| self.town(p)).unwrap_or_default(),
+            airport: place.filter(|p| self.code(p).and_then(airports::airport).is_some()).map(Into::into), code: place.and_then(|p| self.code(p)).map(Into::into), town: place.map(|p| self.town(p)).unwrap_or_default(),
             date: plan.as_ref().map(|p| [Some(date(p.local.date())), offset(p)].into_iter().flatten().collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
             planned: plan.as_ref().filter(|p| !p.day_only).map(clock), real: known.as_ref().filter(|m| !m.day_only).map(clock), late: late(known), steps,
             signs: signs.iter().filter_map(|(k, n)| Some((*k, t(n).to_string(), r.text(k)?.to_string()))).collect(),
@@ -928,6 +944,23 @@ pub mod tests {
         assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
         let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
         assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("On board, lands in {}", 45)), None]);
+    }
+    #[test]
+    fn an_airport_knows_the_flights_one_had_there() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for c in ["LIN", "OSL"] { e.set(&format!("place:{c}"), "code", c)? }
+            for (n, day, from, to, late, who) in [(1, 1, "LIN", "OSL", 5, "me"), (2, 2, "OSL", "LIN", 90, "me"), (3, 3, "LIN", "OSL", 40, "me"), (4, 4, "LIN", "OSL", 12, "me"), (5, 5, "LIN", "OSL", 50, "x")] {
+                let id = format!("flight:{n}"); let at = |h: u32, m: u32| json!({ "local": format!("2024-03-{day:02}T{h:02}:{m:02}"), "zone": "UTC" });
+                for (k, v) in [("trip", json!("trip:1")), ("from", json!(format!("place:{from}"))), ("to", json!(format!("place:{to}"))), ("departs", at(10, 0)), ("departed", at(10 + late / 60, late % 60)), ("arrives", at(13, 0))] { e.set(&id, k, v)? }
+                e.set(&id, &format!("people/person:{who}"), true)?;
+            }
+            e.set("trip:1", "name", "North")?; e.set("trip:1", "people/person:me", true)
+        }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-airport-{}", std::process::id()))).unwrap();
+        assert_eq!(d.at_airport("place:LIN").iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["flight:1", "flight:2", "flight:3", "flight:4"]);
+        assert_eq!([d.usually_late("place:LIN", true), d.usually_late("place:OSL", true), d.usually_late("place:LIN", false)], [Some(12), None, None]);
+        assert_eq!(d.end(d.get("flight:1").unwrap(), true).airport.as_deref(), Some("place:LIN"));
     }
     #[test]
     fn a_missed_connection_counts_to_the_end_of_the_booking() {

@@ -170,6 +170,12 @@ mod tests {
                 let id = format!("flight:demo{id}"); let at = |t: &str, z: &str| json!({ "local": format!("{}T{t}", day(d)), "zone": format!("Europe/{z}") });
                 for (k, v) in [("trip", json!("trip:demo")), ("number", json!(n)), ("airline", json!("company:SK")), ("aircraft", json!("Airbus A320neo (A20N)")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", at(x, za)), ("arrives", at(y, zb)), ("people/person:me", json!(true)), ("people/person:me/seat", json!("12A"))] { e.set(&id, k, v)? }
             }
+            // Some of years ago, so that there is something to count.
+            for (id, a, b, late) in [("8", "LIN", "OSL", 4), ("9", "OSL", "LIN", 31), ("10", "LIN", "OSL", 12), ("11", "LIN", "OSL", 22)] {
+                let id = format!("flight:demo{id}"); let at = |h: i32, m: i32| json!({ "local": format!("2024-03-{:02}T{h:02}:{m:02}", late), "zone": "Europe/Rome" });
+                for (k, v) in [("trip", json!("trip:old")), ("number", json!("SK4711")), ("airline", json!("company:SK")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", at(8, 0)), ("departed", at(8, late)), ("arrives", at(10, 45)), ("people/person:me", json!(true))] { e.set(&id, k, v)? }
+            }
+            e.set("trip:old", "name", "Oslo")?; e.set("trip:old", "people/person:me", true)?;
             e.set(SETTING, "value", "on")?;
             for (id, v) in known { e.set(&id, "answer", v)? }
             Ok(())
