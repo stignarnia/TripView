@@ -51,6 +51,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - F-GSQS (AF 777-300ER) and like-AF-B77W, for 2013 and 2019: b777.py, af777.py
 - G-CIVW (BA 747-400) and like-BA-B744, -old without the arms (2011): b747.py, british747.py
 - D-AIXP (LH A350-900): photos of 2024 and 2025. a350.py, lufthansa_free.py, lh_trace.py
+- VN-A889, VN-A898 (VN A350-900): vietnam350.py. No photo of VN-A898 in 2026 was found: proven on 24 November 2025
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
