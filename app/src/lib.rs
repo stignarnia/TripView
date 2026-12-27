@@ -13,6 +13,7 @@ mod stays;
 mod airlines;
 mod archive;
 mod card;
+mod pick;
 mod planes;
 mod stats;
 mod data;

@@ -1,6 +1,6 @@
 //! The page that adds a flight: a line or a whole confirmation goes in, what was understood is shown, and can be put right before it is kept.
 use super::*;
-use crate::{add::{self, Checked, Draft, New}, rides::Ride, stays::Stay};
+use crate::{add::{self, Checked, Draft, New}, pick::Rich, rides::Ride, stays::Stay};
 use tripview_core::kinds::UNNAMED;
 
 /// What is on the page. It stays until it is kept, even if one looks elsewhere in between.
@@ -26,9 +26,9 @@ impl Adding {
     pub fn new(window: &mut Window, cx: &mut Context<App_>) -> Self {
         let field = |cx: &mut Context<App_>| cx.new(|cx| Field::new("", "", false, cx));
         let (text, form) = (field(cx), std::array::from_fn(|_| field(cx)));
-        let mut listening = vec![cx.subscribe_in(&text, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { let t = f.read(cx).text().to_string(); a.understand(&t, cx) } Said::Enter => a.add_flights(w, cx), Said::Escape => a.back(w, cx) })];
+        let mut listening = vec![cx.subscribe_in(&text, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { let t = f.read(cx).text().to_string(); a.understand(&t, cx) } Said::Here => { a.fold_help(cx); } Said::Enter => a.add_flights(w, cx), Said::Escape => a.back(w, cx) })];
         for f in &form {
-            listening.push(cx.subscribe_in(f, window, |a, _, e: &Said, w, cx| match e { Said::Changed => a.corrected(cx), Said::Enter => a.add_flights(w, cx), Said::Escape => a.back(w, cx) }));
+            listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); a.corrected(cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.add_flights(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } }));
         }
         Self { text, form, all: vec![], what: 0, at: 0, papers: vec![], source: vec![], trip: None, bad: None, _listening: listening }
     }
@@ -206,8 +206,10 @@ impl App_ {
             }
             out.push(self.come(2, div().flex().flex_col().gap_2().children(rows)));
         }
-        let [number, day, from, to, leaves, lands, code, seat] = std::array::from_fn(|i| self.input(names[i], &self.adding.form[i], look).flex_1().min_w_0());
-        let pair = |a: Div, b: Div| div().flex().gap_3().child(a).child(b);
+        let helps = match what { 0 => [None, Some(Rich::Day), Some(Rich::Port), Some(Rich::Port), Some(Rich::Hour), Some(Rich::Hour), None, None], 3 => [Some(Rich::Place("stay")), None, Some(Rich::Day), Some(Rich::Hour), Some(Rich::Day), Some(Rich::Hour), None, None], w => { let at = Some(Rich::Place(if w == 1 { "train" } else { "bus" })); [None, Some(Rich::Day), at, at, Some(Rich::Hour), Some(Rich::Hour), None, None] } };
+        let fields = self.adding.form.clone();
+        let mut both = |i: usize, cx: &mut Context<Self>| { let ((a, x), (b, y)) = (self.rich(names[i], &fields[i], helps[i], look, cx), self.rich(names[i + 1], &fields[i + 1], helps[i + 1], look, cx)); div().child(div().flex().gap_3().child(a.flex_1().min_w_0()).child(b.flex_1().min_w_0())).children(x).children(y) };
+        let [one, two, three, four] = [both(0, cx), both(2, cx), both(4, cx), both(6, cx)];
         // Codes are not for everyone: the airport is named below them.
         let named = all.get(at).and_then(|f| match f { New::Flight(f) => Some([&f.from, &f.to].map(|c| tripview_core::airports::airport(&c.to_uppercase()).map(|a| format!("{}, {}", a.city, a.name)).unwrap_or_default())), _ => None }).filter(|n| n.iter().any(|n| !n.is_empty()));
         let ends = named.map(|n| div().pt_1().flex().gap_3().text_xs().text_color(look.soft).children(n.map(|n| div().flex_1().min_w_0().child(n))));
@@ -220,10 +222,10 @@ impl App_ {
             .map(|t| div().pt_2().text_xs().text_color(look.soft).child(t));
         let form = card(look).on_key_down(cx.listener(|a, k: &KeyDownEvent, w, cx| if k.keystroke.key == "tab" {
             let n = a.adding.form.len();
-            if let Some(i) = a.adding.form.iter().position(|f| f.read(cx).focus.is_focused(w)) { let to = if k.keystroke.modifiers.shift { (i + n - 1) % n } else { (i + 1) % n }; w.focus(&a.adding.form[to].read(cx).focus.clone(), cx); cx.stop_propagation() }
+            if let Some(i) = a.adding.form.iter().position(|f| f.read(cx).focus.is_focused(w)) { let to = if k.keystroke.modifiers.shift { (i + n - 1) % n } else { (i + 1) % n }; let to = a.adding.form[to].clone(); w.focus(&to.read(cx).focus.clone(), cx); a.pick_at(to.entity_id(), cx); cx.stop_propagation() }
         }));
-        let form = if staying { form.child(pair(number, day)).child(pair(from, to)).child(pair(leaves, lands)).children(on).child(pair(code, seat)).children(besides) }
-            else { form.child(pair(number, day)).children(on).child(pair(from, to)).children(ends).child(pair(leaves, lands)).child(pair(code, seat)).children(besides) };
+        let form = if staying { form.child(one).child(two).child(three).children(on).child(four).children(besides) }
+            else { form.child(one).children(on).child(two).children(ends).child(three).child(four).children(besides) };
         // What was read says itself what it is. By hand, one chooses.
         if all.is_empty() || all.len() == 1 && a_text_is_empty {
             let which = self.choice(BY_HAND.iter().enumerate().map(|(i, n)| (*n, i == what)).collect(), look, |a, i, _, cx| { a.adding.what = i; (a.adding.all, a.adding.at, a.adding.trip, a.adding.bad) = (vec![], 0, None, None); a.fill_form(cx) }, cx);

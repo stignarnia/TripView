@@ -11,7 +11,7 @@ pub const CREDIT: &str = "European Central Bank";
 pub const SITE: &str = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html";
 const SERVICE: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
 /// Those the bank gives a rate for.
-const RATED: &str = "USD JPY CZK DKK GBP HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR ILS INR KRW MXN MYR NZD PHP SGD THB ZAR";
+pub const RATED: &str = "USD JPY CZK DKK GBP HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR ILS INR KRW MXN MYR NZD PHP SGD THB ZAR";
 /// Minutes after which they are asked again, or where the user asks for it, and days after which they are not shown any more.
 pub const FRESH: i64 = 24 * 60;
 pub const PRESSED: i64 = 60;

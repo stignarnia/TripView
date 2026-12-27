@@ -19,7 +19,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, logos: Logos }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -313,6 +313,14 @@ impl Data {
     }
     /// Whether plenty is left, for what is not about a flight.
     pub fn spare(&self, shop: &live::Shop, month: &str) -> bool { let (n, of) = self.spent(shop, month); n + of / 3 < of }
+    /// What these fields say in all things of a kind, or of any, and how often.
+    pub fn used(&self, kind: &str, fields: &[&str]) -> BTreeMap<String, usize> {
+        let mut out = BTreeMap::new();
+        for v in self.records.values().filter(|r| kind.is_empty() || r.kind() == kind).flat_map(|r| fields.iter().filter_map(|f| r.text(f))) { *out.entry(v.to_string()).or_default() += 1 }
+        out
+    }
+    /// The currency of every price there is.
+    pub fn prices(&self) -> impl Iterator<Item = &str> { self.records.values().filter_map(|r| r.get("price")?["currency"].as_str()) }
     /// Why one travels: said of the whole trip.
     pub fn purpose<'a>(&'a self, r: &'a Record) -> Option<&'a str> { r.text("purpose").or_else(|| self.get(r.text("trip")?)?.text("purpose")) }
     pub fn logo(&self, item: &Record) -> Option<PathBuf> {

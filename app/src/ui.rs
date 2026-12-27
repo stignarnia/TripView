@@ -20,6 +20,8 @@ use stats_page::Chosen;
 mod add_page;
 #[path = "share_page.rs"]
 mod share_page;
+#[path = "pick_page.rs"]
+mod pick_page;
 #[path = "edit_page.rs"]
 mod edit_page;
 #[path = "airport_page.rs"]
@@ -155,6 +157,7 @@ pub struct App_ {
     chosen: Chosen,
     adding: Adding,
     editing: Option<edit_page::Editing>,
+    picking: Option<pick_page::Picking>, /** The one that folds up. */ folding: Option<pick_page::Picking>,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -302,7 +305,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, folder, store, data, editing: None, picking: None, folding: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -383,7 +386,7 @@ impl App_ {
         self.counting = false;
         self.chosen.forget();
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
-        (self.ask, self.splitting) = (None, false);
+        (self.ask, self.splitting, self.picking, self.folding) = (None, false, None, None);
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
         if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
         self.turns += 1.;

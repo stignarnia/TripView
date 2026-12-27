@@ -1,6 +1,6 @@
 //! The page that corrects a thing: all its fields, as they are, to be typed over.
 use super::*;
-use crate::{correct::{self, Entry, Part}, words::t};
+use crate::{correct::{self, Entry, Part}, pick, words::t};
 
 /// What is being corrected. It is made anew each time the page is opened.
 pub struct Editing { id: String, all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, _listening: Vec<Subscription> }
@@ -16,8 +16,8 @@ impl App_ {
         let mut listening = vec![];
         let all = correct::entries(d, r).into_iter().map(|e| {
             let typed = !matches!(e.part, Part::Yes | Part::Pick(_));
-            let field = typed.then(|| { let text = e.text.clone(); cx.new(|cx| Field::new(&text, "", false, cx)) });
-            if let Some(f) = &field { listening.push(cx.subscribe_in(f, window, |a, _, e: &Said, w, cx| match e { Said::Changed => if let Some(e) = &mut a.editing { e.bad = None; cx.notify() }, Said::Enter => a.save_edits(w, cx), Said::Escape => a.back(w, cx) })) }
+            let field = typed.then(|| { let (text, long) = (e.text.clone(), e.part == Part::Long); cx.new(|cx| if long { Field::tall(&text.replace(correct::LINE, "\n"), cx) } else { Field::new(&text, "", false, cx) }) });
+            if let Some(f) = &field { listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })) }
             (e, field)
         }).collect();
         self.editing = Some(Editing { id: id.into(), all, bad: None, _listening: listening });
@@ -26,7 +26,7 @@ impl App_ {
     pub(super) fn type_hour(&mut self, hour: &str, cx: &mut Context<Self>) { if let Some(f) = self.editing.iter().flat_map(|e| &e.all).find(|e| e.0.part == Part::Hour && !e.0.was.is_empty() && e.0.key == "departs").and_then(|e| e.1.clone()) { f.update(cx, |f, cx| f.set(hour, cx)) } }
     pub(super) fn save_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(e), Ok(d), Some(s)) = (&mut self.editing, &self.data, &self.store) else { return };
-        for (x, f) in &mut e.all { if let Some(f) = f { x.text = f.read(cx).text().to_string() } }
+        for (x, f) in &mut e.all { if let Some(f) = f { x.text = f.read(cx).text().replace('\n', &correct::LINE.to_string()) } }
         let all: Vec<Entry> = e.all.iter().map(|x| x.0.clone()).collect();
         let made = s.record(&e.id).and_then(|own| match own { Some(own) => correct::steps(d, &own, &all, self.today), None => Ok(Err("It is no longer there.")) });
         match made {
@@ -46,6 +46,7 @@ impl App_ {
             let leave = a.pill(Button::Pick(format!("leave {n}")), tr("Cancel"), false, look, |a, w, cx| a.back(w, cx), cx);
             div().flex().flex_col().gap_2().children(bad.clone().map(|b| div().text_sm().text_color(rgb(0xe11d48)).child(b))).child(div().flex().gap_2().child(save).child(leave))
         };
+        let kind = id.split(':').next().unwrap_or_default().to_string();
         let first = buttons(self, 0, cx);
         let mut out = vec![self.come(0, first)];
         let mut i = 0;
@@ -53,17 +54,17 @@ impl App_ {
             let section = all[i].0.section.clone();
             let end = all[i..].iter().position(|e| e.0.section != section).map_or(all.len(), |n| i + n);
             let mut inside = card(look).pt_1().on_key_down(cx.listener(|a, k: &KeyDownEvent, w, cx| if k.keystroke.key == "tab" {
-                let fields: Vec<_> = a.editing.iter().flat_map(|e| e.fields()).map(|f| f.read(cx).focus.clone()).collect();
-                if let Some(i) = fields.iter().position(|f| f.is_focused(w)) { let n = fields.len(); w.focus(&fields[if k.keystroke.modifiers.shift { (i + n - 1) % n } else { (i + 1) % n }], cx); cx.stop_propagation() }
+                let fields: Vec<_> = a.editing.iter().flat_map(|e| e.fields()).map(|f| (f.read(cx).focus.clone(), f.entity_id())).collect();
+                if let Some(i) = fields.iter().position(|f| f.0.is_focused(w)) { let n = fields.len(); let to = &fields[if k.keystroke.modifiers.shift { (i + n - 1) % n } else { (i + 1) % n }]; w.focus(&to.0, cx); a.pick_at(to.1, cx); cx.stop_propagation() }
             }));
             // The seats of one who is not on board are of no use.
-            let (mut absent, mut half): (Option<String>, Option<Div>) = (None, None);
+            let (mut absent, mut half, mut under): (Option<String>, Option<Div>, Option<Div>) = (None, None, None);
             for k in i..end {
                 let (x, f) = &all[k];
                 if absent.as_ref().is_some_and(|p| x.key.starts_with(p.as_str())) { continue }
                 match (x.part, f) {
                     (Part::Yes, _) => {
-                        if let Some(h) = half.take() { inside = inside.child(h) }
+                        if let Some(h) = half.take() { inside = inside.child(h).children(under.take()) }
                         let yes = !x.text.is_empty();
                         let person = x.key.starts_with("people/");
                         if person { absent = (!yes).then(|| format!("{}/", x.key)) }
@@ -72,7 +73,7 @@ impl App_ {
                         inside = inside.child(div().pt_3().flex().items_center().gap_2().children(who).child(div().flex_1().min_w_0().text_sm().font_weight(if person { FontWeight::BOLD } else { FontWeight::NORMAL }).child(x.name.clone())).child(pill));
                     }
                     (Part::Pick(words), _) => {
-                        if let Some(h) = half.take() { inside = inside.child(h) }
+                        if let Some(h) = half.take() { inside = inside.child(h).children(under.take()) }
                         // One that is kept but not among them is offered too.
                         let mut picks: Vec<String> = words.iter().map(|w| w.to_string()).collect();
                         if !x.was.is_empty() && !picks.contains(&x.was) { picks.push(x.was.clone()) }
@@ -81,20 +82,24 @@ impl App_ {
                     }
                     (_, Some(f)) => {
                         // Two short ones stand beside each other: a day and its hour, or a gate and a terminal.
-                        let long = matches!(x.part, Part::Company | Part::Place | Part::Someone) || x.key.starts_with('@') || ["note", "about", "summary", "website", "name", "aircraft", "codeshare", "policies", "address"].contains(&x.key.as_str()) || x.was.chars().count() > 22;
-                        let one = self.input(&x.name, f, look).flex_1().min_w_0();
+                        let long = matches!(x.part, Part::Company | Part::Place | Part::Someone | Part::Long) || x.key.starts_with('@') || ["note", "about", "summary", "website", "name", "aircraft", "codeshare", "policies", "address"].contains(&x.key.as_str()) || x.was.chars().count() > 22;
+                        let (one, help) = self.rich(&x.name, f, pick::of(x.part, &x.key, &kind), look, cx);
+                        let one = one.flex_1().min_w_0();
                         let hour = x.part == Part::Hour;
                         half = match half.take() {
                             Some(h) if hour || !long && x.part != Part::Day => { inside = inside.child(h.child(one)); None }
-                            Some(h) => { inside = inside.child(h); if long { inside = inside.child(one); None } else { Some(div().flex().gap_3().child(one)) } }
+                            Some(h) => { inside = inside.child(h).children(under.take()); if long { inside = inside.child(one); None } else { Some(div().flex().gap_3().child(one)) } }
                             None if long => { inside = inside.child(one); None }
                             None => Some(div().flex().gap_3().child(one)),
                         };
+                        // The help comes below the whole line.
+                        under = under.or(help);
+                        if half.is_none() { inside = inside.children(under.take()) }
                     }
                     _ => {}
                 }
             }
-            if let Some(h) = half { inside = inside.child(h) }
+            if let Some(h) = half { inside = inside.child(h).children(under) }
             let n = out.len();
             out.push(self.heading(n, section, look)); out.push(self.come(n + 1, inside));
             i = end;

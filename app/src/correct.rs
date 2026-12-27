@@ -9,7 +9,7 @@ use tripview_core::{Moment, Record, airports, kinds::{self, Shape, TRAVELLER, Ty
 
 /// How a field is typed.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Part { Words, Number, Yes, /** One of a few words, kept in English. */ Pick(&'static [&'static str]), /** Of a moment: its day. */ Day, /** Its hour, if that is known. */ Hour, Date, Port, Place, Company, Booking, Money, /** Somebody who is not among the people yet. */ Someone }
+pub enum Part { Words, /** Several lines. */ Long, Number, Yes, /** One of a few words, kept in English. */ Pick(&'static [&'static str]), /** Of a moment: its day. */ Day, /** Its hour, if that is known. */ Hour, Date, Port, Place, Company, Booking, Money, /** Somebody who is not among the people yet. */ Someone }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry { pub key: String, pub part: Part, pub name: String, pub section: String, /** As it was. */ pub was: String, pub text: String }
 impl Entry { pub fn changed(&self) -> bool { self.text.trim() != self.was.trim() } }
@@ -20,7 +20,7 @@ const PURPOSES: &[&str] = &["leisure", "business", "other"];
 /// Written in capitals, however they are typed.
 const CAPITALS: &[&str] = &["registration", "from_gate", "to_gate", "from_terminal", "to_terminal"];
 /// A field is one line: the ends of lines are shown by this sign.
-const LINE: char = '↵';
+pub const LINE: char = '↵';
 
 fn picks(key: &str) -> Option<&'static [&'static str]> { match key { "seat_type" => Some(SEATS), "cabin" => Some(CABINS), "purpose" => Some(PURPOSES), _ => None } }
 fn plain(v: Option<&Value>) -> String { match v { Some(Value::String(s)) => s.replace('\n', &LINE.to_string()), Some(Value::Null) | None => String::new(), Some(Value::Bool(b)) => if *b { "yes".into() } else { String::new() }, Some(v) => v.to_string() } }
@@ -49,11 +49,12 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
                 let port = r.kind() == "flight";
                 put(f.key, if port { Part::Port } else { Part::Place }, name, section, r.text(f.key).map(|p| if port { d.code(p).map_or_else(|| d.town(p), Into::into) } else { d.get(p).and_then(|p| p.text("name")).unwrap_or_default().into() }).unwrap_or_default());
                 // A hotel or a restaurant has an address, which is corrected here too.
-                if f.key == "place" { for (at, name) in [("address", "Address"), ("city", "City")] { put(&format!("@{}/{at}", f.key), Part::Words, t(name), section, plain(r.text(f.key).and_then(|p| d.get(p)?.get(at)))) } }
+                if f.key == "place" { for (at, name) in [("address", "Address"), ("city", "City")] { put(&format!("@{}/{at}", f.key), if at == "address" { Part::Long } else { Part::Words }, t(name), section, plain(r.text(f.key).and_then(|p| d.get(p)?.get(at)))) } }
             }
             Type::Of("company") => put(f.key, Part::Company, name, section, r.text(f.key).map(|c| d.company_name(c)).unwrap_or_default()),
             Type::Of("booking") => put(f.key, Part::Booking, t("Booking code"), section, r.text(f.key).and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).unwrap_or_default().into()),
             Type::Of(_) => {}
+            Type::Long => put(f.key, Part::Long, name, section, plain(v)),
             _ => put(f.key, picks(f.key).map_or(Part::Words, Part::Pick), name, section, plain(v)),
         }
     }
@@ -106,7 +107,7 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
             out.extend([Step::Create(new.clone()), set(&new, "name", json!(text))]);
             let sort = old.and_then(|o| o.text("type")).or(match own.kind() { "train" | "bus" | "ferry" => Some("station"), "stay" => Some("hotel"), _ => None });
             if let Some(s) = sort { out.push(set(&new, "type", json!(s))) }
-            for at in ["address", "city"] { if let Some(a) = of(&format!("@{}/{at}", e.key), Part::Words).filter(|a| !a.text.trim().is_empty()) { out.push(set(&new, at, json!(a.text.trim()))) } }
+            for at in ["address", "city"] { let key = format!("@{}/{at}", e.key); if let Some(a) = all.iter().find(|a| a.key == key && !a.text.trim().is_empty()) { out.push(set(&new, at, null(a.text.trim()))) } }
             Place { id: Some(new), zone: None }
         };
         out.push(set(id, &e.key, place.id.as_ref().map_or(Value::Null, |p| json!(p))));
@@ -171,8 +172,8 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
         let (key, text) = (e.key.as_str(), e.text.trim());
         match e.part {
             Part::Day | Part::Hour | Part::Port | Part::Place => {}
-            Part::Words if key.starts_with('@') => {}
-            Part::Words | Part::Pick(_) => {
+            Part::Words | Part::Long if key.starts_with('@') => {}
+            Part::Words | Part::Long | Part::Pick(_) => {
                 let text = match key {
                     "number" if own.kind() == "flight" => tidy(text),
                     "aircraft" => live::plane_typed(text),
@@ -306,7 +307,7 @@ mod tests {
     fn typed(s: &mut Store, id: &str, new: &[(&str, Part, &str)]) -> Result<Vec<Step>, No> {
         let d = data(s);
         let mut all = entries(&d, d.get(id).unwrap());
-        for (k, p, x) in new { all.iter_mut().find(|e| e.key == *k && e.part == *p).unwrap_or_else(|| panic!("no {k}")).text = (*x).into() }
+        for (k, p, x) in new { all.iter_mut().find(|e| e.key == *k && (e.part == *p || *p == Part::Words && e.part == Part::Long)).unwrap_or_else(|| panic!("no {k}")).text = (*x).into() }
         let own = s.record(id).unwrap().unwrap();
         steps(&d, &own, &all, "2030-01-01".parse().unwrap()).unwrap().map(|x| apply(s, &x).unwrap())
     }

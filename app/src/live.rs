@@ -122,6 +122,8 @@ const TYPES: &[(&str, &str)] = &[("A139", "AgustaWestland AW139"), ("A19N", "Air
         ("A339", "Airbus A330-900neo"), ("A343", "Airbus A340-300"), ("A359", "Airbus A350-900"), ("A35K", "Airbus A350-1000"), ("A388", "Airbus A380-800"), ("AT72", "ATR 72"), ("AT75", "ATR 72-500"), ("AT76", "ATR 72-600"), ("B38M", "Boeing 737 MAX 8"), ("B39M", "Boeing 737 MAX 9"), ("B734", "Boeing 737-400"),
         ("B737", "Boeing 737-700"), ("B738", "Boeing 737-800"), ("B739", "Boeing 737-900"), ("B744", "Boeing 747-400"), ("B763", "Boeing 767-300"), ("B772", "Boeing 777-200"), ("B77W", "Boeing 777-300ER"), ("B788", "Boeing 787-8"), ("B789", "Boeing 787-9"), ("B78X", "Boeing 787-10"),
         ("BCS1", "Airbus A220-100"), ("BCS3", "Airbus A220-300"), ("CRJ9", "Bombardier CRJ900"), ("DH8D", "De Havilland Dash 8-400"), ("E170", "Embraer E170"), ("E75L", "Embraer E175"), ("E75S", "Embraer E175"), ("E190", "Embraer E190"), ("E195", "Embraer E195"), ("E290", "Embraer E190-E2"), ("E295", "Embraer E195-E2")];
+/// All the types there are, as the app writes them.
+pub fn planes() -> impl Iterator<Item = String> { TYPES.iter().map(|x| plane_typed(x.0)) }
 /// The code of a type called by its full name.
 pub fn type_named(name: &str) -> Option<&'static str> { TYPES.iter().find(|t| t.1 == name.trim()).map(|t| t.0) }
 /// The type as the app writes it, "Airbus A320neo (A20N)", from its code. One that is not here is only its code.

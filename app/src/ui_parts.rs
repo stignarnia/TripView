@@ -126,6 +126,15 @@ impl App_ {
             if t > 45. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=pick:<id>#<number of a field>`: it is being corrected, with the help of that field unfolded from its third second to its fifth.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pick:").map(String::from)) {
+            let (id, n) = one.split_once('#').unwrap_or((&one, "0"));
+            if self.page != Page::Edit(id.into()) { self.go(Page::Edit(id.into()), window, cx) }
+            let f = self.editing.iter().flat_map(|e| e.fields()).nth(n.parse().unwrap_or(0)).map(|f| f.entity_id());
+            if t > 5. { self.fold_help(cx); } else if t > 3. && self.picking.is_none() && let Some(f) = f { self.pick_at(f, cx) }
+            if t > 60. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=search:<words>`: the first page, and what is found for them after five seconds.
         if let Some(words) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("search:").map(String::from)) {
             if self.page != Page::Trips { self.go(Page::Trips, window, cx) }
