@@ -7,6 +7,9 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - Flickr's public feed (`svg/feed.py`): 20 photos for a tag, with the day; 1024 wide.
 - airplane-pictures.net refuses its photos to programs (403): only its captions (`/registration.php?p=<tail number>`) serve, as proof of a day and livery.
 - `Category:<tail> (aircraft)` through the interface does answer, days included, if one waits as long as `retry-after` says; only the search is too busy. Flickr's search page (`/search/?text=`) names more photos than the feed; the page of a photo tells its day.
+- From 27 December 2026, 00:23 on, upload.wikimedia.org refuses files with "does not comply with our robot policy": it wants a contact in the header, which the rules of this work exclude. So no more files from there; `fetch.py` is not to be run again.
+- Shapes without a free drawing: `form.py` (curves of our own from measures). `survey.py` lays a grid in inches over a maker's manual, `flat.py` lays a photo flat into the inches of a form.
+- Makers' manuals with side views and measures: boeing.com/commercial/airports/plan-manuals (737, 717, 747, 777, 787; all public), Airbus's aircraft characteristics, embraer.com, Bombardier's CSP C-020.
 - Not used: planespotters.net and airport-data.com (they ask for proof of being human).
 
 ## Done
@@ -43,4 +46,5 @@ Two sessions run at once since 26 December 2026. To not draw a plane twice:
 Pull before each plane. Whoever ends first writes here what it takes next.
 
 ## Not possible, and why
+- AB Embraer ERJ-190, 2016: no photo of an E190 in airberlin's paint was found. The seven of the group flew in Niki's, and were to go to Helvetic Airways. Who flew it for airberlin, and in which livery, is not proven.
 
