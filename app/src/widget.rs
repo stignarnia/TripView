@@ -120,7 +120,7 @@ impl Render for Widget {
         div().size_full().font_family("Inter").text_color(look.text).child(card(look).m(px(2.)).id("widget").cursor_pointer().when(self.over, |e| e.border_color(rgba(ORANGE)))
             // Lit only once the pointer really moves here: at the start it is not known where it is.
             .on_mouse_move(cx.listener(|w, _, _, cx| if !w.over { w.over = true; cx.notify() }))
-            .on_hover(cx.listener(|w, over, _, cx| if !*over && w.over { w.over = false; cx.notify() }))
+            .on_hover(cx.listener(|w, over: &bool, _, cx| if !*over && w.over { w.over = false; cx.notify() }))
             // The app itself, at that very page.
             .on_click(move |_, _, _| {
                 let Ok(app) = std::env::current_exe() else { return };
