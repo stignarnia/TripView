@@ -17,6 +17,13 @@ static ALL: LazyLock<HashMap<&'static str, Airport>> = LazyLock::new(|| {
     }).map(|a| (a.code, a)).collect()
 });
 
+/// What else is known of an airport with regular flights. From OurAirports as well.
+pub struct About { /** Four letters, for pilots. */ pub icao: &'static str, /** Metres over the sea. */ pub height: Option<i64>, /** Name and metres, the longest first. */ pub runways: Vec<(&'static str, u32)> }
+pub fn about(code: &str) -> Option<About> {
+    let line = include_str!("../data/about.tsv").lines().find(|l| l.split('\t').next() == Some(code))?;
+    let mut c = line.split('\t').skip(1);
+    Some(About { icao: c.next()?, height: c.next()?.parse().ok(), runways: c.next()?.split(' ').filter_map(|r| { let (n, m) = r.split_once(':')?; Some((n, m.parse().ok()?)) }).collect() })
+}
 pub fn airport(code: &str) -> Option<&'static Airport> { ALL.get(code) }
 /// The time zone of a place far from any airport we know of: that of its city, or of its country if that has only one.
 pub fn zone_of(country: &str, city: &str) -> Option<&'static str> {
@@ -111,6 +118,16 @@ mod tests {
         let (a, b) = (airport("LHR").unwrap(), airport("JFK").unwrap());
         assert_eq!((a.zone, b.zone), ("Europe/London", "America/New_York"));
         assert!((distance([a.lon, a.lat], [b.lon, b.lat]) - 5540.).abs() < 15.);
+    }
+    #[test]
+    fn what_is_known_of_an_airport_makes_sense() {
+        for l in include_str!("../data/about.tsv").lines() {
+            let (code, parts) = l.split_once('\t').unwrap(); let a = about(code).unwrap();
+            assert!(airport(code).is_some() && parts.split('\t').count() == 3, "{l}");
+            assert!(a.runways.is_sorted_by(|a, b| a.1 >= b.1) && a.runways.iter().all(|r| (300..6000).contains(&r.1)), "{l}");
+        }
+        let a = about("OSL").unwrap(); assert_eq!((a.icao, a.runways[0]), ("ENGM", ("01L/19R", 3600)));
+        assert!(about("???").is_none());
     }
     #[test]
     fn one_is_found_while_typing() {

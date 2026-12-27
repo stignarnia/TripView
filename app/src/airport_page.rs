@@ -34,7 +34,17 @@ impl App_ {
         }, cx);
         let id = place.to_string();
         let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
+        let mut about = vec![];
         let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(star).child(gates))];
+        if let Some(b) = tripview_core::airports::about(&code) {
+            let metres = |m: i64| if crate::words::miles() { format!("{} ft", thousands((m.max(0) as f64 / 0.3048).round() as u64)) } else { format!("{} m", if m < 0 { m.to_string() } else { thousands(m as u64) }) };
+            let mut facts = vec![];
+            let mut say_so = |name: &str, value: String| facts.push(Line { name: tr(name).into(), value, ..Default::default() });
+            if !b.icao.is_empty() { say_so("Code for pilots", b.icao.into()) }
+            if let Some(h) = b.height { say_so("Height above the sea", metres(h)) }
+            for (i, (n, m)) in b.runways.iter().enumerate() { say_so(if i == 0 { "Runways" } else { "" }, format!("{n} · {}", metres((*m).into()))) }
+            about = facts;
+        }
         if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
         if !long.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));
@@ -46,6 +56,7 @@ impl App_ {
             let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See them all").to_string()).child(icon("open", 16., look.soft));
             out.push(self.row(n + 2, Page::Flights(town, ids), look, inside, cx));
         }
+        if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = self.facts(about, look, cx); out.push(self.come(n + 1, f)) }
         out
     }
 }
