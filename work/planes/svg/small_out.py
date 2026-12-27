@@ -33,6 +33,12 @@ def atr():
 def mke():
     import bra_free as M
     put('SE-MKE-2026-03-05',M.draw('SE-MKE'),'SK','AT76',AT,'measured on photos of SE-MKE, 5 March 2026, left side, and 7 May 2026, right side: the livery of Braathens (BRA), which flies it','2026-03-05','2026-07-21',near=[{"tail":"SE-MKE"}])
+CL="Shape: drawn for this app from measures, lengths, wing, engine and fin after Boeing's D6-58325-6; nose, cockpit and doors after Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0"
+def bpa():
+    import bluepan_free as M, bluexpress_free as X; E='Sign and letters after the logo of the airline.'; W='measured on photos of EI-FVA, 7 September 2017, left side, and 20 June 2018, right side'
+    put('EI-FVA-2018-06-20',M.draw('EI-FVA'),'BPA','B734',CL,W,'2017-09-06','2018-06-28',near=[{"tail":"EI-FVA","from":"2016-09-19"}],also=E,notes='Landing gear and cargo doors left out. On 18 September 2016 it was still white.')
+    put('like-BPA-B734',M.draw('EI-FVA',plain=True),'BPA','B734',CL,W+', without tail number and name; the same on I-BPAC, 29 May 2016 and 23 June 2019','2016-05-29','2019-12-31',every=True,also=E,notes='Landing gear and cargo doors left out. Stands for planes of this airline and type that have no picture of their own. Leased ones, such as 9H-AMW in 2018 and 9H-GTC in 2019, were white.')
+    put('I-BPAI-2017-07-26',X.draw('I-BPAI'),'BPA','B733',CL,'measured on photos of I-BPAI, 26 July 2017, left side, and 28 May 2016, right side: the livery of its brand blu-express','2016-05-28','2017-07-26',near=[{"tail":"I-BPAI"}])
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

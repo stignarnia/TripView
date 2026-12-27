@@ -21,7 +21,8 @@ class Form:
     def __init__(s,**k): s.__dict__.update(k)
     def map(s,fx=lambda x:x,fy=lambda y:y,**more):
         f=lambda x,y:(fx(x),fy(y)); k=dict(s.__dict__)
-        for n in ('body','fin','belly'): k[n]=moved(k[n],f)
+        for n in ('body','fin','belly','lead'):
+            if n in k: k[n]=moved(k[n],f)
         for n in ('lines','fin_lines','glass','aerials'): k[n]=[moved(d,f) for d in k[n]]
         k['parts']=[(n,moved(d,f),c) for n,d,c in k['parts']]; k['windows']=[fx(x) for x in k['windows']]; k['doors']=[(fx(a),fy(b),fx(a)+c-a,fy(d),r,t) for a,b,c,d,r,t in k['doors']]; k['row']=fy(k['row']); k['W']=k['W']+fx(k['long'])-k['long']; k['long']=fx(k['long']); k.update(more); return Form(**k)
 def plane(s,hull='',tail='',top='',defs='',colours=WHITE,parts={},cowl='',tip='',dome=None,door='#87919a',ink='#3a444c',white_doors='',fin_colour='#f2f4f5',blind=(),under='',lead=None,ends=None):
