@@ -1,0 +1,23 @@
+{
+ "airline": "AZA",
+ "type": "E75S",
+ "size": [
+  1290.0000000000002,
+  420.0
+ ],
+ "from": "2018-04-29",
+ "until": "2019-09-26",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures: that of the Embraer 190 after the Airport Planning Manual APM-1901, brought to the length and wheelbase of the 175, places and engine measured on photos of EI-RDM",
+  "Livery: measured on photos of EI-RDM, 31 July 2018 and 26 September 2019, left side, and EI-RNC, 22 May 2019",
+  "Letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "EI-RDM"
+  }
+ ]
+}

@@ -33,6 +33,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - N524JB (B6 A320): tartan tail, proven from June 2017 to 2018. For 2016 it counts as similar only: in December 2014 it still had broad stripes, and no photo in between was found. jetblue_free.py
 - CS-TTW, CS-TAY, CS-TTY (TP E195), CS-TPW, CS-TPZ (TP E190): tapexpress_free.py. The E-Jets are a form of our own (form.py, ejet.py): survey.py lays a grid over the maker's manual, whose figure is squashed by 1.084 in height
 - EI-RNC (AZA E190): 2019. alitalia_ejet.py
+- EI-RDM (AZA E175): 2018 and 2019. The 175 is measured on its photos (ejet.py)
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
