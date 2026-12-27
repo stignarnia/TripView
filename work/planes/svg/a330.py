@@ -41,4 +41,14 @@ PW=[('nozzle','M890,181L908,186L930,191L946,196C948,207 948,222 945,233L922,243L
  ('cowl','M706,168.700C727,164.500 750,162 776,161C798,160 822,161.500 840,165L874,173.500C879,203 879,234 874,263C842,274 800,281 765,279.500C748,279 733,277.500 723,275.500C718,274 715,272 715,269.500z','url(#cowl)'),GE[3]]
 MAKER=RAW.parts; A332=RAW.map(fx=FX,rows=rows,parts=[(n,moved(d,lambda x,y:(FX(x),y)),c) for n,d,c in engine(MAKER,GE)]); A332P=RAW.map(fx=FX,rows=rows,parts=[(n,moved(d,lambda x,y:(FX(x),y)),c) for n,d,c in engine(MAKER,PW)])
 A332.marks=A332P.marks={'finl':(FX(1917.8),-71),'finlt':(FX(2178),-335.5),'fintt':(FX(2315.3),-345),'fintf':(FX(2185),8),'conet':(FX(2256),16),'coneb':(FX(2258.5),38.7),'tipt':(FX(1531.7),5.7)}
-if __name__=='__main__': run(lambda r:plane(A332),['blank'])
+# The -300, and the A340-300 with it: 126 inches more before the wing and 86 behind it (figures 2-2-0-991-001 and 2-7-0-991-006), with the fin of 8.3 m.
+_S=lambda d,k:moved(d,lambda x,y:(x+k,y)); T=lambda x:(x+2.5)*.9967
+def longer(parts,**more):
+    w=[FX(281.500+20.830*i) for i in range(18)]+[745.500+20.830*i for i in range(8)]+[933+20.830*i for i in range(20)]+[1431,1452]+[FX(1538.700+20.830*i) for i in range(21)]
+    fin=f'M1996,1L1996,-1C2008,-4 2019,-8 2034,-13.500C2048,-18 2056,-21.500 2065.500,-26.500C2082,-34 2094,-41 2104.500,-48C2112,-52.500 2116,-55.500 2121.500,-59.400L2136.500,-71.700L2382,-325.600C2388,-330.500 2392,-332.700 2399,-332.700H2506.700L2369,8.500L2278,2.500L2100,0z'
+    return Form(W=2660,sky=-355,deep=670,high=224,long=2506.700,row=77.500,pane=RAW.pane,cowl=RAW.cowl,body=moved(A332.body,lambda x,y:(x+(212 if x>530 else 0),y)),fin=fin,lead='M2136.500,-71.700L2382,-325.600',fin_lines=['M2276.800,2.500L2467,-332.700'],
+      belly=_S(A332.belly,126),lines=A332.lines,aerials=['M352,2L362,1L371,-14L365,-14z','M1720,1L1730,1L1737,-13L1731,-13z'],glass=A332.glass,windows=w,rows=lambda x:rows(x-212) if x>1500 else ROW[0][1],
+      doors=[A332.doors[0],(673.500,44.500,717.500,120.500,7,'door'),(1392,47.500,1425,120.500,6,'door'),(1981.500,34,2025.500,109.500,7,'door')],
+      parts=[(n,_S(d,212 if n in('cone','tailplane') else 126),c) for n,d,c in parts],marks={'finl':(2136.5,-71.7),'finlt':(2382,-325.6),'fintt':(2506.7,-332.7),'fintf':(2369,8),'conet':(2470.5,16),'coneb':(2473,38.7),'tipt':(1660.2,5.7)},**more)
+A333=longer(A332P.parts)
+if __name__=='__main__': run(lambda r:plane({'A332':A332,'A333':A333}[r]),['A332','A333'])

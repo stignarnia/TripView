@@ -1,0 +1,18 @@
+{
+ "airline": "DL",
+ "type": "A333",
+ "size": [
+  2660.0,
+  670.0
+ ],
+ "from": "2012-07-14",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A330, details after photos",
+  "Livery: measured on photos of N812NW, 2 June 2013, left side, and N855NW, 30 June 2013, left side, without tail number and number of the fleet; checked on photos of 14 July 2012 and November 2026",
+  "Letters and sign after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out. Stands for planes of this airline and type that have no picture of their own."
+}

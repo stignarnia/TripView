@@ -33,6 +33,9 @@ def aza():
 def ab():
     import airberlin330 as M
     put('like-AB-A332',M.draw(),'AB','A332',A3,'measured on photos of D-ALPI, 20 July 2015, left side, and 11 March 2016, right side, without tail number','2015-03-04','2017-10-27',every=True,also='Letters and sign after the logo of the airline.',notes=N+' Stands for planes of this airline and type that have no picture of their own.')
+def dl():
+    import delta330 as M
+    for t in ('A333','A332'): put(f'like-DL-{t}',M.draw(f'like-DL-{t}'),'DL',t,A3,'measured on photos of N812NW, 2 June 2013, left side, and N855NW, 30 June 2013, left side, without tail number and number of the fleet; checked on photos of 14 July 2012 and November 2026','2012-07-14',None,every=True,also='Letters and sign after the logo of the airline.',notes=N+' Stands for planes of this airline and type that have no picture of their own.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
