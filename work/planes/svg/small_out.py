@@ -25,6 +25,11 @@ def crj():
     import sas_crj as M; C='Shape: drawn for this app from measures, after the Airport Planning Manual CSP C-020 of Bombardier, details after photos'
     put('EI-GEC-2025-07-02',M.new('EI-GEC'),'SK','CRJ9',C,'measured on a photo of EI-GEC, 2 July 2025, left side, and compared with its right side, 8 February 2026. Name: Regin Viking','2025-07-02','2026-08-08',near=[{"tail":"EI-GEC"}],also='Letters after the logo of the airline.')
     put('EI-FPS-2026-01-25',M.old('EI-FPS'),'SK','CRJ9',C,'measured on photos of EI-FPS, 25 January 2026, left side, and 30 April 2025, right side, and of EI-GEC, 2 July 2025','2025-04-30','2026-01-25',near=[{"tail":"EI-FPS"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
+AT="Shape: drawn for this app from measures, after ATR's leaflet of the 72-500 with its dimensions, details after photos"
+def atr():
+    import finnair_atr as M; E='Word after the logo of the airline.'
+    put('OH-ATP-2024-10-24',M.draw('OH-ATP'),'AY','AT75',AT,'measured on a photo of OH-ATP, 24 October 2024, left side','2024-07-30','2024-10-24',near=[{"tail":"OH-ATP"}],also=E)
+    put('OH-ATF-2024-12-08',M.draw('OH-ATF'),'AY','AT75',AT,'measured on photos of OH-ATP, 24 October 2024, and OH-ATF, 8 December 2024, left side, and compared with its right side, 25 June 2024','2024-06-25','2024-12-08',near=[{"tail":"OH-ATF"}],also=E)
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

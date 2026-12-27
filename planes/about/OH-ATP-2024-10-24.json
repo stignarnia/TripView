@@ -1,0 +1,23 @@
+{
+ "airline": "AY",
+ "type": "AT75",
+ "size": [
+  1120.0,
+  320.0
+ ],
+ "from": "2024-07-30",
+ "until": "2024-10-24",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after ATR's leaflet of the 72-500 with its dimensions, details after photos",
+  "Livery: measured on a photo of OH-ATP, 24 October 2024, left side",
+  "Word after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "OH-ATP"
+  }
+ ]
+}
