@@ -15,6 +15,9 @@ def tapx():
 def rnc():
     import alitalia_ejet as M
     put('EI-RNC-2019-05-22',M.draw('EI-RNC'),'AZA','E190',EJ,'measured on a photo of EI-RNC, 22 May 2019, left side, and compared with its right side, 26 April and 3 July 2019','2019-04-26','2019-07-03',near=[{"tail":"EI-RNC"}],also='Letters after the logo of the airline.')
+def rdm():
+    import alitalia_ejet as M
+    put('EI-RDM-2019-09-26',M.draw('EI-RDM'),'AZA','E75S','Shape: drawn for this app from measures: that of the Embraer 190 after the Airport Planning Manual APM-1901, brought to the length and wheelbase of the 175, places and engine measured on photos of EI-RDM','measured on photos of EI-RDM, 31 July 2018 and 26 September 2019, left side, and EI-RNC, 22 May 2019','2018-04-29','2019-09-26',near=[{"tail":"EI-RDM"}],also='Letters after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

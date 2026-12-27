@@ -1,7 +1,7 @@
 """Alitalia CityLiner, 2015, on the Embraer 190 and 175: measured on EI-RNC, 22 May 2019, left side; the 175 on photos of EI-RDM."""
 from ejet import *; import alitalia as AL; from skyteam import skyteam; from alitalia_free import GREEN,RED
 W_='#f3f4f2'
-PLANES={'EI-RNC':(E190,'Parco Nazionale Arcipelago Toscano',0,'EMBRAER 190')}
+PLANES={'EI-RNC':(E190,'Parco Nazionale Arcipelago Toscano',0,'EMBRAER 190'),'EI-RDM':(E175,'Parco Nazionale della Majella',MID,'EMBRAER 175')}
 def paint(d,start=126):
     """d: how much further forward the tail stands than on the E190."""
     f=lambda x,y:(x-d if x>600 else x,y); p=lambda s,c:f'<path d="{moved(s,f)}" fill="{c}"/>'
