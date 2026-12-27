@@ -23,3 +23,8 @@ B788=Form(W=2300,sky=-360,deep=665,high=234,long=2201,row=87,pane=(13.500,24),co
   ('tailplane','M1860,90C1862,87 1868,85.500 1874,85L1921,83L2098,55L2165,47C2200,46 2230,47 2253,49L2219,54L2165,70L2098,88L1969,105C1940,106 1920,104 1908,101L1866,95z','#c3cad0')])
 B788.fin+='L2047,46L1955,30L1854,18L1718,6z'; B788.fin=B788.fin.replace('zL','L',1)
 B788.marks={'finf':(1739,-3.5),'finl':(1999,-233),'finlt':(2077,-309),'fintt':(2197,-336),'fintf':(2047,44),'conet':(2201,80),'coneb':(2197,97.5),'etl':(700,136),'ebl':(706,266)}
+_G=lambda x:x+(120 if x>560 else 0)+(120 if x>1420 else 0)
+B789=B788.map(fx=_G); _q=lambda d,k:moved(d,lambda x,y:(x+k,y))
+B789.parts=[(n,_q(d,240 if n in('cone','tailplane') else 120),c) for n,d,c in B788.parts]; B789.belly=_q(B788.belly,120); B789.long=2441
+B789.windows=[326+24*i for i in range(15)]+[785+24*i for i in range(24)]+[1465+23.700*i for i in range(14)]+[1822+24.700*i for i in range(4)]
+B789.marks={k:(x+(120 if k[0]=='e' else 240),y) for k,(x,y) in B788.marks.items()}

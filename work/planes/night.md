@@ -47,6 +47,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - like-AZA-MD82 (2006) and like-AZA-MD82-old (2002): md82_free.py
 - EI-HLE (AZ A220-100) and EI-HHS (AZ A220-300): a220.py is the shape, measured on photos; ita220_trace.py the pattern, ita220.py the livery
 - EC-MIH and EC-MMY (UX 787-8): b787.py is the shape, aireuropa787.py the livery; view.py lays the grid over side views that come as pictures
+- G-ZBKN (BA 787-9): british787.py, whose stripes, ribbon and letters also serve the 747 and the A340 of Air Belgium's lease, if it wears them
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
