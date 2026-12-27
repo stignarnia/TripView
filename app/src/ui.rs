@@ -1,4 +1,4 @@
-use crate::{archive, places, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -51,7 +51,7 @@ struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant> }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -264,6 +264,7 @@ impl App_ {
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
         speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
         use_miles(data.as_ref().ok().and_then(|d| d.get("setting:distances")?.text("value")) == Some("miles"));
+        use_fahrenheit(data.as_ref().ok().and_then(|d| d.get(weather::DEGREES)?.text("value")) == Some("F"));
         let dark = kept("dark") == "yes";
         let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
         let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
@@ -335,7 +336,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => a.sync.server = Some(s), Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();
@@ -507,6 +508,7 @@ impl App_ {
                     if let Ok(d) = &a.data {
                         if let Some(l) = d.get("setting:language").and_then(|r| by_code(r.text("value")?)) { speak(l) }
                         use_miles(d.get("setting:distances").and_then(|r| r.text("value")) == Some("miles"));
+                        use_fahrenheit(d.get(weather::DEGREES).and_then(|r| r.text("value")) == Some("F"));
                     }
                 }
                 if !taken.back.is_empty() { a.say_so(tr("A trip deleted on another device is back: something in it was changed meanwhile."), cx) }
@@ -1298,6 +1300,64 @@ impl App_ {
             });
         }).detach();
     }
+    /// Asks about the weather of the trips to come, one place at a time.
+    fn look_at_the_sky(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.sky || self.script.is_some() { return }
+        // Another device may have it already.
+        let synced = self.sync.server.is_some() || self.store.as_ref().and_then(|s| s.here("dav_address").ok().flatten()).is_some_and(|a| !a.is_empty());
+        if synced && (self.sync.busy || self.sync.good.as_ref().is_none_or(|g| g.0.elapsed() > Duration::from_secs(90))) { return }
+        let Ok(d) = &self.data else { return };
+        let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
+        let Some((key, _)) = weather::due(d, now, self.today, rest) else { return };
+        let meet = self.sync.server.clone().zip(self.store.as_ref().map(|s| s.device().to_string()));
+        // The same for all who look within the same hour, and another one later.
+        let question = format!("weather {key} {}", now.as_second() / 3600);
+        self.shown.sky = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let id = weather::answer_id(&key);
+            if let Some((server, device)) = meet {
+                let took = runtime.spawn(async move { sync::take(&server, &question, &device, now).await }).await;
+                let mine = this.update(cx, |a, _| match took {
+                    Ok(Ok(Some(path))) => { a.sync.taken.push((path, Instant::now())); true }
+                    other => { if !matches!(other, Ok(Ok(None))) { log::warn!("taking the weather: {other:?}") } a.shown.sky = false; a.shown.rest.insert(id.clone(), Instant::now() + Duration::from_secs(900)); false }
+                });
+                if !matches!(mine, Ok(true)) { return }
+            }
+            let got = runtime.spawn(async move { weather::ask(&key, now).await }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.sky = false;
+                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&id, "answer", v)).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
+            });
+        }).detach();
+    }
+    fn keep_setting(&mut self, id: &str, to: &str, window: &Window, cx: &mut Context<Self>) {
+        if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
+        self.reload(window, cx);
+    }
+    /// The days of a trip that the weather is known of: one narrow column each, with the town where it changes.
+    fn forecast(&self, trip: &str, look: Look) -> Option<Div> {
+        let d = self.data.as_ref().ok()?;
+        if !weather::wanted(d) { return None }
+        let now = jiff::Timestamp::now();
+        let mut town = String::new();
+        let days: Vec<Div> = weather::days(d, trip, self.today).into_iter().filter_map(|(day, place)| {
+            let w = weather::on(d, &place, day, now)?;
+            let here = d.city(&place);
+            // A hotel is not a town: only where one can be named, and only when it is another.
+            let here = if d.code(&place).is_some() { here } else { d.get(&place).and_then(|p| p.text("city")).unwrap_or_default().into() };
+            let new = !here.is_empty() && here != town; if new { town = here }
+            let rainy = w.rain.filter(|r| *r >= 20);
+            Some(div().w(px(62.)).flex().flex_col().items_center().gap_1().text_xs()
+                .child(div().w_full().h(px(18.)).text_center().truncate().text_color(look.soft).when(new, |e| e.child(town.clone())))
+                .child(div().font_weight(FontWeight::BOLD).child(format!("{} {}", crate::words::weekday_name(day.weekday().to_monday_zero_offset() as usize), day.day())))
+                .child(icon(weather::called(w.code).1, 20., sky_colour(w.code, look)))
+                .child(div().flex().gap_1().child(div().font_weight(FontWeight::BOLD).child(warm(w.high))).child(div().text_color(look.soft).child(warm(w.low))))
+                .child(div().h(px(18.)).text_color(mix(BLUE, 0x8db4ffff, look.night)).children(rainy.map(|r| format!("{r}%")))))
+        }).collect();
+        (!days.is_empty()).then(|| card(look).child(div().flex().flex_wrap().gap_y_3().children(days)).child(div().pt_1().text_xs().text_color(look.soft).child(weather::CREDIT)))
+    }
     fn set_places(&mut self, to: &str, window: &Window, cx: &mut Context<Self>) {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(places::SETTING.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }
         self.reload(window, cx);
@@ -1583,6 +1643,7 @@ impl App_ {
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
+        if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
         for (day, rows) in days {
             let n = out.len();
@@ -1708,6 +1769,7 @@ impl App_ {
         let flight = r.kind() == "flight";
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
         let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
+        let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
@@ -1740,6 +1802,7 @@ impl App_ {
             let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
         }
         let mut notes = vec![];
+        if let Some((code, c)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say("{}, {} when you arrive", &[tr(word), &warm(c)]))) }
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
@@ -1939,9 +2002,15 @@ impl App_ {
                 .child(div().pt_2().text_xs().text_color(look.soft).child("© OpenStreetMap contributors, ODbL"));
         }
         let lookup = self.growing("places", true, lookup, look, cx);
+        let shows = self.data.as_ref().is_ok_and(weather::wanted);
+        let skies = self.choice(vec![("Show the weather", shows), ("Leave it off", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
+        let degrees = self.choice(vec![("Celsius", !fahrenheit()), ("Fahrenheit", fahrenheit())], look, |a, i, w, cx| { use_fahrenheit(i == 1); a.keep_setting(weather::DEGREES, if i == 1 { "F" } else { "C" }, w, cx) }, cx);
+        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when."))).child(skies)
+            .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
+        let skies = self.growing("weather", true, skies, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
-        let licences = self.row(14, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Your data").to_string(), look), self.come(13, card(look).text_sm().child(here)), licences]
+        let licences = self.row(16, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Weather").to_string(), look), self.come(13, skies), self.heading(14, tr("Your data").to_string(), look), self.come(15, card(look).text_sm().child(here)), licences]
     }
 
     /// What is being asked, over the panel.
@@ -2149,6 +2218,8 @@ fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> Div {
     div().flex_1().min_w_0().child(div().text_xs().text_color(look.soft).child(name.to_string())).child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.as_ref().map(time).unwrap_or_default())).children(t.map(|t| div().text_xs().text_color(look.soft).child(date(t.local.date()))))
 }
 /// Green on time or early, amber from 5 minutes, red from 15, where airlines too begin to count.
+/// Warm for the sun, blue for what falls, grey for clouds.
+fn sky_colour(code: u64, look: Look) -> Hsla { match weather::called(code).1 { "sun" => rgba(ORANGE).into(), "cloud" => look.soft, "bolt" => mix(0x7c3aedff, 0xc4b5fdff, look.night), _ => mix(BLUE, 0x8db4ffff, look.night) } }
 fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
 fn cap(w: &str) -> String { let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() }
 fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }

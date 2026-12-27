@@ -91,6 +91,7 @@ Run the tests with `cargo test`.
 - [gpui-maps](https://github.com/swatmobility/gpui-maps), the map engine
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
+- [Open-Meteo](https://open-meteo.com), for the weather, CC BY 4.0
 - [Nominatim](https://nominatim.org), OpenStreetMap's search, for where stations and hotels lie ([its rules](https://operations.osmfoundation.org/policies/nominatim/))
 - [rxing](https://github.com/rxing-core/rxing), for bar codes, Apache-2.0, and [pdf-extract](https://github.com/jrmuizel/pdf-extract), for the words in PDFs, MIT
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0

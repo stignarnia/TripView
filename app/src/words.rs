@@ -34,6 +34,11 @@ pub fn whole_weekday(d: usize) -> String { weekday(Date::constant(2030, 4, 1 + d
 static MILES: AtomicBool = AtomicBool::new(false);
 pub fn use_miles(yes: bool) { MILES.store(yes, Ordering::Relaxed) }
 pub fn miles() -> bool { MILES.load(Ordering::Relaxed) }
+static FAHRENHEIT: AtomicBool = AtomicBool::new(false);
+pub fn use_fahrenheit(yes: bool) { FAHRENHEIT.store(yes, Ordering::Relaxed) }
+pub fn fahrenheit() -> bool { FAHRENHEIT.load(Ordering::Relaxed) }
+/// "14°", in the degrees the user wants.
+pub fn warm(celsius: f64) -> String { let n = if fahrenheit() { celsius * 1.8 + 32. } else { celsius }.round(); format!("{}°", if n == 0. { 0. } else { n }) }
 /// A distance as the user wants it.
 pub fn far(km: f64) -> f64 { if miles() { km / 1.609344 } else { km } }
 
@@ -130,6 +135,9 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Maps", "Mappe"), ("Pictures of planes", "Immagini degli aerei"), ("Signs", "Icone"), ("Time zones of airports", "Fusi orari degli aeroporti"), ("Outlines of the continents", "Contorni dei continenti"), ("Names of countries", "Nomi dei Paesi"),
     ("Their shapes after drawings by Julien Scavini, Wikimedia Commons, CC BY-SA 3.0, or after measures: each picture says which. All under CC BY-SA 3.0", "Le forme da disegni di Julien Scavini, Wikimedia Commons, CC BY-SA 3.0, o da misure: ogni immagine dice quale. Tutte sotto CC BY-SA 3.0"),
     ("Material Design Icons, Google, Apache-2.0", "Material Design Icons, Google, Apache-2.0"), ("OurAirports, public domain", "OurAirports, pubblico dominio"), ("Natural Earth, public domain", "Natural Earth, pubblico dominio"),
+    ("Weather", "Meteo"), ("Show the weather", "Mostra il meteo"), ("Leave it off", "Non mostrarlo"), ("Celsius", "Celsius"), ("Fahrenheit", "Fahrenheit"), ("{}, {} when you arrive", "{}, {} al tuo arrivo"), ("{}% rain", "{}% pioggia"),
+    ("The weather of the next 16 days, where your trips go. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is, nor when.", "Il meteo dei prossimi 16 giorni, dove vai. Per averlo, i luoghi sono inviati a Open-Meteo, arrotondati a una decina di chilometri. Mai di chi è il viaggio, né quando."),
+    ("Clear", "Sereno"), ("Mostly clear", "Quasi sereno"), ("Partly cloudy", "Poco nuvoloso"), ("Overcast", "Coperto"), ("Fog", "Nebbia"), ("Drizzle", "Pioviggine"), ("Rain", "Pioggia"), ("Snow", "Neve"), ("Showers", "Rovesci"), ("Snow showers", "Rovesci di neve"), ("Thunderstorm", "Temporale"),
     ("Your data", "I tuoi dati"), ("{} on this device", "{} su questo dispositivo"),
     // Documents and reminders
     ("Add a document", "Aggiungi un documento"), ("What is it?", "Che cos'è?"), ("Insurance", "Assicurazione"), ("Visa", "Visto"), ("Something else", "Altro documento"), ("Sort of document", "Tipo di documento"),

@@ -29,6 +29,7 @@ mod ui;
 mod taps;
 mod track;
 mod text;
+mod weather;
 mod words;
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
