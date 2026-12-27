@@ -58,6 +58,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - OO-ABA (Air Belgium's A340-300, as it flew for BA): airbelgium343.py, A343 in a330.py. A photo of March 2018 proves the livery
 - A6-EEN (EK A380-800, May 2022, with the grey sign of Expo 2020): a380.py after Scavini's free drawing, emirates380.py
 - A6-EEN from June 2022 on: the sign of Expo 2020 is gone on photos of 12 June 2022
+- 9H-VUI, 9H-VUO, 9H-VUR, 9H-VUV, 9H-VUX, 9H-VVA, EI-IJC (FR 737 MAX 8-200): max8.py after Boeing's manual, ryanair_max.py. 9H-VUA wears Malta Air's own livery
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

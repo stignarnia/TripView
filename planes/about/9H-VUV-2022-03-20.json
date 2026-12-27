@@ -1,0 +1,23 @@
+{
+ "airline": "FR",
+ "type": "B38M",
+ "size": [
+  1625.0,
+  505.0
+ ],
+ "from": "2022-03-20",
+ "until": "2025-12-26",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after Boeing's D6-38A004, details after photos",
+  "Livery: measured on a photo of 9H-VUR, 16 December 2021, left side; compared with photos of 9H-VUV from 2022-03-20 to 2025-12-26",
+  "Word and harp after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "9H-VUV"
+  }
+ ]
+}

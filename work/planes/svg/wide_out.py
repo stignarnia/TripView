@@ -44,6 +44,11 @@ def ek():
     T='Shape: drawn anew after Julien Scavini, Wikimedia Commons, Airbus A380-800 v1.0, CC BY-SA 3.0, details after photos'; W='measured on photos of A6-EEN, 6 June 2025 and 13 May 2022, left side, and 16 August 2024'; O='Word and sign after the logo of the airline.'
     put('A6-EEN-2022-05-13',M.draw(),'EK','A388',T,W,'2022-05-13','2022-05-16',near=[{"tail":"A6-EEN","until":"2022-06-11"}],notes=N+' With the grey sign of Expo 2020, blue in 2017 and gone on photos of 12 June 2022.',also=O)
     put('A6-EEN-2025-06-06',M.draw(sign=False),'EK','A388',T,W+'; without the sign of Expo 2020 since 12 June 2022','2022-06-12','2025-06-15',near=[{"tail":"A6-EEN","from":"2022-06-12"}],notes=N,also=O)
+AM="Shape: drawn for this app from measures, after Boeing's D6-38A004, details after photos"
+def frm():
+    import ryanair_max as M
+    for r,d,a,b in (('9H-VUI','2024-04-04','2023-12-11','2026-04-12'),('9H-VUO','2025-12-30','2021-12-31','2026-07-24'),('9H-VUR','2021-12-16','2021-12-16','2026-09-11'),('9H-VUV','2022-03-20','2022-03-20','2025-12-26'),('9H-VUX','2024-08-17','2023-06-07','2026-08-01'),('9H-VVA','2025-11-14','2022-12-16','2026-09-05'),('EI-IJC','2025-10-23','2024-07-28','2025-10-23')):
+        put(f'{r}-{d}',M.draw(r),'FR','B38M',AM,f'measured on a photo of 9H-VUR, 16 December 2021, left side; compared with photos of {r} from {a} to {b}',a,b,near=[{"tail":r}],notes=N,also='Word and harp after the logo of the airline.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
