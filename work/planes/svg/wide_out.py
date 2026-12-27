@@ -20,7 +20,7 @@ def ba747():
 A5="Shape: drawn for this app from measures, after Airbus's Aircraft Characteristics of the A350, details after photos"
 def lh():
     import lufthansa_free as M
-    put('D-AIXP-2025-06-14',M.draw('D-AIXP'),'LH','A359',A5,'measured on photos of D-AIXP, 21 September 2024, right side, and 14 June 2025, left side','2024-09-21','2025-06-14',near=[{"tail":"D-AIXP"}],also='Crane and word after the logo of the airline.')
+    put('D-AIXP-2025-06-14',M.draw('D-AIXP'),'LH','A359',A5,'measured on photos of D-AIXP, 21 September 2024, right side, and 14 June 2025, left side','2024-09-21','2025-11-17',near=[{"tail":"D-AIXP"}],also='Crane and word after the logo of the airline.')
 def vn():
     import vietnam350 as M
     for r,a,b,t in (('VN-A889','2024-10-04','2026-12-26','measured on a photo of VN-A889, 4 October 2024, left side, checked on photos of 3 October and 26 December 2026'),('VN-A898','2025-11-24','2025-11-24','measured on a photo of VN-A889, 4 October 2024, left side, checked on a photo of VN-A898, 24 November 2025, right side')):
