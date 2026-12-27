@@ -478,6 +478,13 @@ impl Data {
         let called = if r.kind() == "place" { Some(self.town(id)) } else { self.called(r) };
         if !lines.is_empty() { out.push(Section { name: [Some(name.into()), called].into_iter().flatten().collect::<Vec<_>>().join(" · "), lines }) }
     }
+    /// How the time of a flight went, from gate to gate: a name, minutes, and whether in the air. Nothing if a time is missing, or if they do not follow one another.
+    pub fn phases(&self, r: &Record) -> Option<[(&'static str, i64, bool); 3]> {
+        let at = |k: &str| r.moment(k).filter(|m| !m.day_only);
+        let [a, b, c, d] = [at("departed")?, at("took_off")?, at("landed")?, at("arrived")?];
+        let all = [("To the runway", between(&a, &b), false), ("In the air", between(&b, &c), true), ("To the gate", between(&c, &d), false)];
+        (all.iter().all(|p| p.1 > 0) && all[0].1 < 240 && all[2].1 < 240).then_some(all)
+    }
     pub fn end(&self, r: &Record, leaving: bool) -> End {
         let k = if leaving { ["from", "departs", "departs_expected", "departed", "took_off", "boarding"] } else { ["to", "arrives", "arrives_expected", "arrived", "landed", ""] };
         let [plan, expected, actual, wheels, boarding] = [1, 2, 3, 4, 5].map(|i| r.moment(k[i]));
@@ -801,6 +808,16 @@ pub mod tests {
         let (a, b) = (d.end(day, true), d.end(night, true));
         assert_eq!((a.planned, a.date.as_str(), a.late), (None, "1 Mar 2030", None));
         assert_eq!((b.planned.as_deref(), d.minutes(day), d.wait(day, night)), (Some("00:00"), None, None));
+    }
+    #[test]
+    fn a_flight_has_three_parts_once_all_its_times_are_known() {
+        let mut s = Store::in_memory().unwrap();
+        let mut put = |k: &str, t: &str, z: &str| { s.edit(|e| e.set("flight:1", k, serde_json::json!({ "local": format!("2030-03-01T{t}:00"), "zone": z }))).unwrap(); Data::from(&s, std::env::temp_dir().join(format!("tripview-phases-{}", std::process::id()))).unwrap() };
+        put("departed", "10:00", "Europe/Lisbon"); put("took_off", "10:14", "Europe/Lisbon");
+        let d = put("landed", "13:20", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap()).is_none());
+        let d = put("arrived", "13:26", "Europe/Rome"); assert_eq!(d.phases(d.get("flight:1").unwrap()).unwrap().map(|p| p.1), [14, 126, 6]);
+        // At the gate before it landed: one of them is wrong, and nobody knows which.
+        let d = put("arrived", "13:10", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap()).is_none());
     }
     #[test]
     fn a_flight_added_late_is_looked_for_once() {

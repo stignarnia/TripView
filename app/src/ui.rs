@@ -1974,6 +1974,7 @@ impl App_ {
         let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
         let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
         let before = self.plane_before(r);
+        let phases = d.phases(r);
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
@@ -2007,6 +2008,16 @@ impl App_ {
             let leaving = title == tr("Departure");
             let n = out.len(); out.push(self.heading(n, title, look));
             let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
+        }
+        if let Some(all) = phases {
+            let n = out.len(); out.push(self.heading(n, tr("From gate to gate"), look));
+            let whole = all.iter().map(|p| p.1).sum::<i64>().max(1) as f32;
+            let ink = |up: bool| if up { mix(BLUE, 0x8db4ffff, look.night) } else { Hsla::from(rgba(ORANGE)) };
+            // As long as they took, but never too short to be seen.
+            let bar = div().flex().gap_1().h(px(8.)).children(all.map(|(_, m, up)| { let mut e = div().h_full().min_w(px(6.)).rounded_full().bg(ink(up)); e.style().flex_grow = Some(m as f32 / whole); e.style().flex_basis = Some(px(0.).into()); e }));
+            let words = div().pt_2().flex().justify_between().gap_2().children(all.into_iter().enumerate().map(|(i, (name, m, _))| div().when(i == 1, |e| e.text_center()).when(i == 2, |e| e.text_right())
+                .child(div().text_sm().font_weight(FontWeight::BOLD).child(length(m as u64))).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))));
+            out.push(self.come(n + 1, card(look).child(bar).child(words)));
         }
         let mut notes = vec![];
         if let Some((code, c)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say("{}, {} when you arrive", &[tr(word), &warm(c)]))) }
