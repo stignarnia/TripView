@@ -1,5 +1,6 @@
 mod add;
 mod codes;
+mod correct;
 mod mail;
 #[cfg(not(target_os = "android"))]
 pub mod mcp;

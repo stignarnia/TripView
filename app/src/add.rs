@@ -278,7 +278,7 @@ impl Ready {
 }
 
 /// By its code, or by its city if that has only one.
-fn place(t: &str) -> Option<&'static Airport> { let t = t.trim(); airports::airport(&t.to_uppercase()).or_else(|| airports::only_one_in(t)) }
+pub(crate) fn place(t: &str) -> Option<&'static Airport> { let t = t.trim(); airports::airport(&t.to_uppercase()).or_else(|| airports::only_one_in(t)) }
 
 /// Or what is missing, in words for the user.
 pub fn check(f: &Draft, today: Date) -> std::result::Result<Ready, &'static str> {
@@ -335,14 +335,18 @@ pub(crate) fn booking(d: &Data, trip: &str, code: &str, owner: &str, out: &mut V
     Ok(Some(match known { Some(b) => b, None => { let b = new_id("booking")?; out.extend([Step::Create(b.clone()), set(&b, "code", json!(code)), set(&b, &format!("people/{owner}"), json!(true))]); b } }))
 }
 
+/// The place of an airport, made if there is none yet.
+pub(crate) fn port(d: &Data, a: &Airport, out: &mut Vec<Step>) -> String {
+    let id = format!("place:{}", a.code);
+    if d.get(&id).is_none() { out.push(Step::Create(id.clone())); for (f, v) in [("name", json!(a.name)), ("code", json!(a.code)), ("city", json!(a.city)), ("country", json!(a.country)), ("at", json!([a.lon, a.lat])), ("zone", json!(a.zone)), ("type", json!("airport"))] { out.push(set(&id, f, v)) } }
+    id
+}
+
 /// Everything to write, and the id of the flight. Without a trip it gets one of its own, named after where it goes.
 pub fn steps(d: &Data, r: &Ready, trip: Option<&str>) -> Result<(Vec<Step>, String)> {
     use Step::Create;
     let mut out = vec![];
-    for a in [r.from, r.to] {
-        let id = format!("place:{}", a.code);
-        if d.get(&id).is_none() { out.push(Create(id.clone())); for (f, v) in [("name", json!(a.name)), ("code", json!(a.code)), ("city", json!(a.city)), ("country", json!(a.country)), ("at", json!([a.lon, a.lat])), ("zone", json!(a.zone)), ("type", json!("airport"))] { out.push(set(&id, f, v)) } }
-    }
+    for a in [r.from, r.to] { port(d, a, &mut out); }
     let (who, owner) = (r.known(d), r.owner(d));
     let to = format!("place:{}", r.to.code);
     let flight = new_id("flight")?;

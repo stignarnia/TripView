@@ -297,6 +297,9 @@ impl Data {
     pub fn trips_of<'a>(&'a self, person: &'a str) -> Vec<&'a Trip> { self.trips.iter().filter(|t| t.owner == person || t.people.iter().any(|p| p == person)).collect() }
     /// A station by its name, however long it was written.
     pub fn station_called(&self, name: &str) -> Option<&Record> { let short = |n: &str| station(n).to_lowercase(); self.records.values().find(|r| r.kind() == "place" && r.text("type") == Some("station") && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name) || short(n) == short(&format!("{name}, x")) )) }
+    /// Any place that is not an airport, by the whole of its name.
+    pub fn place_called(&self, name: &str) -> Option<&Record> { self.records.values().find(|r| r.kind() == "place" && r.text("code").is_none() && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name))).or_else(|| self.station_called(name)) }
+    pub fn company_name(&self, id: &str) -> String { self.get(id).and_then(|c| self.called(c)).or_else(|| airlines::airline(id.strip_prefix("company:")?, None).map(|f| f.name.into())).unwrap_or_default() }
     pub fn company_called(&self, name: &str) -> Option<&Record> { self.records.values().find(|r| r.kind() == "company" && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name))) }
     pub fn town_or(&self, place: &str, name: &str) -> String { if self.get(place).is_some() { self.town(place) } else { name.into() } }
     pub fn shape(&self, r: &Record) -> Shape { kinds::kind(r.kind()).map_or(Shape::None, |k| k.shape) }

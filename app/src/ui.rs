@@ -20,6 +20,8 @@ use stats_page::Chosen;
 mod add_page;
 #[path = "share_page.rs"]
 mod share_page;
+#[path = "edit_page.rs"]
+mod edit_page;
 #[path = "airport_page.rs"]
 mod airport_page;
 #[path = "licences_page.rs"]
@@ -32,13 +34,13 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
+pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Star, Airport(String), KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Star, Airport(String), KeepMap, ForgetMaps, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
-enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String) }
+enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
 /// Meeting the other devices on the user's server.
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
@@ -127,6 +129,7 @@ pub struct App_ {
     counting: bool,
     chosen: Chosen,
     adding: Adding,
+    editing: Option<edit_page::Editing>,
     _listening: Vec<Subscription>,
     counts: BTreeMap<String, Count>,
     today: Date,
@@ -364,7 +367,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            place_service, pass: None, folder, store, data, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            place_service, pass: None, folder, store, data, editing: None, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, Page::Item), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -446,6 +449,7 @@ impl App_ {
         self.chosen.forget();
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting) = (None, false);
+        if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.
@@ -575,7 +579,7 @@ impl App_ {
         self.look_for(cx);
         self.take_keys(cx);
         if let Ok(d) = &self.data {
-            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
+            let there = |p: &Page| match p { Page::Trip(t) => d.trip(t).is_some(), Page::Person(p) | Page::Item(p) | Page::Pass(p) | Page::Edit(p) => d.get(p).is_some(), Page::Way(w) => !d.way(w).is_empty(), _ => true };
             self.past.retain(|p| there(&p.0));
             if !there(&self.page) { let (page, at) = self.past.pop().unwrap_or((Page::Trips, Point::default())); return self.enter(page, at, window, cx) }
         }
@@ -742,7 +746,7 @@ impl App_ {
                 }
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[]))
             }
-            Page::Item(i) | Page::Pass(i) => match d.get(i) {
+            Page::Item(i) | Page::Pass(i) | Page::Edit(i) => match d.get(i) {
                 Some(r) => {
                     routes.extend(route(i));
                     let (a, b) = d.ends_at(r);
@@ -1029,6 +1033,17 @@ impl App_ {
             if self.page != Page::Trips { self.go(Page::Trips, window, cx) }
             if t > 5. && self.search.read(cx).text() != words { self.search.update(cx, |f, cx| f.set(&words, cx)); self.look_for(cx) }
             if t > 12. { cx.quit() }
+            return
+        }
+        // `TRIP_SCRIPT=edit:<id>`: its page to correct, up and down; then its hour is typed over and saved, only ever on a copy of the data.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("edit:").map(String::from)) {
+            if t < 9. { if self.page != Page::Edit(one.clone()) { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one.clone()), window, cx) } self.go(Page::Edit(one), window, cx) } }
+            else if let Page::Edit(_) = self.page { self.type_hour("09:30", cx); self.save_edits(window, cx) }
+            if (3. ..9.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 3.) / 3.).min(1.))) }
+            if t > 12. && self.ask.is_none() && self.toast.is_some() { self.toast = None; self.ask(Ask::Delete(std::env::var("TRIP_SCRIPT").unwrap_or_default()[5..].into()), window, cx) }
+            if t > 17. { cx.quit() }
+            if t > 12. { return }
+            if t > 14. { cx.quit() }
             return
         }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
@@ -1540,7 +1555,7 @@ impl App_ {
         let (now, high) = (window.focused(cx), crate::keyboard());
         if self.typing.0 != now || self.typing.1 != high { self.typing = (now, high, Some(Instant::now())) }
         if high == 0 || !self.typing.2.is_some_and(|t| t.elapsed() < Duration::from_millis(900)) { return }
-        let typed = [&self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
+        let typed = [&self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).chain(self.editing.iter().flat_map(|e| e.fields())).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
         if let Some(b) = typed {
             let seen = self.scroll.bounds();
             // Room for the button below it, too.
@@ -1712,6 +1727,7 @@ impl App_ {
         let mut buttons = vec![];
         let id = trip.to_string();
         if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
+        buttons.push(self.edit_pills(&id, look, cx).0);
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
@@ -1874,8 +1890,9 @@ impl App_ {
         });
         let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
+        let (change, booked) = self.edit_pills(item, look, cx);
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().child(share))];
+        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(booked).child(share))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
@@ -2141,6 +2158,19 @@ impl App_ {
                 picks.push(("away".into(), tr("Take it away from here").into(), String::new()));
                 (tr("What is it?"), None, None)
             }
+            Ask::Move(item) => {
+                let (this, from) = (d.get(item)?, d.begins(d.get(item)?).map(|m| m.local.date()));
+                let far = |t: &Trip| match (t.start, from) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
+                let mut near: Vec<_> = d.trips.iter().filter(|t| Some(t.id.as_str()) != this.text("trip")).collect();
+                near.sort_by_key(|t| far(t));
+                picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
+                (tr("Into which trip?"), None, None)
+            }
+            Ask::Delete(id) => {
+                let all = d.trip(id).map_or(0, |t| t.items.len());
+                picks.push(("yes".into(), tr("Delete it").into(), if all > 0 { say("With all that is in it: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
+                (tr("Delete it?"), Some(tr("On all your devices. Right after it, it can be undone.")), None)
+            }
             Ask::Whose(trip) => {
                 let this = d.trip(trip)?;
                 picks.extend(d.people.iter().filter(|p| **p != this.owner && *p != ME).map(|p| (p.clone(), d.person(p), String::new())));
@@ -2155,7 +2185,10 @@ impl App_ {
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
                 let Ok(d) = &a.data else { return };
                 let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return };
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return,
+                    Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)), Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
+                // The page of what was edited is over.
+                if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
                 a.change(text, steps, w, cx)
             }), cx));
         }
@@ -2174,6 +2207,13 @@ impl App_ {
                 .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
     }
 
+    /// To correct a thing, and its booking if it has one.
+    fn edit_pills(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        let booking = self.data.as_ref().ok().and_then(|d| Some(d.get(d.get(item)?.text("booking")?)?.id.clone()));
+        let id = item.to_string();
+        let change = self.pill(Button::Edit(id.clone()), tr("Edit"), false, look, move |a, w, cx| a.go(Page::Edit(id.clone()), w, cx), cx);
+        (change, booking.map(|b| self.pill(Button::Edit(b.clone()), tr("Booking"), false, look, move |a, w, cx| a.go(Page::Edit(b.clone()), w, cx), cx)))
+    }
     fn item_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
@@ -2187,7 +2227,8 @@ impl App_ {
         let address = address.map(|a| div().pt_2().child(self.copyable("address", a.clone(), look, div().text_sm().child(a), cx)));
         let chips: Vec<_> = chips.into_iter().map(|(k, n, v)| self.sign(k, n.into(), v, look, cx)).collect();
         let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
-        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head))];
+        let (change, booked) = self.edit_pills(item, look, cx);
+        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().gap_2().child(change).children(booked))];
         self.papers(item, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
@@ -2303,7 +2344,7 @@ impl App_ {
         let (together, alone): (Vec<_>, Vec<_>) = (together.iter().map(|t| t.id.clone()).collect(), alone.iter().map(|t| t.id.clone()).collect());
         let (sections, papers) = d.get(person).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
-        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); out.push(self.come(1, div().flex().justify_center().child(b))) }
+        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); let (change, _) = self.edit_pills(person, look, cx); out.push(self.come(1, div().flex().justify_center().gap_2().child(change).child(b))) }
         if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("A friend's flights, without a name yet. Open a trip to say whose it was.")))) }
         if let Some(c) = self.counts.get(person) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(person.into()), look, inside, cx)) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
@@ -2582,10 +2623,10 @@ impl Render for App_ {
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
         for (f, hint) in [(&self.search, tr("Search your trips and airports")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Airport(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

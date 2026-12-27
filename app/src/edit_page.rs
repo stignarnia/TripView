@@ -1,0 +1,113 @@
+//! The page that corrects a thing: all its fields, as they are, to be typed over.
+use super::*;
+use crate::{correct::{self, Entry, Part}, words::t};
+
+/// What is being corrected. It is made anew each time the page is opened.
+pub struct Editing { id: String, all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, _listening: Vec<Subscription> }
+impl Editing {
+    /// The fields that are typed in, one after the other.
+    pub fn fields(&self) -> impl Iterator<Item = &Entity<Field>> { self.all.iter().filter_map(|e| e.1.as_ref()) }
+}
+
+impl App_ {
+    pub(super) fn begin_editing(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+        let Ok(d) = &self.data else { return };
+        let Some(r) = d.get(id) else { return };
+        let mut listening = vec![];
+        let all = correct::entries(d, r).into_iter().map(|e| {
+            let typed = !matches!(e.part, Part::Yes | Part::Pick(_));
+            let field = typed.then(|| { let text = e.text.clone(); cx.new(|cx| Field::new(&text, "", false, cx)) });
+            if let Some(f) = &field { listening.push(cx.subscribe_in(f, window, |a, _, e: &Said, w, cx| match e { Said::Changed => if let Some(e) = &mut a.editing { e.bad = None; cx.notify() }, Said::Enter => a.save_edits(w, cx), Said::Escape => a.back(w, cx) })) }
+            (e, field)
+        }).collect();
+        self.editing = Some(Editing { id: id.into(), all, bad: None, _listening: listening });
+    }
+    /// For the script that shows this page.
+    pub(super) fn type_hour(&mut self, hour: &str, cx: &mut Context<Self>) { if let Some(f) = self.editing.iter().flat_map(|e| &e.all).find(|e| e.0.part == Part::Hour && !e.0.was.is_empty() && e.0.key == "departs").and_then(|e| e.1.clone()) { f.update(cx, |f, cx| f.set(hour, cx)) } }
+    pub(super) fn save_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(e), Ok(d), Some(s)) = (&mut self.editing, &self.data, &self.store) else { return };
+        for (x, f) in &mut e.all { if let Some(f) = f { x.text = f.read(cx).text().to_string() } }
+        let all: Vec<Entry> = e.all.iter().map(|x| x.0.clone()).collect();
+        let made = s.record(&e.id).and_then(|own| match own { Some(own) => correct::steps(d, &own, &all, self.today), None => Ok(Err("It is no longer there.")) });
+        match made {
+            Err(x) => e.bad = Some(say("That did not work: {}", &[&format!("{x:#}")])),
+            Ok(Err(no)) => e.bad = Some(tr(no).into()),
+            Ok(Ok(steps)) => { self.back(window, cx); self.change(tr("Saved.").into(), steps, window, cx) }
+        }
+        cx.notify();
+    }
+    pub(super) fn edit_page(&mut self, id: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(e) = self.editing.as_ref().filter(|e| e.id == id) else { return vec![] };
+        let (all, bad): (Vec<_>, _) = (e.all.iter().map(|(e, f)| (e.clone(), f.clone())).collect(), e.bad.clone());
+        for (x, f) in &all { if let Some(f) = f { let hint = match x.part { Part::Day | Part::Date => tr("1 March 2030"), Part::Hour => "9:05", Part::Port => "LIN", Part::Money => "120 EUR", _ => "" }; f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) } }
+        let on_trip = self.data.as_ref().ok().and_then(|d| d.get(id)?.text("trip").map(|_| d.trips.len() > 1)).unwrap_or(false);
+        let buttons = |a: &mut Self, n: usize, cx: &mut Context<Self>| {
+            let save = a.pill(Button::Pick(format!("save {n}")), tr("Save"), true, look, |a, w, cx| a.save_edits(w, cx), cx);
+            let leave = a.pill(Button::Pick(format!("leave {n}")), tr("Cancel"), false, look, |a, w, cx| a.back(w, cx), cx);
+            div().flex().flex_col().gap_2().children(bad.clone().map(|b| div().text_sm().text_color(rgb(0xe11d48)).child(b))).child(div().flex().gap_2().child(save).child(leave))
+        };
+        let first = buttons(self, 0, cx);
+        let mut out = vec![self.come(0, first)];
+        let mut i = 0;
+        while i < all.len() {
+            let section = all[i].0.section.clone();
+            let end = all[i..].iter().position(|e| e.0.section != section).map_or(all.len(), |n| i + n);
+            let mut inside = card(look).pt_1().on_key_down(cx.listener(|a, k: &KeyDownEvent, w, cx| if k.keystroke.key == "tab" {
+                let fields: Vec<_> = a.editing.iter().flat_map(|e| e.fields()).map(|f| f.read(cx).focus.clone()).collect();
+                if let Some(i) = fields.iter().position(|f| f.is_focused(w)) { let n = fields.len(); w.focus(&fields[if k.keystroke.modifiers.shift { (i + n - 1) % n } else { (i + 1) % n }], cx); cx.stop_propagation() }
+            }));
+            // The seats of one who is not on board are of no use.
+            let (mut absent, mut half): (Option<String>, Option<Div>) = (None, None);
+            for k in i..end {
+                let (x, f) = &all[k];
+                if absent.as_ref().is_some_and(|p| x.key.starts_with(p.as_str())) { continue }
+                match (x.part, f) {
+                    (Part::Yes, _) => {
+                        if let Some(h) = half.take() { inside = inside.child(h) }
+                        let yes = !x.text.is_empty();
+                        let person = x.key.starts_with("people/");
+                        if person { absent = (!yes).then(|| format!("{}/", x.key)) }
+                        let pill = self.pill(Button::Pick(format!("yes {}", x.key)), tr(if yes { "Yes" } else { "No" }), yes, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = if yes { String::new() } else { "yes".into() }; e.bad = None; cx.notify() }, cx);
+                        let who = person.then(|| face(&x.key[7..], &x.name, 26.));
+                        inside = inside.child(div().pt_3().flex().items_center().gap_2().children(who).child(div().flex_1().min_w_0().text_sm().font_weight(if person { FontWeight::BOLD } else { FontWeight::NORMAL }).child(x.name.clone())).child(pill));
+                    }
+                    (Part::Pick(words), _) => {
+                        if let Some(h) = half.take() { inside = inside.child(h) }
+                        // One that is kept but not among them is offered too.
+                        let mut picks: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+                        if !x.was.is_empty() && !picks.contains(&x.was) { picks.push(x.was.clone()) }
+                        let picks: Vec<_> = picks.into_iter().map(|w| { let on = x.text == w; let name = cap(t(&w)); self.pill(Button::Pick(format!("{} {w}", x.key)), &name, on, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = if on { String::new() } else { w.clone() }; cx.notify() }, cx) }).collect();
+                        inside = inside.child(div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(x.name.clone())).child(div().flex().flex_wrap().gap_2().children(picks)));
+                    }
+                    (_, Some(f)) => {
+                        // Two short ones stand beside each other: a day and its hour, or a gate and a terminal.
+                        let long = matches!(x.part, Part::Company | Part::Place | Part::Someone) || x.key.starts_with('@') || ["note", "about", "summary", "website", "name", "aircraft", "codeshare", "policies", "address"].contains(&x.key.as_str()) || x.was.chars().count() > 22;
+                        let one = self.input(&x.name, f, look).flex_1().min_w_0();
+                        let hour = x.part == Part::Hour;
+                        half = match half.take() {
+                            Some(h) if hour || !long && x.part != Part::Day => { inside = inside.child(h.child(one)); None }
+                            Some(h) => { inside = inside.child(h); if long { inside = inside.child(one); None } else { Some(div().flex().gap_3().child(one)) } }
+                            None if long => { inside = inside.child(one); None }
+                            None => Some(div().flex().gap_3().child(one)),
+                        };
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(h) = half { inside = inside.child(h) }
+            let n = out.len();
+            out.push(self.heading(n, section, look)); out.push(self.come(n + 1, inside));
+            i = end;
+        }
+        let last = buttons(self, 1, cx);
+        let n = out.len(); out.push(self.come(n, last.pt_2()));
+        // A person stays, for their trips would be nobody's.
+        if ["person:", "booking:"].iter().any(|k| id.starts_with(k)) { return out }
+        let mut more = vec![];
+        if on_trip { let id = id.to_string(); more.push(self.pill(Button::Pick("move".into()), tr("To another trip"), false, look, move |a, w, cx| a.ask(Ask::Move(id.clone()), w, cx), cx)) }
+        let gone = id.to_string();
+        more.push(self.pill(Button::Pick("delete".into()), tr("Delete"), false, look, move |a, w, cx| a.ask(Ask::Delete(gone.clone()), w, cx), cx));
+        out.push(self.come(n + 1, div().pt_3().flex().flex_wrap().gap_2().children(more)));
+        out
+    }
+}
