@@ -20,6 +20,8 @@ use stats_page::Chosen;
 mod add_page;
 #[path = "share_page.rs"]
 mod share_page;
+#[path = "licences_page.rs"]
+mod licences_page;
 use add_page::Adding;
 
 const ORANGE: u32 = 0xff8a00ff;
@@ -28,7 +30,7 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String) }
+pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
 enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
@@ -698,7 +700,7 @@ impl App_ {
                 let spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
                 match fit(&spots, room) { Some(p) if p.zoom > 2.2 && (self.rails || matches!(self.page, Page::Person(_))) => p, _ if self.page == Page::Trips => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Settings | Page::Add => Self::world(room, &[]),
+            Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
                 (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)));
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
@@ -949,6 +951,14 @@ impl App_ {
                     }
                 }).detach();
             }
+            if t > 12. { cx.quit() }
+            return
+        }
+        // The licences: what is not a library, the letters, one letter, one text.
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "licences") {
+            let want = if t < 6. { Page::Licences } else if t < 9. { Page::Libraries('G') } else { Page::Licence(crate::licences::libraries().iter().position(|l| l.name == "gpui").unwrap_or(0)) };
+            if self.page != want { self.go(want, window, cx) }
+            if (3. ..6.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y)) }
             if t > 12. { cx.quit() }
             return
         }
@@ -1930,7 +1940,8 @@ impl App_ {
         }
         let lookup = self.growing("places", true, lookup, look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Your data").to_string(), look), self.come(13, card(look).text_sm().child(here))]
+        let licences = self.row(14, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Your data").to_string(), look), self.come(13, card(look).text_sm().child(here)), licences]
     }
 
     /// What is being asked, over the panel.
@@ -2397,10 +2408,10 @@ impl Render for App_ {
         let look = Look { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) };
         for (f, hint) in [(&self.search, tr("Search your trips")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

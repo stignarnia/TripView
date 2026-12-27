@@ -19,6 +19,7 @@ mod edit;
 mod frame;
 mod fly;
 mod icons;
+mod licences;
 mod live;
 mod logos;
 mod motion;

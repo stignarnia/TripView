@@ -37,7 +37,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 
 Not wanted: getting to the airport (the system's navigation does that), tips from travellers, calendars in or out, messages to family by WhatsApp or Telegram, friends' flights arriving by themselves, a choice of app icons, anything sold.
 
-Before the first release: a screen in the app with the licences of everything built into it (they ask for it), made from `cargo tree`.
+The licences of everything built in are in the app (`licences_page.rs`, from the settings). `python3 -I app/licences.py` gathers them, for Linux and Android, and must be run again whenever `Cargo.lock` changes: a test tells.
 
 ## Model
 
@@ -100,6 +100,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
      To try things, `--profile phone` builds only what changed (some 12 seconds); its library is in `phone/` instead of `small/`.
   2. In `app/android/`: the newest Gradle (9.9.4) on the installed JDK (27 works), `assembleRelease`. `planes/` and `logos/` are packed in, and unpacked at the start (`unpack` in `lib.rs`). Signed with the debug key for now.
 - To photograph the app without a screen, or with the screen locked: `kwin_wayland --virtual --width 1300 --height 880 --no-lockscreen --socket name --exit-with-session target/release/gpui-trips`. `TRIP_SCRIPT=asks` shows all that is asked, `TRIP_SCRIPT=add` adds two flights, or those in `TRIP_FILE=file`, and with `TRIP_UNDO=1` takes them back: only on a copy of the data, with a copy of `files/` too. `TRIP_SIZE=420x900` makes the window narrow. `TRIP_SCRIPT=pass:<id of an item>` shows its ticket to share. `TRIP_SCRIPT=swipe` with `TRIP_SWIPE=x,y,x,y` draws a finger across the statistics.
+- Without KDE, as in a cloud container: `Xvfb :77`, then `DISPLAY=:77 weston --backend=x11 --renderer=gl --width=1300 --height=880 --socket=name`, and the app with `env -u DISPLAY WAYLAND_DISPLAY=name`. It needs `libxkbcommon-dev`, `mesa-vulkan-drivers` and `fonts-inter`. Weston's headless backend has no seat, and GPUI stops without one. `TRIP_SCRIPT=licences` shows the licences.
 - `GPUI_SHOT=/path/name`: create `/path/name.want` and the app saves its next frame there as raw pixels. `TRIP_SCRIPT=1` plays a fixed tour of the user's data and quits. `TRIP_SCRIPT=<id of an item>` shows that item. Pictures of it are private.
 
 ### Not solved yet
