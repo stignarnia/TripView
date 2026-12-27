@@ -43,8 +43,9 @@ rustls-platform-verifier = "0.7" # the one reqwest uses: `trust` in lib.rs start
 # From their own repositories, at one commit.
 # glyphon: moved to wgpu 31, which no release has yet.
 glyphon = { git = "https://github.com/grovesNL/glyphon", rev = "8c1c2abdac42b08a4d835022809cd0be13d7fe06" }
-# gpui-mobile: our fork, branch `tripview`. It is their main (a6d4262) with two commits: keeping passwords and opening
-# links and files (github.com/itsbalamurali/gpui-mobile/pull/133), and where the fingers are. We use it under Apache-2.0, not GPL.
+# gpui-mobile: our fork, branch `tripview`. It is their main (a6d4262) with our two pull requests, at github.com/itsbalamurali/gpui-mobile:
+# 133 keeps passwords and opens links and files, 134 tells where the fingers are. Once both are in a release, drop the line.
+# We use it under Apache-2.0, not GPL.
 gpui-mobile = { git = "https://github.com/stignarnia/gpui-mobile", rev = "1b927eaca3367ea677f15a41bb75b05f9ce76312" }
 # Copies in `vendor/`, for we had to change them. The commit that added each holds it unchanged, without its examples,
 # tests, websites and iOS code: `git log -p vendor/` shows every change since. Keep their licence files. What is
