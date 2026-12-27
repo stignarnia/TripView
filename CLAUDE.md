@@ -73,8 +73,7 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 22 | Who operated old flights | page of a flight, statistics |
 | 23 | New stations and hotels put on the map | after adding one |
 | 24 | An assistant that reads the trips | `gpui-trips mcp` |
-| 25 | Inside of airports, floor by floor | "Show the gates" |
-| 26 | Sync on the phone after its password moved | phone |
+| 25 | Sync on the phone after its password moved | phone |
 
 ## Model
 
