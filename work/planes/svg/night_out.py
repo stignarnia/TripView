@@ -80,5 +80,8 @@ def kl():
 def ja():
     import jetsmart_free as M
     out.put('CC-DIR-2025-07-01',M.draw('CC-DIR'),'JA','A20N',N3,'measured on a photo of CC-DIR, 1 July 2025, left side, the deer traced from it','2025-07-01','2025-07-01',near=[{"tail":"CC-DIR"}],also='Letters after the logo of the airline. The engine and the wing tip after drawings of Airbus.')
+def b6():
+    import jetblue_free as M
+    out.put('N524JB-2017-06-12',M.draw('N524JB'),'B6','A320',N3,'measured on photos of N524JB, 12 June 2017, left side, and 25 August 2017, right side','2017-06-12','2018-12-28',near=[{"tail":"N524JB","from":"2014-12-28"}],also='Word after the logo of the airline.',notes=B+' On 27 December 2014 it still had the tail with broad stripes; when it was painted anew is not known.')
 out.start()
 for a in A: globals()[a]()

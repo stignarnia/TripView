@@ -30,6 +30,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - like-U2-A320-old, 2007 to 2014: after G-EZUL. easyold_free.py
 - like-KL-B738, 2013: after PH-BXN. klm_free.py
 - CC-DIR (JA A320neo): 1 July 2025. jetsmart_free.py, deer_trace.py
+- N524JB (B6 A320): tartan tail, proven from June 2017 to 2018. For 2016 it counts as similar only: in December 2014 it still had broad stripes, and no photo in between was found. jetblue_free.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

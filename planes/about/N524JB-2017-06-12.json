@@ -1,0 +1,24 @@
+{
+ "airline": "B6",
+ "type": "A320",
+ "size": [
+  1519.0,
+  490.0
+ ],
+ "from": "2017-06-12",
+ "until": "2018-12-28",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Airbus A320 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Airbus_A320_v1.0.png, CC BY-SA 3.0",
+  "Livery: measured on photos of N524JB, 12 June 2017, left side, and 25 August 2017, right side",
+  "Word after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors of the drawing left out. On 27 December 2014 it still had the tail with broad stripes; when it was painted anew is not known.",
+ "near": [
+  {
+   "tail": "N524JB",
+   "from": "2014-12-28"
+  }
+ ]
+}
