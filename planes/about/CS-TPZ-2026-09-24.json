@@ -1,0 +1,23 @@
+{
+ "airline": "TP",
+ "type": "E190",
+ "size": [
+  1470.0000000000002,
+  420.0
+ ],
+ "from": "2025-04-11",
+ "until": "2026-09-24",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, lengths after the Airport Planning Manual APM-1901 of Embraer, heights and details after photos",
+  "Livery: measured on photos of CS-TTW, 22 March 2025, left side, and of CS-TPZ, 17 September 2025, left side, and 24 September 2026, right side",
+  "The sign after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "CS-TPZ"
+  }
+ ]
+}

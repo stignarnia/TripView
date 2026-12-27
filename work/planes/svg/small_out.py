@@ -1,0 +1,17 @@
+"""One plane at a time: small_out.py <entry …>. The types smaller than the A319, on forms of our own (form.py)."""
+import sys,out; sys.argv,A=sys.argv[:1],sys.argv[1:]
+EJ='Shape: drawn for this app from measures, lengths after the Airport Planning Manual APM-1901 of Embraer, heights and details after photos'
+def put(name,s,airline,ty,shape,livery,since,until,near=(),notes='Landing gear and cargo doors left out.',every=False,also=''):
+    """As out.put, for a shape that is not after a drawing of someone else."""
+    import json; out.put(name,s,airline,ty,'x',livery,since,until,near=near,notes=notes,every=every,also=also); f=out.R/f'{name}.json'; d=json.loads(f.read_text()); d['sources'][0]=shape; f.write_text(json.dumps(d,indent=1))
+    g=out.R/f'{name}.svg'; t=g.read_text(); i,j=t.index('<desc>'),t.index('</desc>'); g.write_text(t[:i]+f'<desc>{name}. {shape}. This picture is under CC BY-SA 3.0.'+t[j:])
+def tapx():
+    import tapexpress_free as M; W='measured on photos of CS-TTW, 22 March 2025, left side'; L='The sign after the logo of the airline.'
+    put('CS-TTW-2025-06-29',M.draw('CS-TTW'),'TP','E195',EJ,W+', and 29 June 2025, left side','2025-03-16','2025-06-29',near=[{"tail":"CS-TTW"}],also=L,notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
+    put('CS-TAY-2025-09-18',M.draw('CS-TAY'),'TP','E195',EJ,W+', and of CS-TAY, 7 April and 18 September 2025, right side, and 6 April 2026, left side','2025-02-16','2026-06-26',near=[{"tail":"CS-TAY"}],also=L)
+    put('CS-TTY-2026-09-18',M.draw('CS-TTY'),'TP','E195',EJ,W+', and of CS-TTY, 24 May 2026, left side, and 18 September 2026, right side','2026-05-24','2026-09-18',near=[{"tail":"CS-TTY"}],also=L)
+    put('CS-TPW-2026-03-21',M.draw('CS-TPW'),'TP','E190',EJ,W+', and of CS-TPW, 21 March 2026, left side','2026-03-21','2026-03-21',near=[{"tail":"CS-TPW"}],also=L)
+    put('CS-TPZ-2026-09-24',M.draw('CS-TPZ'),'TP','E190',EJ,W+', and of CS-TPZ, 17 September 2025, left side, and 24 September 2026, right side','2025-04-11','2026-09-24',near=[{"tail":"CS-TPZ"}],also=L)
+if __name__=='__main__':
+    out.start()
+    for a in A: globals()[a]()

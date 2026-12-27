@@ -30,6 +30,12 @@ def grid(i,box,k,st):
     for y in range(int(np.ceil(y0/st))*st,int(y1)+1,st):
         m=y%(5*st)==0; d.line([(0,(y-y0)*k),(i.width,(y-y0)*k)],fill=(255,0,0) if m else (0,190,70)); m and d.text((2,(y-y0)*k+1),str(y),fill=(255,0,0),font_size=17)
     return i
+def of_form(f):
+    """Landmarks of a form (form.py): its doors, windows w1…, nose, and the corners of the fin."""
+    P={}; import re as R
+    for i,(a,b,c,d,_,t) in enumerate(f.doors): P.update({f'd{i+1}tl':(a,b),f'd{i+1}tr':(c,b),f'd{i+1}bl':(a,d),f'd{i+1}br':(c,d)})
+    P.update({f'w{i+1}':(x,f.row) for i,x in enumerate(f.windows)}); P['nose']=tuple(map(float,R.match(r'M([\d.-]+),([\d.-]+)',f.body).groups())); P.update(getattr(f,'marks',{})); return P
 if __name__=='__main__':
+    if sys.argv[2] not in MARKS: import importlib; m,n=sys.argv[2].split('.'); MARKS[sys.argv[2]]=of_form(getattr(importlib.import_module(m),n))
     ph,kind,side,b,*r=sys.argv[1:]; st=int(r[0]) if r else 10; out=r[1] if len(r)>1 else '/tmp/planes/g.png'; box=tuple(map(float,b.split(','))); k=min(1400/(box[2]-box[0]),8)
     i,e=flatten(ph,kind,side,[l for l in sys.stdin.read().split('\n') if l.strip()],box,k); (grid(i,box,k,st) if st else i).save(out); print({n:v for n,v in e.items() if max(map(abs,v))>1.5},i.size)
