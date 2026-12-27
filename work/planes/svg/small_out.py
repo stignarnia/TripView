@@ -21,6 +21,10 @@ def rdm():
 def rst():
     import sas_ejet as M
     put('SE-RST-2025-09-26',M.draw('SE-RST'),'SK','E195',EJ,'measured on a photo of SE-RST, 26 September 2025, left side, and compared with 26 April 2025, left side, and 16 January 2026, right side','2025-04-26','2026-09-14',near=[{"tail":"SE-RST"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
+def crj():
+    import sas_crj as M; C='Shape: drawn for this app from measures, after the Airport Planning Manual CSP C-020 of Bombardier, details after photos'
+    put('EI-GEC-2025-07-02',M.new('EI-GEC'),'SK','CRJ9',C,'measured on a photo of EI-GEC, 2 July 2025, left side, and compared with its right side, 8 February 2026. Name: Regin Viking','2025-07-02','2026-08-08',near=[{"tail":"EI-GEC"}],also='Letters after the logo of the airline.')
+    put('EI-FPS-2026-01-25',M.old('EI-FPS'),'SK','CRJ9',C,'measured on photos of EI-FPS, 25 January 2026, left side, and 30 April 2025, right side, and of EI-GEC, 2 July 2025','2025-04-30','2026-01-25',near=[{"tail":"EI-FPS"}],also='Letters after the logo of the airline.',notes='Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

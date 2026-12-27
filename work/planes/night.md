@@ -38,6 +38,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - EI-RNC (AZA E190): 2019. alitalia_ejet.py
 - EI-RDM (AZA E175): 2018 and 2019. The 175 is measured on its photos (ejet.py)
 - SE-RST (SK E195): sas_ejet.py
+- EI-GEC and EI-FPS (SK CRJ-900): crj.py is the shape, sas_crj.py the two liveries
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

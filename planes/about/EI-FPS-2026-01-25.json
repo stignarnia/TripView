@@ -1,0 +1,23 @@
+{
+ "airline": "SK",
+ "type": "CRJ9",
+ "size": [
+  1470.0,
+  310.0
+ ],
+ "from": "2025-04-30",
+ "until": "2026-01-25",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after the Airport Planning Manual CSP C-020 of Bombardier, details after photos",
+  "Livery: measured on photos of EI-FPS, 25 January 2026, left side, and 30 April 2025, right side, and of EI-GEC, 2 July 2025",
+  "Letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out. The small name below the cockpit could not be read, and is left out.",
+ "near": [
+  {
+   "tail": "EI-FPS"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "airline": "SK",
+ "type": "CRJ9",
+ "size": [
+  1470.0,
+  310.0
+ ],
+ "from": "2025-07-02",
+ "until": "2026-08-08",
+ "for": false,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: drawn for this app from measures, after the Airport Planning Manual CSP C-020 of Bombardier, details after photos",
+  "Livery: measured on a photo of EI-GEC, 2 July 2025, left side, and compared with its right side, 8 February 2026. Name: Regin Viking",
+  "Letters after the logo of the airline."
+ ],
+ "notes": "Landing gear and cargo doors left out.",
+ "near": [
+  {
+   "tail": "EI-GEC"
+  }
+ ]
+}
