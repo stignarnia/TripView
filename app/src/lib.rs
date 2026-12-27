@@ -21,6 +21,7 @@ mod edit;
 mod frame;
 mod fly;
 mod icons;
+mod lacking;
 mod licences;
 mod live;
 mod logos;

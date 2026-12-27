@@ -9,7 +9,9 @@ impl App_ {
         let now = jiff::Timestamp::now();
         let starred = d.favourites().iter().any(|p| p == place);
         let there = jiff::tz::TimeZone::get(d.get(place).and_then(|p| p.text("zone")).unwrap_or(a.zone)).ok().map(|z| z.to_datetime(now));
-        let sky = weather::wanted(d).then(|| weather::on(d, place, there.as_ref().map_or(self.today, |t| t.date()), now)).flatten();
+        let here = there.as_ref().map_or(self.today, |t| t.date());
+        let sky = weather::on(d, place, here, now);
+        let gone = self.lacking(false, |d, h| crate::lacking::of_airport(d, place, a.country, here, h));
         let head = card(look).p_4().child(div().flex().items_center().gap_3().child(div().text_2xl().font_weight(FontWeight::BOLD).child(code.clone())).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(a.name)).child(div().text_xs().text_color(look.soft).child(format!("{} {}", flag(a.country), country(a.country)))))
             .children(there.map(|t| div().flex_none().text_right().child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.strftime("%H:%M").to_string())).child(div().text_xs().text_color(look.soft).child(day(t.date()))))))
             .children(sky.map(|w| div().pt_3().flex().items_center().gap_2().text_sm().child(icon(weather::called(w.code).1, 18., sky_colour(w.code, look))).child(format!("{} · {} / {}", tr(weather::called(w.code).0), warm(w.high), warm(w.low))).child(div().flex_1()).child(div().text_xs().text_color(look.soft).child(weather::CREDIT))));
@@ -46,6 +48,7 @@ impl App_ {
             about = facts;
         }
         if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
+        self.lacks(gone, &mut out, look, cx);
         if !long.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));
             for (id, m) in long { let n = out.len(); let inside = div().p_2().child(self.flight_line(&id, m, look)); out.push(self.row(n, Page::Item(id), look, inside, cx)) }

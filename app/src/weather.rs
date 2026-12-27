@@ -1,7 +1,7 @@
 //! The weather where a trip goes, for as many days as it can be known: from Open-Meteo, which needs no key (free where nothing is sold, CC BY 4.0, less than 10 000 questions a day).
 //! Each day of a trip is kept once it is over, so that one still knows how it was.
 //! Only if the user has turned it on. It is told a spot, rounded to some ten kilometres, and nothing else: not whose trip it is, nor when.
-use crate::data::{Data, Spot};
+use crate::{data::{Data, Spot}, lacking::Why};
 use jiff::{Timestamp, civil::Date};
 use serde_json::{Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, time::Duration};
@@ -41,6 +41,15 @@ pub fn called(code: u64) -> (&'static str, &'static str) {
 
 /// Where one is on each day of a trip up to the last that can be known already: where one sleeps, and on the last day where one woke up.
 pub fn days(d: &Data, trip: &str, today: Date) -> Vec<(Date, String)> { between(d, trip, Date::MIN, later(today, DAYS - 1)) }
+/// All the days of a trip, those still too far ahead too.
+pub fn all_days(d: &Data, trip: &str) -> Vec<(Date, String)> { between(d, trip, Date::MIN, Date::MAX) }
+/// An airport nobody flew to is not in the data, but it is known where it lies.
+fn spot(d: &Data, place: &str) -> Option<Spot> { d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat))) }
+/// Why the weather of a day is not there. None: it is not known where that is.
+pub fn why(d: &Data, place: &str, day: Date, today: Date) -> Option<Why> {
+    d.spot(place)?;
+    Some(if !wanted(d) { Why::Off } else if day > later(today, DAYS - 1) { Why::Early } else if day < later(today, -BACK) { Why::Old } else { Why::Again })
+}
 fn between(d: &Data, trip: &str, first: Date, last: Date) -> Vec<(Date, String)> {
     let Some(t) = d.trip(trip) else { return vec![] };
     let (Some(start), Some(end)) = (t.start, t.end) else { return vec![] };
@@ -66,12 +75,12 @@ fn between(d: &Data, trip: &str, first: Date, last: Date) -> Vec<(Date, String)>
 /// What was said last, if it is not too old.
 fn answer(d: &Data, place: &str, now: Timestamp) -> Option<Value> {
     if !wanted(d) { return None }
-    let a = d.get(&answer_id(&key(d.spot(place)?)))?.get("answer")?;
+    let a = d.get(&answer_id(&key(spot(d, place)?)))?.get("answer")?;
     let asked: Timestamp = a["asked"].as_str()?.parse().ok()?;
     (now.duration_since(asked).as_hours() < STALE).then(|| a.clone())
 }
 /// A day that was kept.
-fn kept<'a>(d: &'a Data, place: &str, day: Date) -> Option<&'a Value> { d.get(&day_id(&key(d.spot(place)?), day))?.get("answer") }
+fn kept<'a>(d: &'a Data, place: &str, day: Date) -> Option<&'a Value> { d.get(&day_id(&key(spot(d, place)?), day))?.get("answer") }
 /// The weather of a day: as it was, once it is over, else as it is said to become.
 pub fn on(d: &Data, place: &str, day: Date, now: Timestamp) -> Option<Day> {
     let (old, name) = (kept(d, place, day), day.to_string());
@@ -158,7 +167,8 @@ pub fn keep(d: &Data, key: &str, said: &Value) -> Vec<(String, Value)> {
 }
 
 /// The next spot to ask about: of those the trips need, one that was not asked, or not lately. Also those of trips just over, for the days to keep.
-pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, rests: impl Fn(&str) -> bool) -> Option<(String, Spot)> {
+/// `open`: the airport whose page is open comes first, whether a trip goes there or not.
+pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>, rests: impl Fn(&str) -> bool) -> Option<(String, Spot)> {
     if !wanted(d) { return None }
     let mut spots: BTreeMap<String, Spot> = BTreeMap::new();
     let soon = today.saturating_add(jiff::Span::new().days(DAYS - 1));
@@ -167,7 +177,8 @@ pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, rests: impl Fn(&st
         for p in days(d, &t.id, today).into_iter().filter(|x| x.0 >= today).map(|x| x.1).chain(arrivals) { if let Some(s) = d.spot(&p) { spots.insert(key(s), s); } }
     }
     spots.extend(missing(d, today).into_iter().map(|(k, m)| (k, m.0)));
-    spots.into_iter().find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60))
+    let first = open.and_then(|p| spot(d, p)).map(|s| (key(s), s));
+    first.into_iter().chain(spots).find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60))
 }
 
 /// `back`: days that are over, too.
@@ -231,10 +242,11 @@ mod tests {
         let of = |now: Timestamp| hindrances(&foggy, foggy.get("flight:1").unwrap(), now);
         assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![("cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
         // Lisbon is known. Porto is asked about, then Milan, where one lands. Hours later all of them again, and nothing where it is turned off.
-        let next = |d: &Data, now, but: &str| due(d, now, today, FRESH, |k| k == but).map(|x| x.0);
+        let next = |d: &Data, now, but: &str| due(d, now, today, FRESH, None, |k| k == but).map(|x| x.0);
         assert_eq!(next(&d, now, ""), Some("41.2,-8.7".into()));
         assert_eq!(next(&d, now, "41.2,-8.7"), Some("45.5,9.3".into()));
-        assert_eq!(due(&d, "2030-03-01T06:20:00Z".parse().unwrap(), today, PRESSED, |_| false).unwrap().0, "38.7,-9.1");
+        assert_eq!(due(&d, now, today, FRESH, Some("place:LIN"), |_| false).unwrap().0, "45.5,9.3", "the page that is open comes first");
+        assert_eq!(due(&d, "2030-03-01T06:20:00Z".parse().unwrap(), today, PRESSED, None, |_| false).unwrap().0, "38.7,-9.1");
         assert_eq!(next(&d, "2030-03-01T13:00:00Z".parse().unwrap(), "").as_deref(), Some("38.7,-9.1"));
         s.edit(|e| e.set(SETTING, "value", "off")).unwrap();
         d = Data::from(&s, std::env::temp_dir()).unwrap();

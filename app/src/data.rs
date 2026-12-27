@@ -306,6 +306,13 @@ impl Data {
         let Some(b) = self.get(&live::budget_id(shop, month)) else { return (0, shop.month) };
         (b.fields().filter(|f| f.starts_with("calls/")).filter_map(|f| b.get(f)?.as_u64()).sum(), b.get("limit").and_then(Value::as_u64).unwrap_or(shop.month))
     }
+    /// Whether a service may still be asked about this flight. A third of the month is left to the flights still to come.
+    pub fn room(&self, r: &Record, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool {
+        let (spent, limit) = self.spent(shop, month);
+        spent + shop.cost * self.known_as(r, shop).len() as u64 <= if live::late(r, now) { limit - limit / 3 } else { limit }
+    }
+    /// Whether plenty is left, for what is not about a flight.
+    pub fn spare(&self, shop: &live::Shop, month: &str) -> bool { let (n, of) = self.spent(shop, month); n + of / 3 < of }
     /// Why one travels: said of the whole trip.
     pub fn purpose<'a>(&'a self, r: &'a Record) -> Option<&'a str> { r.text("purpose").or_else(|| self.get(r.text("trip")?)?.text("purpose")) }
     pub fn logo(&self, item: &Record) -> Option<PathBuf> {

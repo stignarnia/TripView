@@ -1,0 +1,159 @@
+//! What a page could tell and does not, and why: nothing that can be fetched is left out in silence.
+//! `Why::Again` is said only where pressing sync really asks for it once more.
+use crate::{airlines, archive, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
+use jiff::{Timestamp, civil::Date};
+use serde_json::Value;
+use tripview_core::{Record, kinds::Shape};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NotHere }
+impl Why {
+    pub fn words(self) -> &'static str {
+        match self {
+            Why::Again => t("Press sync to try again"),
+            Why::Off => t("Turned off in the settings"),
+            Why::NoKey => t("It needs the key of a flight service, in the settings"),
+            Why::Spent => t("The questions of this month are used up"),
+            Why::Early => t("Too early: it is known closer to the day"),
+            Why::Later => t("It is published a day and a half after landing"),
+            Why::Unsaid => t("Asked: the service does not know it"),
+            Why::Old => t("Too long ago: the service does not go back that far"),
+            Why::NoTail => t("The tail number is not known"),
+            Why::NoNumber => t("The flight number is not known"),
+            Why::NoHour => t("The hour or the place is not known"),
+            Why::NotHere => t("Not in the app yet for this airline"),
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lack { pub sign: &'static str, pub name: String, pub why: Why }
+fn lack(sign: &'static str, name: impl Into<String>, why: Why) -> Lack { Lack { sign, name: name.into(), why } }
+
+/// What the app knows without the data: the services there are keys for, the month, and what is on the screen already.
+pub struct Here<'a> { pub now: Timestamp, pub today: Date, pub shops: &'a [&'static Shop], pub month: &'a str, /// The way of a plane in the air, or where one is that is waited for.
+    pub seen: bool }
+
+/// The places of an item that are not on the map.
+fn unplaced(d: &Data, r: &Record, out: &mut Vec<Lack>) {
+    for p in ["from", "to", "place"].iter().filter_map(|f| d.get(r.text(f)?)).filter(|p| p.get("at").is_none()) {
+        let asked = d.get(&places::answer_id(&p.id)).and_then(|a| a.get("answer")).is_some_and(|a| a["for"] == places::words(p));
+        let why = if asked { Why::Unsaid } else if !places::missing(d).iter().any(|s| s.place == p.id) { continue } else if places::service(d).is_none() { Why::Off } else { Why::Again };
+        let l = lack("search", say("{} on the map", &[&d.town(&p.id)]), why);
+        if !out.contains(&l) { out.push(l) }
+    }
+}
+/// Gate, terminal, belt and the like: why no service said them.
+fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
+    if r.text("number").is_none() { return Why::NoNumber }
+    if h.shops.is_empty() { return Why::NoKey }
+    let answer = |s: &Shop| d.get(&live::answer_id(&r.id, s.service));
+    let open: Vec<_> = h.shops.iter().filter(|s| live::wanted_now(r, answer(s), h.now, s.today)).collect();
+    if open.iter().any(|s| d.room(r, s, h.month, h.now)) { return Why::Again }
+    if !open.is_empty() { return Why::Spent }
+    let near = crate::data::leaves(r).is_some_and(|t| t.duration_since(h.now).as_hours() < 72);
+    if near && h.shops.iter().any(|s| answer(s).is_some()) { Why::Unsaid } else if d.state(&[r], h.now) == State::Planned { Why::Early } else { Why::Old }
+}
+/// Why there is no track of a flight that has left.
+fn untracked(d: &Data, r: &Record, h: &Here) -> Why {
+    if r.text("registration").is_none() { return Why::NoTail }
+    let Some(way) = d.way_of(r) else { return Why::NoHour };
+    if d.leg(r, h.now).is_some() || d.to_dig(Some(&r.id), h.now).any(|x| x.0.id == r.id) { return Why::Again }
+    if way.leaves <= archive::SINCE { return Why::Old }
+    if way.lands + archive::PUBLISHED > h.now.as_second() as f64 { Why::Later } else { Why::Unsaid }
+}
+
+pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
+    let mut out = vec![];
+    if r.get("cancelled") == Some(&Value::Bool(true)) { return out }
+    unplaced(d, r, &mut out);
+    if d.shape(r) == Shape::Journey && r.kind() != "car" && weather::on_arrival(d, r, h.now).is_none()
+        && let Some(m) = r.moment("arrives_expected").or_else(|| d.ends(r)).filter(|m| !m.day_only)
+        && let Some(why) = r.text("to").and_then(|p| weather::why(d, p, m.local.date(), h.today)) { out.push(lack("cloud", t("Weather on arrival"), why)) }
+    if r.kind() != "flight" { return out }
+    let state = d.state(&[r], h.now);
+    let (left, over) = (state != State::Planned, state == State::Done);
+    let names: Vec<&str> = [("aircraft", t("plane"), true), ("registration", t("tail number"), true), ("from_terminal", t("departure terminal"), true), ("from_gate", t("departure gate"), true), ("departed", t("real departure"), left),
+        ("to_terminal", t("arrival terminal"), true), ("to_gate", t("arrival gate"), left), ("arrived", t("real arrival"), over), ("belt", t("baggage belt"), left)]
+        .into_iter().filter(|(k, _, when)| *when && r.get(k).is_none()).map(|x| x.1).collect();
+    if !names.is_empty() {
+        let all = names.join(", ");
+        let mut c = all.chars();
+        out.push(lack("flight", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), unsaid(d, r, h)))
+    }
+    if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
+    if !left && !h.seen && d.awaited(h.now, 4).is_some_and(|a| a.id == r.id) { out.push(lack("flight", t("Where the plane is now"), Why::Again)) }
+    if let Some(tail) = r.text("registration") && d.age(r).is_none() {
+        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month) => Why::Again, _ => Why::Spent } };
+        out.push(lack("clock", t("Age of the plane"), why))
+    }
+    if !left && let Some(a) = d.airline(r) {
+        if airlines::cabin(a.brand.code).is_none() { out.push(lack("business", t("Hand baggage"), Why::NotHere)) }
+        if airlines::before(a.brand.code).is_none() { out.push(lack("clock", t("When bags and gate close"), Why::NotHere)) }
+    }
+    out
+}
+
+/// Of a trip: the weather of its days, its places, and its money while it is not over.
+pub fn of_trip(d: &Data, trip: &str, h: &Here) -> Vec<Lack> {
+    let mut out = vec![];
+    let Some(tr) = d.trip(trip) else { return out };
+    let all = weather::all_days(d, trip);
+    let mut days: std::collections::BTreeMap<Why, usize> = Default::default();
+    for (day, p) in &all { if weather::on(d, p, *day, h.now).is_none() && let Some(why) = weather::why(d, p, *day, h.today) { *days.entry(why).or_default() += 1 } }
+    for (why, n) in days { out.push(lack("cloud", if n == all.len() { t("Weather").to_string() } else { say("Weather of {} of {} days", &[&n.to_string(), &all.len().to_string()]) }, why)) }
+    if tr.end.is_none_or(|e| e >= h.today) { out.extend(of_money(d, &money::lands(d, trip), money::near(d, trip, h.today), h)) }
+    for r in tr.items.iter().filter_map(|i| d.get(i)) { unplaced(d, r, &mut out) }
+    out
+}
+fn of_money(d: &Data, lands: &[String], near: bool, h: &Here) -> Vec<Lack> {
+    let all: std::collections::BTreeSet<_> = lands.iter().filter_map(|l| money::of(l)).filter(|m| m.code != "EUR" && money::worth(d, m.code, h.now).is_none()).collect();
+    all.into_iter().map(|m| lack("business", say("What {} are worth in euros", &[m.code]), if !money::rated(m.code) { Why::Unsaid } else if near { Why::Again } else { Why::Early })).collect()
+}
+pub fn of_airport(d: &Data, place: &str, land: &str, day: Date, h: &Here) -> Vec<Lack> {
+    let mut out = vec![];
+    if weather::on(d, place, day, h.now).is_none() { out.push(lack("cloud", t("Weather"), if weather::wanted(d) { Why::Again } else { Why::Off })) }
+    out.extend(of_money(d, &[land.to_string()], true, h));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tripview_core::Store;
+    #[test]
+    fn nothing_is_left_out_in_silence_and_sync_is_named_only_where_it_helps() {
+        let now: Timestamp = "2030-03-10T12:00:00Z".parse().unwrap(); let today: Date = "2030-03-10".parse().unwrap();
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            for (p, x, y) in [("LIN", 9.28, 45.45), ("OSL", 11.1, 60.19)] { e.set(&format!("place:{p}"), "code", p)?; e.set(&format!("place:{p}"), "at", json!([x, y]))? }
+            let at = |t: &str| json!({ "local": t, "zone": "Europe/Oslo" });
+            // Just flown, long ago, and far ahead.
+            for (id, day) in [("1", "2030-03-08"), ("2", "2028-03-08"), ("3", "2030-07-08")] { for (k, v) in [("trip", json!(format!("trip:{id}"))), ("number", json!("SK4711")), ("from", json!("place:LIN")), ("to", json!("place:OSL")), ("departs", at(&format!("{day}T08:00"))), ("arrives", at(&format!("{day}T10:40")))] { e.set(&format!("flight:{id}"), k, v)? } }
+            for n in ["1", "2", "3"] { e.set(&format!("trip:{n}"), "name", "North")? }
+            e.set("flight:1", "registration", "XX-ABC")
+        }).unwrap();
+        let open = |s: &Store| Data::from(s, std::env::temp_dir()).unwrap();
+        let whys = |d: &Data, id: &str, shops: &[&'static Shop], seen| of_item(d, d.get(id).unwrap(), &Here { now, today, shops, month: "2030-03", seen }).into_iter().map(|l| (l.sign, l.why)).collect::<Vec<_>>();
+        let shop = [&live::SHOPS[1]];
+        let d = open(&s);
+        // Without a key, and with the weather turned off, sync would not help, and it is not said.
+        assert_eq!(whys(&d, "flight:1", &[], false), [("cloud", Why::Off), ("flight", Why::NoKey), ("flight", Why::Again), ("clock", Why::NoKey)]);
+        assert!(whys(&d, "flight:2", &[], true).iter().all(|w| w.1 != Why::NoTail), "what is on the screen is not missing");
+        s.edit(|e| e.set(weather::SETTING, "value", "on")).unwrap();
+        let d = open(&s);
+        assert_eq!(whys(&d, "flight:1", &shop, false), [("cloud", Why::Again), ("flight", Why::Again), ("flight", Why::Again), ("clock", Why::Again)]);
+        assert_eq!(whys(&d, "flight:2", &shop, false), [("cloud", Why::Old), ("flight", Why::Old), ("flight", Why::NoTail)]);
+        assert_eq!(whys(&d, "flight:3", &shop, false)[0], ("cloud", Why::Early));
+        // What is said to be asked again is what the weather asks about.
+        assert!(weather::due(&d, now, today, weather::PRESSED, None, |_| false).is_some());
+        let h = Here { now, today, shops: &shop, month: "2030-03", seen: false };
+        assert_eq!((of_trip(&d, "trip:1", &h).len(), of_trip(&d, "trip:2", &h)[0].why), (1, Why::Old));
+        let there = of_airport(&d, "place:OSL", "NO", today, &h);
+        assert_eq!(there.iter().map(|l| l.why).collect::<Vec<_>>(), [Why::Again, Why::Again]);
+        assert!(money::due(&d, now, today, money::PRESSED, Some("NO")) && !money::due(&d, now, today, money::PRESSED, None), "the page that is open is asked for too");
+        // Once the month is spent, that is the reason.
+        s.edit(|e| e.set(&live::budget_id(shop[0], "2030-03"), "calls/a", 400)).unwrap();
+        assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1], ("flight", Why::Spent));
+    }
+}

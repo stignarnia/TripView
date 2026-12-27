@@ -385,6 +385,7 @@ impl App_ {
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting) = (None, false);
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
+        if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.

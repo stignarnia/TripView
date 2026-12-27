@@ -295,17 +295,15 @@ impl App_ {
         let pressed = self.round.is_some();
         // The first service that has something to be asked, and room for it this month.
         let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
-            let (f, (spent, limit)) = (d.to_ask(now, k.shop(), pressed)?, d.spent(k.shop(), &month));
-            let numbers = d.known_as(f, k.shop());
-            // A third of the month is left to the flights still to come.
-            let room = if live::late(f, now) { limit - limit / 3 } else { limit };
-            (spent + k.shop().cost * numbers.len() as u64 <= room).then(|| (k.clone(), f, numbers))
+            let f = d.to_ask(now, k.shop(), pressed)?;
+            d.room(f, k.shop(), &month, now).then(|| (k.clone(), f, d.known_as(f, k.shop())))
         });
         let Some((key, f, numbers)) = due else {
             // Nothing is due: since when does a plane fly? Once for each, and only while plenty is left for the flights.
-            if pressed { return }
-            let Some(tail) = d.plane_unknown().map(String::from) else { return };
-            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && { let (n, of) = d.spent(k.shop(), &month); n + of / 3 < of }).cloned() else { return };
+            // Where the user asks, only that of the page that is open.
+            let open = match &self.page { Page::Item(i) => d.get(i).and_then(|r| r.text("registration")).filter(|t| d.get(&live::plane_id(t)).is_none()), _ => None };
+            let Some(tail) = open.or_else(|| if pressed { None } else { d.plane_unknown() }).map(String::from) else { return };
+            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && d.spare(k.shop(), &month)).cloned() else { return };
             self.live.busy = true;
             let runtime = self.runtime.clone();
             cx.spawn_in(window, async move |this, cx| {
@@ -487,7 +485,7 @@ impl App_ {
         if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, rest) = (jiff::Timestamp::now(), |k: &str| self.shown.rest.get(&weather::answer_id(k)).is_some_and(|t| *t > Instant::now()));
-        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, rest) else { return };
+        let Some((key, _)) = weather::due(d, now, self.today, if self.round.is_some() { weather::PRESSED } else { weather::FRESH }, match &self.page { Page::Airport(p) => Some(p.as_str()), _ => None }, rest) else { return };
         let back = weather::back(d, &key, self.today);
         let meet = self.met();
         // The same for all who look within the same hour, and another one later.
@@ -518,7 +516,7 @@ impl App_ {
         if self.shown.money || self.script.is_some() || !self.may_ask() || self.shown.rest.get(money::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
         let Ok(d) = &self.data else { return };
         let now = jiff::Timestamp::now();
-        if !money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }) { return }
+        if !money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }, match &self.page { Page::Airport(p) => d.airport(p).map(|a| a.country), _ => None }) { return }
         self.shown.money = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -539,6 +537,24 @@ impl App_ {
         (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(worth.iter().map(|(m, w)| div().flex().justify_between().gap_3()
             .child(div().min_w_0().truncate().child(format!("{} ({})", m.name(), m.code))).children(w.as_ref().map(|w| div().flex_none().font_weight(FontWeight::BOLD).child(w.text.clone())))))
             .children(day_of.map(|t| div().pt_1().text_xs().text_color(look.soft).child(format!("{} · {}", money::CREDIT, day(t))))))
+    }
+    /// What this page could tell and does not, each with the reason, and the sync button where that helps.
+    pub(super) fn lacks(&mut self, all: Vec<crate::lacking::Lack>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
+        use crate::lacking::Why;
+        if all.is_empty() { return }
+        let (again, asking) = (all.iter().any(|l| l.why == Why::Again), self.round.is_some());
+        let n = out.len(); out.push(self.heading(n, tr("Not available"), look));
+        let rows = all.into_iter().map(|l| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(l.sign, 16., look.soft)))
+            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(l.why.words()))));
+        let mut inside = card(look).flex().flex_col().gap_2().children(rows);
+        if again { let go = self.pill(Button::Stat("try again".into()), tr(if asking { "Asking…" } else { "Sync and try again" }), asking, look, |a, w, cx| a.meet(w, cx), cx); inside = inside.child(div().pt_1().flex().child(go)) }
+        out.push(self.come(n + 1, inside));
+    }
+    /// What `lacking.rs` needs to know that is not in the data.
+    pub(super) fn lacking<T>(&self, seen: bool, of: impl FnOnce(&Data, &crate::lacking::Here) -> Vec<T>) -> Vec<T> {
+        let Ok(d) = &self.data else { return vec![] };
+        let shops: Vec<_> = self.live.keys.iter().map(|k| k.shop()).collect();
+        of(d, &crate::lacking::Here { now: jiff::Timestamp::now(), today: self.today, shops: &shops, month: &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), seen })
     }
     pub(super) fn keep_setting(&mut self, id: &str, to: &str, window: &Window, cx: &mut Context<Self>) {
         if let Some(s) = &mut self.store { if let Err(e) = edit::apply(s, &[Step::Set(id.into(), "value".into(), to.into())]) { log::error!("{e:#}") } }

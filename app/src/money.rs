@@ -39,12 +39,16 @@ pub fn lands(d: &Data, trip: &str) -> Vec<String> {
 }
 
 /// Whether to ask now: a trip under way or soon goes where the money is another, one that the bank knows.
-pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64) -> bool {
-    let soon = today.saturating_add(jiff::Span::new().days(AHEAD));
+/// `open`: the country of the airport whose page is open, whether a trip goes there or not.
+pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>) -> bool {
     let asked = d.get(ANSWER).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
     asked.is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60)
-        && d.trips.iter().filter(|t| t.end.is_none_or(|e| e >= today) && t.start.is_some_and(|s| s <= soon)).any(|t| lands(d, &t.id).iter().filter_map(|l| of(l)).any(|m| RATED.contains(m.code)))
+        && (open.and_then(of).is_some_and(|m| rated(m.code)) || d.trips.iter().filter(|t| near(d, &t.id, today)).any(|t| lands(d, &t.id).iter().filter_map(|l| of(l)).any(|m| rated(m.code))))
 }
+/// Whether the bank gives a rate for it.
+pub fn rated(code: &str) -> bool { RATED.split(' ').any(|c| c == code) }
+/// A trip under way, or that begins soon.
+pub fn near(d: &Data, trip: &str, today: Date) -> bool { d.trip(trip).is_some_and(|t| t.end.is_none_or(|e| e >= today) && t.start.is_some_and(|s| s <= today.saturating_add(jiff::Span::new().days(AHEAD)))) }
 
 pub struct Worth { /** "100 DKK = 13.38 €" */ pub text: String, pub day: Date }
 pub fn worth(d: &Data, code: &str, now: Timestamp) -> Option<Worth> {
@@ -101,11 +105,11 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("tripview-money-{}", std::process::id()));
         let d = Data::from(&s, folder.clone()).unwrap();
         assert_eq!((lands(&d, "trip:1"), lands(&d, "trip:2")), (vec!["NO".to_string()], vec!["PT".to_string()]));
-        assert!(due(&d, now, today, FRESH) && !due(&d, now, "2030-01-01".parse().unwrap(), FRESH) && !due(&d, now, "2030-04-01".parse().unwrap(), FRESH));
+        assert!(due(&d, now, today, FRESH, None) && !due(&d, now, "2030-01-01".parse().unwrap(), FRESH, None) && !due(&d, now, "2030-04-01".parse().unwrap(), FRESH, None));
         let raw = "<Cube><Cube time='2030-02-28'><Cube currency='NOK' rate='10.6640'/><Cube currency='GBP' rate='0.83718'/></Cube></Cube>";
         s.edit(|e| e.set(ANSWER, "answer", read(raw, now).unwrap())).unwrap();
         let d = Data::from(&s, folder).unwrap();
-        assert!(!due(&d, now, today, FRESH) && due(&d, now + Duration::from_secs(86400), today, FRESH));
+        assert!(!due(&d, now, today, FRESH, None) && due(&d, now + Duration::from_secs(86400), today, FRESH, None));
         assert_eq!(worth(&d, "NOK", now).unwrap().day.to_string(), "2030-02-28");
         assert!(worth(&d, "NOK", "2030-03-20T00:00:00Z".parse().unwrap()).is_none() && worth(&d, "MAD", now).is_none());
         assert!(read("<html>busy</html>", now).is_none());

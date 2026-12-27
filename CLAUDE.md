@@ -73,6 +73,7 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | `gpui-trips mcp` |
 | 24 | Sync on the phone after its password moved | phone |
+| 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 
 ## Model
 
@@ -107,6 +108,7 @@ Search and adding are available everywhere. Later features become sections, not 
 - **Map: `gpui-maps`** (globe to street level), drawn on GPUI's own graphics device. Tiles from OpenFreeMap, no key. Its data credit must stay on screen.
 - `app/src/data.rs` works out what to show, `ui.rs` and the `ui_*.rs` beside it show it: the map (`ui_map.rs`), what is asked of services (`ui_live.rs`), the pages (`ui_pages.rs`) and their parts (`ui_parts.rs`). The user's data is in `data/`; `TRIPVIEW_DATA=folder` uses another one.
 - **A city with several airports is named with the airport**: "Milano Linate" (`which` in `core/src/airports.rs`; a new one is one entry there). Stations are named without their address (`station` in `data.rs`).
+- **Nothing that can be known is left out in silence.** `lacking.rs` says at the page what is missing and why (`Why`), and offers the sync button only where a sync really asks for it again (`Why::Again`). Whatever a service can tell gets its line there, and its question in the round of the sync button, for the page that is open too.
 - **Pressing any value copies it** (`copyable` in `ui_parts.rs`). What leads somewhere has a sign beside it that goes there.
 - How late: green up to 4 minutes or early, amber from 5, red from 15 (`late_colour`). byAir is the model for how flights are shown, but its drawings, texts and code are not ours to copy.
 - **Airlines** are in `app/src/airlines.rs`: names, and which fly as one brand. A new one is one line there.
