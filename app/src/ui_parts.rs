@@ -228,7 +228,8 @@ impl App_ {
         self.come(n, div().relative().child(
             div().id(id).relative().left(px(-grow)).top(px(-grow.max(0.))).mr(px(-2. * grow)).rounded(px(14.)).border_1().border_color(mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)))
                 .bg(look.card).shadow(shade(level - 0.6, look.night)).overflow_hidden()
-                .child(touchable(id, cx.entity(), 13., look.wave)).child(div().relative().child(inside)).on_click(on)))
+                // What is inside keeps its width: else a long name breaks elsewhere, and the row jumps to another height.
+                .child(touchable(id, cx.entity(), 13., look.wave)).child(div().relative().mx(px(grow)).child(inside)).on_click(on)))
     }
     pub(super) fn come(&self, n: usize, what: Div) -> AnyElement {
         let t = ease_out((self.entered.elapsed().as_secs_f32() - n.min(16) as f32 * 0.03) / 0.34);
