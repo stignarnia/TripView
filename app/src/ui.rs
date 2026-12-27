@@ -1829,6 +1829,7 @@ impl App_ {
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
         let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = if weather::wanted(d) { weather::on_arrival(d, r, jiff::Timestamp::now()) } else { None };
+        let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
@@ -1869,6 +1870,11 @@ impl App_ {
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
         if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
+        if !hindered.is_empty() {
+            let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
+            let c = late_colour(5, look);
+            out.push(self.come(n + 1, card(look).flex().flex_col().gap_2().children(hindered.into_iter().map(|(sign, text, word)| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(sign, 16., c))).child(div().flex_1().min_w_0().child(say(text, &[&word])))))));
+        }
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }

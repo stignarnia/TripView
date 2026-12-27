@@ -4,7 +4,7 @@ use crate::data::{Data, Spot};
 use jiff::{Timestamp, civil::Date};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, time::Duration};
-use tripview_core::{Record, kinds::Shape};
+use tripview_core::{Moment, Record, kinds::Shape};
 
 pub const SETTING: &str = "setting:weather";
 pub const DEGREES: &str = "setting:degrees";
@@ -68,12 +68,32 @@ pub fn on(d: &Data, place: &str, day: Date, now: Timestamp) -> Option<Day> {
 }
 /// When one arrives: the weather of that hour, and how warm it is.
 pub fn on_arrival(d: &Data, r: &Record, now: Timestamp) -> Option<(u64, f64)> {
-    let at = r.moment("arrives_expected").or_else(|| d.ends(r)).filter(|m| !m.day_only)?;
-    if d.shape(r) != Shape::Journey || r.kind() == "car" || at.order() < now { return None }
-    let a = answer(d, r.text("to")?, now)?;
+    if d.shape(r) != Shape::Journey || r.kind() == "car" { return None }
+    at_hour(d, r.text("to")?, &r.moment("arrives_expected").or_else(|| d.ends(r))?, now)
+}
+fn at_hour(d: &Data, place: &str, at: &Moment, now: Timestamp) -> Option<(u64, f64)> {
+    if at.day_only || at.order() < now { return None }
+    let a = answer(d, place, now)?;
     let from: jiff::civil::DateTime = a["from"].as_str()?.parse().ok()?;
     let n = usize::try_from((at.local.duration_since(from).as_secs() + 1800).div_euclid(3600)).ok()?;
     Some((a["codes"][n].as_u64()?, a["warm"][n].as_f64()?))
+}
+
+/// Weather that holds flights up: fog, freezing or heavy rain, snow, thunder. Not every shower.
+fn rough(code: u64) -> bool { matches!(code, 45 | 48 | 56 | 57 | 65..=67 | 71..=77 | 82 | 85 | 86 | 95..=99) }
+/// Why a flight to come may be late, as far as it can be known here: the sign, what to say, and the words to put in. Never how likely: that is not known.
+pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(&'static str, &'static str, String)> {
+    let mut out = vec![];
+    if r.kind() != "flight" || d.begins(r).is_none_or(|m| m.order() < now) { return out }
+    if wanted(d) {
+        let ends = [("from", ["departs_expected", "departs"], "{} where you leave from, at that hour"), ("to", ["arrives_expected", "arrives"], "{} where you land, at that hour")];
+        for (place, when, text) in ends {
+            let there = r.text(place).zip(when.iter().find_map(|k| r.moment(k))).and_then(|(p, m)| at_hour(d, p, &m, now)).filter(|w| rough(w.0));
+            if let Some((code, _)) = there { let (word, sign) = called(code); out.push((sign, text, crate::words::t(word).to_string())) }
+        }
+    }
+    if let Some(m) = r.text("from").and_then(|p| d.usually_late(p, true)).filter(|m| *m >= 15) { out.push(("clock", "Your flights from here usually left {} late", crate::data::length(m as u64))) }
+    out
 }
 
 /// The next spot to ask about: of those the trips need, one that was not asked, or not lately.
@@ -82,7 +102,7 @@ pub fn due(d: &Data, now: Timestamp, today: Date, rests: impl Fn(&str) -> bool) 
     let mut spots: BTreeMap<String, Spot> = BTreeMap::new();
     let soon = today.saturating_add(jiff::Span::new().days(DAYS - 1));
     for t in d.trips.iter().filter(|t| t.end.is_none_or(|e| e >= today) && t.start.is_some_and(|s| s <= soon)) {
-        let arrivals = t.items.iter().filter_map(|i| d.get(i)).filter(|r| d.shape(r) == Shape::Journey && r.kind() != "car" && d.ends(r).is_some_and(|m| m.order() > now && m.local.date() <= soon)).filter_map(|r| r.text("to").map(String::from));
+        let arrivals = t.items.iter().filter_map(|i| d.get(i)).filter(|r| d.shape(r) == Shape::Journey && r.kind() != "car" && d.ends(r).is_some_and(|m| m.order() > now && m.local.date() <= soon)).flat_map(|r| ["from", "to"].into_iter().filter(|k| *k == "to" || r.kind() == "flight").filter_map(|k| r.text(k).map(String::from)));
         for p in days(d, &t.id, today).into_iter().map(|x| x.1).chain(arrivals) { if let Some(s) = d.spot(&p) { spots.insert(key(s), s); } }
     }
     spots.into_iter().find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_hours() >= FRESH))
@@ -138,6 +158,13 @@ mod tests {
         assert_eq!(on_arrival(&d, d.get("flight:1").unwrap(), now), Some((11, 5.5)));
         assert_eq!(on(&d, "place:h", today, "2030-03-03T06:00:00Z".parse().unwrap()), None);
         assert_eq!(on_arrival(&d, d.get("flight:1").unwrap(), "2030-03-01T12:00:00Z".parse().unwrap()), None);
+        // Fog where the last one leaves from. Of rain that is not heavy nothing is said, nor of a flight that has left.
+        let words = |id: &str, now| hindrances(&d, d.get(id).unwrap(), now).into_iter().map(|h| h.0).collect::<Vec<_>>();
+        assert_eq!((words("flight:1", now), rough(61), rough(65)), (vec![], false, true));
+        s.edit(|e| { let mut a = d.get(&answer_id("38.8,-9.1")).unwrap().get("answer").unwrap().clone(); a["codes"][11] = json!(45); e.set(&answer_id("38.8,-9.1"), "answer", a) }).unwrap();
+        let foggy = Data::from(&s, std::env::temp_dir()).unwrap();
+        let of = |now: Timestamp| hindrances(&foggy, foggy.get("flight:1").unwrap(), now);
+        assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![("cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
         // Lisbon is known. Porto is asked about, then Milan, where one lands. Hours later all of them again, and nothing where it is turned off.
         let next = |d: &Data, now, but: &str| due(d, now, today, |k| k == but).map(|x| x.0);
         assert_eq!(next(&d, now, ""), Some("41.2,-8.7".into()));
@@ -171,7 +198,7 @@ mod tests {
                 for (k, v) in [("trip", json!("trip:demo")), ("number", json!(n)), ("airline", json!("company:SK")), ("aircraft", json!("Airbus A320neo (A20N)")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", at(x, za)), ("arrives", at(y, zb)), ("people/person:me", json!(true)), ("people/person:me/seat", json!("12A"))] { e.set(&id, k, v)? }
             }
             // Some of years ago, so that there is something to count.
-            for (id, a, b, late) in [("8", "LIN", "OSL", 4), ("9", "OSL", "LIN", 31), ("10", "LIN", "OSL", 12), ("11", "LIN", "OSL", 22)] {
+            for (id, a, b, late) in [("8", "LIN", "OSL", 4), ("9", "OSL", "LIN", 31), ("10", "LIN", "OSL", 17), ("11", "LIN", "OSL", 22)] {
                 let id = format!("flight:demo{id}"); let at = |h: i32, m: i32| json!({ "local": format!("2024-03-{:02}T{h:02}:{m:02}", late), "zone": "Europe/Rome" });
                 for (k, v) in [("trip", json!("trip:old")), ("number", json!("SK4711")), ("airline", json!("company:SK")), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), ("departs", at(8, 0)), ("departed", at(8, late)), ("arrives", at(10, 45)), ("people/person:me", json!(true))] { e.set(&id, k, v)? }
             }
