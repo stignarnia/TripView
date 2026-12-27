@@ -39,6 +39,9 @@ def bpa():
     put('EI-FVA-2018-06-20',M.draw('EI-FVA'),'BPA','B734',CL,W,'2017-09-06','2018-06-28',near=[{"tail":"EI-FVA","from":"2016-09-19"}],also=E,notes='Landing gear and cargo doors left out. On 18 September 2016 it was still white.')
     put('like-BPA-B734',M.draw('EI-FVA',plain=True),'BPA','B734',CL,W+', without tail number and name; the same on I-BPAC, 29 May 2016 and 23 June 2019','2016-05-29','2019-12-31',every=True,also=E,notes='Landing gear and cargo doors left out. Stands for planes of this airline and type that have no picture of their own. Leased ones, such as 9H-AMW in 2018 and 9H-GTC in 2019, were white.')
     put('I-BPAI-2017-07-26',X.draw('I-BPAI'),'BPA','B733',CL,'measured on photos of I-BPAI, 26 July 2017, left side, and 28 May 2016, right side: the livery of its brand blu-express','2016-05-28','2017-07-26',near=[{"tail":"I-BPAI"}])
+def ast():
+    import alaska_free as M
+    put('N778AS-2014-07-01',M.draw('N778AS'),'AS','B734',CL,'measured on photos of N778AS, 1 July 2014, left side, and 22 December 2014, both sides; signature and face traced from the plane, for they differ from the logo of today','2012-03-02','2014-12-22',near=[{"tail":"N778AS"}])
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()

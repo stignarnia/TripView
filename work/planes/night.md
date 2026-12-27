@@ -42,6 +42,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - OH-ATF and OH-ATP (AY ATR 72-500): atr.py is the shape, finnair_atr.py the livery
 - SE-MKE (SK ATR 72-600): in Braathens' livery, as on its photos of 2026. bra_free.py
 - EI-FVA and like-BPA-B734, I-BPAI (BPA 737-300, livery of blu-express): classic.py is the shape of the 737-300 and -400
+- N778AS (AS 737-400): 2012 to 2014. alaska_trace.py, alaska_free.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:
