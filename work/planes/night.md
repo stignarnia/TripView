@@ -62,6 +62,7 @@ Begun 26 December 2026. The list of planes is in the task. Newest state here, so
 - 9H-VUA (FR 737 MAX 8-200, Malta Air's livery): malta_max.py, malta_trace.py
 - EC-HUH (IB A321): iberia321.py
 - VN-A356 (VN A321, blue since the end of 2025): vietnam321.py
+- VN-A327 (VN A321, SkyTeam's livery): skyteam321.py
 
 ## Who does what
 Two sessions run at once since 26 December 2026. To not draw a plane twice:

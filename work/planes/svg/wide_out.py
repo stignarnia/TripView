@@ -59,6 +59,9 @@ def ib():
 def vna():
     import vietnam321 as M,out
     out.put('VN-A356-2025-11-18',M.draw('VN-A356'),'VN','A321','Airbus A320 v1.0','measured on a photo of VN-A356, 18 November 2025, left side; compared with photos of 3 January and 7 November 2026. It wore another livery until 2025','2025-11-18','2026-11-07',near=[{"tail":"VN-A356"}],notes='Landing gear left out.'+A21,also='Small lotus and word after the logo of the airline. The engine after a photo of G-EUUF, 26 February 2012.')
+def st():
+    import skyteam321 as M,out
+    out.put('VN-A327-2026-04-26',M.draw('VN-A327'),'VN','A321','Airbus A320 v1.0','measured on a photo of VN-A327, 26 April 2026, left side; compared with photos from 10 March 2024 to 6 December 2026. The livery is that of the alliance SkyTeam','2024-03-10','2026-12-06',near=[{"tail":"VN-A327"}],notes='Landing gear left out.'+A21,also='Letters, sign, lotus and words after the logos. The engine after a photo of G-EUUF, 26 February 2012.')
 if __name__=='__main__':
     out.start()
     for a in A: globals()[a]()
