@@ -1,6 +1,7 @@
 //! One plane out of a whole day of all planes, as adsb.lol publishes them on GitHub since February 2023 (ODbL).
 //! A day is a tar of up to 4 GB, but all planes whose code ends alike lie together in it: some looks find the place, then only that is fetched, some 50 MB.
-use crate::track::{Leg, unpack};
+use crate::{data::Spot, track::{Leg, unpack}};
+use tripview_core::airports::distance;
 use serde_json::Value;
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
@@ -41,6 +42,7 @@ impl Source {
     }
 }
 
+fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(120)).connect_timeout(Duration::from_secs(20)).user_agent("TripView").build().map_err(lost) }
 fn lost(e: reqwest::Error) -> String { e.without_url().to_string() }
 
 /// Every address is asked for anew: where GitHub sends us to is only good for a while.
@@ -133,7 +135,7 @@ fn days(leg: &Leg) -> Vec<String> {
 /// Everything this plane did on the days of the flight.
 pub async fn fetch(hex: &str, leg: &Leg) -> Result<Found, String> {
     if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) { return Ok(Found::Nothing) }
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(120)).connect_timeout(Duration::from_secs(20)).user_agent("TripView").build().map_err(lost)?;
+    let client = client()?;
     let (mut out, mut there) = (vec![], false);
     for day in days(leg) {
         // Some days are published more than once, and not every copy is whole.
@@ -146,6 +148,73 @@ pub async fn fetch(hex: &str, leg: &Leg) -> Result<Found, String> {
         out.extend(heard.into_values());
     }
     Ok(if !there { Found::NotThere } else if out.is_empty() { Found::Nothing } else { Found::Days(out) })
+}
+
+/// Where all planes were, every half hour of a day, lies at its beginning: which half hour, from where, how long.
+async fn halves(day: &Source) -> Result<BTreeMap<usize, (usize, usize)>, String> {
+    let (mut out, mut at) = (BTreeMap::new(), 0);
+    while at < day.size() && out.len() < 48 {
+        let h = day.read(at, at + 512).await?;
+        let Some((_, name, size)) = files(&h).pop() else { break };
+        if name.contains("/traces/") { break }
+        if let Some(n) = name.split_once("heatmap/").and_then(|n| n.1.strip_suffix(".bin.ttf")?.parse().ok()) { out.insert(n, (at + 512, size)); }
+        at += 512 + size.div_ceil(512) * 512;
+    }
+    Ok(out)
+}
+/// Some planes, low near a place in some minutes: when first, when last, and the callsign.
+type Low = BTreeMap<u32, (f64, f64, Option<String>)>;
+/// `who`: every callsign that is said in it.
+fn low(b: &[u8], place: Spot, from: f64, to: f64, out: &mut Low, who: &mut BTreeMap<u32, String>) {
+    let mut now = 0.;
+    for r in b.chunks_exact(16) {
+        let n = |i: usize| i32::from_le_bytes([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        let (hex, lat, lon) = (n(0) as u32, n(4), n(8));
+        if hex == 0x0e7f_7c9d { now = f64::from(lon as u32) / 1000. + f64::from(lat as u32) * 4_294_967.296; continue }
+        // Not of a real transponder.
+        if hex >> 24 != 0 { continue }
+        // Who it is, not where.
+        if lat >= 1 << 30 { let c: String = r[8..16].iter().filter(|c| c.is_ascii_alphanumeric()).map(|c| *c as char).collect(); if !c.is_empty() { who.insert(hex, c); } continue }
+        if now < from || now > to || f64::from(i16::from_le_bytes([r[12], r[13]])) * 25. > 9000. { continue }
+        if distance([f64::from(lon) / 1e6, f64::from(lat) / 1e6], [place.0, place.1]) > 40. { continue }
+        let e = out.entry(hex).or_insert((now, now, None)); e.1 = now;
+    }
+}
+/// The one plane of that airline that was low near the first airport when the flight left, and near the last when it landed. `brand`: that of the airline. `left`: the hours are the real ones.
+/// None: there was none, or more than one.
+fn only(there: &Low, here: &Low, who: &BTreeMap<u32, String>, brand: &str) -> Option<String> {
+    let mut all = there.iter().filter(|(h, a)| here.get(h).is_some_and(|z| a.0 < z.1 && a.1 < z.1) && who.get(h).and_then(|c| crate::airlines::sold_as(c)) == Some(brand)).map(|(h, _)| format!("{h:06x}"));
+    all.next().filter(|_| all.next().is_none())
+}
+/// Which plane flew it, by the code it sends. Err(true): the days are not there, perhaps not yet.
+pub async fn who(leg: &Leg, brand: &str, left: bool) -> Result<Result<Option<String>, bool>, String> {
+    let client = client()?;
+    let more = if left { 0. } else { 5400. };
+    let (mut there, mut here, mut said) = (Low::new(), Low::new(), BTreeMap::new());
+    let ends = [(leg.from, leg.leaves - 600., leg.leaves + 2700. + more), (leg.to, leg.lands - 1500., leg.lands + 1200. + more)];
+    let mut days: BTreeMap<String, Option<(Source, BTreeMap<usize, (usize, usize)>)>> = BTreeMap::new();
+    let mut read: BTreeMap<(String, usize), Vec<u8>> = BTreeMap::new();
+    for (i, (place, a, z)) in ends.into_iter().enumerate() {
+        for half in (a / 1800.) as i64..=(z / 1800.) as i64 {
+            let day = jiff::Timestamp::from_second(half * 1800).map_err(|e| e.to_string())?.strftime("%Y.%m.%d").to_string();
+            let n = half.rem_euclid(48) as usize;
+            if !days.contains_key(&day) {
+                let mut found = None;
+                for kind in ["prod-0", "staging-0", "prod-0tmp"] { if let Some(s) = open(&client, &day, kind).await? { let h = halves(&s).await?; if !h.is_empty() { found = Some((s, h)); break } } }
+                days.insert(day.clone(), found);
+            }
+            let Some((s, halves)) = &days[&day] else { return Ok(Err(true)) };
+            let key = (day, n);
+            if !read.contains_key(&key) {
+                let Some((at, size)) = halves.get(&n) else { continue };
+                let b = s.read(*at, at + size).await?;
+                let b = if b.starts_with(&[0x1f, 0x8b]) { use std::io::Read; let mut o = vec![]; flate2::read::GzDecoder::new(&b[..]).take(200 << 20).read_to_end(&mut o).map_err(|e| e.to_string())?; o } else { b };
+                read.insert(key.clone(), b);
+            }
+            low(&read[&key], place, a, z, if i == 0 { &mut there } else { &mut here }, &mut said);
+        }
+    }
+    Ok(Ok(only(&there, &here, &said, brand)))
 }
 
 #[cfg(test)]
@@ -198,5 +267,31 @@ mod tests {
             println!("{}: {} points, {} by hand, {} s", leg.tail, new.points.len(), known.points.len(), t.elapsed().as_secs());
             assert_eq!(new.points.len(), known.points.len());
         }
+    }
+    #[test]
+    fn the_only_plane_of_that_airline_at_both_ends_is_the_one() {
+        let (lin, osl) = ((9.28, 45.45), (11.1, 60.19));
+        let row = |hex: u32, a: i32, b: i32, alt: i16| { let mut r = vec![]; r.extend(hex.to_le_bytes()); r.extend(a.to_le_bytes()); r.extend(b.to_le_bytes()); r.extend(alt.to_le_bytes()); r.extend(0i16.to_le_bytes()); r };
+        let time = |s: f64| { let ms = (s * 1000.) as u64; row(0x0e7f_7c9d, (ms >> 32) as i32, ms as u32 as i32, 0) };
+        let name = |hex: u32, n: &[u8; 8]| { let mut r = vec![]; r.extend(hex.to_le_bytes()); r.extend((1i32 << 30).to_le_bytes()); r.extend(n); r };
+        let at = |hex, s: Spot, alt| row(hex, (s.1 * 1e6) as i32, (s.0 * 1e6) as i32, alt);
+        // Two of SAS leave, one of them comes; one of another airline does both; one is high above.
+        let b: Vec<u8> = [name(1, b"SAS12AB "), name(2, b"SAS34   "), name(3, b"ITY1    "), name(4, b"SAS5    "), time(1.7e9), at(1, lin, 40), at(2, lin, 40), at(3, lin, 40), at(4, lin, 1400), time(1.7e9 + 9000.), at(1, osl, 40), at(3, osl, 40), at(4, osl, 40)].concat();
+        let (mut there, mut here, mut who) = (Low::new(), Low::new(), BTreeMap::new());
+        low(&b, lin, 1.7e9 - 60., 1.7e9 + 60., &mut there, &mut who); low(&b, osl, 1.7e9 + 8000., 1.7e9 + 9100., &mut here, &mut who);
+        assert_eq!((there.len(), here.len()), (3, 3));
+        assert_eq!((only(&there, &here, &who, "SK").as_deref(), only(&there, &here, &who, "AZ").as_deref(), only(&there, &here, &who, "FR")), (Some("000001"), Some("000003"), None));
+    }
+    /// `TRIPVIEW_DATA=folder cargo test --lib who_flew -- --ignored --nocapture`: past flights whose plane is known, as if it were not.
+    #[test]
+    #[ignore = "asks the archive, needs a folder with data"]
+    fn who_flew_is_found_as_it_is_known() {
+        let folder = std::path::PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
+        let d = crate::data::Data::from(&tripview_core::Store::look(&folder.join("tripview.db")).unwrap(), folder).unwrap();
+        let run = tokio::runtime::Runtime::new().unwrap();
+        let mut all: Vec<_> = d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|r| r.kind() == "flight" && r.moment("departed").is_some() && r.moment("arrived").is_some()).filter_map(|r| Some((d.way_of(r)?, d.airline(r)?.brand.code))).filter(|w| w.0.leaves > SINCE + 86400.).collect();
+        all.sort_by(|a, b| b.0.leaves.total_cmp(&a.0.leaves));
+        let some: Vec<_> = all.into_iter().take(4).map(|(l, b)| run.spawn(async move { let hex = crate::track::hex(&l.tail).await; (hex, who(&l, b, true).await, b) })).collect();
+        for s in some { println!("{:?}", run.block_on(s).unwrap()) }
     }
 }

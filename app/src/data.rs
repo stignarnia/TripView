@@ -338,11 +338,14 @@ impl Data {
         self.records.values().filter(move |r| r.kind() == "flight" && !crate::board::looked_at(r) && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
     }
     /// What the track of a flight is found by. None: it is not known by which plane it was, or when, or where.
-    pub fn way_of(&self, r: &Record) -> Option<track::Leg> {
+    pub fn way_of(&self, r: &Record) -> Option<track::Leg> { self.way_by(r, r.text("registration")?) }
+    /// The same with a plane that is not known: only for the archive, which can tell whose it was if both hours are known.
+    fn way_unknown(&self, r: &Record) -> Option<track::Leg> { if r.text("registration").is_some() || !["arrived", "arrives_expected", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| !m.day_only)) { return None } self.airline(r)?; self.way_by(r, "") }
+    fn way_by(&self, r: &Record, tail: &str) -> Option<track::Leg> {
         let at = |keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)?.instant()).map(|t| t.as_second() as f64);
         let leaves = at(["departed", "departs_expected", "departs"])?;
         let (from, to) = self.ends_at(r);
-        Some(track::Leg { tail: r.text("registration")?.into(), from: from?, to: to?, leaves, lands: at(["arrived", "arrives_expected", "arrives"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
+        Some(track::Leg { tail: tail.into(), from: from?, to: to?, leaves, lands: at(["arrived", "arrives_expected", "arrives"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
     }
     /// The time zones where it leaves and lands.
     pub fn zones(&self, r: &Record) -> [Option<&str>; 2] { ["from", "to"].map(|k| self.get(r.text(k)?)?.text("zone")) }
@@ -363,7 +366,7 @@ impl Data {
     /// A flight that is long over and has no track, for the archive: the one on the page first, then the last flown. Each is looked for once, unless its plane or its time was corrected since.
     pub fn to_dig(&self, page: Option<&str>, now: jiff::Timestamp) -> impl Iterator<Item = (&Record, track::Leg)> {
         let now_s = now.as_second() as f64;
-        let mut all: Vec<_> = self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()) && self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r)?)))
+        let mut all: Vec<_> = self.records.values().filter(|r| r.kind() == "flight" && (r.text("trip").is_some_and(|t| self.trip(t).is_some()) || crate::board::looked_at(r)) && self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r).or_else(|| self.way_unknown(r).filter(|_| crate::board::looked_at(r)))?)))
             .filter(|(r, l)| l.leaves > archive::SINCE && l.lands + archive::PUBLISHED < now_s && self.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string() && a["archive"].as_str() != Some(&l.sought()))).collect();
         all.sort_by(|a, b| (Some(b.0.id.as_str()) == page).cmp(&(Some(a.0.id.as_str()) == page)).then(b.1.leaves.total_cmp(&a.1.leaves)));
         all.into_iter()

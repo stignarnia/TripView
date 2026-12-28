@@ -62,6 +62,10 @@ const CALLSIGNS: &[(&str, &str)] = &[
     ("AFR", "AF"), ("KLM", "KL"), ("DLH", "LH"), ("BAW", "BA"), ("IBE", "IB"), ("SWR", "LX"), ("AUA", "OS"), ("DAL", "DL"), ("AAL", "AA"), ("UAL", "UA"), ("AEA", "UX"), ("VLG", "VY"), ("THY", "TK"), ("QTR", "QR"), ("UAE", "EK"), ("BTI", "BT"), ("AEE", "A3"), ("HVN", "VN"),
 ];
 pub fn by_callsign(said: &str) -> Option<&'static str> { CALLSIGNS.iter().find(|c| said.len() > 3 && said.starts_with(c.0)).map(|c| c.1) }
+/// Callsigns that tell who sold the flight, but not who flew it.
+const LENT: &[(&str, &str)] = &[("RYR", "FR"), ("EZY", "U2"), ("SAS", "SK"), ("TAP", "TP"), ("FIN", "AY"), ("WZZ", "W6"), ("SHT", "BA"), ("EWG", "EW"), ("TRA", "HV")];
+/// Under whose number a flight with this callsign is sold.
+pub fn sold_as(said: &str) -> Option<&'static str> { CALLSIGNS.iter().chain(LENT).find(|c| said.len() > 3 && said.starts_with(c.0)).and_then(|c| airline(c.1, None)).map(|a| a.brand.code) }
 /// The airline of that name, as it is written in full: the longest that the text begins with, and its code.
 pub fn named(text: &str) -> Option<&'static str> {
     let text = text.trim_start().to_lowercase();

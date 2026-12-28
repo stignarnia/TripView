@@ -164,7 +164,7 @@ pub fn planes() -> impl Iterator<Item = String> { TYPES.iter().map(|x| plane_typ
 /// The code of a type called by its full name.
 pub fn type_named(name: &str) -> Option<&'static str> { TYPES.iter().find(|t| t.1 == name.trim()).map(|t| t.0) }
 /// The type as the app writes it, "Airbus A320neo (A20N)", from its code. One that is not here is only its code.
-fn named(code: &str) -> Value {
+pub(crate) fn named(code: &str) -> Value {
     if code.is_empty() { return Value::Null }
     TYPES.iter().find(|t| t.0 == code).map_or_else(|| code.into(), |t| format!("{} ({code})", t.1).into())
 }

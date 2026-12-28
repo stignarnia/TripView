@@ -22,6 +22,9 @@ pub(super) fn fetch_signs(map: WeakEntity<MapView>, base: String, cache: &Option
 /// Where the maps of trips are, beside those that were only looked at.
 pub(super) fn kept_maps(cache: &Option<PathBuf>) -> Option<PathBuf> { Some(cache.as_ref()?.parent()?.join("maps")) }
 
+/// How far the way of a flight is lifted off the ground. It rises steeply at its ends: from afar that is a fine curve, from close by it goes off sideways and then turns, so there it lies flat.
+fn bulge(zoom: f64) -> f32 { let k = ((zoom - 4.) / 3.).clamp(0., 1.); (0.14 * (1. - k * k * (3. - 2. * k))) as f32 }
+
 /// A view that holds all of these.
 pub(super) fn fit(spots: &[Spot], area: Size<Pixels>) -> Option<Pose> {
     let first = spots.first()?.0;
@@ -274,8 +277,10 @@ impl App_ {
                  width_px: if many { 1.6 } else { 3. }, filter: f32::NAN };
             if r.air { air.push(arc) } else { ground.push(arc) }
         }
+        let bulge = bulge(self.pose(cx).zoom);
+        self.bulge = bulge;
         self.map.update(cx, |m, cx| {
-            m.set_arc_layer("flights", Arc::new(ArcSet::new(air)), ArcStyle { height: 0.14, ..Default::default() }, cx);
+            m.set_arc_layer("flights", Arc::new(ArcSet::new(air)), ArcStyle { height: bulge, ..Default::default() }, cx);
             m.set_arc_layer("track", Arc::new(ArcSet::new(real)), ArcStyle { height: 0., ..Default::default() }, cx);
             m.set_arc_layer("ground", Arc::new(ArcSet::new(ground)), ArcStyle { height: 0., ..Default::default() }, cx);
             cx.notify();
@@ -336,6 +341,7 @@ impl App_ {
             if t > 2. || still { self.arcs = None }
             moving = true;
         }
+        else if (bulge(self.pose(cx).zoom) - self.bulge).abs() > 0.002 { self.draw_arcs(9., cx) }
         if let Some((start, covered)) = self.reveal {
             let t = start.elapsed().as_secs_f32();
             if !covered && (t > 0.38 || still) { self.load_style(cx); self.reveal = Some((now, true)) }

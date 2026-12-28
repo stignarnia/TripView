@@ -660,6 +660,8 @@ impl App_ {
         let now = jiff::Timestamp::now();
         let page = match &self.page { Page::Item(i) => Some(i.as_str()), _ => None };
         let Some((flight, leg)) = d.to_dig(page, now).find(|(r, _)| self.shown.rest.get(&r.id).is_none_or(|t| *t < Instant::now())).map(|(r, l)| (r.id.clone(), l)) else { return };
+        // Whose plane nobody said: it is looked for among all of that day.
+        let unknown = d.get(&flight).filter(|_| leg.tail.is_empty()).and_then(|r| Some((d.airline(r)?.brand.code, r.moment("departed").is_some() && r.moment("arrived").is_some())));
         let known = d.get(&track::hex_id(&leg.tail)).and_then(|a| a.get("answer")?["hex"].as_str().map(String::from));
         let meet = self.met();
         self.shown.digging = Some(flight.clone()); cx.notify();
@@ -676,6 +678,9 @@ impl App_ {
                 if !matches!(mine, Ok(true)) { return }
             }
             let got: Result<(Option<String>, archive::Found), String> = runtime.spawn(async move {
+                if let Some((brand, left)) = unknown {
+                    return Ok(match archive::who(&l, brand, left).await? { Err(_) => (None, archive::Found::NotThere), Ok(None) => (None, archive::Found::Nothing), Ok(Some(h)) => { let f = archive::fetch(&h, &l).await?; (Some(h), f) } });
+                }
                 let Some(h) = (match k { Some(h) => Some(h), None => track::hex(&l.tail).await? }) else { return Ok((None, archive::Found::Nothing)) };
                 let found = archive::fetch(&h, &l).await?;
                 Ok((Some(h), found))
@@ -686,6 +691,10 @@ impl App_ {
                 let (hex, found) = match got { Ok(g) => g, Err(e) => { log::warn!("the archive: {e}"); return wait(a, 1) } };
                 // A day may be published late. After two weeks it will not be.
                 if found == archive::Found::NotThere && now.as_second() as f64 - leg.lands < 14. * 86400. { return wait(a, 6) }
+                // What was looked for, before the plane says itself which it is.
+                let (sought, mut leg) = (leg.sought(), leg);
+                let mut plane = None;
+                if leg.tail.is_empty() && let archive::Found::Days(days) = &found && let Some(v) = days.first() && let Some(tail) = v["r"].as_str() { leg.tail = tail.into(); plane = Some(live::named(v["t"].as_str().unwrap_or_default())) }
                 let file = match &found { archive::Found::Days(days) => track::finish(days, &leg), _ => None };
                 let times = file.as_ref().and_then(|b| { let d = a.data.as_ref().ok()?; Some(Track::open(b)?.times(&leg, d.zones(d.get(&flight)?))) });
                 let folder = a.folder.join("files");
@@ -694,9 +703,11 @@ impl App_ {
                     let id = file.as_ref().map(|b| tripview_core::Files::open(folder)?.put(b).map(|f| (f, b.len()))).transpose()?;
                     // What another source said of it stays, where the track says nothing.
                     let mut answer = s.get(&track::id(&flight))?.and_then(|r| r.get("answer").cloned()).filter(|a| a.is_object()).unwrap_or_else(|| json!({ "by": "adsb.lol", "file": null, "fields": {} }));
-                    answer["asked"] = now.to_string().into(); answer["archive"] = leg.sought().into();
+                    answer["asked"] = now.to_string().into(); answer["archive"] = sought.as_str().into();
                     if let Some((f, _)) = &id { answer["file"] = f.as_str().into(); answer["by"] = "adsb.lol".into() }
                     if !answer["fields"].is_object() { answer["fields"] = json!({}) }
+                    // Only if its track is that of the flight.
+                    if id.is_some() && let Some(kind) = &plane { answer["fields"]["registration"] = leg.tail.as_str().into(); if !kind.is_null() { answer["fields"]["aircraft"] = kind.clone() } }
                     for (k, v) in times.as_ref().and_then(|t| t.as_object()).into_iter().flatten() { answer["fields"][k] = v.clone() }
                     s.edit(|e| {
                         if known.is_none() && let Some(h) = &hex { e.set(&track::hex_id(&leg.tail), "answer", json!({ "asked": now.to_string(), "hex": h }))? }

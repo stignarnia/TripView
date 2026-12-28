@@ -203,7 +203,7 @@ pub struct App_ {
     tall: std::collections::HashMap<usize, f32>,
     grip: Option<Grip>,
     pins: Vec<Pin>,
-    routes: Vec<Route>,
+    routes: Vec<Route>, /** How far they are lifted now. */ bulge: f32,
     runtime: tokio::runtime::Handle,
     cache: Option<PathBuf>,
     dark: bool,
@@ -334,7 +334,7 @@ impl App_ {
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
-            began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
+            began: false, bulge: 0., last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
             live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: Default::default(), seeking: false, sought: None, sought_for: Default::default(), recalled: false }, key, open: None,
         }
     }
