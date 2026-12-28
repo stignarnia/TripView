@@ -73,7 +73,7 @@ impl App_ {
     fn in_service(&self, d: &Data, now: jiff::Timestamp) -> Vec<&'static live::Shop> {
         let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
         // A minute's rest, while another device asks, does not hand its share to others.
-        let out = |s: &live::Shop| self.live.rest.iter().any(|r| r.0 == s.service && r.1 > Instant::now() + Duration::from_secs(60)) || { let (n, of) = d.spent(s, &month, now); n + s.cost > of };
+        let out = |s: &live::Shop| self.live.rest.iter().any(|r| r.0 == s.name && r.1 > Instant::now() + Duration::from_secs(60)) || { let (n, of) = d.spent(s, &month, now); n + s.cost > of };
         self.live.keys.iter().map(|k| k.shop()).filter(|s| !out(s)).collect()
     }
     /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
@@ -81,7 +81,7 @@ impl App_ {
         let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
         if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], &[], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
         let on = self.in_service(d, now);
-        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), &on, true).is_some()).map(|k| { match d.told(k.shop(), now) {
+        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().name) && d.to_ask(now, k.shop(), &on, true).is_some()).map(|k| { match d.told(k.shop(), now) {
             Some((left, of, ..)) => say("Flights: {} was not asked. It says {} of {} are left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
             None => say("Flights: {} was not asked: the app stops at a limit of its own until the service says what is left.", &[k.shop().name]) } })
     }
@@ -315,7 +315,7 @@ impl App_ {
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
         let (pressed, on) = (self.round.is_some(), self.in_service(d, now));
         // The first service that has something to be asked, and room for it this month.
-        let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
+        let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().name && r.1 > Instant::now())).find_map(|k| {
             let f = d.to_ask(now, k.shop(), &on, pressed)?;
             d.room(f, k.shop(), &month, now).then(|| (k.clone(), f, d.known_as(f, k.shop())))
         });
@@ -324,7 +324,7 @@ impl App_ {
             // Where the user asks, only that of the page that is open.
             let open = match &self.page { Page::Item(i) => d.get(i).and_then(|r| r.text("registration")).filter(|t| d.get(&live::plane_id(t)).is_none()), _ => None };
             let Some(tail) = open.or_else(|| if pressed { None } else { d.plane_unknown() }).map(String::from) else { return };
-            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && d.spare(k.shop(), &month, now)).cloned() else { return };
+            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().name && r.1 > Instant::now()) && d.spare(k.shop(), &month, now)).cloned() else { return };
             self.live.busy = true;
             let runtime = self.runtime.clone();
             cx.spawn_in(window, async move |this, cx| {
@@ -336,7 +336,7 @@ impl App_ {
                     let (id, mine) = (live::budget_id(shop, &month), format!("calls/{}", s.device()));
                     let before = s.get(&id).ok().flatten().and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
                     if let Err(e) = s.edit(|e| { e.set(&id, &mine, before + 1)?; if let Ok(v) = &answer { e.set(&live::plane_id(&tail), "answer", v.clone())? } Ok(()) }) { log::error!("live: {e:#}") }
-                    if let Err(e) = answer { log::warn!("the age of a plane: {e:?}"); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(3600))) }
+                    if let Err(e) = answer { log::warn!("the age of a plane: {e:?}"); a.live.rest.push((shop.name, Instant::now() + Duration::from_secs(3600))) }
                     a.reload(window, cx);
                 });
             }).detach();
@@ -355,7 +355,7 @@ impl App_ {
                 let mine = this.update(cx, |a, _| match took {
                     Ok(Ok(Some(path))) => { a.sync.taken.push((path, Instant::now())); true }
                     // Another device is asking: its answer comes with the next round.
-                    other => { if !matches!(other, Ok(Ok(None))) { log::warn!("taking a question: {other:?}") } a.live.busy = false; a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(60))); false }
+                    other => { if !matches!(other, Ok(Ok(None))) { log::warn!("taking a question: {other:?}") } a.live.busy = false; for s in live::SHOPS.iter().filter(|s| s.service == shop.service) { a.live.rest.retain(|r| r.0 != s.name); a.live.rest.push((s.name, Instant::now() + Duration::from_secs(60))) } false }
                 });
                 if !matches!(mine, Ok(true)) { return }
             }
@@ -369,6 +369,7 @@ impl App_ {
                     let before = s.get(&id)?.and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
                     s.edit(|e| e.set(&id, &mine, before + shop.cost * asked))
                 };
+                let failed = answer.is_err();
                 let done = count(a).and_then(|_| match answer {
                     Ok(reply) => {
                         let id = live::answer_id(&flight.id, shop.service);
@@ -382,7 +383,7 @@ impl App_ {
                     Err(e) => {
                         // Try again later, not every minute.
                         let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
-                        a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
+                        a.live.rest.retain(|r| r.0 != shop.name); a.live.rest.push((shop.name, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
                         Ok(false)
                     }
                 });
@@ -397,6 +398,8 @@ impl App_ {
                     Ok(_) => {}
                     Err(e) => log::error!("live: {e:#}"),
                 }
+                // Another shop of the same service may have the answer: not only at the next look.
+                if failed && a.live.keys.iter().any(|k| k.shop().service == shop.service && k.shop().name != shop.name) { a.watch_flights(window, cx) }
             });
         }).detach();
     }
@@ -842,8 +845,10 @@ impl App_ {
     /// Takes the keys out of the data: they may have come from another device.
     pub(super) fn take_keys(&mut self, cx: &mut Context<Self>) {
         let Ok(d) = &self.data else { return };
-        let keys: Vec<_> = live::SERVICES.iter().filter_map(|s| live::Key::read(d.get(&live::key_id(s))?.text("value")?)).collect();
+        let keys = d.in_turn(jiff::Timestamp::now());
         if keys == self.live.keys { return }
+        // Only their order changed, by what is left: no reason to begin anew.
+        if keys.len() == self.live.keys.len() && keys.iter().all(|k| self.live.keys.contains(k)) { self.live.keys = keys; return }
         let none = self.live.keys.is_empty();
         self.live.keys = keys;
         self.live.rest.clear();
@@ -852,12 +857,20 @@ impl App_ {
     }
     /// Writes a key into the data, or takes it away. True if that worked.
     pub(super) fn keep_key(&mut self, shop: &live::Shop, key: Option<&str>, window: &Window, cx: &mut Context<Self>) -> bool {
-        let id = live::key_id(shop.service);
-        let step = match key { Some(k) => Step::Set(id, "value".into(), format!("{} {k}", shop.name).into()), None => Step::Delete(id) };
+        let id = live::key_id(shop);
+        let mine = key.map(|k| format!("{} {k}", shop.name));
         let Some(s) = &mut self.store else { return false };
+        let has = |id: &str| s.get(id).ok().flatten().and_then(|r| r.text("value").map(String::from));
         // What is left belongs to the key that goes.
-        let other = s.get(&live::key_id(shop.service)).ok().flatten().and_then(|r| r.text("value").map(String::from)) != key.map(|k| format!("{} {k}", shop.name));
-        let mut steps = vec![step];
+        let other = has(&id) != mine;
+        let mut steps = vec![];
+        // When there was one place for all shops of a service, any of them may lie in the first: it goes to its own.
+        for (at, k) in live::SHOPS.iter().filter(|s| s.service == shop.service).filter_map(|s| { let at = live::key_id(s); let k = live::Key::read(&has(&at)?)?; (k.shop().name != s.name).then_some((at, k)) }) {
+            // Not where the new one goes: it is written over, and a deletion in the same moment would win.
+            if at != id || mine.is_none() { steps.push(Step::Delete(at)) }
+            if k.shop().name != shop.name { steps.push(Step::Set(live::key_id(k.shop()), "value".into(), format!("{} {}", k.shop().name, k.key).into())) }
+        }
+        match mine { Some(m) => steps.push(Step::Set(id, "value".into(), m.into())), None => if !steps.iter().any(|s| matches!(s, Step::Delete(i) if *i == id)) { steps.push(Step::Delete(id)) } }
         if other && s.get(&live::said_id(shop)).ok().flatten().is_some() { steps.push(Step::Delete(live::said_id(shop))) }
         if let Err(e) = edit::apply(s, &steps) { log::error!("a key: {e:#}"); return false }
         self.reload(window, cx);

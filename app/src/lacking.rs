@@ -89,7 +89,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     }
     if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
-        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month, h.now) => Why::Again, Some(s) if remains(d, s, h) => Why::Kept, _ => Why::Spent } };
+        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { { let box_: Vec<_> = h.shops.iter().filter(|s| !s.today).collect(); if box_.is_empty() { Why::NoKey } else if box_.iter().any(|s| d.spare(s, h.month, h.now)) { Why::Again } else if box_.iter().any(|s| remains(d, s, h)) { Why::Kept } else { Why::Spent } } };
         out.push(lack("clock", t("Age of the plane"), why))
     }
     if !left && let Some(a) = d.airline(r) {

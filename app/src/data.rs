@@ -394,17 +394,31 @@ impl Data {
     }
     /// Whether a service may still be asked about this flight. A third of the month is left to the flights still to come.
     pub fn room(&self, r: &Record, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool {
-        let (spent, limit) = self.spent(shop, month, now);
+        let ((own, most), (spent, limit)) = (self.spent(shop, month, now), self.purse(shop, month, now));
+        own + shop.cost * self.known_as(r, shop).len() as u64 <= most &&
         spent + shop.cost * self.known_as(r, shop).len() as u64 <= if live::late(r, now) { limit - limit / 3 } else { limit }
     }
+    /// The keys there are, in the order they are to be asked: of several shops of one service, first the one that is renewed soonest, for what is left there is lost then, else the one with the most left.
+    pub fn in_turn(&self, now: jiff::Timestamp) -> Vec<live::Key> {
+        let mut all: Vec<live::Key> = vec![];
+        for k in live::SHOPS.iter().filter_map(|s| live::Key::read(self.get(&live::key_id(s))?.text("value")?)) { if !all.iter().any(|a| a.shop == k.shop) { all.push(k) } }
+        all.sort_by_key(|k| { let told = self.told(k.shop(), now); (live::SERVICES.iter().position(|s| *s == k.shop().service), told.and_then(|t| t.2).unwrap_or(jiff::Timestamp::MAX), std::cmp::Reverse(told.map_or(0, |t| t.0))) });
+        all
+    }
+    /// The shops of the same service that there is a key for, and this one.
+    fn beside(&self, shop: &live::Shop) -> Vec<&'static live::Shop> { let keys = self.in_turn(jiff::Timestamp::UNIX_EPOCH); live::SHOPS.iter().filter(|s| s.service == shop.service && (s.name == shop.name || keys.iter().any(|k| k.shop().name == s.name))).collect() }
+    /// Units used and how many there are, in all shops of that service together.
+    fn purse(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> (u64, u64) { self.beside(shop).into_iter().map(|s| self.spent(s, month, now)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)) }
     /// Why a service is not asked: nothing is left, or what is left, the last third, is kept for flights to come. A number only where the service itself said one.
     pub fn why_not(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> String {
-        let (n, of) = self.spent(shop, month, now);
-        if n + shop.cost > of { return say("{}: the questions of this month are used up", &[shop.service_name()]) }
-        match self.told(shop, now) { Some((left, of, ..)) => say("Not asked: {} has {} of {} left, and the last third is kept for flights to come", &[shop.service_name(), &left.to_string(), &of.to_string()]), None => say("Not asked: the last third of {} is kept for flights to come", &[shop.service_name()]) }
+        let all = self.beside(shop);
+        if all.iter().all(|s| { let (n, of) = self.spent(s, month, now); n + s.cost > of }) { return say("{}: the questions of this month are used up", &[shop.service_name()]) }
+        let told: Vec<_> = all.iter().filter_map(|s| self.told(s, now)).collect();
+        let (left, of) = told.iter().fold((0, 0), |a, t| (a.0 + t.0, a.1 + t.1));
+        if told.len() == all.len() { say("Not asked: {} has {} of {} left, and the last third is kept for flights to come", &[shop.service_name(), &left.to_string(), &of.to_string()]) } else { say("Not asked: the last third of {} is kept for flights to come", &[shop.service_name()]) }
     }
-    /// Whether plenty is left, for what is not about a flight.
-    pub fn spare(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool { let (n, of) = self.spent(shop, month, now); n + of / 3 < of }
+    /// Whether plenty is left, for what is not about a flight: in all shops of the service together, and something in this one.
+    pub fn spare(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool { let ((own, most), (n, of)) = (self.spent(shop, month, now), self.purse(shop, month, now)); own + shop.cost <= most && n + of / 3 < of }
     /// What these fields say in all things of a kind, or of any, and how often.
     pub fn used(&self, kind: &str, fields: &[&str]) -> BTreeMap<String, usize> {
         let mut out = BTreeMap::new();

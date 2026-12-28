@@ -8,7 +8,7 @@ use tripview_core::{Moment, Record};
 /// The services, the first believed most: where both say something, it is live and the other is often only the timetable.
 pub const SERVICES: [&str; 3] = ["skylink", "aviationstack", "aerodatabox"];
 /// Where the key of a service is, in the data: every device of the user has it.
-pub fn key_id(service: &str) -> String { format!("setting:key-{service}") }
+pub fn key_id(shop: &Shop) -> String { format!("setting:key-{}", shop.slot()) }
 /// The name it used to have in the keyring.
 pub fn key_name(service: &str) -> String { format!("https://{service}.tripview") }
 
@@ -45,11 +45,13 @@ impl Key {
 impl Shop {
     /// The service itself: it may be sold in several shops.
     pub fn service_name(&self) -> &'static str { match self.service { "aerodatabox" => "AeroDataBox", _ => self.name } }
+    /// What is its own in the data: its key and what is left there. The first shop has the name from when there was only one.
+    fn slot(&self) -> &'static str { match self.name { "API.Market" => "aerodatabox-market", "AeroDataBox" => "aerodatabox-own", _ => self.service } }
 }
 /// Where it is written down what a service itself said of what is left.
-pub fn said_id(shop: &Shop) -> String { format!("budget:{}", shop.service) }
+pub fn said_id(shop: &Shop) -> String { format!("budget:{}", shop.slot()) }
 /// `month`: "2030-03". What the app counted: only to be careful until the service says it, and never shown.
-pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.service) }
+pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.slot()) }
 
 #[derive(Debug, PartialEq)]
 pub enum Trouble { /// The key is refused.
@@ -577,6 +579,28 @@ mod tests {
         // The flight of the day before, under the same number, is another one.
         assert!(ask("Departed 10:20", "28 Feb", "2030-03-01T08:00:00Z").is_none());
         assert_eq!(ask("Cancelled", "1 Mar", "2030-03-01T08:00:00Z").unwrap()["fields"]["cancelled"], json!(true));
+    }
+    #[test]
+    fn of_several_shops_the_one_renewed_soonest_is_asked_first() {
+        let shop = |n: &str| SHOPS.iter().find(|s| s.name == n).unwrap();
+        let (rapid, market, own) = (shop("RapidAPI"), shop("API.Market"), shop("AeroDataBox"));
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| { for x in [rapid, market, own, shop("SkyLink")] { e.set(&key_id(x), "value", format!("{} k", x.name))? } Ok(()) }).unwrap();
+        let now = at("2030-03-10T12:00:00Z");
+        let say = |s: &mut Store, x: &Shop, left: u64, until: &str| s.edit(|e| e.set(&said_id(x), "said", json!({ "left": left, "of": 400, "until": until, "asked": "2030-03-09T00:00:00Z" }))).unwrap();
+        let open = |s: &Store| crate::data::Data::from(s, std::env::temp_dir()).unwrap();
+        let order = |s: &Store| open(s).in_turn(now).iter().map(|k| k.shop().name).collect::<Vec<_>>();
+        say(&mut s, rapid, 132, "2030-03-26T00:00:00Z"); say(&mut s, market, 400, "2030-03-14T00:00:00Z"); say(&mut s, own, 0, "2030-03-12T00:00:00Z");
+        assert_eq!(order(&s), ["SkyLink", "AeroDataBox", "API.Market", "RapidAPI"]);
+        // One that has nothing left is passed over, and the last third is of all together: 532 of 1200.
+        let d = open(&s);
+        assert_eq!([own, market, rapid].map(|x| d.spare(x, "2030-03", now)), [false, true, true]);
+        say(&mut s, market, 200, "2030-03-14T00:00:00Z");
+        let d = open(&s);
+        assert!(!d.spare(market, "2030-03", now) && d.why_not(rapid, "2030-03", now).contains("332 of 1200"), "{}", d.why_not(rapid, "2030-03", now));
+        // A key from when there was one place for all still counts, for its own shop.
+        s.edit(|e| { e.delete(&key_id(market))?; e.delete(&key_id(own))?; e.set(&key_id(rapid), "value", "API.Market k") }).unwrap();
+        assert_eq!(order(&s), ["SkyLink", "API.Market"]);
     }
     #[test]
     fn no_two_are_asked_for_the_same() {

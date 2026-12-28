@@ -439,12 +439,16 @@ impl App_ {
                 }
                 None => tr("The service has not said how many questions are left.").to_string(),
             };
-            let kept = (!s.today).then(|| div().child(tr("The last third is kept for flights to come: the age of planes and old flights wait until it is renewed.").to_string()));
-            div().pt_2().text_xs().text_color(look.soft).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(s.service_name())).child(said).children(kept)
+            let name = if s.name == s.service_name() { s.name.to_string() } else { format!("{} · {}", s.service_name(), s.name) };
+            div().pt_2().text_xs().text_color(look.soft).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name)).child(said)
         }).collect();
+        // Of the service with several shops: how they are chosen, and what is kept, of all of them together.
+        let boxes = self.live.keys.iter().filter(|k| !k.shop().today).count();
+        let how = (boxes > 1).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("Of several AeroDataBox keys, the one renewed soonest is asked first, and the next where it has nothing left or does not answer.").to_string()));
+        let kept = (boxes > 0).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("The last third of AeroDataBox is kept for flights to come: the age of planes and old flights wait until it is renewed.").to_string()));
         let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough. With several keys the services share the work, and none is asked for what another says. Without a key, everything else works.")))
             .child(div().pt_3().child(shops)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
-            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(limits);
+            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(limits).children(how).children(kept);
         let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));
         let finds = self.data.as_ref().is_ok_and(|d| places::service(d).is_some());
         let own = self.place_service.read(cx).text().trim().to_string();
