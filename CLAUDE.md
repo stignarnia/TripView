@@ -51,7 +51,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | # | What | Where to look |
 |---|---|---|
 | 1 | Editing everything, moving an item to another trip, deleting, undo | page of an item, trip or person |
-| 7 | The button that opens the flight a plane is on now | page of any flight, one of a board too, 24 hours before |
 | 8 | What may delay a flight | page of a flight |
 | 9 | How the time went, gate to gate | page of a past flight |
 | 10 | Hand baggage, bag drop and gate deadlines | page of a flight to come |
