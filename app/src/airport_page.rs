@@ -43,8 +43,10 @@ impl App_ {
         let looked: Vec<String> = d.looked_at(place).iter().map(|r| r.id.clone()).collect();
         let id = place.to_string();
         let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
+        let way = way_to(a);
+        let there = self.pill(Button::Stat("take me there".into()), tr("Take me there"), false, look, move |_, _, cx| cx.open_url(&way), cx);
         let (mut about, mut ground) = (vec![], None);
-        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(gates))];
+        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(gates).child(there))];
         if let Some(b) = tripview_core::airports::about(&code) {
             let metres = |m: i64| if crate::words::miles() { format!("{} ft", thousands((m.max(0) as f64 / 0.3048).round() as u64)) } else { format!("{} m", if m < 0 { m.to_string() } else { thousands(m as u64) }) };
             let mut facts = vec![];
@@ -105,5 +107,22 @@ impl App_ {
         let (high, picture) = (high * (PANEL - 66.) / runways::WIDE, picture.clone());
         let t = self.springs.to(Kind::Sheet, id_of(&("ground", code)), if picture.is_some() { 1. } else { 0. }).clamp(0., 1.);
         Some(div().w_full().h(px(high)).opacity(t).children(picture.map(|p| img(p).size_full().object_fit(ObjectFit::Contain))))
+    }
+}
+
+/// The address that the system's own navigation opens. It has the name too: the spot alone is the middle of the runways, where no road leads.
+fn way_to(a: &tripview_core::airports::Airport) -> String {
+    let name = if a.name.contains(a.city) { a.name.to_string() } else { format!("{} {}", a.name, a.city) };
+    let name: String = name.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    format!("geo:{},{}?q={name}", a.lat, a.lon)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_way_to_an_airport_has_its_spot_and_name() {
+        let way = |c: &str| super::way_to(tripview_core::airports::airport(c).unwrap());
+        assert!(way("LIN").starts_with("geo:45.4") && way("LIN").contains(",9.2") && way("LIN").contains("Linate%20Airport"), "{}", way("LIN"));
+        for a in ["GRU", "CDG", "ZRH", "CPT"] { assert!(way(a).is_ascii() && !way(a).contains(' '), "{}", way(a)); println!("{}", way(a)) }
     }
 }
