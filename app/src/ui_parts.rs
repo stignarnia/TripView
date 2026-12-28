@@ -158,6 +158,14 @@ impl App_ {
             if t > 60. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=find:<number>`: types it into the search and presses enter, which may ask SkyLink. Only on a copy of the data.
+        if let Some(number) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("find:").map(String::from)) {
+            if t < 3. { if self.page != Page::Trips { self.go(Page::Trips, window, cx) } }
+            else if self.page == Page::Trips && self.search.read(cx).text() != number { self.search.update(cx, |f, cx| f.set(&number, cx)); self.look_for(cx) }
+            else if t > 8. && t < 8.3 && self.page == Page::Trips && !self.boards_busy() { self.enter_the_number(window, cx) }
+            if t > 40. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=search:<words>`: the first page, and what is found for them after five seconds.
         if let Some(words) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("search:").map(String::from)) {
             if self.page != Page::Trips { self.go(Page::Trips, window, cx) }

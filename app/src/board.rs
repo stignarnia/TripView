@@ -30,6 +30,19 @@ impl Row {
     /// The code of who flies it: "EC" of "EC5405".
     pub fn carrier(&self) -> &str { code_of(&self.number) }
 }
+/// A flight number out of what is typed, however it is written: "ec 5427", "ITY1765".
+pub fn flight_number(typed: &str) -> Option<String> {
+    let all: String = typed.chars().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>().to_uppercase();
+    let of = |n: usize| {
+        let (code, rest) = (all.get(..n)?, all.get(n..)?);
+        let digits = rest.trim_end_matches(|c: char| c.is_ascii_uppercase());
+        ((1..=4).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()) && rest.len() - digits.len() <= 1).then_some((code, rest))
+    };
+    // Three letters are those of the radio: only of airlines that are known.
+    if let Some((code, rest)) = of(3).filter(|(c, _)| c.bytes().all(|b| b.is_ascii_uppercase())) { return airlines::sold_as(&all).or_else(|| airlines::airline(code, None).map(|a| a.brand.code)).map(|c| format!("{c}{rest}")) }
+    let (code, rest) = of(2)?;
+    (code.bytes().all(|b| b.is_ascii_alphanumeric()) && code.bytes().any(|b| b.is_ascii_uppercase())).then(|| format!("{code}{rest}"))
+}
 /// Two signs, one of which may be a digit ("U2"), or three letters.
 fn code_of(number: &str) -> &str { let two = number.as_bytes().get(..3).is_none_or(|b| b.iter().any(u8::is_ascii_digit)); number.get(..if two { 2 } else { 3 }).unwrap_or_default() }
 fn minutes(a: DateTime, b: DateTime) -> i64 { a.duration_until(b).as_secs() / 60 }
@@ -204,10 +217,62 @@ fn more(reply: &Value, f: &Record, now: Timestamp) -> Option<(Fields, Value)> {
     Some((out, answer))
 }
 
+/// A flight that was found by its number alone.
+pub struct Found { pub id: String, pub from: &'static str, pub to: String, pub leaves: Timestamp, pub fields: Fields, pub answer: Option<Value> }
+/// That of today, and how many questions it took. The service may speak of the one of the day before: once that is over, the board of the airport it leaves tells of today's.
+pub async fn find(key: Key, number: String, now: Timestamp) -> (Result<Option<Found>, Trouble>, u64) {
+    let said = match live::sky(&key, &format!("flight_status/{number}")).await { Ok(Some(v)) => v, Ok(None) => return (Ok(None), 1), Err(e) => return (Err(e), 1) };
+    let Some(f) = found(&said, &number, now) else { return (Ok(None), 1) };
+    if !is_over(&f, now) { return (Ok(Some(f)), 1) }
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let rows = match left(key, f.from.into(), now, now).await { Ok(r) => r, Err(e) => { log::warn!("the board for a flight: {e:?}"); return (Ok(Some(f)), 2) } };
+    (Ok(Some(of_today(&rows, &number, f, now))), 2)
+}
+fn is_over(f: &Found, now: Timestamp) -> bool {
+    let day = |t: Timestamp| airports::airport(f.from).and_then(|a| TimeZone::get(a.zone).ok()).map(|z| z.to_datetime(t).date());
+    // No flight takes twenty hours: one that is said to be on its way since then has landed.
+    day(f.leaves) < day(now) && (now.duration_since(f.leaves).as_hours() >= 20 || f.answer.as_ref().is_none_or(|a| a["status"] != "EnRoute"))
+}
+fn of_today(rows: &[Row], number: &str, old: Found, now: Timestamp) -> Found {
+    let Some(zone) = airports::airport(old.from).and_then(|a| TimeZone::get(a.zone).ok()) else { return old };
+    let Some(r) = rows.iter().find(|r| r.plan.date() >= zone.to_datetime(now).date() && (r.number == number || r.also.iter().any(|a| a == number))) else { return old };
+    let Ok(leaves) = zone.to_timestamp(r.plan) else { return old };
+    Found { id: id(r, old.from), from: old.from, to: r.code.clone(), leaves, fields: fields(r, old.from, false), answer: None }
+}
+fn found(said: &Value, asked: &str, now: Timestamp) -> Option<Found> {
+    let port = |end: &str| airports::airport(said[end]["airport"].as_str()?.split_whitespace().next()?);
+    let (from, to) = (port("departure")?, port("arrival")?);
+    let number = said["flight_number"].as_str().and_then(flight_number).unwrap_or_else(|| asked.into());
+    let zone = TimeZone::get(from.zone).ok()?;
+    let d = &said["departure"];
+    let plan = date(d["scheduled_date"].as_str()?, zone.to_datetime(now).date())?.to_datetime(d["scheduled_time"].as_str()?.parse().ok()?);
+    let row = Row { plan, at: None, state: State::Planned, code: to.code.into(), town: String::new(), number, airline: String::new(), also: vec![] };
+    let mut all = fields(&row, from.code, false);
+    let answer = more(said, &made(&all)?, now).map(|(hours, answer)| { for h in hours { all.retain(|f| f.0 != h.0); all.push(h) } answer });
+    Some(Found { id: id(&row, from.code), from: from.code, to: to.code.into(), leaves: zone.to_timestamp(plan).ok()?, fields: all, answer })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn side(rows: &[(&str, &str, &str, &str, &str)]) -> Value { json!({ "flights": rows.iter().map(|(day, time, number, to, status)| json!({ "Date": day, "Time": time, "Flight": number, "IATA": to, "Destination": to, "Airline": "Some Air", "Status": status, "Codeshares": [{ "Flight": "YY1" }] })).collect::<Vec<_>>() }) }
+    #[test]
+    fn a_number_is_found_however_it_is_typed() {
+        for (typed, is) in [("ec5427", Some("EC5427")), ("EC 5427", Some("EC5427")), ("u2-8350", Some("U28350")), ("ity1765", Some("AZ1765")), ("6e12a", Some("6E12A")), ("lin", None), ("roma 2024", None), ("2024", None), ("ec", None), ("ec54271", None), ("milano", None)] { assert_eq!(flight_number(typed).as_deref(), is, "{typed}") }
+    }
+    #[test]
+    fn a_flight_is_found_by_its_number_and_that_of_yesterday_leads_to_todays() {
+        let said = |day: &str, status: &str| json!({ "flight_number": "XX8", "status": status, "departure": { "airport": "LIN \u{2022} Milan", "scheduled_time": "11:00", "scheduled_date": day }, "arrival": { "airport": "BRU \u{2022} Brussels", "scheduled_time": "12:30", "scheduled_date": day } });
+        let now = NOW.parse().unwrap();
+        let f = found(&said("1 Mar", "Scheduled"), "XX8", now).unwrap();
+        assert_eq!((f.id.as_str(), f.from, f.to.as_str(), f.answer.is_some(), is_over(&f, now)), ("flight:board-XX8-2030-03-01-LIN", "LIN", "BRU", true, false));
+        let hour = |k: &str| f.fields.iter().find(|x| x.0 == k).unwrap().1["local"].clone();
+        assert_eq!((hour("departs"), hour("arrives")), (json!("2030-03-01T11:00:00"), json!("2030-03-01T12:30:00")));
+        let old = found(&said("28 Feb", "Landed 12:20"), "XX8", now).unwrap();
+        assert!(is_over(&old, now));
+        assert_eq!(of_today(&board().sides[0], "XX8", old, now).id, f.id);
+        assert!(found(&json!({}), "XX8", now).is_none());
+    }
     const NOW: &str = "2030-03-01T09:00:00Z"; // ten in Milan
     fn board() -> Board {
         let out = side(&[("1 Mar", "08:10", "EC100", "AMS", "Departed 08:25"), ("1 Mar", "08:10", "U2100", "AMS", "Scheduled"), ("1 Mar", "08:30", "XX2", "FCO", "Departed 09:15"), ("1 Mar", "09:00", "XX3", "FCO", "Cancelled"), ("1 Mar", "09:10", "XX4", "CDG", "Scheduled"),

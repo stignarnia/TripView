@@ -29,7 +29,9 @@ impl App_ {
             let ports: Vec<_> = tripview_core::airports::search(self.search.read(cx).text(), 5).into_iter().map(|a| format!("place:{}", a.code)).map(|p| (d.airport_town(&p), p)).collect();
             // What is in a year that is not here cannot be found: only the names of its trips are known.
             if let Some(y) = self.years_away(look, cx) { let n = out.len(); out.push(self.come(n, y)) }
-            if mine.is_empty() && ports.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            let flights = self.flights_found(look, cx);
+            if mine.is_empty() && ports.is_empty() && flights.is_empty() { out.push(div().p_6().text_color(look.soft).child(tr("Nothing found.")).into_any_element()); return out }
+            out.extend(flights);
             if !ports.is_empty() { let n = out.len(); out.push(self.heading(n, tr("Airports"), look)) }
             for (town, p) in ports {
                 let n = out.len();

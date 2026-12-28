@@ -246,6 +246,7 @@ impl App_ {
     }
     pub(super) fn look_for(&mut self, cx: &mut Context<Self>) {
         let all = self.search.read(cx).text().to_lowercase();
+        if crate::board::flight_number(&all).is_some() { self.take_kept_boards() }
         let words: Vec<_> = all.split_whitespace().collect();
         self.found = match &self.data { Ok(d) if !words.is_empty() => Some(d.trips.iter().filter(|t| { let in_it = d.words(t); words.iter().all(|w| in_it.contains(w)) }).map(|t| t.id.clone()).collect()), _ => None };
         cx.notify();

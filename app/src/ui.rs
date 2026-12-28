@@ -38,6 +38,8 @@ mod above_page;
 mod away_page;
 #[path = "board_page.rs"]
 mod board_page;
+#[path = "find_page.rs"]
+mod find_page;
 #[path = "plane_page.rs"]
 mod plane_page;
 #[path = "delay_page.rs"]
@@ -263,7 +265,8 @@ impl App_ {
                 Said::Escape => { if *f == a.search { a.search.update(cx, |f, cx| f.set("", cx)) } a.ask = None; w.focus(&a.focus, cx); cx.notify() }
                 Said::Enter if *f == a.name && matches!(a.ask, Some(Ask::Aboard(_))) => if !a.tick_new(cx) { a.save_aboard(w, cx) },
                 Said::Enter if *f == a.name => a.save_name(w, cx),
-                Said::Enter if *f != a.search => a.check(w, cx),
+                Said::Enter if *f == a.search => a.enter_the_number(w, cx),
+                Said::Enter => a.check(w, cx),
                 _ => {}
             }));
         }
@@ -473,7 +476,7 @@ impl Render for App_ {
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
         let look = Look::of(night);
-        for (f, hint) in [(&self.search, tr("Search your trips and airports")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
+        for (f, hint) in [(&self.search, tr("Search trips, airports and flights")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
         let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Board(p) => self.board_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let title: SharedString = match (&page, &self.data) {

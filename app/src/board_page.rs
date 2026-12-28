@@ -5,7 +5,7 @@ use crate::board::{self, Board, Row};
 /// The boards at hand. They are kept on this device too, and never synced.
 #[derive(Default)]
 pub(super) struct Boards { all: BTreeMap<String, Board>, busy: Option<String>, bad: Option<(String, String)>, /** Not before. */ rest: Option<Instant>, arrivals: bool,
-    /** The flight more is being asked about, and when that was done for each. */ asking: Option<String>, asked: BTreeMap<String, Instant> }
+    /** The flight more is being asked about, and when that was done for each. */ pub(super) asking: Option<String>, asked: BTreeMap<String, Instant> }
 
 impl App_ {
     pub(super) fn sky_key(&self) -> Option<live::Key> { self.live.keys.iter().find(|k| k.shop().service == "skylink").cloned() }
@@ -62,8 +62,18 @@ impl App_ {
             });
         }).detach();
     }
+    /// Every line of the boards at hand: airport, whether of arrivals.
+    pub(super) fn board_lines(&self) -> impl Iterator<Item = (&str, bool, &Row)> { self.boards.all.iter().flat_map(|(c, b)| [false, true].into_iter().flat_map(move |on| b.sides[on as usize].iter().map(move |r| (c.as_str(), on, r)))) }
+    /// Those kept on this device, for the search.
+    pub(super) fn take_kept_boards(&mut self) {
+        let Some(folder) = self.boards_folder() else { return };
+        for f in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let Some(code) = f.path().file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
+            if !self.boards.all.contains_key(&code) && let Some(b) = board::kept(&folder, &code, jiff::Timestamp::now()) { self.boards.all.insert(code, b); }
+        }
+    }
     /// The user's own flight goes to its page. Another is saved, in no trip, and has the same page.
-    fn open_from_board(&mut self, row: &Row, place: &str, arrivals: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_from_board(&mut self, row: &Row, place: &str, arrivals: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((id, _)) = self.known(row, place, arrivals) { return self.go(Page::Item(id), window, cx) }
         let Some(d) = self.data.as_ref().ok() else { return };
         let Some(here) = d.airport(place) else { return };
@@ -185,7 +195,7 @@ impl App_ {
         if t > 18. { cx.quit() }
     }
     /// The flight of a line, if it is among the records, and whether it is the user's.
-    fn known(&self, row: &Row, place: &str, arrivals: bool) -> Option<(String, bool)> {
+    pub(super) fn known(&self, row: &Row, place: &str, arrivals: bool) -> Option<(String, bool)> {
         let d = self.data.as_ref().ok()?;
         let plain = |n: &str| n.chars().filter(char::is_ascii_alphanumeric).collect::<String>();
         let (end, hour) = if arrivals { ("to", "arrives") } else { ("from", "departs") };
@@ -273,4 +283,4 @@ impl App_ {
     }
 }
 /// The town as the app calls it, with the airport where there are several. Else as the service does.
-fn airports_town(d: &Data, r: &Row) -> String { let p = format!("place:{}", r.code); if d.airport(&p).is_some() { d.airport_town(&p) } else { r.town.clone() } }
+pub(super) fn airports_town(d: &Data, r: &Row) -> String { let p = format!("place:{}", r.code); if d.airport(&p).is_some() { d.airport_town(&p) } else { r.town.clone() } }
