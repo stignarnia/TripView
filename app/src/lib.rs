@@ -39,6 +39,7 @@ mod ui;
 #[cfg(target_os = "linux")]
 pub use ui::widget;
 mod taps;
+mod delays;
 mod routes;
 mod track;
 mod text;

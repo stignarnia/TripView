@@ -97,6 +97,11 @@ pub fn on_arrival(d: &Data, r: &Record, now: Timestamp) -> Option<(u64, f64)> {
     if d.shape(r) != Shape::Journey || r.kind() == "car" { return None }
     at_hour(d, r.text("to")?, &r.moment("arrives_expected").or_else(|| d.ends(r))?, now)
 }
+/// Which hour of a forecast it is.
+fn hour_of(a: &Value, at: &Moment) -> Option<usize> {
+    let from: jiff::civil::DateTime = a["from"].as_str()?.parse().ok()?;
+    usize::try_from((at.local.duration_since(from).as_secs() + 1800).div_euclid(3600)).ok()
+}
 fn at_hour(d: &Data, place: &str, at: &Moment, now: Timestamp) -> Option<(u64, f64)> {
     if at.day_only { return None }
     if at.order() < now {
@@ -105,25 +110,28 @@ fn at_hour(d: &Data, place: &str, at: &Moment, now: Timestamp) -> Option<(u64, f
         return Some((k["codes"][n].as_u64()?, k["warm"][n].as_f64()?))
     }
     let a = answer(d, place, now)?;
-    let from: jiff::civil::DateTime = a["from"].as_str()?.parse().ok()?;
-    let n = usize::try_from((at.local.duration_since(from).as_secs() + 1800).div_euclid(3600)).ok()?;
+    let n = hour_of(&a, at)?;
     Some((a["codes"][n].as_u64()?, a["warm"][n].as_f64()?))
 }
 
 /// Weather that holds flights up: fog, freezing or heavy rain, snow, thunder. Not every shower.
 fn rough(code: u64) -> bool { matches!(code, 45 | 48 | 56 | 57 | 65..=67 | 71..=77 | 82 | 85 | 86 | 95..=99) }
-/// Why a flight to come may be late, as far as it can be known here: the sign, what to say, and the words to put in. Never how likely: that is not known.
-pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(&'static str, &'static str, String)> {
+/// Gusts from which on flights are held up, in km/h.
+const STRONG: f64 = 75.;
+/// What the weather and the user's own flights say of a flight to come: at which end (0 where it leaves, 1 where it lands), the sign, what to say, and the words to put in. The rest is in `delays.rs`.
+pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(Option<usize>, &'static str, &'static str, String)> {
     let mut out = vec![];
     if r.kind() != "flight" || d.begins(r).is_none_or(|m| m.order() < now) { return out }
     if wanted(d) {
         let ends = [("from", ["departs_expected", "departs"], "{} where you leave from, at that hour"), ("to", ["arrives_expected", "arrives"], "{} where you land, at that hour")];
-        for (place, when, text) in ends {
+        for (n, (place, when, text)) in ends.into_iter().enumerate() {
             let there = r.text(place).zip(when.iter().find_map(|k| r.moment(k))).and_then(|(p, m)| at_hour(d, p, &m, now)).filter(|w| rough(w.0));
-            if let Some((code, _)) = there { let (word, sign) = called(code); out.push((sign, text, crate::words::t(word).to_string())) }
+            if let Some((code, _)) = there { let (word, sign) = called(code); out.push((Some(n), sign, text, crate::words::t(word).to_string())) }
+            let gusts = r.text(place).zip(when.iter().find_map(|k| r.moment(k))).filter(|(_, m)| !m.day_only && m.order() >= now).and_then(|(p, m)| { let a = answer(d, p, now)?; a["gusts"][hour_of(&a, &m)?].as_f64() });
+            if gusts.is_some_and(|g| g >= STRONG) { out.push((Some(n), "wind", text, crate::words::t("Strong wind").to_string())) }
         }
     }
-    if let Some(m) = r.text("from").and_then(|p| d.usually_late(p, true)).filter(|m| *m >= 15) { out.push(("clock", "Your flights from here usually left {} late", crate::data::length(m as u64))) }
+    if let Some(m) = r.text("from").and_then(|p| d.usually_late(p, true)).filter(|m| *m >= 15) { out.push((None, "clock", "Your flights from here usually left {} late", crate::data::length(m as u64))) }
     out
 }
 
@@ -204,7 +212,7 @@ pub async fn ask(key: &str, now: Timestamp, back: i32) -> Result<Value, String> 
 async fn fetch(service: &str, with: &[(&str, &str)]) -> Result<Value, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
     let mut url: reqwest::Url = service.parse().map_err(|_| "no web address".to_string())?;
-    url.query_pairs_mut().extend_pairs(with).append_pair("hourly", "weather_code,temperature_2m");
+    url.query_pairs_mut().extend_pairs(with).append_pair("hourly", "weather_code,temperature_2m,wind_gusts_10m");
     let client = reqwest::Client::builder().timeout(Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
     let r = client.get(url).send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
@@ -254,7 +262,7 @@ fn read(v: &Value, now: Timestamp) -> Option<Value> {
     let days: Vec<Value> = d["time"].as_array()?.iter().enumerate().map(|(i, t)| json!([t, d["weather_code"][i], d["temperature_2m_min"][i], d["temperature_2m_max"][i], d["precipitation_probability_max"][i]])).collect();
     // The day it is there.
     let here = jiff::tz::Offset::from_seconds(v["utc_offset_seconds"].as_i64().unwrap_or(0) as i32).ok()?.to_datetime(now).date();
-    Some(json!({ "by": "Open-Meteo", "asked": now.to_string(), "here": here.to_string(), "days": days, "from": h["time"][0].as_str()?, "codes": h["weather_code"].as_array()?, "warm": h["temperature_2m"].as_array()? }))
+    Some(json!({ "by": "Open-Meteo", "asked": now.to_string(), "here": here.to_string(), "days": days, "from": h["time"][0].as_str()?, "codes": h["weather_code"].as_array()?, "warm": h["temperature_2m"].as_array()?, "gusts": h["wind_gusts_10m"] }))
 }
 
 #[cfg(test)]
@@ -304,12 +312,12 @@ mod tests {
         assert_eq!(on(&d, "place:h", today, "2030-03-03T06:00:00Z".parse().unwrap()), None);
         assert_eq!(on_arrival(&d, d.get("flight:1").unwrap(), "2030-03-01T12:00:00Z".parse().unwrap()), None);
         // Fog where the last one leaves from. Of rain that is not heavy nothing is said, nor of a flight that has left.
-        let words = |id: &str, now| hindrances(&d, d.get(id).unwrap(), now).into_iter().map(|h| h.0).collect::<Vec<_>>();
+        let words = |id: &str, now| hindrances(&d, d.get(id).unwrap(), now).into_iter().map(|h| h.1).collect::<Vec<_>>();
         assert_eq!((words("flight:1", now), rough(61), rough(65)), (vec![], false, true));
         s.edit(|e| { let mut a = d.get(&answer_id("38.8,-9.1")).unwrap().get("answer").unwrap().clone(); a["codes"][11] = json!(45); e.set(&answer_id("38.8,-9.1"), "answer", a) }).unwrap();
         let foggy = Data::from(&s, std::env::temp_dir()).unwrap();
         let of = |now: Timestamp| hindrances(&foggy, foggy.get("flight:1").unwrap(), now);
-        assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![("cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
+        assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![(Some(1), "cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
         // Lisbon is known. Porto is asked about, then Milan, where one lands. Hours later all of them again, and nothing where it is turned off.
         let next = |d: &Data, now, but: &str| due(d, now, today, FRESH, None, |k| k == but).map(|x| x.0);
         assert_eq!(next(&d, now, ""), Some("41.2,-8.7".into()));

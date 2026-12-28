@@ -78,7 +78,7 @@ pub fn round(folder: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
             let done = this.update(cx, |a: &mut App_, _| {
-                let busy = a.sync.busy || a.sync.dirty && a.sync.server.is_some() && a.sync.bad.is_none() || a.live.busy || a.live.seeking || a.shown.busy || a.shown.finding || a.shown.sky || a.shown.money;
+                let busy = a.sync.busy || a.sync.dirty && a.sync.server.is_some() && a.sync.bad.is_none() || a.live.busy || a.live.seeking || a.shown.busy || a.shown.finding || a.shown.sky || a.shown.money || a.delays.busy;
                 // The app was opened: it goes on by itself.
                 crate::alone::is_open(&a.folder) || begun.elapsed() > Duration::from_secs(if busy { 100 } else { 12 })
             });

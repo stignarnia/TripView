@@ -43,6 +43,8 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Maps", "© OpenStreetMap contributors, ODbL · © OpenMapTiles, CC BY 4.0 · OpenFreeMap", "https://www.openstreetmap.org/copyright"),
     ("Pictures of planes", "Their shapes after the makers' own drawings, or after those by Julien Scavini, CC BY-SA 3.0: each picture says which. All under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
     ("Weather", crate::weather::CREDIT, crate::weather::SITE),
+    ("Forecasts for airports, ash and cyclones", "Aviation Weather Center, NOAA, public domain", "https://aviationweather.gov"),
+    ("Flights held back in the United States", "Federal Aviation Administration", "https://nasstatus.faa.gov"),
     ("Signs", "Material Design Icons, Google, Apache-2.0", "https://github.com/google/material-design-icons"),
     ("Letters", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),
     ("Airports", "OurAirports, public domain", "https://ourairports.com/data/"),

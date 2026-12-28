@@ -97,6 +97,8 @@ fn rows(reply: &Value, now: DateTime) -> Vec<Row> {
     out.sort_by(|a, b| (a.plan, &a.number).cmp(&(b.plan, &b.number)));
     out
 }
+/// One side of a board, and the clock there.
+pub fn rows_of(said: &Value, code: &str, now: Timestamp) -> Option<(Vec<Row>, DateTime)> { let there = TimeZone::get(airports::airport(code)?.zone).ok()?.to_datetime(now); Some((rows(said, there), there)) }
 pub fn read(leaving: &Value, coming: &Value, code: &str, now: Timestamp) -> Option<Board> {
     let zone = TimeZone::get(airports::airport(code)?.zone).ok()?;
     let there = zone.to_datetime(now);

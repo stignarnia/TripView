@@ -8,13 +8,13 @@ pub(super) struct Boards { all: BTreeMap<String, Board>, busy: Option<String>, b
     /** The flight more is being asked about, and when that was done for each. */ asking: Option<String>, asked: BTreeMap<String, Instant> }
 
 impl App_ {
-    fn sky_key(&self) -> Option<live::Key> { self.live.keys.iter().find(|k| k.shop().service == "skylink").cloned() }
+    pub(super) fn sky_key(&self) -> Option<live::Key> { self.live.keys.iter().find(|k| k.shop().service == "skylink").cloned() }
     fn board_of(&self) -> Option<(String, String)> { match &self.page { Page::Airport(p) | Page::Board(p) => Some((p.clone(), self.data.as_ref().ok()?.airport(p)?.code.to_string())), _ => None } }
     pub(super) fn boards_busy(&self) -> bool { self.boards.busy.is_some() || self.boards.asking.is_some() }
     pub(super) fn asking_more(&self, flight: &str) -> bool { self.boards.asking.as_deref() == Some(flight) }
     fn boards_folder(&self) -> Option<PathBuf> { Some(self.cache.as_ref()?.parent()?.join("boards")) }
     /// Questions that were asked count, those that failed too.
-    fn asked_sky(&mut self, n: u64) {
+    pub(super) fn asked_sky(&mut self, n: u64) {
         let (Some(s), Some(shop)) = (&mut self.store, live::SHOPS.iter().find(|s| s.service == "skylink")) else { return };
         let (id, mine) = (live::budget_id(shop, &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string()), format!("calls/{}", s.device()));
         let before = s.get(&id).ok().flatten().and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);

@@ -40,6 +40,8 @@ mod away_page;
 mod board_page;
 #[path = "plane_page.rs"]
 mod plane_page;
+#[path = "delay_page.rs"]
+mod delay_page;
 #[cfg(target_os = "linux")]
 #[path = "widget.rs"]
 pub mod widget;
@@ -149,7 +151,7 @@ pub struct App_ {
     floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
-    boards: board_page::Boards, fetching: away_page::Fetching, seen: above_page::Seen, /** For the question who is on it. */ ticked: Vec<String>,
+    boards: board_page::Boards, delays: delay_page::Delays, fetching: away_page::Fetching, seen: above_page::Seen, /** For the question who is on it. */ ticked: Vec<String>,
     folder: PathBuf,
     store: Option<Store>,
     data: Result<Data, String>,
@@ -321,7 +323,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s) } Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();
@@ -332,7 +334,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, delays: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -417,7 +419,7 @@ impl App_ {
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
         if matches!(self.page, Page::Item(_)) { self.watch_plane(cx) }
         if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
-        self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.bring_what_is_shown(window, cx);
+        self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx); self.bring_what_is_shown(window, cx);
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.

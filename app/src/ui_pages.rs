@@ -230,7 +230,7 @@ impl App_ {
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
         let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
-        let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
+        let hindered = self.delay_card(d, item, look);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
         let phases = d.phases(r);
@@ -283,10 +283,9 @@ impl App_ {
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
         if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
-        if !hindered.is_empty() {
+        if let Some(hindered) = hindered {
             let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
-            let c = late_colour(5, look);
-            out.push(self.come(n + 1, card(look).flex().flex_col().gap_2().children(hindered.into_iter().map(|(sign, text, word)| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(sign, 16., c))).child(div().flex_1().min_w_0().child(say(text, &[&word])))))));
+            out.push(self.come(n + 1, hindered));
         }
         self.lacks(gone, &mut out, look, cx);
         if !riders.is_empty() {
