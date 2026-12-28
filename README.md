@@ -130,6 +130,7 @@ Run the tests with `cargo test`.
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
 - [Inter](https://github.com/rsms/inter), the letters, SIL Open Font License
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
+- [Virtual Radar Server](https://github.com/vradarserver/standing-data)'s list of routes, for where a plane in the air goes. CC0.
 - [OurAirports](https://ourairports.com/data/), for the airports, and [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), for their time zones (from OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/))
 
 ## Licence

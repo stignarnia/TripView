@@ -73,21 +73,44 @@ impl App_ {
         self.open_track();
         // It is at hand already.
         if self.shown.track.is_none() {
-            if let Some(p) = f.track.points.last().filter(|p| !p.ground) { self.live.aloft = Some((id, live::Aloft { lon: p.lon, lat: p.lat, track: p.way, height: p.feet.map(|f| f * 0.3048), km_h: p.knots.map(|k| k * 1.852), old: 0., callsign: String::new() })) }
+            if let Some(p) = f.track.points.last().filter(|p| !p.ground) { self.live.aloft = Some((id.clone(), live::Aloft { lon: p.lon, lat: p.lat, track: p.way, height: p.feet.map(|f| f * 0.3048), km_h: p.knots.map(|k| k * 1.852), old: 0., callsign: String::new() })) }
             (self.shown.track, self.shown.whole, self.shown.at) = (Some(f.track), Some(Instant::now()), None);
         }
         self.chart_map(window, cx);
+        self.where_it_goes(&id, window, cx);
     }
-    /// A plane does not say where it goes. Once it is on the ground, that is known.
-    pub(super) fn where_it_landed(&mut self, flight: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(p) = self.shown.track.as_ref().and_then(|t| t.points.last()).filter(|p| p.ground) else { return };
-        let Some(d) = self.data.as_ref().ok().filter(|d| d.get(flight).is_some_and(|r| r.text("to").is_none())) else { return };
-        let Some(a) = tripview_core::airports::nearest([p.lon, p.lat], 8.) else { return };
-        let Some(at) = self.shown.track.as_ref().and_then(|t| t.points.iter().rfind(|p| !p.ground)).and_then(|p| Some(jiff::Timestamp::from_second(p.at as i64).ok()?.to_zoned_datetime(jiff::tz::TimeZone::get(a.zone).ok()?))) else { return };
+    /// A plane does not say where it goes. On the ground that is known; before, a list of callsigns may tell. For the flights that were found by their plane.
+    pub(super) fn where_it_goes(&mut self, flight: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (Ok(d), Some(track)) = (&self.data, &self.shown.track) else { return };
+        let Some(r) = d.get(flight).filter(|r| r.text("trip").is_none() && r.moment("departs").is_none() && r.moment("landed").is_none()) else { return };
+        let Some(p) = track.points.last() else { return };
+        let at = (p.lon, p.lat);
+        if p.ground {
+            let Some(a) = tripview_core::airports::nearest([p.lon, p.lat], 8.) else { return };
+            let Some(t) = track.points.iter().rfind(|p| !p.ground).and_then(|p| Some(jiff::Timestamp::from_second(p.at as i64).ok()?.to_zoned_datetime(jiff::tz::TimeZone::get(a.zone).ok()?))) else { return };
+            let landed = json!({ "local": t.strftime("%Y-%m-%dT%H:%M:00").to_string(), "zone": a.zone });
+            return self.it_goes_to(flight.to_string(), a, Some(landed), window, cx);
+        }
+        // Once for each: another answer would come only with another list.
+        let key = format!("goal:{flight}");
+        if r.text("to").is_some() || self.shown.rest.get(&key).is_some_and(|t| *t > Instant::now()) { return }
+        let Some(from) = r.text("from").and_then(|p| d.airport(p)) else { return };
+        let Some(callsign) = track.points.iter().rev().find_map(|x| x.more.as_ref()?["flight"].as_str().map(plain)).filter(|c| !c.is_empty()) else { return };
+        let Some(folder) = self.cache.as_ref().and_then(|c| Some(c.parent()?.join("routes"))) else { return };
+        self.shown.rest.insert(key, Instant::now() + Duration::from_secs(1800));
+        let (flight, runtime) = (flight.to_string(), self.runtime.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(async move { crate::routes::goal(&folder, &callsign, from, at).await }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| match got { Ok(Some(to)) => a.it_goes_to(flight, to, None, window, cx), Ok(None) => {} Err(e) => log::warn!("where a flight goes: {e}") });
+        }).detach();
+    }
+    fn it_goes_to(&mut self, flight: String, to: &'static tripview_core::airports::Airport, landed: Option<serde_json::Value>, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(d) = &self.data else { return };
         let mut steps = vec![];
-        let to = crate::add::port(d, a, &mut steps);
-        steps.extend([("to", json!(to)), ("landed", json!({ "local": at.strftime("%Y-%m-%dT%H:%M:00").to_string(), "zone": a.zone }))].map(|(k, v)| Step::Set(flight.into(), k.into(), v)));
-        self.keep_steps(&steps, window, cx);
+        let id = crate::add::port(d, to, &mut steps);
+        steps.push(Step::Set(flight, "to".into(), json!(id)));
+        if let (Some(l), Some(Step::Set(f, ..))) = (landed, steps.last()) { let f = f.clone(); steps.push(Step::Set(f, "landed".into(), l)) }
+        if self.keep_steps(&steps, window, cx) { self.chart_map(window, cx) }
     }
 }
 

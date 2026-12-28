@@ -436,7 +436,7 @@ impl App_ {
                     a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else { 600 }));
                     if let Some(t) = live && a.shown.flight == flight {
                         match &mut a.shown.track { Some(old) if recent => { let n = old.points.len(); old.grow(t); if old.points.len() == n { a.shown.whole = a.shown.whole.filter(|w| w.elapsed() < Duration::from_secs(120)) } } _ => (a.shown.track, a.shown.whole, a.shown.at) = (Some(t), Some(Instant::now()), None) }
-                        a.where_it_landed(&flight, window, cx);
+                        a.where_it_goes(&flight, window, cx);
                         // Where it is now is the end of its track.
                         if let Some(p) = a.shown.track.as_ref().and_then(|t| t.points.last()) { a.live.aloft = (!p.ground && now.as_second() as f64 - p.at < 300.).then(|| (flight.clone(), live::Aloft { lon: p.lon, lat: p.lat, track: p.way, height: p.feet.map(|f| f * 0.3048), km_h: p.knots.map(|k| k * 1.852), old: 0., callsign: String::new() })) }
                         a.draw_arcs(9., cx);

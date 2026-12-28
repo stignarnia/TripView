@@ -20,7 +20,7 @@ pub struct Point {
     pub at: f64, pub lon: f64, pub lat: f64, pub ground: bool, pub feet: Option<f64>, pub knots: Option<f64>, pub way: Option<f64>, pub climb: Option<f64>,
     gps: Option<f64>, indicated: Option<f64>, roll: Option<f64>, source: Option<String>, new_leg: bool,
     /// The rest of what it said, now or a little before: it does not repeat it every time.
-    more: Option<Arc<Value>>,
+    pub more: Option<Arc<Value>>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Track { pub points: Vec<Point> }
@@ -108,10 +108,12 @@ fn part(p: &[Point], leg: &Leg, over: bool) -> Option<Range<usize>> {
     (r.len() > 5).then_some(r)
 }
 
+/// Some recordings name no plane at all: they were asked for by its transponder, so they are of it.
+fn is_of(v: &Value, tail: &str) -> bool { v["r"].as_str().is_none_or(|r| plain(r) == plain(tail)) }
 /// Cuts the flight out of whole days of its plane, still as they were received.
 fn cut(days: &[Value], leg: &Leg, over: bool) -> Option<Value> {
     // The code may have belonged to another plane.
-    let days: Vec<&Value> = days.iter().filter(|d| d["r"].as_str().is_some_and(|r| plain(r) == plain(&leg.tail))).collect();
+    let days: Vec<&Value> = days.iter().filter(|d| is_of(d, &leg.tail)).collect();
     let first = days.first()?;
     let start = first["timestamp"].as_f64()?;
     let mut rows: Vec<Value> = vec![];
@@ -160,7 +162,7 @@ pub async fn now_on(tail: &str, code: Option<String>) -> Result<Option<Flown>, S
     Ok(get(&format!("{API}/1/trace/full/{h}")).await?.and_then(|b| unpack(&b)).and_then(|v| last_flight(&v, tail)))
 }
 fn last_flight(v: &Value, tail: &str) -> Option<Flown> {
-    v["r"].as_str().filter(|r| plain(r) == plain(tail))?;
+    if !is_of(v, tail) { return None }
     let p = points(v);
     let near = |x: &Point, km: f64| airports::nearest([x.lon, x.lat], km);
     // What was only lost for a while, high up, is one flight.
@@ -174,7 +176,7 @@ fn last_flight(v: &Value, tail: &str) -> Option<Flown> {
     let callsign = p[r].iter().rev().find_map(|x| x.more.as_ref()?["flight"].as_str().map(plain)).filter(|c| !c.is_empty());
     let track = Track { points: points(&cut(std::slice::from_ref(v), &leg, to.is_some())?) };
     let word = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    Some(Flown { tail: word("r"), hex: word("icao"), kind: word("t"), callsign, from, to, up, track })
+    Some(Flown { tail: v["r"].as_str().unwrap_or(tail).to_string(), hex: word("icao"), kind: word("t"), callsign, from, to, up, track })
 }
 
 /// The whole track of a flight that has landed, as a file to keep. None: nobody heard it, or it is not surely this flight.
@@ -186,7 +188,7 @@ pub async fn fetch(hex: &str, leg: &Leg) -> Result<Option<Vec<u8>>, String> {
 pub async fn follow(hex: &str, leg: &Leg, recent: bool) -> Result<Option<Track>, String> {
     let kind = if recent { "recent" } else { "full" };
     let Some(v) = get(&format!("{API}/1/trace/{kind}/{hex}")).await?.and_then(|b| unpack(&b)) else { return Ok(None) };
-    if recent { return Ok(v["r"].as_str().filter(|r| plain(r) == plain(&leg.tail)).map(|_| Track { points: points(&v) })) }
+    if recent { return Ok(is_of(&v, &leg.tail).then(|| Track { points: points(&v) })) }
     Ok(cut(&[v], leg, false).map(|v| Track { points: points(&v) }))
 }
 
@@ -328,6 +330,8 @@ mod tests {
         // On the ground in Rome: the one that brought it there.
         assert_eq!(said(upto(110)), Some(("LIN", Some("FCO"), Some("XXX12".into()), true)));
         assert!(last_flight(&v, "XX-ABD").is_none());
+        let mut unnamed = v.clone(); unnamed.as_object_mut().unwrap().remove("r");
+        assert_eq!(last_flight(&unnamed, "XX-ABD").map(|f| f.tail).as_deref(), Some("XX-ABD"), "a recording that names no plane");
     }
     #[test]
     fn a_flight_is_cut_out_of_the_day_of_its_plane() {

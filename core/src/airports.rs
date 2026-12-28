@@ -28,6 +28,7 @@ pub fn about(code: &str) -> Option<About> {
     Some(About { icao: c.next()?, height: c.next()?.parse().ok(), runways: c.next()?.split(' ').filter_map(|r| { let (name, m) = r.split_once(':')?; let (m, at) = m.split_once('@').unwrap_or((m, "")); let at: Vec<f32> = at.split(',').filter_map(|v| v.parse().ok()).collect(); Some(Runway { name, metres: m.parse().ok()?, ends: at.try_into().ok() }) }).collect() })
 }
 pub fn airport(code: &str) -> Option<&'static Airport> { ALL.get(code) }
+pub fn all() -> impl Iterator<Item = &'static Airport> { ALL.values() }
 /// The time zone of a place far from any airport we know of: that of its city, or of its country if that has only one.
 pub fn zone_of(country: &str, city: &str) -> Option<&'static str> {
     let of = |all: Vec<&'static str>| all.first().copied().filter(|z| all.iter().all(|x| x == z));

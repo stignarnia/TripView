@@ -46,6 +46,7 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Signs", "Material Design Icons, Google, Apache-2.0", "https://github.com/google/material-design-icons"),
     ("Letters", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),
     ("Airports", "OurAirports, public domain", "https://ourairports.com/data/"),
+    ("Where flights go", "Virtual Radar Server, CC0", "https://github.com/vradarserver/standing-data"),
     ("Time zones of airports", "timezone-boundary-builder, from OpenStreetMap, ODbL", "https://github.com/evansiroky/timezone-boundary-builder"),
     ("Outlines of the continents", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
     ("What money is worth", crate::money::CREDIT, crate::money::SITE),

@@ -252,12 +252,7 @@ impl App_ {
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
         let next = next.map(|n| div().mt_3().flex().justify_center().text_lg().font_weight(FontWeight::BOLD).text_color(mix(BLUE, 0x8db4ffff, look.night)).child(n));
-        let aloft = self.live.aloft.as_ref().filter(|a| a.0 == item).map(|(_, p)| {
-            let high = p.height.map(|h| if miles() { say("{} ft high", &[&thousands((h / 30.48).max(0.).round() as u64 * 100)]) } else { say("{} m high", &[&thousands((h / 50.).max(0.).round() as u64 * 50)]) });
-            let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
-            div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
-        });
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
         let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
