@@ -42,6 +42,10 @@ impl Key {
     pub fn read(text: &str) -> Option<Self> { let (name, key) = text.split_once(' ')?; Some(Self { shop: SHOPS.iter().position(|s| s.name == name)?, key: key.to_string() }) }
     pub fn shop(&self) -> &'static Shop { &SHOPS[self.shop.min(SHOPS.len() - 1)] }
 }
+impl Shop {
+    /// The service itself: it may be sold in several shops.
+    pub fn service_name(&self) -> &'static str { match self.service { "aerodatabox" => "AeroDataBox", _ => self.name } }
+}
 /// Where it is written down what a service itself said of what is left.
 pub fn said_id(shop: &Shop) -> String { format!("budget:{}", shop.service) }
 /// `month`: "2030-03". What the app counted: only to be careful until the service says it, and never shown.

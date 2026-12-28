@@ -68,7 +68,7 @@ impl App_ {
         let Some(key) = self.sky_key() else { return self.go(Page::Settings, window, cx) };
         if self.boards_busy() { return }
         let now = jiff::Timestamp::now();
-        if !self.data.as_ref().is_ok_and(|d| d.spare(key.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), now)) { return self.say_so(tr("The questions of this month are used up"), cx) }
+        if let Some(why) = self.spared(key.shop()) { return self.say_so(&why, cx) }
         self.boards.asking = Some(number.clone()); cx.notify();
         let (runtime, asked_for) = (self.runtime.clone(), number.clone());
         cx.spawn_in(window, async move |this, cx| {

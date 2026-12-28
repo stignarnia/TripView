@@ -6,7 +6,7 @@ use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere }
+pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere }
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
@@ -14,6 +14,7 @@ impl Why {
             Why::Off => t("Turned off in the settings"),
             Why::NoKey => t("It needs the key of a flight service, in the settings"),
             Why::Spent => t("The questions of this month are used up"),
+            Why::Kept => t("Not asked: what is left this month is kept for flights to come"),
             Why::Early => t("Too early: it is known closer to the day"),
             Why::Later => t("It is published a day and a half after landing"),
             Why::Unsaid => t("Asked: the service does not know it"),
@@ -35,6 +36,8 @@ fn lack(sign: &'static str, name: impl Into<String>, why: Why) -> Lack { Lack { 
 pub struct Here<'a> { pub now: Timestamp, pub today: Date, pub shops: &'a [&'static Shop], pub month: &'a str, /// The way of a plane in the air.
     pub seen: bool }
 
+/// Whether anything is left at all: the last third is only for flights to come.
+fn remains(d: &Data, s: &Shop, h: &Here) -> bool { let (n, of) = d.spent(s, h.month, h.now); n + s.cost <= of }
 /// The places of an item that are not on the map.
 fn unplaced(d: &Data, r: &Record, out: &mut Vec<Lack>) {
     for p in ["from", "to", "place"].iter().filter_map(|f| d.get(r.text(f)?)).filter(|p| p.get("at").is_none()) {
@@ -54,7 +57,7 @@ fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
     let answer = |s: &Shop| d.get(&live::answer_id(&r.id, s.service));
     let open: Vec<_> = h.shops.iter().filter(|s| d.due(r, s, h.shops, h.now, true)).collect();
     if open.iter().any(|s| d.room(r, s, h.month, h.now)) { return Why::Again }
-    if !open.is_empty() { return Why::Spent }
+    if !open.is_empty() { return if open.iter().any(|s| remains(d, s, h)) { Why::Kept } else { Why::Spent } }
     let near = crate::data::leaves(r).is_some_and(|t| t.duration_since(h.now).as_hours() < 72);
     if near && h.shops.iter().any(|s| answer(s).is_some()) { Why::Unsaid } else if d.state(&[r], h.now) == State::Planned { Why::Early } else if crate::data::leaves(r).is_some_and(|t| h.now.duration_since(t).as_hours() < 24) { Why::Unsaid } else { Why::Old }
 }
@@ -86,7 +89,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     }
     if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
-        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month, h.now) => Why::Again, _ => Why::Spent } };
+        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month, h.now) => Why::Again, Some(s) if remains(d, s, h) => Why::Kept, _ => Why::Spent } };
         out.push(lack("clock", t("Age of the plane"), why))
     }
     if !left && let Some(a) = d.airline(r) {
@@ -172,6 +175,11 @@ mod tests {
         said(&mut s, 300);
         let d = open(&s);
         assert_eq!((whys(&d, "flight:1", &shop, false)[1].1, d.told(shop[0], now).map(|t| (t.0, t.1)), d.told(shop[0], "2030-04-02T00:00:00Z".parse().unwrap())), (Why::Again, Some((300, 400)), None));
+        // The last third is kept, and that is not "used up": with the service's own number.
+        said(&mut s, 130);
+        let d = open(&s);
+        assert_eq!(whys(&d, "flight:1", &shop, false)[3].1, Why::Kept);
+        assert!(d.why_not(shop[0], "2030-03", now).contains("AeroDataBox has 130 of 400 left"), "{}", d.why_not(shop[0], "2030-03", now));
         said(&mut s, 0);
         assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1].1, Why::Spent);
     }

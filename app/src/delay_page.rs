@@ -45,7 +45,10 @@ impl App_ {
         let (r, now) = (d.get(item)?, jiff::Timestamp::now());
         let why = delays::reasons(d, r, now);
         let left = delays::left(r, now).filter(|_| d.is_soon(r, now));
-        if why.is_empty() && left.is_none() { return None }
+        // It is there as long as the flight is near, and is filled as answers come.
+        if why.is_empty() && !d.is_soon(r, now) { return None }
+        let hours = r.moment("departs").zip(r.moment("arrives")).is_some_and(|(a, z)| !a.day_only && !z.day_only);
+        let coming = self.delays.busy || self.asking_more(item) || self.sync.busy || self.may_ask() && self.delays.rest.get(item).is_none_or(|t| *t < Instant::now()) && delays::due(d, r, self.sky_key().is_some(), false, now).is_some();
         let c = late_colour(5, look);
         let small = |t: String| div().text_xs().text_color(look.soft).child(t);
         let mut all = card(look).flex().flex_col().gap_2();
@@ -55,15 +58,17 @@ impl App_ {
         if let Some(left) = left {
             let said = d.get(&delays::id(item)).and_then(|a| a.get("answer"));
             if left > AHEAD { all = all.child(small(tr("From 6 hours before, the plane, the airports and air traffic are looked at too.").into())) }
-            else if self.delays.busy && said.is_none() { all = all.child(small(tr("Looking…").into())) }
             else if let Some(said) = said {
-                if why.is_empty() { all = all.child(div().text_sm().child(tr("Nothing speaks for a delay so far"))) }
+                if coming { all = all.child(small(tr("Looking…").into())) } else if why.is_empty() { all = all.child(div().text_sm().child(tr("Nothing speaks for a delay so far"))) }
                 if why.iter().any(|w| w.sign == "flight") { all = all.child(small(tr("If it stays this plane: the airline may change it.").into())) }
                 if r.text("registration").is_none() { all = all.child(small(tr("Nobody has said yet which plane will fly it: whether it comes late is not known.").into())) }
+                if let Some(why) = self.sky_key().and_then(|k| self.spared(k.shop())) { all = all.child(small(why)) }
                 if self.sky_key().is_none() { all = all.child(small(tr("Without the key of SkyLink, the boards and the notices of the airports are not looked at.").into())) }
                 if let Some(lost) = self.delays.lost.get(item) { let mut who: Vec<_> = lost.iter().map(|p| delays::who(p)).collect(); who.sort(); who.dedup(); all = all.child(small(say("Did not answer, so what it knows is missing here: {}", &[&who.join(", ")]))) }
                 if let Some(t) = said.as_object().and_then(|o| o.values().filter_map(|v| v["asked"].as_i64()).max()).and_then(|t| jiff::Timestamp::from_second(t).ok()) { all = all.child(small(say("Looked at {}", &[&t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string()]))) }
-            } else { return (!why.is_empty()).then_some(all) }
+            }
+            else if coming { all = all.child(small(tr("Looking…").into())) }
+            else { all = all.child(small(if hours { crate::lacking::Why::Again } else { crate::lacking::Why::NoHour }.words().into())) }
         }
         Some(all)
     }

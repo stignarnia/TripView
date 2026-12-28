@@ -316,6 +316,8 @@ impl App_ {
     /// The plane one flew on, over the sky of that hour. Without its picture, only what is known of it in words.
     pub(super) fn sky(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?; let r = d.get(item)?;
+        // Until it is known which plane it is, its place is kept.
+        if d.plane(r).is_none() && d.is_filling(r, jiff::Timestamp::now()) { return Some(div().mb_3().h(px(190.)).w_full().rounded(px(14.)).border_1().border_dashed().border_color(look.line).flex().flex_col().items_center().justify_center().gap_2().text_sm().text_color(look.soft).child(icon("flight", 28., look.line)).child(tr("Which plane it is, is not known yet").to_string())) }
         let (plane, hour) = (d.plane(r)?, d.begins(r).filter(|m| !m.day_only).map_or(12, |m| m.local.hour()));
         let come = ease_out(self.entered.elapsed().as_secs_f32() / 1.1);
         let id = id_of(&Button::Copy("the plane".into())); let level = self.level(id);

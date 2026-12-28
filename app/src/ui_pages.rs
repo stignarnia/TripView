@@ -224,7 +224,8 @@ impl App_ {
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
-        let (from, to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
+        let filling = d.is_filling(r, jiff::Timestamp::now());
+        let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
@@ -235,7 +236,15 @@ impl App_ {
         let hindered = self.delay_card(d, item, look);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
-        let phases = d.phases(r);
+        let left = matches!(d.state(&[r], jiff::Timestamp::now()), State::Moving | State::Done);
+        let phases = d.phases(r).map(|a| a.map(|p| (p.0, Some(p.1), p.2))).or_else(|| (filling && left).then(|| d.phases_so_far(r)));
+        if filling {
+            for (end, keys) in [(&mut from, [("from_terminal", "Terminal"), ("from_gate", "Gate"), ("", "")]), (&mut to, [("to_terminal", "Terminal"), ("to_gate", "Gate"), ("belt", "Baggage belt")])] {
+                for (k, n) in keys.into_iter().filter(|k| !k.0.is_empty()) { if !end.signs.iter().any(|s| s.0 == k) { end.signs.push((k, tr(n).into(), "–".into())) } }
+                end.signs.sort_by_key(|s| ["check_in", "from_terminal", "to_terminal", "from_gate", "to_gate"].iter().position(|k| *k == s.0).unwrap_or(9));
+            }
+        }
+        let sky_waits = sky_there.is_none() && gone.iter().any(|l| l.sign == "cloud" && l.why == crate::lacking::Why::Again);
         let deadlines = d.deadlines(r, jiff::Timestamp::now());
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
@@ -270,16 +279,17 @@ impl App_ {
         }
         if let Some(all) = phases {
             let n = out.len(); out.push(self.heading(n, tr("From gate to gate"), look));
-            let whole = all.iter().map(|p| p.1).sum::<i64>().max(1) as f32;
+            let whole = all.iter().filter_map(|p| p.1).sum::<i64>().max(1) as f32;
             let ink = |up: bool| if up { mix(BLUE, 0x8db4ffff, look.night) } else { Hsla::from(rgba(ORANGE)) };
             // As long as they took, but never too short to be seen.
-            let bar = div().flex().gap_1().h(px(8.)).children(all.map(|(_, m, up)| { let mut e = div().h_full().min_w(px(6.)).rounded_full().bg(ink(up)); e.style().flex_grow = Some(m as f32 / whole); e.style().flex_basis = Some(px(0.).into()); e }));
+            let bar = div().flex().gap_1().h(px(8.)).children(all.map(|(_, m, up)| { let mut e = div().h_full().min_w(px(6.)).rounded_full().bg(if m.is_some() { ink(up) } else { look.line }); e.style().flex_grow = Some(m.map_or(0.34, |m| m as f32 / whole)); e.style().flex_basis = Some(px(0.).into()); e }));
             let words = div().pt_2().flex().justify_between().gap_2().children(all.into_iter().enumerate().map(|(i, (name, m, _))| div().when(i == 1, |e| e.text_center()).when(i == 2, |e| e.text_right())
-                .child(div().text_sm().font_weight(FontWeight::BOLD).child(length(m as u64))).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))));
+                .child(div().text_sm().font_weight(FontWeight::BOLD).child(m.map_or("–".into(), |m| length(m as u64)))).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))));
             out.push(self.come(n + 1, card(look).child(bar).child(words)));
         }
         let mut notes = vec![];
         if let Some(((code, c), past)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say(if past { "{}, {} when you arrived" } else { "{}, {} when you arrive" }, &[tr(word), &warm(c)]))) }
+        if sky_waits { notes.push(("cloud", look.soft, tr("Weather on arrival: …").into())) }
         if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
@@ -333,7 +343,7 @@ impl App_ {
             let c = late.map_or(look.text, |m| late_colour(m, look));
             out = out.child(self.copyable(&format!("{leaving} {name}"), value.clone(), look, div().pt_2().flex().text_sm().child(div().flex_1().text_color(look.soft).child(name)).child(div().font_weight(FontWeight::BOLD).text_color(c).child(value)), cx));
         }
-        let gate = end.signs.iter().find(|s| s.0.ends_with("_gate")).map(|s| s.2.clone()).zip(end.airport);
+        let gate = end.signs.iter().find(|s| s.0.ends_with("_gate") && s.2 != "–").map(|s| s.2.clone()).zip(end.airport);
         if !end.signs.is_empty() { let signs: Vec<_> = end.signs.into_iter().map(|(k, n, v)| self.sign(k, n, v, look, cx)).collect(); out = out.child(div().pt_3().flex().flex_wrap().gap_2().children(signs)) }
         if let Some((g, p)) = gate { let go = self.pill(Button::Stat(format!("gate {leaving}")), tr("Show it on the map"), false, look, move |a, w, cx| a.show_gates(&p, Some(g.clone()), w, cx), cx); out = out.child(div().pt_3().flex().child(go)) }
         out
@@ -394,20 +404,22 @@ impl App_ {
         let mine = self.live.keys.iter().any(|k| k.shop == shop);
         if mine { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, w, cx| { a.keep_key(&live::SHOPS[shop], None, w, cx); a.live.tried = Server::Good("Forgotten."); a.show_key(cx) }, cx)) }
         let tried = match &self.live.tried { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
-        // Only of the chosen one, only where there is a key of its own, and only in its own words: what the app counts misses what was asked elsewhere.
+        // Of each that has a key, and only in its own words: what the app counts misses what was asked elsewhere.
         let when = |t: jiff::Timestamp| t.to_zoned_datetime(jiff::tz::TimeZone::system());
-        let limit = match self.data.as_ref().ok().and_then(|d| d.told(&live::SHOPS[shop], jiff::Timestamp::now())) {
-            Some((left, of, until, asked)) if mine => {
-                let all = match until { Some(u) => say("{} of {} left until {}", &[&left.to_string(), &of.to_string(), &crate::words::day(when(u).date())]), None => say("{} of {} left this month", &[&left.to_string(), &of.to_string()]) };
-                Some(format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()])))
-            }
-            _ if mine => Some(tr("The service has not said how many questions are left.").to_string()),
-            // Without a key nobody has said anything.
-            _ => None,
-        };
+        let limits: Vec<_> = self.live.keys.iter().map(|k| k.shop()).map(|s| {
+            let said = match self.data.as_ref().ok().and_then(|d| d.told(s, jiff::Timestamp::now())) {
+                Some((left, of, until, asked)) => {
+                    let all = match until { Some(u) => say("{} of {} left until {}", &[&left.to_string(), &of.to_string(), &crate::words::day(when(u).date())]), None => say("{} of {} left this month", &[&left.to_string(), &of.to_string()]) };
+                    format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()]))
+                }
+                None => tr("The service has not said how many questions are left.").to_string(),
+            };
+            let kept = (!s.today).then(|| div().child(tr("The last third is kept for flights to come: the age of planes and old flights wait until it is renewed.").to_string()));
+            div().pt_2().text_xs().text_color(look.soft).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(s.service_name())).child(said).children(kept)
+        }).collect();
         let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough. With several keys the services share the work, and none is asked for what another says. Without a key, everything else works.")))
-            .child(div().pt_3().child(shops)).children(limit.map(|l| div().pt_2().text_xs().text_color(look.soft).child(l))).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
-            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s)));
+            .child(div().pt_3().child(shops)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
+            .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(limits);
         let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));
         let finds = self.data.as_ref().is_ok_and(|d| places::service(d).is_some());
         let own = self.place_service.read(cx).text().trim().to_string();

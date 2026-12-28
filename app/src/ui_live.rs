@@ -585,8 +585,10 @@ impl App_ {
         if all.is_empty() { return }
         let (again, asking) = (all.iter().any(|l| l.why == Why::Again), self.round.is_some());
         let n = out.len(); out.push(self.heading(n, tr("Not available"), look));
+        // With the number, where the service said it.
+        let kept = self.live.keys.iter().map(|k| k.shop()).find(|s| !s.today).zip(self.data.as_ref().ok()).map(|(s, d)| d.why_not(s, &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), jiff::Timestamp::now()));
         let rows = all.into_iter().map(|l| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(l.sign, 16., look.soft)))
-            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(l.why.words()))));
+            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(match (&kept, l.why) { (Some(k), Why::Kept) => k.clone(), _ => l.why.words().to_string() }))));
         let mut inside = card(look).flex().flex_col().gap_2().children(rows);
         if again { let go = self.pill(Button::Stat("try again".into()), tr(if asking { "Asking…" } else { "Sync and try again" }), asking, look, |a, w, cx| a.meet(w, cx), cx); inside = inside.child(div().pt_1().flex().child(go)) }
         out.push(self.come(n + 1, inside));
@@ -636,17 +638,19 @@ impl App_ {
         // Room for how likely rain is, only where any is said.
         let wet = all.iter().any(|(day, p)| weather::on(d, p, *day, now).is_some_and(|w| w.rain >= Some(20)));
         let days: Vec<Div> = all.into_iter().filter_map(|(day, place)| {
-            let w = weather::on(d, &place, day, now)?;
+            let w = weather::on(d, &place, day, now);
+            // One that is still asked for has its place already.
+            if w.is_none() && weather::why(d, &place, day, self.today) != Some(crate::lacking::Why::Again) { return None }
             let here = d.city(&place);
             // A hotel is not a town: only where one can be named, and only when it is another.
             let here = if d.code(&place).is_some() { here } else { d.get(&place).and_then(|p| p.text("city")).unwrap_or_default().into() };
             let new = !here.is_empty() && here != town; if new { town = here }
-            let rainy = w.rain.filter(|r| *r >= 20);
+            let rainy = w.as_ref().and_then(|w| w.rain).filter(|r| *r >= 20);
             Some(div().w(px(62.)).flex().flex_col().items_center().gap_1().text_xs()
                 .child(div().w_full().h(px(18.)).text_center().truncate().text_color(look.soft).when(new, |e| e.child(town.clone())))
                 .child(div().font_weight(FontWeight::BOLD).child(format!("{} {}", crate::words::weekday_name(day.weekday().to_monday_zero_offset() as usize), day.day())))
-                .child(icon(weather::called(w.code).1, 20., sky_colour(w.code, look)))
-                .child(div().flex().gap_1().child(div().font_weight(FontWeight::BOLD).child(warm(w.high))).child(div().text_color(look.soft).child(warm(w.low))))
+                .child(match &w { Some(w) => icon(weather::called(w.code).1, 20., sky_colour(w.code, look)), None => icon("cloud", 20., look.line) })
+                .child(match &w { Some(w) => div().flex().gap_1().child(div().font_weight(FontWeight::BOLD).child(warm(w.high))).child(div().text_color(look.soft).child(warm(w.low))), None => div().text_color(look.soft).child("…") })
                 .when(wet, |e| e.child(div().h(px(18.)).text_color(mix(BLUE, 0x8db4ffff, look.night)).children(rainy.map(|r| format!("{r}%"))))))
         }).collect();
         (!days.is_empty()).then(|| card(look).child(div().flex().flex_wrap().gap_y_3().children(days)).child(div().pt_1().text_xs().text_color(look.soft).child(weather::CREDIT)))

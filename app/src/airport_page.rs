@@ -22,10 +22,12 @@ impl App_ {
         let there = jiff::tz::TimeZone::get(d.get(place).and_then(|p| p.text("zone")).unwrap_or(a.zone)).ok().map(|z| z.to_datetime(now));
         let here = there.as_ref().map_or(self.today, |t| t.date());
         let sky = weather::on(d, place, here, now);
+        let waits = sky.is_none() && weather::wanted(d);
         let gone = self.lacking(false, |d, h| crate::lacking::of_airport(d, place, a.country, here, h));
         let head = card(look).p_4().child(div().flex().items_center().gap_3().child(div().text_2xl().font_weight(FontWeight::BOLD).child(code.clone())).child(star).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(a.name)).child(div().text_xs().text_color(look.soft).child(format!("{} {}", flag(a.country), country(a.country)))))
             .children(there.map(|t| div().flex_none().text_right().child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.strftime("%H:%M").to_string())).child(div().text_xs().text_color(look.soft).child(day(t.date()))))))
-            .children(sky.map(|w| div().pt_3().flex().items_center().gap_2().text_sm().child(icon(weather::called(w.code).1, 18., sky_colour(w.code, look))).child(format!("{} · {} / {}", tr(weather::called(w.code).0), warm(w.high), warm(w.low))).child(div().flex_1()).child(div().text_xs().text_color(look.soft).child(weather::CREDIT))));
+            .children(sky.map(|w| div().pt_3().flex().items_center().gap_2().text_sm().child(icon(weather::called(w.code).1, 18., sky_colour(w.code, look))).child(format!("{} · {} / {}", tr(weather::called(w.code).0), warm(w.high), warm(w.low))).child(div().flex_1()).child(div().text_xs().text_color(look.soft).child(weather::CREDIT))))
+            .when(waits, |e| e.child(div().pt_3().flex().items_center().gap_2().text_sm().text_color(look.soft).child(icon("cloud", 18., look.soft)).child(format!("{} · …", tr("Weather")))));
         let all = d.at_airport(place);
         // Nearest first, of those to come.
         let coming: Vec<String> = all.iter().filter(|r| d.begins(r).is_some_and(|m| m.order() > now)).map(|r| r.id.clone()).take(3).collect();
@@ -107,7 +109,7 @@ impl App_ {
         let (_, high, picture) = self.ground.as_ref()?;
         let (high, picture) = (high * (PANEL - 66.) / runways::WIDE, picture.clone());
         let t = self.springs.to(Kind::Sheet, id_of(&("ground", code)), if picture.is_some() { 1. } else { 0. }).clamp(0., 1.);
-        Some(div().w_full().h(px(high)).opacity(t).children(picture.map(|p| img(p).size_full().object_fit(ObjectFit::Contain))))
+        Some(div().w_full().max_w(px(PANEL - 66.)).mx_auto().h(px(high)).opacity(t).children(picture.map(|p| img(p).size_full().object_fit(ObjectFit::Contain))))
     }
 }
 

@@ -6,7 +6,7 @@ impl App_ {
     pub(super) fn money_of(&self, all: Vec<money::Line>, look: Look) -> Option<Div> {
         let day_of = all.iter().find_map(|l| l.worth.as_ref().ok().map(|w| w.day));
         (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(all.into_iter().map(|l| div().flex().justify_between().gap_3()
-            .child(div().min_w_0().truncate().child(format!("{} ({})", l.money.name(), l.money.code))).children(l.worth.ok().map(|w| div().flex_none().font_weight(FontWeight::BOLD).child(w.text)))))
+            .child(div().min_w_0().truncate().child(format!("{} ({})", l.money.name(), l.money.code))).children(match l.worth { Ok(w) => Some(div().flex_none().font_weight(FontWeight::BOLD).child(w.text)), Err(crate::lacking::Why::Again) => Some(div().flex_none().text_color(look.soft).child("…")), Err(_) => None })))
             .children(day_of.map(|t| div().pt_1().text_xs().text_color(look.soft).child(format!("{} · {}", money::CREDIT, date(t))))))
     }
     /// In which money the user counts.

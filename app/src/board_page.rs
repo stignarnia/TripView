@@ -11,6 +11,11 @@ impl App_ {
     pub(super) fn sky_key(&self) -> Option<live::Key> { self.live.keys.iter().find(|k| k.shop().service == "skylink").cloned() }
     fn board_of(&self) -> Option<(String, String)> { match &self.page { Page::Airport(p) | Page::Board(p) => Some((p.clone(), self.data.as_ref().ok()?.airport(p)?.code.to_string())), _ => None } }
     pub(super) fn boards_busy(&self) -> bool { self.boards.busy.is_some() || self.boards.asking.is_some() }
+    /// Why this service is not asked now, if so.
+    pub(super) fn spared(&self, shop: &live::Shop) -> Option<String> {
+        let (d, now, month) = (self.data.as_ref().ok()?, jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        (!d.spare(shop, &month, now)).then(|| d.why_not(shop, &month, now))
+    }
     pub(super) fn asking_more(&self, flight: &str) -> bool { self.boards.asking.as_deref() == Some(flight) }
     fn boards_folder(&self) -> Option<PathBuf> { Some(self.cache.as_ref()?.parent()?.join("boards")) }
     /// Questions that were asked count, those that failed too.
@@ -250,10 +255,11 @@ impl App_ {
         let n = out.len(); out.push(self.heading(n, tr("How late things run now"), look));
         let Some(b) = self.boards.all.get(code) else {
             let bad = self.boards.bad.as_ref().filter(|b| b.0 == code).map(|b| b.1.clone());
-            let (text, again) = if self.sky_key().is_none() { (tr("Departures, arrivals and delays come from SkyLink: its key goes into the settings, and is free.").to_string(), None) } else { match bad { Some(b) => (b, Some(())), None => (tr("Asking…").to_string(), None) } };
+            let (text, again) = if self.sky_key().is_none() { (tr("Departures, arrivals and delays come from SkyLink: its key goes into the settings, and is free.").to_string(), None) } else { match (self.sky_key().and_then(|k| self.spared(k.shop())), bad) { (Some(why), _) => (why, Some(())), (_, Some(b)) => (b, Some(())), _ => (tr("Asking…").to_string(), None) } };
             let mut inside = card(look).text_sm().text_color(look.soft).child(text);
             if again.is_some() { let go = self.pill(Button::Stat("board again".into()), tr("Try again"), false, look, |a, _, cx| { a.boards.rest = None; a.look_at_the_board(cx); cx.notify() }, cx); inside = inside.child(div().pt_2().flex().child(go)) }
             out.push(self.come(n + 1, inside));
+            if self.sky_key().is_some() && again.is_none() { out.push(self.heading(n + 2, tr("Departures and arrivals"), look)); out.push(self.come(n + 3, card(look).text_sm().text_color(look.soft).child(tr("Asking…").to_string()))) }
             return
         };
         let on = self.boards.arrivals;

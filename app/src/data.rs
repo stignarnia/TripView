@@ -397,6 +397,12 @@ impl Data {
         let (spent, limit) = self.spent(shop, month, now);
         spent + shop.cost * self.known_as(r, shop).len() as u64 <= if live::late(r, now) { limit - limit / 3 } else { limit }
     }
+    /// Why a service is not asked: nothing is left, or what is left, the last third, is kept for flights to come. A number only where the service itself said one.
+    pub fn why_not(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> String {
+        let (n, of) = self.spent(shop, month, now);
+        if n + shop.cost > of { return say("{}: the questions of this month are used up", &[shop.service_name()]) }
+        match self.told(shop, now) { Some((left, of, ..)) => say("Not asked: {} has {} of {} left, and the last third is kept for flights to come", &[shop.service_name(), &left.to_string(), &of.to_string()]), None => say("Not asked: the last third of {} is kept for flights to come", &[shop.service_name()]) }
+    }
     /// Whether plenty is left, for what is not about a flight.
     pub fn spare(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool { let (n, of) = self.spent(shop, month, now); n + of / 3 < of }
     /// What these fields say in all things of a kind, or of any, and how often.
@@ -602,11 +608,17 @@ impl Data {
     }
     /// How the time of a flight went, from gate to gate: a name, minutes, and whether in the air. Nothing if a time is missing, or if they do not follow one another.
     pub fn phases(&self, r: &Record) -> Option<[(&'static str, i64, bool); 3]> {
-        let at = |k: &str| r.moment(k).filter(|m| !m.day_only);
-        let [a, b, c, d] = [at("departed")?, at("took_off")?, at("landed")?, at("arrived")?];
-        let all = [("To the runway", between(&a, &b), false), ("In the air", between(&b, &c), true), ("To the gate", between(&c, &d), false)];
-        (all.iter().all(|p| p.1 > 0) && all[0].1 < 240 && all[2].1 < 240).then_some(all)
+        let [a, b, c] = self.phases_so_far(r);
+        Some([(a.0, a.1?, a.2), (b.0, b.1?, b.2), (c.0, c.1?, c.2)])
     }
+    /// The same while times are still missing.
+    pub fn phases_so_far(&self, r: &Record) -> [(&'static str, Option<i64>, bool); 3] {
+        let at = |k: &str| r.moment(k).filter(|m| !m.day_only);
+        let took = |a: &str, z: &str, most: i64| Some(between(&at(a)?, &at(z)?)).filter(|m| *m > 0 && *m < most);
+        [("To the runway", took("departed", "took_off", 240), false), ("In the air", took("took_off", "landed", i64::MAX), true), ("To the gate", took("landed", "arrived", 240), false)]
+    }
+    /// A flight of about now, about which answers still come: what they fill has its place on the page from the start.
+    pub fn is_filling(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && r.get("cancelled") != Some(&Value::Bool(true)) && leaves(r).or_else(|| r.moment("took_off")?.instant()).is_some_and(|t| t.duration_since(now).as_hours().abs() < 24) }
     pub fn end(&self, r: &Record, leaving: bool) -> End {
         let k = if leaving { ["from", "departs", "departs_expected", "departed", "took_off", "boarding"] } else { ["to", "arrives", "arrives_expected", "arrived", "landed", ""] };
         let [plan, expected, actual, wheels, boarding] = [1, 2, 3, 4, 5].map(|i| r.moment(k[i]));
