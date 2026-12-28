@@ -185,6 +185,19 @@ impl App_ {
             if t > 14. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=keep:<trip>` presses the button that keeps its map. `kept:<trip>` then goes to each of its airports, ten seconds each and down to the streets, to one far from them, and back, and leaves the window to the user: to be started without internet.
+        if let Some((what, trip)) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.split_once(':').filter(|w| w.0 == "keep" || w.0 == "kept").map(|w| (w.0.to_string(), w.1.to_string()))) {
+            let mut stops: Vec<String> = vec![];
+            for r in d.trip(&trip).into_iter().flat_map(|x| &x.items).filter_map(|i| d.get(i)) { for p in ["from", "to"].iter().filter_map(|k| r.text(k)) { if d.airport(p).is_some() && !stops.iter().any(|s| s == p) { stops.push(p.into()) } } }
+            stops.push("place:LHR".into());
+            let n = (t / 10.) as usize;
+            let want = if what == "kept" && (1..=stops.len()).contains(&n) { Page::Airport(stops[n - 1].clone()) } else { Page::Trip(trip.clone()) };
+            if n <= stops.len() + 1 && self.page != want { self.go(want, window, cx) }
+            // Down to the streets, once it has got there.
+            if what == "kept" && (3. ..3.3).contains(&(t % 10.)) && (1..=stops.len()).contains(&n) && let Some(at) = self.data.as_ref().ok().and_then(|d| d.airport(&stops[n - 1])).map(|a| (a.lon, a.lat)) { self.fly(Pose { lon: at.0, lat: at.1, zoom: 13.2, pitch: 0., bearing: 0. }, window, cx) }
+            if what == "keep" && (3. ..3.5).contains(&t) && self.shown.map.is_none() && !kept_maps(&self.cache).is_some_and(|f| maps::is_kept(&f, &trip)) { self.keep_map(&trip, window, cx) }
+            return
+        }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pass:").map(String::from)) {
             let want = if t < 5. { Page::Item(one) } else { Page::Pass(one) };
