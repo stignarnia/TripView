@@ -20,6 +20,29 @@ pub(super) fn crisp(path: PathBuf, side: f32) -> Img {
     }).clone());
     match made { Some(i) => img(i), None => img(path) }
 }
+/// A drawing (SVG) made in the very points of the screen it is shown on. GPUI makes one in its own size, and the graphics device then skips points where it shrinks it: thin lines break, most of all on screens that are not sharp.
+struct Drawn;
+impl Asset for Drawn {
+    type Source = (PathBuf, u32, u32);
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+    fn load((path, wide, high): Self::Source, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        async move { draw_svg(&path, wide, high).map(|p| Arc::new(RenderImage::new(vec![image::Frame::new(p)]))).map_err(|e| { log::warn!("{}: {e:#}", path.display()); Arc::new(e).into() }) }
+    }
+}
+/// Its points, blue first, as GPUI wants them.
+pub(super) fn draw_svg(path: &std::path::Path, wide: u32, high: u32) -> anyhow::Result<image::RgbaImage> {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_data(&std::fs::read(path)?, &usvg::Options::default(), &usvg::Resolvers::default())?;
+    let mut points = tiny_skia::Pixmap::new(wide, high).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
+    resvg::render(&tree, tiny_skia::Transform::from_scale(wide as f32 / tree.size().width(), high as f32 / tree.size().height()), &mut points.as_mut());
+    let bytes = points.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.blue(), c.green(), c.red(), c.alpha()] }).collect();
+    image::RgbaImage::from_raw(wide, high, bytes).ok_or_else(|| anyhow::anyhow!("not all points are there"))
+}
+/// A plane, so many points wide and high.
+pub(super) fn drawing(path: PathBuf, wide: f32, high: f32) -> Img {
+    let made = move |window: &mut Window, cx: &mut App| { let s = window.scale_factor(); window.use_asset::<Drawn>(&(path.clone(), (wide * s).round() as u32, (high * s).round() as u32), cx) };
+    img(made).flex_none().w(px(wide)).h(px(high))
+}
 /// A picture as wide as the panel. It keeps to its height, whatever its own shape.
 pub(super) fn photo(path: PathBuf, height: f32) -> Div { div().relative().w_full().h(px(height)).mb_3().child(img(path).absolute().size_full().rounded(px(14.)).object_fit(ObjectFit::Cover)) }
 pub(super) fn card(look: Look) -> Div { div().p_3().rounded(px(14.)).border_1().border_color(look.line).bg(look.card) }
@@ -146,6 +169,7 @@ impl App_ {
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("edit:").map(String::from)) {
             if t < 9. { if self.page != Page::Edit(one.clone()) { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one.clone()), window, cx) } self.go(Page::Edit(one), window, cx) } }
             else if let Page::Edit(_) = self.page { self.type_hour("09:30", cx); self.save_edits(window, cx) }
+            if t > 2. && t < 9. { self.type_names(cx) }
             if (3. ..9.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 3.) / 3.).min(1.))) }
             if t > 12. && self.ask.is_none() && self.toast.is_some() { self.toast = None; self.ask(Ask::Delete(std::env::var("TRIP_SCRIPT").unwrap_or_default()[5..].into()), window, cx) }
             if t > 17. { cx.quit() }
@@ -267,10 +291,11 @@ impl App_ {
                 div().absolute().left(px(m.x * k - room * m.anchor)).top(px(m.y * k - size)).w(px(room)).flex().map(|e| if m.anchor == 1. { e.justify_end() } else if m.anchor == 0.5 { e.justify_center() } else { e })
                     .text_size(px(size)).line_height(px(size * 1.2)).font_weight(FontWeight::BOLD).text_color(rgb(m.colour)).child(text)
             }).collect::<Vec<_>>();
-            let high = p.high * k;
+            // Whole points, or its edges fall between two.
+            let high = (p.high * k).round();
             div().id(id).relative().h(px(high + 64.)).w_full().overflow_hidden().rounded(px(14.)).bg(linear_gradient(180., linear_color_stop(rgb(top), 0.), linear_color_stop(rgb(low), 1.)))
                 .children((!(5..=20).contains(&hour)).then(|| div().absolute().inset_0().children(stars(wide + 20., (high + 64.) / 2.))))
-                .child(div().absolute().top(px(34. - 4. * level + 10. * (1. - come))).left(px(8. + wide * 1.05 * (1. - come))).w(px(wide)).h(px(high)).child(img(p.path).size_full()).children(marks))
+                .child(div().absolute().top(px(34. - 4. * level + 10. * (1. - come))).left(px(8. + wide * 1.05 * (1. - come))).w(px(wide)).h(px(high)).child(drawing(p.path, wide, high)).children(marks))
                 .child(touchable(id, cx.entity(), 14., look.wave))
         });
         let model = plane.model.clone().map(|m| self.copyable("plane model", m.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).child(m), cx));

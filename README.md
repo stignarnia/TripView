@@ -121,6 +121,8 @@ Run the tests with `cargo test`.
 - [gpui-maps](https://github.com/swatmobility/gpui-maps), the map engine
 - [gpui-mobile](https://github.com/itsbalamurali/gpui-mobile), GPUI on Android
 - [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://www.openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, for the maps
+- [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2025, CC BY-NC-SA 4.0), for the photos of the ground
+- [EUMETSAT](https://view.eumetsat.int) (contains modified EUMETSAT Meteosat data, CC BY 4.0), for the clouds
 - [Open-Meteo](https://open-meteo.com), for the weather, CC BY 4.0
 - [Overpass API](https://overpass-api.de), for the floors of airports, out of OpenStreetMap (ODbL)
 - [Nominatim](https://nominatim.org), OpenStreetMap's search, for where stations and hotels lie ([its rules](https://operations.osmfoundation.org/policies/nominatim/))

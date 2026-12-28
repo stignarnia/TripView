@@ -409,7 +409,7 @@ impl App_ {
             let tails = self.chosen.tails && !s.tails.is_empty() || s.models.is_empty();
             let all = if tails { &s.tails } else { &s.models };
             let which = self.choice(vec![("Models", !tails), ("Tail numbers", tails)], look, |a, i, _, cx| { a.chosen.tails = i == 1; cx.notify() }, cx);
-            let picture = self.data.as_ref().ok().and_then(|d| all[0].flights.iter().rev().find_map(|f| d.plane(d.get(f)?)?.picture)).map(|p| div().px_2().pt_2().child(img(p.path).w_full().h(px(p.high / p.wide * 350.)).object_fit(ObjectFit::Contain)));
+            let picture = self.data.as_ref().ok().and_then(|d| all[0].flights.iter().rev().find_map(|f| d.plane(d.get(f)?)?.picture)).map(|p| div().px_2().pt_2().flex().justify_center().child(drawing(p.path, 350., (p.high / p.wide * 350.).round())));
             let title = all[0].name.clone();
             let top = self.figure(title.clone(), &format!("{} · {}", tr(if tails { "Top plane" } else { "Top model" }), count(all[0].flights.len(), "flight")), &title, &all[0].flights, look, cx);
             let most = all[0].flights.len(); let mut rows = vec![];

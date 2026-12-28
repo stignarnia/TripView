@@ -17,13 +17,32 @@ impl App_ {
         let all = correct::entries(d, r).into_iter().map(|e| {
             let typed = !matches!(e.part, Part::Yes | Part::Pick(_));
             let field = typed.then(|| { let (text, long) = (e.text.clone(), e.part == Part::Long); cx.new(|cx| if long { Field::tall(&text.replace(correct::LINE, "\n"), cx) } else { Field::new(&text, "", false, cx) }) });
-            if let Some(f) = &field { listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })) }
+            if let Some(f) = &field { listening.push(Self::listen(f, window, cx)) }
             (e, field)
         }).collect();
         self.editing = Some(Editing { id: id.into(), all, bad: None, _listening: listening });
     }
+    fn listen(f: &Entity<Field>, window: &Window, cx: &mut Context<Self>) -> Subscription {
+        cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } a.one_more(w, cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })
+    }
+    /// Below a new traveller there is room for another, as soon as a name is begun.
+    fn one_more(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(e) = &self.editing else { return };
+        let Some(last) = e.all.iter().rposition(|x| x.0.part == Part::Someone) else { return };
+        if !e.all[last].1.as_ref().is_some_and(|f| !f.read(cx).text().trim().is_empty()) { return }
+        let mut new = e.all[last].0.clone(); new.text = String::new();
+        let field = cx.new(|cx| Field::new("", "", false, cx));
+        let heard = Self::listen(&field, window, cx);
+        if let Some(e) = &mut self.editing { e.all.insert(last + 1, (new, Some(field))); e._listening.push(heard) }
+        cx.notify();
+    }
     /// For the script that shows this page.
     pub(super) fn type_hour(&mut self, hour: &str, cx: &mut Context<Self>) { if let Some(f) = self.editing.iter().flat_map(|e| &e.all).find(|e| e.0.part == Part::Hour && !e.0.was.is_empty() && e.0.key == "departs").and_then(|e| e.1.clone()) { f.update(cx, |f, cx| f.set(hour, cx)) } }
+    /// And two new names, for the same script.
+    pub(super) fn type_names(&mut self, cx: &mut Context<Self>) {
+        let boxes: Vec<_> = self.editing.iter().flat_map(|e| &e.all).filter(|e| e.0.part == Part::Someone).filter_map(|e| e.1.clone()).collect();
+        if let Some(f) = boxes.last().filter(|_| boxes.len() < 3) { f.update(cx, |f, cx| f.set(["Cleo Reed", "Dan Reed"][boxes.len() - 1], cx)) }
+    }
     pub(super) fn save_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(e), Ok(d), Some(s)) = (&mut self.editing, &self.data, &self.store) else { return };
         for (x, f) in &mut e.all { if let Some(f) = f { x.text = f.read(cx).text().replace('\n', &correct::LINE.to_string()) } }

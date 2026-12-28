@@ -206,7 +206,7 @@ impl App_ {
     }
     /// The floor that is chosen, instead of the gates of all floors.
     pub(super) fn draw_floors(&mut self, cx: &mut Context<Self>) {
-        let (dark, cache) = (self.dark, self.cache.clone());
+        let plain = self.basemap().style;
         let shape = self.floors.as_ref().map(|(_, f, on)| f.draw(*on, self.dark));
         let signs: Vec<_> = self.floors.iter().flat_map(|f| f.1.signs()).filter(|s| self.signs.insert(s.clone())).filter_map(|(k, pale)| Some((crate::floors::sign_name(&k, pale), crate::signs::picture(&k, pale)?))).collect();
         self.map.update(cx, |m, cx| {
@@ -217,7 +217,7 @@ impl App_ {
                 let mut s = m.style().clone();
                 s.layers.retain(|l| l.id() != gates::LAYER && !l.id().starts_with("poi") && !l.id().contains("one_way") && l.kind() != "fill-extrusion");
                 m.set_style(s);
-            } else if !there && shape.is_none() { m.set_style(load(dark, &cache).style) }
+            } else if !there && shape.is_none() { m.set_style(plain) }
             m.set_source_below_labels("floors", true);
             if let Err(e) = m.set_source("floors", shape.as_deref().unwrap_or(r#"{"type":"FeatureCollection","features":[]}"#), cx) { log::error!("the floors: {e}") }
             cx.notify();
@@ -231,7 +231,7 @@ impl App_ {
 
     /// The names under the pins, which the map keeps clear of its own.
     pub(super) fn labels(&mut self, cx: &mut Context<Self>) {
-        let (ink, halo) = if self.dark { ("#ffffff", "#10151c") } else { ("#1b2430", "#ffffff") };
+        let (ink, halo) = if self.dark || self.seen.photo { ("#ffffff", "#10151c") } else { ("#1b2430", "#ffffff") };
         // Many pins are small, so that they do not hide their own names.
         let many = self.pins.len() > 20;
         let features: Vec<_> = self.pins.iter().map(|p| {
@@ -293,8 +293,9 @@ impl App_ {
     pub(super) fn keep_style(&self) { if let Some(s) = &self.store { if let Err(e) = s.set_here("dark", if self.dark { "yes" } else { "no" }) { log::error!("{e:#}") } } }
 
     pub(super) fn load_style(&mut self, cx: &mut Context<Self>) {
-        let b = load(self.dark, &self.cache);
+        let b = self.basemap();
         self.map.update(cx, |m, cx| { m.set_style(b.style); cx.notify() });
+        self.lay(cx);
         self.draw_floors(cx);
         if let Some(s) = b.sprite { fetch_signs(self.map.downgrade(), s, &self.cache, &self.runtime, cx) }
         self.labels(cx);

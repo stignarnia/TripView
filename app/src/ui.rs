@@ -28,6 +28,8 @@ mod seat_page;
 mod edit_page;
 #[path = "airport_page.rs"]
 mod airport_page;
+#[path = "above_page.rs"]
+mod above_page;
 #[path = "away_page.rs"]
 mod away_page;
 #[path = "board_page.rs"]
@@ -141,7 +143,7 @@ pub struct App_ {
     floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
-    boards: board_page::Boards, fetching: away_page::Fetching,
+    boards: board_page::Boards, fetching: away_page::Fetching, seen: above_page::Seen,
     folder: PathBuf,
     store: Option<Store>,
     data: Result<Data, String>,
@@ -276,7 +278,7 @@ impl App_ {
         }).detach();
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
         cx.spawn_in(window, async move |this, cx| {
-            let _ = this.update(cx, |a: &mut Self, cx| a.take_keys(cx));
+            let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx) });
             // Keys handed over in a file, once: `TRIP_KEY=file`, as `{"aviationstack": "…", "RapidAPI": "…"}`.
             let given = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
             for (name, k) in given.as_ref().and_then(|g| g.as_object()).into_iter().flatten() {
@@ -323,7 +325,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, boards: Default::default(), fetching: Default::default(), folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, boards: Default::default(), fetching: Default::default(), seen: Default::default(), folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -592,7 +594,11 @@ impl Render for App_ {
             }
             all
         });
-        let below = if modes.is_some() { 164. } else if lift.is_some() { 80. + tall } else { 68. };
+        let above = if modes.is_some() { 164. } else { 68. };
+        // Inside an airport there is nothing to see from above.
+        let eyes = lift.is_none().then(|| self.see_buttons(look, cx));
+        let hour = self.cloud_hour(look).filter(|_| lift.is_none());
+        let below = if lift.is_some() { 80. + tall } else { above + 96. };
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))
@@ -602,6 +608,8 @@ impl Render for App_ {
             .children(if whole { None } else { self.told(look, cx) })
             .child(div().absolute().top(top + px(12.)).right_4().size(px(42.)).child(round(style_id, style).child(sun).on_click(cx.listener(|a, _, _, cx| { a.switch_style(cx); a.keep_style() }))))
             .children(modes.map(|m| div().absolute().top(top + px(68.)).right_4().child(m)))
+            .children(eyes.map(|e| div().absolute().top(top + px(above)).right_4().child(e)))
+            .children(hour.map(|h| div().absolute().bottom_3().left_3().child(h)))
             .children(lift.map(|l| div().absolute().top(top + px(68.)).right_4().child(l)))
             .when(!whole && self.ask.is_some(), |d| d.child(div().id("outside").absolute().size_full().occlude().on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx)))))
             .when(north > 0.02, |d| d.child(div().absolute().top(top + px(below) - px(14. * (1. - north))).right_4().size(px(42.)).opacity(north.clamp(0., 1.))
@@ -611,7 +619,7 @@ impl Render for App_ {
         {
             use gpui_mobile::StatusBarContentStyle::{Dark, Light};
             let ground = gpui_maps::render::globe::unproject_to_world_on_globe(self.map.read(cx).camera(), true, 40., f32::from(top) / 2.).is_some();
-            gpui_mobile::set_system_chrome(&gpui_mobile::SystemChromeStyle { status_bar_style: if ground && !self.dark { Dark } else { Light }, ..Default::default() });
+            gpui_mobile::set_system_chrome(&gpui_mobile::SystemChromeStyle { status_bar_style: if ground && !self.dark && !self.seen.photo { Dark } else { Light }, ..Default::default() });
         }
         let margins = frame::margins(window);
         window.set_client_inset(margins.top.max(margins.left).max(margins.bottom).max(margins.right));

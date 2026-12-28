@@ -205,7 +205,10 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
                 }
             }
             Part::Someone => {
-                let who = match d.people.iter().find(|p| d.person(p).eq_ignore_ascii_case(text)) { Some(p) => p.clone(), None => { let p = new_id("person")?; out.extend([Step::Create(p.clone()), set(&p, "name", json!(text))]); p } };
+                // The same new name twice is one person.
+                let twice = out.iter().any(|s| matches!(s, Step::Set(p, f, Value::String(n)) if p.starts_with("person:") && f == "name" && n.to_lowercase() == text.to_lowercase()));
+                if twice { continue }
+                let who = match d.people.iter().find(|p| d.person(p).to_lowercase() == text.to_lowercase()) { Some(p) => p.clone(), None => { let p = new_id("person")?; out.extend([Step::Create(p.clone()), set(&p, "name", json!(text))]); p } };
                 out.push(set(id, &format!("people/{who}"), json!(true)));
             }
         }
@@ -356,6 +359,20 @@ mod tests {
         // On one stretch alone: on the trip, but not on the other stretch.
         typed(&mut s, "flight:1", &[("someone", Part::Someone, "Bob")]).unwrap();
         assert_eq!((on(&s, "trip:1").len(), on(&s, "flight:1").len(), on(&s, "flight:2").len()), (2, 2, 1));
+    }
+    #[test]
+    fn several_people_join_at_once() {
+        for (id, both) in [("trip:1", true), ("flight:1", false)] {
+            let mut s = store(); let d = data(&s);
+            let mut all = entries(&d, d.get(id).unwrap());
+            let at = all.iter().position(|e| e.part == Part::Someone).unwrap();
+            for name in ["Cleo", "Dan", "cleo", "Bob", ""] { let mut e = all[at].clone(); e.text = name.into(); all.insert(at + 1, e) }
+            let own = s.record(id).unwrap().unwrap();
+            let made = steps(&d, &own, &all, "2030-01-01".parse().unwrap()).unwrap().unwrap(); apply(&mut s, &made).unwrap();
+            let d = data(&s); let on = |id: &str| { let mut n: Vec<_> = d.get(id).unwrap().members("people").filter(|p| *p != ME).map(|p| d.person(p).to_lowercase()).collect(); n.sort(); n.join(" ") };
+            assert_eq!((on(id), on("trip:1"), on("flight:1")), ("bob cleo dan".into(), "bob cleo dan".into(), "bob cleo dan".into()), "{id}");
+            assert_eq!(on("flight:2"), if both { "bob cleo dan" } else { "" });
+        }
     }
     #[test]
     fn another_airport_number_and_booking() {
