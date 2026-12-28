@@ -557,32 +557,24 @@ impl App_ {
             });
         }).detach();
     }
-    /// What foreign money is worth, once a day while a trip needs it.
+    /// What foreign money is worth, once a day while a trip needs it, and as it was, for trips that are over.
     pub(super) fn look_at_money(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.shown.money || self.script.is_some() || !self.may_ask() || self.shown.rest.get(money::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
         let Ok(d) = &self.data else { return };
         let now = jiff::Timestamp::now();
-        if !money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }, match &self.page { Page::Airport(p) => d.airport(p).map(|a| a.country), _ => None }) { return }
+        let (due, past) = (money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }, match &self.page { Page::Airport(p) => d.airport(p).map(|a| a.country), _ => None }), money::long_ago(d, self.today));
+        if !due && past.is_empty() { return }
+        let today = self.today;
         self.shown.money = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let got = runtime.spawn(money::ask(now)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let got = runtime.spawn(async move { if due { Ok(vec![(money::ANSWER.to_string(), money::ask(now).await?)]) } else { money::ask_long_ago(&past, today, now).await } }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.money = false;
-                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(money::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")) });
-                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+                let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in v { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_money(window, cx) } Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
             });
         }).detach();
-    }
-    /// The money of these countries, a line each, with what it is worth if that is known.
-    pub(super) fn money_of(&self, lands: &[&str], look: Look) -> Option<Div> {
-        let d = self.data.as_ref().ok()?;
-        let all: std::collections::BTreeSet<_> = lands.iter().filter_map(|l| money::of(l)).filter(|m| m.code != "EUR").collect();
-        let worth: Vec<_> = all.iter().map(|m| (m, money::worth(d, m.code, jiff::Timestamp::now()))).collect();
-        let day_of = worth.iter().find_map(|w| w.1.as_ref().map(|w| w.day));
-        (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(worth.iter().map(|(m, w)| div().flex().justify_between().gap_3()
-            .child(div().min_w_0().truncate().child(format!("{} ({})", m.name(), m.code))).children(w.as_ref().map(|w| div().flex_none().font_weight(FontWeight::BOLD).child(w.text.clone())))))
-            .children(day_of.map(|t| div().pt_1().text_xs().text_color(look.soft).child(format!("{} · {}", money::CREDIT, day(t))))))
     }
     /// What this page could tell and does not, each with the reason, and the sync button where that helps.
     pub(super) fn lacks(&mut self, all: Vec<crate::lacking::Lack>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {

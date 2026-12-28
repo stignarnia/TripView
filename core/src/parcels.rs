@@ -82,8 +82,8 @@ fn of_answer(id: &str, flights: &HashMap<&str, BTreeSet<String>>, spans: &[(Date
     match what {
         "track" | "board" => flights.get(of).cloned(),
         "live" => flights.get(of.rsplit_once('-')?.0).cloned(),
-        // The weather of a day belongs to the trips of that day.
-        "sky" => {
+        // The weather and the money of a day belong to the trips of that day.
+        "sky" | "rates" => {
             let day: Date = of.get(of.len().checked_sub(10)?..)?.parse().ok()?;
             let all: BTreeSet<String> = spans.iter().filter(|(a, z, _)| a.saturating_sub(1.day()) <= day && day <= z.saturating_add(1.day())).map(|s| s.2.clone()).collect();
             (!all.is_empty()).then_some(all)
@@ -116,7 +116,7 @@ mod tests {
             for (i, t, b) in [("flight:1", "trip:old", "booking:1"), ("flight:2", "trip:new", "booking:2"), ("stay:1", "trip:old", "booking:2")] { e.set(i, "trip", t)?; e.set(i, "booking", b)? }
             for b in ["booking:1", "booking:2", "booking:3"] { e.set(b, "code", "X")? }
             e.set("booking:1", &format!("files/{f1}"), json!({ "sort": "ticket" }))?; e.set(&f1, "name", "Mail")?; e.set(&f1, &format!("files/{f2}"), true)?; e.set(&f2, "name", "Paper")?; e.set(&f3, "name", "Way")?;
-            for a in ["answer:live-1-skylink", "answer:board-9", "answer:plane-X-Y", "answer:sky-45.5,-9.2-2024-12-31", "answer:sky-45.5,9.2-2029-01-01"] { e.set(a, "answer", 1)? }
+            for a in ["answer:live-1-skylink", "answer:board-9", "answer:plane-X-Y", "answer:sky-45.5,-9.2-2024-12-31", "answer:sky-45.5,9.2-2029-01-01", "answer:rates-2024-12-31"] { e.set(a, "answer", 1)? }
             e.set("answer:track-1", "answer", json!({ "file": f3 }))?;
             e.set("flight:board-SN3146-2026-12-28-LIN", "number", "SN3146")?; e.set("answer:board-board-SN3146-2026-12-28-LIN", "answer", 1)?;
             e.set("place:LIN", "code", "LIN")?; e.set("submarine:1", "depth", 4)
@@ -126,7 +126,7 @@ mod tests {
         let h = homes(&all, "2030-01-01".parse().unwrap());
         let at = |id: &str| h[id].iter().map(String::as_str).collect::<Vec<_>>().join(" ");
         for (id, home) in [("trip:old", "2025"), ("trip:new", "now"), ("trip:open", "now"), ("trip:older", "2024"), ("flight:1", "2025"), ("stay:1", "2025"), ("booking:1", "2025"), ("booking:2", "2025 now"), ("booking:3", "now"), (&f1, "2025"), (&f2, "2025"), (&f3, "2025"),
-            ("answer:live-1-skylink", "2025"), ("answer:track-1", "2025"), ("answer:board-9", "now"), ("answer:plane-X-Y", "now"), ("answer:sky-45.5,-9.2-2024-12-31", "2025"), ("answer:sky-45.5,9.2-2029-01-01", "now"),
+            ("answer:live-1-skylink", "2025"), ("answer:track-1", "2025"), ("answer:board-9", "now"), ("answer:plane-X-Y", "now"), ("answer:sky-45.5,-9.2-2024-12-31", "2025"), ("answer:sky-45.5,9.2-2029-01-01", "now"), ("answer:rates-2024-12-31", "2025"),
             ("flight:board-SN3146-2026-12-28-LIN", "LIN-2026-12"), ("answer:board-board-SN3146-2026-12-28-LIN", "LIN-2026-12"), ("place:LIN", "now"), ("submarine:1", "now")] { assert_eq!(at(id), home, "{id}") }
         assert!(at_hand(&all, &h).is_empty());
         // It stays at hand for a week after its end.

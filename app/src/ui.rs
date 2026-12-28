@@ -28,6 +28,8 @@ mod seat_page;
 mod edit_page;
 #[path = "airport_page.rs"]
 mod airport_page;
+#[path = "money_page.rs"]
+mod money_page;
 #[path = "aboard_page.rs"]
 mod aboard_page;
 #[path = "above_page.rs"]

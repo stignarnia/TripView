@@ -98,10 +98,8 @@ impl App_ {
         }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
-        if self.data.as_ref().is_ok_and(|d| d.trip(trip).is_some_and(|t| t.end.is_none_or(|e| e >= self.today))) {
-            let lands = self.data.as_ref().map(|d| money::lands(d, trip)).unwrap_or_default();
-            if let Some(m) = self.money_of(&lands.iter().map(String::as_str).collect::<Vec<_>>(), look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }
-        }
+        let monies = self.data.as_ref().map(|d| money::of_trip(d, trip, jiff::Timestamp::now(), self.today)).unwrap_or_default();
+        if let Some(m) = self.money_of(monies, look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }
         let gone = self.lacking(false, |d, h| crate::lacking::of_trip(d, trip, h));
         self.lacks(gone, &mut out, look, cx);
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
@@ -450,6 +448,7 @@ impl App_ {
         let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. Each day is kept, so that you still know how it was. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is. For trips of more than three months ago the days are sent too."))).child(skies)
             .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
         let skies = self.growing("weather", true, skies, look, cx);
+        let monies = self.home_money(look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
         // Counted once, for it looks at every file.
         let room = kept_maps(&self.cache).map(|f| *self.shown.maps.get_or_insert_with(|| maps::size(&f))).filter(|n| *n > 0).map(|n| {
@@ -457,7 +456,7 @@ impl App_ {
             div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Maps kept for your trips: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
         });
         let licences = self.row(16, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Sync").to_string(), look), self.come(7, sync), self.heading(8, tr("Flights to come").to_string(), look), self.come(9, flights), self.heading(10, tr("New places").to_string(), look), self.come(11, lookup), self.heading(12, tr("Weather").to_string(), look), self.come(13, skies), self.heading(14, tr("Your data").to_string(), look), self.come(15, card(look).text_sm().child(here).children(room)), licences]
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your money").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("New places").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), licences]
     }
 
     /// What is being asked, over the panel.

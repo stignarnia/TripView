@@ -42,6 +42,7 @@ impl App_ {
         let long: Vec<_> = coming.into_iter().map(|id| { let m = d.get(&id).and_then(|r| d.minutes(r)).map(|m| (length(m), look.soft)); (id, m) }).collect();
         let looked: Vec<String> = d.looked_at(place).iter().map(|r| r.id.clone()).collect();
         let id = place.to_string();
+        let monies = money::now_of(d, &[a.country.to_string()], true, jiff::Timestamp::now());
         let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
         let way = way_to(a);
         let there = self.pill(Button::Stat("take me there".into()), tr("Take me there"), false, look, move |_, _, cx| cx.open_url(&way), cx);
@@ -62,7 +63,7 @@ impl App_ {
             about = facts;
         }
         self.board_part(place, &code, &mut out, look, cx);
-        if let Some(m) = self.money_of(&[a.country], look) { let n = out.len(); out.push(self.heading(n, tr("Money"), look)); out.push(self.come(n + 1, m)) }
+        if let Some(m) = self.money_of(monies, look) { let n = out.len(); out.push(self.heading(n, tr("Money"), look)); out.push(self.come(n + 1, m)) }
         self.lacks(gone, &mut out, look, cx);
         if !long.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));

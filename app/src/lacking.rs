@@ -93,7 +93,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     out
 }
 
-/// Of a trip: the weather of its days, its places, and its money while it is not over.
+/// Of a trip: the weather of its days, its places, and its money.
 pub fn of_trip(d: &Data, trip: &str, h: &Here) -> Vec<Lack> {
     let mut out = vec![];
     let Some(tr) = d.trip(trip) else { return out };
@@ -101,18 +101,17 @@ pub fn of_trip(d: &Data, trip: &str, h: &Here) -> Vec<Lack> {
     let mut days: std::collections::BTreeMap<Why, usize> = Default::default();
     for (day, p) in &all { if weather::on(d, p, *day, h.now).is_none() && let Some(why) = weather::why(d, p, *day, h.today) { *days.entry(why).or_default() += 1 } }
     for (why, n) in days { out.push(lack("cloud", if n == all.len() { t("Weather").to_string() } else { say("Weather of {} of {} days", &[&n.to_string(), &all.len().to_string()]) }, why)) }
-    if tr.end.is_none_or(|e| e >= h.today) { out.extend(of_money(d, &money::lands(d, trip), money::near(d, trip, h.today), h)) }
+    out.extend(of_money(d, money::of_trip(d, trip, h.now, h.today)));
     for r in tr.items.iter().filter_map(|i| d.get(i)) { unplaced(d, r, &mut out) }
     out
 }
-fn of_money(d: &Data, lands: &[String], near: bool, h: &Here) -> Vec<Lack> {
-    let all: std::collections::BTreeSet<_> = lands.iter().filter_map(|l| money::of(l)).filter(|m| m.code != "EUR" && money::worth(d, m.code, h.now).is_none()).collect();
-    all.into_iter().map(|m| lack("business", say("What {} are worth in euros", &[m.code]), if !money::rated(m.code) { Why::Unsaid } else if near { Why::Again } else { Why::Early })).collect()
+fn of_money(d: &Data, all: Vec<money::Line>) -> Vec<Lack> {
+    all.into_iter().filter_map(|l| Some(lack("business", say("What {} are worth in {}", &[l.money.code, money::home(d)]), l.worth.err()?))).collect()
 }
 pub fn of_airport(d: &Data, place: &str, land: &str, day: Date, h: &Here) -> Vec<Lack> {
     let mut out = vec![];
     if weather::on(d, place, day, h.now).is_none() { out.push(lack("cloud", t("Weather"), if weather::wanted(d) { Why::Again } else { Why::Off })) }
-    out.extend(of_money(d, &[land.to_string()], true, h));
+    out.extend(of_money(d, money::now_of(d, &[land.to_string()], true, h.now)));
     out
 }
 
@@ -148,7 +147,7 @@ mod tests {
         // What is said to be asked again is what the weather asks about.
         assert!(weather::due(&d, now, today, weather::PRESSED, None, |_| false).is_some());
         let h = Here { now, today, shops: &shop, month: "2030-03", seen: false };
-        assert_eq!((of_trip(&d, "trip:1", &h).len(), of_trip(&d, "trip:2", &h)[0].why), (1, Why::Again));
+        assert_eq!((of_trip(&d, "trip:1", &h).len(), of_trip(&d, "trip:2", &h)[0].why), (2, Why::Again));
         let there = of_airport(&d, "place:OSL", "NO", today, &h);
         assert_eq!(there.iter().map(|l| l.why).collect::<Vec<_>>(), [Why::Again, Why::Again]);
         assert!(money::due(&d, now, today, money::PRESSED, Some("NO")) && !money::due(&d, now, today, money::PRESSED, None), "the page that is open is asked for too");

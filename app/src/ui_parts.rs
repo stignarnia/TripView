@@ -471,7 +471,7 @@ pub(super) fn cabin_row(kind: &str, level: f32, look: Look) -> Div {
     let aisle = div().ml(px(3.)).h(px(24.)).border_l_2().border_dashed().border_color(if own == 2 { rgba(ORANGE).into() } else { look.line });
     div().flex().items_end().gap(px(2.)).child(window).children((0..3).map(|i| seat(i == own))).child(aisle)
 }
-pub(super) fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
+pub(super) use crate::words::thousands;
 pub(super) fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
     div().p_3().flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(far(c.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" }))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
