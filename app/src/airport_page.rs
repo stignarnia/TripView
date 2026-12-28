@@ -1,18 +1,29 @@
 //! The page of an airport: what it is, the time and the weather there now, and the flights one had there.
 use super::*;
+use crate::{card, runways};
 use crate::data::Line;
 
 impl App_ {
     pub(super) fn airport_page(&mut self, place: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let starred = self.data.as_ref().is_ok_and(|d| d.favourites().iter().any(|p| p == place));
+        // The star itself is the button: empty, or full of gold.
+        let (id, on) = (place.to_string(), self.springs.to(Kind::Pin, id_of(&("star", place)), if starred { 1. } else { 0. }));
+        let (full, big) = (on.clamp(0., 1.), 24. + 5. * on);
+        let signs = div().relative().size(px(32.)).flex().items_center().justify_center()
+            .child(div().absolute().inset_0().flex().items_center().justify_center().opacity(1. - full).child(icon("star-empty", 24., look.soft)))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().opacity(full).child(icon("star", big, rgba(0xf5b301ff).into())));
+        let star = self.cell(format!("star {place}"), false, look, signs, move |a, w, cx| {
+            if let Some(s) = &mut a.store { if let Err(e) = edit::apply(s, &[Step::Set(crate::data::FAVOURITES.into(), id.clone(), (!starred).into())]) { log::error!("{e:#}") } }
+            a.reload(w, cx);
+        }, cx).size(px(36.)).flex_none();
         let Ok(d) = &self.data else { return vec![] };
         let Some((code, a)) = d.airport(place).map(|a| (a.code.to_string(), a)) else { return vec![] };
         let now = jiff::Timestamp::now();
-        let starred = d.favourites().iter().any(|p| p == place);
         let there = jiff::tz::TimeZone::get(d.get(place).and_then(|p| p.text("zone")).unwrap_or(a.zone)).ok().map(|z| z.to_datetime(now));
         let here = there.as_ref().map_or(self.today, |t| t.date());
         let sky = weather::on(d, place, here, now);
         let gone = self.lacking(false, |d, h| crate::lacking::of_airport(d, place, a.country, here, h));
-        let head = card(look).p_4().child(div().flex().items_center().gap_3().child(div().text_2xl().font_weight(FontWeight::BOLD).child(code.clone())).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(a.name)).child(div().text_xs().text_color(look.soft).child(format!("{} {}", flag(a.country), country(a.country)))))
+        let head = card(look).p_4().child(div().flex().items_center().gap_3().child(div().text_2xl().font_weight(FontWeight::BOLD).child(code.clone())).child(star).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(a.name)).child(div().text_xs().text_color(look.soft).child(format!("{} {}", flag(a.country), country(a.country)))))
             .children(there.map(|t| div().flex_none().text_right().child(div().text_2xl().font_weight(FontWeight::BOLD).child(t.strftime("%H:%M").to_string())).child(div().text_xs().text_color(look.soft).child(day(t.date()))))))
             .children(sky.map(|w| div().pt_3().flex().items_center().gap_2().text_sm().child(icon(weather::called(w.code).1, 18., sky_colour(w.code, look))).child(format!("{} · {} / {}", tr(weather::called(w.code).0), warm(w.high), warm(w.low))).child(div().flex_1()).child(div().text_xs().text_color(look.soft).child(weather::CREDIT))));
         let all = d.at_airport(place);
@@ -30,21 +41,20 @@ impl App_ {
         let (town, ids) = (d.airport_town(place), past.iter().map(|r| r.id.clone()).collect::<Vec<_>>());
         let long: Vec<_> = coming.into_iter().map(|id| { let m = d.get(&id).and_then(|r| d.minutes(r)).map(|m| (length(m), look.soft)); (id, m) }).collect();
         let id = place.to_string();
-        let star = self.pill(Button::Star, tr(if starred { "Take the star away" } else { "Give it a star" }), starred, look, move |a, w, cx| {
-            if let Some(s) = &mut a.store { if let Err(e) = edit::apply(s, &[Step::Set(crate::data::FAVOURITES.into(), id.clone(), (!starred).into())]) { log::error!("{e:#}") } }
-            a.reload(w, cx);
-        }, cx);
-        let id = place.to_string();
         let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
-        let mut about = vec![];
-        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(star).child(gates))];
+        let (mut about, mut ground) = (vec![], None);
+        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(gates))];
         if let Some(b) = tripview_core::airports::about(&code) {
             let metres = |m: i64| if crate::words::miles() { format!("{} ft", thousands((m.max(0) as f64 / 0.3048).round() as u64)) } else { format!("{} m", if m < 0 { m.to_string() } else { thousands(m as u64) }) };
             let mut facts = vec![];
             let mut say_so = |name: &str, value: String| facts.push(Line { name: tr(name).into(), value, ..Default::default() });
             if !b.icao.is_empty() { say_so("Code for pilots", b.icao.into()) }
             if let Some(h) = b.height { say_so("Height above the sea", metres(h)) }
-            for (i, (n, m)) in b.runways.iter().enumerate() { say_so(if i == 0 { "Runways" } else { "" }, format!("{n} · {}", metres((*m).into()))) }
+            for (i, r) in b.runways.iter().enumerate() {
+                let ways = runways::heading(r).map(|h| format!(" · {} / {}", runways::degrees(h), runways::degrees(h + 180))).unwrap_or_default();
+                say_so(if i == 0 { "Runways" } else { "" }, format!("{}{ways} · {}", r.name, metres(r.metres.into())));
+            }
+            ground = self.runways_drawn(&code, &b.runways, look, |m| metres(m.into()), cx);
             about = facts;
         }
         if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
@@ -59,7 +69,29 @@ impl App_ {
             let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See them all").to_string()).child(icon("open", 16., look.soft));
             out.push(self.row(n + 2, Page::Flights(town, ids), look, inside, cx));
         }
-        if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = self.facts(about, look, cx); out.push(self.come(n + 1, f)) }
+        if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = card(look).py_1().children(ground.map(|g| div().pt_2().pb_1().child(g))).children(self.lines(about, look, cx)); out.push(self.come(n + 1, f)) }
         out
+    }
+    /// Drawn beside the rest, and kept while this airport is on show.
+    fn runways_drawn(&mut self, code: &str, all: &[tripview_core::airports::Runway], look: Look, long: impl Fn(u32) -> String, cx: &mut Context<Self>) -> Option<Div> {
+        let key = (code.to_string(), look.night > 0.5, crate::words::miles());
+        if self.ground.as_ref().is_none_or(|g| g.0 != key) {
+            let d = runways::draw(all, key.1, long)?;
+            // By night and by day it has the same place: the one before stays until the other is there.
+            let before = self.ground.take().filter(|g| g.0.0 == key.0).and_then(|g| g.2);
+            self.ground = Some((key.clone(), d.high, before));
+            let drawn = cx.background_spawn(async move { card::png(&d.svg) });
+            cx.spawn(async move |this, cx| {
+                let drawn = drawn.await;
+                let _ = this.update(cx, |a, cx| {
+                    if let Some(g) = a.ground.as_mut().filter(|g| g.0 == key) { match drawn { Ok(b) => g.2 = Some(Arc::new(Image::from_bytes(ImageFormat::Png, b))), Err(e) => log::error!("the runways: {e:#}") } }
+                    cx.notify();
+                });
+            }).detach();
+        }
+        let (_, high, picture) = self.ground.as_ref()?;
+        let (high, picture) = (high * (PANEL - 66.) / runways::WIDE, picture.clone());
+        let t = self.springs.to(Kind::Sheet, id_of(&("ground", code)), if picture.is_some() { 1. } else { 0. }).clamp(0., 1.);
+        Some(div().w_full().h(px(high)).opacity(t).children(picture.map(|p| img(p).size_full().object_fit(ObjectFit::Contain))))
     }
 }

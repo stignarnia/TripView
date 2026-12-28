@@ -56,7 +56,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Star, Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
@@ -122,6 +122,8 @@ pub struct App_ {
     round_only: bool,
     /// Where the map comes from, and the gate that is shown on a page.
     tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
+    /// The drawing of an airport's runways: whose, by night, in feet; how high it is; and itself once drawn.
+    ground: Option<((String, bool, bool), f32, Option<Arc<Image>>)>,
     /// The floors of the airport that is shown on a page, and the one chosen. And the airport whose floors are being asked.
     floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
     /// The ticket on show, and its picture once drawn.
@@ -307,7 +309,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),

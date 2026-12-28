@@ -132,7 +132,8 @@ pub fn png(svg: &str) -> anyhow::Result<Vec<u8>> {
         all
     }));
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers { font: &*FONTS, ..Default::default() })?;
-    let mut pixels = tiny_skia::Pixmap::new(WIDE as u32, HIGH as u32).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
+    let size = tree.size().to_int_size();
+    let mut pixels = tiny_skia::Pixmap::new(size.width(), size.height()).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
     resvg::render(&tree, Default::default(), &mut pixels.as_mut());
     Ok(pixels.encode_png()?)
 }
