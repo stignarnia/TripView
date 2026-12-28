@@ -76,15 +76,15 @@ pub fn due(d: &Data, r: &Record, sky: bool, pressed: bool, now: Timestamp) -> Op
     ask.any().then_some(ask)
 }
 
-/// Asks all that is due, each on its own, and says how many questions SkyLink had, and whether all answered. What fails is left out.
-pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(&'static str, Value)>, u64, bool) {
+/// Asks all that is due, each on its own, and says how many questions SkyLink had, and which parts did not answer. What fails is left out.
+pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(&'static str, Value)>, u64, Vec<&'static str>) {
     let (now, from, to) = (a.now, a.from, a.to);
     let mut jobs: Vec<(&'static str, tokio::task::JoinHandle<Result<Value, String>>)> = vec![];
     if let Some((tail, hex)) = a.plane { jobs.push(("plane", tokio::spawn(async move { plane(&tail, hex, routes, from, a.leaves, now).await }))) }
     if a.held { jobs.push(("held", tokio::spawn(async move { Ok(json!({ "all": held(&text("https://nasstatus.faa.gov/api/airport-status-information").await?, [from.code, to.code], now) })) }))) }
     if a.forecast { jobs.push(("forecast", tokio::spawn(async move { forecast(from, to).await }))) }
     if a.warnings { jobs.push(("warnings", tokio::spawn(async move { let v = text("https://aviationweather.gov/api/data/isigmet?format=json").await?; Ok(json!({ "all": warnings(&serde_json::from_str(&v).unwrap_or_default(), (from.lon, from.lat), (to.lon, to.lat), a.leaves, a.lands) })) }))) }
-    let (mut out, mut asked, mut whole) = (vec![], 0, true);
+    let (mut out, mut asked, mut lost) = (vec![], 0, vec![]);
     if let Some(key) = key {
         // One question a second.
         let mut questions = vec![];
@@ -102,15 +102,17 @@ pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(
                     let said = if what == "notices" { json!(notices(&v, p, if at == "from" { a.leaves } else { a.lands })) } else { board::rows_of(&v, p.code, now).and_then(|(rows, there)| queue(&rows, there)).unwrap_or_default() };
                     found[(what == "boards") as usize].get_or_insert_default().insert(at.into(), said);
                 }
-                Err(e) => { whole = false; log::warn!("what may delay a flight, {what}: {e:?}"); if !matches!(e, live::Trouble::Other(_)) { break } }
+                Err(e) => { lost.push(what); log::warn!("what may delay a flight, {what}: {e:?}"); if !matches!(e, live::Trouble::Other(_)) { break } }
             }
         }
         for (what, f) in ["notices", "boards"].into_iter().zip(found) { if let Some(f) = f { out.push((what, Value::Object(f))) } }
     }
-    for (what, job) in jobs { match job.await.unwrap_or_else(|e| Err(e.to_string())) { Ok(v) => out.push((what, v)), Err(e) => { whole = false; log::warn!("what may delay a flight, {what}: {e}") } } }
+    for (what, job) in jobs { match job.await.unwrap_or_else(|e| Err(e.to_string())) { Ok(v) => out.push((what, v)), Err(e) => { lost.push(what); log::warn!("what may delay a flight, {what}: {e}") } } }
     for (_, v) in &mut out { v["asked"] = now.as_second().into() }
-    (out, asked, whole)
+    (out, asked, lost)
 }
+/// Who tells that part.
+pub fn who(part: &str) -> &'static str { match part { "plane" => "adsb.lol", "held" => "FAA", "forecast" | "warnings" => "Aviation Weather Center", _ => "SkyLink" } }
 async fn text(url: &str) -> Result<String, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
     let r = reqwest::Client::builder().timeout(Duration::from_secs(25)).user_agent("TripView").build().map_err(lost)?.get(url).send().await.map_err(lost)?;

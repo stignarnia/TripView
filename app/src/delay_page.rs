@@ -4,7 +4,7 @@ use crate::delays::{self, AHEAD, Reason};
 
 /// Whether it is being asked, and which flight has to wait until when, because asking failed or was done a moment ago.
 #[derive(Default)]
-pub(super) struct Delays { pub busy: bool, rest: BTreeMap<String, Instant> }
+pub(super) struct Delays { pub busy: bool, rest: BTreeMap<String, Instant>, /** Who did not answer about a flight. */ lost: BTreeMap<String, Vec<&'static str>> }
 
 impl App_ {
     /// Asks what is due: about the flights of the trips by itself, about one that was only looked at while its page is open.
@@ -19,11 +19,14 @@ impl App_ {
         let lists = self.cache.as_ref().and_then(|c| Some(c.parent()?.join("routes")));
         self.delays.busy = true; cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let (parts, asked, whole) = runtime.spawn(delays::gather(ask, key, lists)).await.unwrap_or_else(|e| { log::warn!("what may delay a flight: {e}"); (vec![], 0, false) });
+            let (parts, asked, lost) = runtime.spawn(delays::gather(ask, key, lists)).await.unwrap_or_else(|e| { log::warn!("what may delay a flight: {e}"); (vec![], 0, vec![]) });
             let _ = this.update_in(cx, |a, window, cx| {
                 a.delays.busy = false; cx.notify();
                 // What failed is not asked again at once.
-                if !whole { a.delays.rest.insert(id.clone(), Instant::now() + Duration::from_secs(120)); }
+                if !lost.is_empty() || parts.is_empty() { a.delays.rest.insert(id.clone(), Instant::now() + Duration::from_secs(120)); }
+                let mut names: Vec<_> = a.delays.lost.remove(&id).unwrap_or_default().into_iter().filter(|p| !parts.iter().any(|x| x.0 == *p)).chain(lost).collect();
+                names.sort(); names.dedup();
+                if !names.is_empty() { a.delays.lost.insert(id.clone(), names); }
                 if asked > 0 { a.asked_sky(asked) }
                 if !parts.is_empty() && let Some(s) = &mut a.store {
                     let name = delays::id(&id);
@@ -58,6 +61,7 @@ impl App_ {
                 if why.iter().any(|w| w.sign == "flight") { all = all.child(small(tr("If it stays this plane: the airline may change it.").into())) }
                 if r.text("registration").is_none() { all = all.child(small(tr("Nobody has said yet which plane will fly it: whether it comes late is not known.").into())) }
                 if self.sky_key().is_none() { all = all.child(small(tr("Without the key of SkyLink, the boards and the notices of the airports are not looked at.").into())) }
+                if let Some(lost) = self.delays.lost.get(item) { let mut who: Vec<_> = lost.iter().map(|p| delays::who(p)).collect(); who.sort(); who.dedup(); all = all.child(small(say("Did not answer, so what it knows is missing here: {}", &[&who.join(", ")]))) }
                 if let Some(t) = said.as_object().and_then(|o| o.values().filter_map(|v| v["asked"].as_i64()).max()).and_then(|t| jiff::Timestamp::from_second(t).ok()) { all = all.child(small(say("Looked at {}", &[&t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string()]))) }
             } else { return (!why.is_empty()).then_some(all) }
         }
