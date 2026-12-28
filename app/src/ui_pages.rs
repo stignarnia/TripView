@@ -133,7 +133,7 @@ impl App_ {
         let Some(first) = legs.first() else { return div().into_any_element() };
         let last = legs[legs.len() - 1];
         let several = legs.len() > 1;
-        let mut inside = if d.shape(first) == Shape::Journey { div().p_3().child(self.ticket(&legs, look, false)) } else {
+        let mut inside = if d.shape(first) == Shape::Journey { div().p_3().child(self.ticket(&legs, look, None)) } else {
             div().p_3().child(div().flex().items_center().gap_3().child(self.mark(&way[0], look))
                 .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(d.title(first))).child(div().text_xs().text_color(look.soft).truncate().child(d.subtitle(first))))
                 .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(rgba(ORANGE)).child(d.begins(first).map(|m| time(&m)).unwrap_or_default())))
@@ -164,12 +164,13 @@ impl App_ {
 
     /// Connecting flights: the whole of it above, then each with the change between.
     pub(super) fn way_page(&mut self, first: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let numbers = self.numbers(first, true, look, cx);
         let Ok(d) = &self.data else { return vec![] };
         let legs = d.way(first);
         let Some(a) = legs.first() else { return vec![] };
-        let head = card(look).p_4().child(self.ticket(&legs, look, true));
+        let head = card(look).p_4().child(self.ticket(&legs, look, numbers));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
-        let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, false)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
+        let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, None)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
         let owed = d.owed_on_the_way(&legs).map(|(sign, n)| say(if d.missed(&legs).is_some() { "A connection was missed: you may be owed {} in compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed {} in compensation: ask the airline, unless the cause was out of its control" }, &[&format!("{sign}{n}")]));
         let mut out = vec![self.come(0, head)];
         if let Some(o) = owed { let c = late_colour(5, look); out.push(self.come(1, card(look).flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon("clock", 16., c))).child(div().flex_1().min_w_0().child(o)))) }
@@ -182,8 +183,29 @@ impl App_ {
         out
     }
 
+    /// The numbers and companies above a ticket: a press on a number copies it.
+    fn numbers(&mut self, item: &str, whole: bool, look: Look, cx: &mut Context<Self>) -> Option<Div> {
+        let d = self.data.as_ref().ok()?;
+        let legs = if whole { d.way(item) } else { vec![d.get(item)?] };
+        let all: Vec<_> = legs.iter().map(|r| (d.number(r), d.called_by(r))).filter(|n| !n.1.is_empty()).collect();
+        let mut out = div().flex().flex_wrap().items_center();
+        let last = all.len().max(1) - 1;
+        for (i, (number, called)) in all.into_iter().enumerate() {
+            let end = if i < last { ", " } else { "" };
+            match number.and_then(|n| Some((called.split_once(n.as_str()).map(|(a, z)| (a.to_string(), z.to_string()))?, n))) {
+                Some(((before, after), n)) => {
+                    let press = self.copyable(&format!("number {item} {i}"), n.clone(), look, div().child(n), cx);
+                    out = out.child(before).child(press).child(format!("{}{end}", after.replacen(' ', "\u{a0}", 1)).replace(", ", ",\u{a0}"));
+                }
+                None => out = out.child(format!("{called}{end}")),
+            }
+        }
+        Some(out)
+    }
+
     /// A journey as on a ticket: who flies, from where to where, and how the times went.
-    pub(super) fn ticket(&self, legs: &[&Record], look: Look, large: bool) -> Div {
+    pub(super) fn ticket(&self, legs: &[&Record], look: Look, numbers: Option<Div>) -> Div {
+        let large = numbers.is_some();
         let (Ok(d), Some(a), Some(z)) = (&self.data, legs.first(), legs.last()) else { return div() };
         let (from, to) = (d.end(a, true), d.end(z, false));
         let state = d.state(legs, jiff::Timestamp::now());
@@ -212,7 +234,7 @@ impl App_ {
         let track = div().relative().w_full().h(px(20.)).flex().items_center()
             .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done > 0. { ink } else { look.line })).child(div().px_1().child(div().when(a.kind() == "flight", |e| e.child(icon("flight", 18., ink).with_transformation(Transformation::rotate(radians(std::f32::consts::FRAC_PI_2))))).when(a.kind() != "flight", |e| e.child(icon(icons::of(a.kind()), 18., ink)))))
             .child(div().flex_1().h(px(0.)).border_t_2().border_dashed().border_color(if done == 1. { ink } else { look.line }));
-        div().child(div().flex().items_center().gap_3().child(self.mark(&a.id, look)).child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::BOLD).truncate().child(names)).child(chip))
+        div().child(div().flex().items_center().gap_3().child(self.mark(&a.id, look)).child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::BOLD).map(|e| match numbers { Some(n) => e.child(n), None => e.truncate().child(names) })).child(chip))
             .children(flew)
             .child(div().pt_3().flex().items_start().gap_3().child(corner(&from, false, large, look))
                 .child(div().w(px(92.)).flex_none().pt_1().flex().flex_col().items_center().text_xs().text_color(look.soft).child(took.map(length).unwrap_or_default()).child(track).children(stops))
@@ -221,6 +243,7 @@ impl App_ {
 
     /// The page of a flight, a train, a bus or a car.
     pub(super) fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let numbers = self.numbers(item, false, look, cx);
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
@@ -228,7 +251,7 @@ impl App_ {
         let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
-        let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
+        let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| cap(tr(p))));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
         let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));

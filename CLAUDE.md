@@ -63,7 +63,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 10 | Hand baggage, bag drop and gate deadlines | page of a flight to come |
 | 11 | Compensation for a missed connection | flights of one booking |
 | 12 | Card on the desktop, and its rounds while the app is closed | `gpui-trips widget`; not on KDE yet |
-| 13 | Most of the pictures of planes | page of a flight |
 | 14 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
 | 15 | Trains, buses and hotels out of confirmations | the + |
 | 16 | Rename, merge, split, whose a trip is | page of a trip |
@@ -77,8 +76,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
-| 28 | Flights by their number in the search | first page, such as "ec5427" |
-| 29 | The inside of any airport as the map comes close, with no button | the map, on any page |
 | 30 | Sections that are there from the start and fill in | page of a flight of today, an airport, a trip |
 | 31 | What is left of each service, and what is kept for flights to come | settings, and "Not available" on a page |
 
