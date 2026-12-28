@@ -220,19 +220,32 @@ impl App_ {
     /// Where the plane is that this flight waits for, and what follows if it cannot be there in time.
     pub(super) fn plane_before(&self, r: &tripview_core::Record) -> Option<(String, Option<String>)> {
         let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
-        let (_, p, asked) = self.live.awaited.as_ref().filter(|a| a.0 == r.id && d.state(&[r], now) == State::Planned)?;
+        let w = self.live.awaited.get(&r.id).filter(|_| d.is_soon(r, now))?;
         // What it was when it was heard, and how old that is now.
-        let p = live::Aloft { old: p.old + now.duration_since(*asked).as_secs() as f64, ..p.clone() };
+        let p = live::Aloft { old: w.plane.old + now.duration_since(w.asked).as_secs() as f64, ..w.plane.clone() };
         let (from, leaves) = (r.text("from")?, crate::data::leaves(r)?);
         let s = d.spot(from)?;
         let (at, late) = live::before(&p, [s.0, s.1], leaves, now)?;
-        let text = match at {
-            live::Before::Here => tr("The plane is at the airport already").to_string(),
-            live::Before::At(code) => say("The plane is still at {}", &[&tripview_core::airports::airport(code).map_or(code.into(), |a| format!("{} ({code})", a.city))]),
-            live::Before::Flying(km) => say("The plane is in the air, {} away", &[&format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" })]),
-        };
-        let zone = r.moment("departs").and_then(|m| m.zone).and_then(|z| jiff::tz::TimeZone::get(&z).ok());
-        Some((text, late.zip(zone).map(|(t, z)| say("With it you cannot leave before {}", &[&z.to_datetime(t).strftime("%H:%M").to_string()]))))
+        let zone = r.moment("departs").and_then(|m| m.zone).and_then(|z| jiff::tz::TimeZone::get(&z).ok())?;
+        let near = leaves.duration_since(now).as_hours() < 4;
+        let town = |code: &str| tripview_core::airports::airport(code).map_or(code.to_string(), |a| format!("{} ({code})", a.city));
+        let away = |km: f64| format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" });
+        let text = if p.old > live::HEARD {
+            let (then, today) = (zone.to_datetime(now - Duration::from_secs(p.old as u64)), zone.to_datetime(now).date());
+            let hour = then.strftime("%H:%M").to_string();
+            let when = if then.date() == today { hour } else { format!("{}, {hour}", crate::words::day(then.date())) };
+            match at {
+                live::Before::Here => say("The plane was last heard at this airport: {}", &[&when]),
+                live::Before::At(code) => say("The plane was last heard at {}: {}", &[&town(code), &when]),
+                live::Before::Flying(km) => say("The plane was last heard in the air, {} away: {}", &[&away(km), &when]),
+            }
+        } else { match at {
+            // Long before, it comes and goes some more times.
+            live::Before::Here => tr(if near { "The plane is at the airport already" } else { "The plane is at this airport now" }).to_string(),
+            live::Before::At(code) => say(if near { "The plane is still at {}" } else { "The plane is at {} now" }, &[&town(code)]),
+            live::Before::Flying(km) => say("The plane is in the air, {} away", &[&away(km)]),
+        } };
+        Some((text, late.map(|t| say("With it you cannot leave before {}", &[&zone.to_datetime(t).strftime("%H:%M").to_string()]))))
     }
     /// The page of a flight, a train, a bus or a car.
     pub(super) fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {

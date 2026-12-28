@@ -83,7 +83,7 @@ struct Round { since: Instant, /** The server was met, or could not be. */ met: 
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
-    aloft: Option<(String, live::Aloft)>, /** The one a flight waits for, and when that was asked. */ awaited: Option<(String, live::Aloft, jiff::Timestamp)>, seeking: bool, sought: Option<Instant> }
+    aloft: Option<(String, live::Aloft)>, /** Those that flights wait for. */ awaited: live::Awaited, seeking: bool, sought: Option<Instant>, /** For which flights, and when. */ sought_for: BTreeMap<String, Instant>, /** What was kept on this device is read. */ recalled: bool }
 /// The real way of the flight on the page.
 #[derive(Default)]
 struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
@@ -335,7 +335,7 @@ impl App_ {
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
-            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: None, seeking: false, sought: None }, key, open: None,
+            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: Default::default(), seeking: false, sought: None, sought_for: Default::default(), recalled: false }, key, open: None,
         }
     }
 
@@ -413,6 +413,7 @@ impl App_ {
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting, self.picking, self.folding, self.which) = (None, false, None, None, 0);
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
+        if matches!(self.page, Page::Item(_)) { self.watch_plane(cx) }
         if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
         self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.bring_what_is_shown(window, cx);
         self.turns += 1.;

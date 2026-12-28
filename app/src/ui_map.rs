@@ -532,7 +532,7 @@ pub(super) fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoEle
         }
         // The plane in the air, and the one under the pointer on its track, turned the way they fly on the screen.
         let planes: Vec<(f64, f64, f64, Hsla)> = { let a = app.read(cx); let r = |c: [f32; 3]| Hsla::from(Rgba { r: c[0], g: c[1], b: c[2], a: 1. });
-            a.live.aloft.as_ref().map(|(_, p)| p).or(a.live.awaited.as_ref().filter(|w| a.page == Page::Item(w.0.clone())).map(|w| &w.1)).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
+            a.live.aloft.as_ref().map(|(_, p)| p).or(if let Page::Item(id) = &a.page { a.live.awaited.get(id).map(|w| &w.plane) } else { None }).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
         for (lon, lat, way, colour) in planes {
             let Some((x, y)) = projector.project(lon, lat) else { continue };
             let way = way.to_radians();

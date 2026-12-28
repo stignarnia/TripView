@@ -38,7 +38,7 @@ impl App_ {
         if self.round.is_some() || self.script.is_some() { return }
         self.round = Some(Round { since: Instant::now(), met: false, alone: false, troubles: vec![] });
         // What failed before is tried again.
-        self.live.rest.clear(); self.shown.rest.clear(); self.live.sought = None;
+        self.live.rest.clear(); self.shown.rest.clear(); self.live.sought = None; self.live.sought_for.clear();
         self.turning.get_or_insert(Instant::now());
         self.sync_now(window, cx);
         cx.notify();
@@ -783,35 +783,44 @@ impl App_ {
     /// Kept on this device alone.
     fn aloft_file(&self) -> Option<PathBuf> { Some(self.cache.as_ref()?.parent()?.join("aloft.json")) }
     pub(super) fn watch_plane(&mut self, cx: &mut Context<Self>) {
-        if self.live.seeking || self.script.is_some() { return }
+        if self.live.seeking { return }
+        let Ok(d) = &self.data else { return };
         let (now, tail_of) = (jiff::Timestamp::now(), |r: &tripview_core::Record| Some((r.id.clone(), r.text("registration")?.to_string())));
-        let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(now)).and_then(tail_of);
-        if flying.is_none() && self.live.aloft.take().is_some() { cx.notify() }
+        let flying = d.in_the_air(now).and_then(tail_of);
         // Where they were when the app was closed, until they are heard again.
-        if self.live.sought.is_none() && let Some(f) = self.aloft_file() { (self.live.aloft, self.live.awaited) = live::aloft_kept(&f, now); if flying.is_none() { self.live.aloft = None } }
-        // Nobody is on the way: then where the plane is that the next flight waits for.
-        let waits = flying.is_none();
-        let Some((flight, tail)) = flying.or_else(|| self.data.as_ref().ok().and_then(|d| d.awaited(now, 4)).and_then(tail_of)) else { if self.live.awaited.take().is_some() { cx.notify() } return };
-        // Once a minute is enough, or every five for one that is waited for: a day has 500 questions for all.
-        if self.live.sought.is_some_and(|t| t.elapsed() < Duration::from_secs(if waits { 295 } else { 55 })) { return }
-        self.live.sought = Some(Instant::now());
-        // The track on the page says it already.
-        if self.shown.flight == flight && self.shown.whole.is_some() { return }
+        if !std::mem::replace(&mut self.live.recalled, true) && let Some(f) = self.aloft_file() { (self.live.aloft, self.live.awaited) = live::aloft_kept(&f, now) }
+        if flying.is_none() && self.live.aloft.take().is_some() { cx.notify() }
+        // Of a flight that has left, or that got another plane, nothing is waited for.
+        self.live.awaited.retain(|f, w| d.get(f).is_some_and(|r| d.is_soon(r, now) && r.text("registration") == Some(&w.tail)));
+        if self.script.is_some() { return }
+        // First the flight on the page, one of a board too, then the one in the air, then the next one.
+        let due = |r: &&tripview_core::Record| { let every = crate::data::leaves(r).map_or(895, |t| live::again(t, now)); self.live.sought_for.get(&r.id).is_none_or(|t| t.elapsed().as_secs() >= every) && self.live.awaited.get(&r.id).is_none_or(|w| now.duration_since(w.asked).as_secs() >= every as i64) };
+        let open = if let Page::Item(id) = &self.page { d.get(id).filter(|r| d.is_soon(r, now)).filter(due).and_then(tail_of) } else { None };
+        // Once a minute is enough, or every five or fifteen for one that is waited for: a day has 500 questions for all.
+        let above = flying.filter(|_| self.live.sought.is_none_or(|t| t.elapsed() >= Duration::from_secs(55)));
+        let (waits, one) = match (open, above) { (Some(f), _) => (true, Some(f)), (_, Some(f)) => (false, Some(f)), _ => (true, d.awaited(now).filter(due).and_then(tail_of)) };
+        let Some((flight, tail)) = one else { return };
+        if waits { self.live.sought_for.insert(flight.clone(), Instant::now()); } else {
+            self.live.sought = Some(Instant::now());
+            // The track on the page says it already.
+            if self.shown.flight == flight && self.shown.whole.is_some() { return }
+        }
         self.live.seeking = true;
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
-            let found = runtime.spawn(live::seek(tail)).await;
+            let whose = tail.clone();
+            let found = runtime.spawn(async move { if waits { live::whereabouts(whose).await } else { live::seek(whose).await } }).await;
             let _ = this.update(cx, |a, cx| {
                 a.live.seeking = false;
                 match found {
                     // One that is not heard now was heard before: that stays, for a while.
-                    Ok(Ok(p)) if waits => { if let Some(p) = p { a.live.awaited = Some((flight, p, now)); cx.notify() } }
+                    Ok(Ok(p)) if waits => { if let Some(plane) = p { a.live.awaited.insert(flight, live::Waited { tail, plane, asked: now }); cx.notify() } }
                     // On the ground it is not drawn: it may not have left yet, or be there already.
                     Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
                     Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
                     Err(e) => log::warn!("where the plane is: {e}"),
                 }
-                if let Some(Err(e)) = a.aloft_file().map(|f| live::keep_aloft(&f, a.live.aloft.as_ref(), a.live.awaited.as_ref(), now)) { log::warn!("where the plane is, is not kept: {e}") }
+                if let Some(Err(e)) = a.aloft_file().map(|f| live::keep_aloft(&f, a.live.aloft.as_ref(), &a.live.awaited, now)) { log::warn!("where the plane is, is not kept: {e}") }
             });
         }).detach();
     }

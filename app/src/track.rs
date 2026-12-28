@@ -144,6 +144,17 @@ pub async fn hex(tail: &str) -> Result<Option<String>, String> {
     Ok(get(&format!("https://hexdb.io/reg-hex?reg={tail}")).await?.and_then(|b| good(std::str::from_utf8(&b).ok()?.trim())))
 }
 
+/// Where a plane was heard last, within a day.
+pub async fn last_heard(tail: &str, now: Timestamp) -> Result<Option<crate::live::Aloft>, String> {
+    let Some(hex) = hex(tail).await? else { return Ok(None) };
+    Ok(get(&format!("{API}/1/trace/full/{hex}")).await?.and_then(|b| unpack(&b)).and_then(|v| last_of(&v, tail, now)))
+}
+fn last_of(v: &Value, tail: &str, now: Timestamp) -> Option<crate::live::Aloft> {
+    v["r"].as_str().filter(|r| plain(r) == plain(tail))?;
+    let all = points(v); let p = all.last()?;
+    Some(crate::live::Aloft { lon: p.lon, lat: p.lat, track: p.way, height: (!p.ground).then(|| p.feet.or(p.gps).unwrap_or(0.) * 0.3048), km_h: p.knots.map(|k| k * 1.852), old: (now.as_second() as f64 - p.at).max(0.), callsign: String::new() })
+}
+
 /// The whole track of a flight that has landed, as a file to keep. None: nobody heard it, or it is not surely this flight.
 pub async fn fetch(hex: &str, leg: &Leg) -> Result<Option<Vec<u8>>, String> {
     Ok(get(&format!("{API}/1/trace/full/{hex}")).await?.and_then(|b| unpack(&b)).and_then(|v| finish(&[v], leg)))
@@ -283,6 +294,14 @@ mod tests {
     fn leg(from: Spot, to: Spot, leaves: f64) -> Leg { Leg { tail: "XX-ABC".into(), from, to, leaves: T + leaves * 60., lands: T + (leaves + 60.) * 60. } }
     fn ends(v: &Option<Value>) -> Option<(f64, f64, usize)> { let p = points(v.as_ref()?); Some(((p[0].at - T) / 60., (p.last()?.at - T) / 60., p.len())) }
 
+    #[test]
+    fn a_plane_that_is_silent_was_somewhere() {
+        let v = json!({ "r": "XX-ABC", "timestamp": 1000., "trace": [[0., 60.2, 11.1, 3000, 200., 90., 0], [600., 45.45, 9.28, "ground", 5., 90., 0]] });
+        let now = Timestamp::from_second(9000).unwrap();
+        let p = last_of(&v, "XXABC", now).unwrap();
+        assert_eq!((p.lat, p.height, p.old), (45.45, None, 7400.));
+        assert!(last_of(&v, "XX-ABD", now).is_none());
+    }
     #[test]
     fn a_flight_is_cut_out_of_the_day_of_its_plane() {
         // A to B, B to C, C to B, B to A: leaving after 30, 121, 212 and 303 minutes.

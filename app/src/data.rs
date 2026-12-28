@@ -327,10 +327,11 @@ impl Data {
         self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r) && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
     }
-    /// The flight that leaves within these hours and whose plane is known already, the user's own first.
-    pub fn awaited(&self, now: jiff::Timestamp, hours: i64) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r) && r.text("registration").is_some() && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < hours * 3600))
-            .min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
+    /// Whether it leaves within a day: then one wants to know where its plane is.
+    pub fn is_soon(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < live::LOOKED_FOR * 3600) }
+    /// The next flight whose plane is known already, the user's own first.
+    pub fn awaited(&self, now: jiff::Timestamp) -> Option<&Record> {
+        self.records.values().filter(|r| !crate::board::looked_at(r) && r.text("registration").is_some() && self.is_soon(r, now)).min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
     }
     /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
     pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {
