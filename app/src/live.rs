@@ -478,6 +478,8 @@ mod tests {
         // As AeroDataBox sends them: requests for each hour and the limit of the shop are something else.
         let heads = [("X-RateLimit-Requests-Remaining", "1414"), ("X-RateLimit-rapid-free-plans-hard-limit-Remaining", "499814"), ("X-RateLimit-API-Units-Limit", "400"), ("X-RateLimit-API-Units-Remaining", "169"), ("X-RateLimit-API-Units-Reset", "86400")];
         assert_eq!(told(heads.into_iter(), now), Some(json!({ "left": 169, "of": 400, "until": "2030-03-02T00:00:00Z", "asked": "2030-03-01T00:00:00Z" })));
+        // As aviationstack does, which does not say when they are renewed.
+        assert_eq!(told([("x-quota-limit", "100"), ("x-quota-remaining", "95"), ("x-increment-usage", "1")].into_iter(), now), Some(json!({ "left": 95, "of": 100, "until": null, "asked": "2030-03-01T00:00:00Z" })));
         assert_eq!((told(heads.into_iter().take(2), now), told([("content-type", "json")].into_iter(), now)), (None, None));
     }
     #[test]
