@@ -342,18 +342,29 @@ impl Data {
         let known = self.get(&live::answer_id(&r.id, shop.service)).and_then(|a| a.get("answer")?["as"].as_str());
         live::numbers(r.text("number").unwrap_or_default(), self.airline(r).map(|f| f.brand.code), known)
     }
-    /// Units used this month by all devices, and how many there are.
-    pub fn spent(&self, shop: &live::Shop, month: &str) -> (u64, u64) {
+    /// What the service itself said last of the units left: how many, of how many, until when, and when it said so. None: it never did, or they were renewed since.
+    pub fn told(&self, shop: &live::Shop, now: jiff::Timestamp) -> Option<(u64, u64, Option<jiff::Timestamp>, jiff::Timestamp)> {
+        let v = self.get(&live::said_id(shop))?.get("said")?;
+        let at = |k: &str| v[k].as_str()?.parse::<jiff::Timestamp>().ok();
+        let (until, asked) = (at("until"), at("asked")?);
+        // Without a day for the renewal, it holds for the month in which it was said.
+        let month = |t: jiff::Timestamp| t.to_zoned_datetime(jiff::tz::TimeZone::UTC).strftime("%Y-%m").to_string();
+        if until.map_or(month(asked) != month(now), |u| u <= now) { return None }
+        Some((v["left"].as_u64()?, v["of"].as_u64().unwrap_or(shop.month), until, asked))
+    }
+    /// Units used, and how many there are, to know whether to ask: as the service says, and only until it does by the app's own count, which is not for showing.
+    pub fn spent(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> (u64, u64) {
+        if let Some((left, of, ..)) = self.told(shop, now) { return (of.saturating_sub(left), of) }
         let Some(b) = self.get(&live::budget_id(shop, month)) else { return (0, shop.month) };
         (b.fields().filter(|f| f.starts_with("calls/")).filter_map(|f| b.get(f)?.as_u64()).sum(), b.get("limit").and_then(Value::as_u64).unwrap_or(shop.month))
     }
     /// Whether a service may still be asked about this flight. A third of the month is left to the flights still to come.
     pub fn room(&self, r: &Record, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool {
-        let (spent, limit) = self.spent(shop, month);
+        let (spent, limit) = self.spent(shop, month, now);
         spent + shop.cost * self.known_as(r, shop).len() as u64 <= if live::late(r, now) { limit - limit / 3 } else { limit }
     }
     /// Whether plenty is left, for what is not about a flight.
-    pub fn spare(&self, shop: &live::Shop, month: &str) -> bool { let (n, of) = self.spent(shop, month); n + of / 3 < of }
+    pub fn spare(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool { let (n, of) = self.spent(shop, month, now); n + of / 3 < of }
     /// What these fields say in all things of a kind, or of any, and how often.
     pub fn used(&self, kind: &str, fields: &[&str]) -> BTreeMap<String, usize> {
         let mut out = BTreeMap::new();

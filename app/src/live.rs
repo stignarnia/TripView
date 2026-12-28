@@ -27,7 +27,9 @@ impl Key {
     pub fn read(text: &str) -> Option<Self> { let (name, key) = text.split_once(' ')?; Some(Self { shop: SHOPS.iter().position(|s| s.name == name)?, key: key.to_string() }) }
     pub fn shop(&self) -> &'static Shop { &SHOPS[self.shop.min(SHOPS.len() - 1)] }
 }
-/// `month`: "2030-03".
+/// Where it is written down what a service itself said of what is left.
+pub fn said_id(shop: &Shop) -> String { format!("budget:{}", shop.service) }
+/// `month`: "2030-03". What the app counted: only to be careful until the service says it, and never shown.
 pub fn budget_id(shop: &Shop, month: &str) -> String { format!("budget:{}-{month}", shop.service) }
 
 #[derive(Debug, PartialEq)]
@@ -35,7 +37,18 @@ pub enum Trouble { /// The key is refused.
     Key, /// Too much was asked.
     Enough, Other(String) }
 
-async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option<Value>, Trouble> {
+/// What a service says with its answer of the units left: `{"left": 169, "of": 400, "until": "…", "asked": "…"}`. Theirs, never counted here.
+pub fn told<'a>(heads: impl Iterator<Item = (&'a str, &'a str)>, now: Timestamp) -> Option<Value> {
+    let heads: std::collections::BTreeMap<String, u64> = heads.filter_map(|(k, v)| Some((k.to_lowercase(), v.trim().parse().ok()?))).collect();
+    // Others are how fast one may ask, or a limit of the shop as a whole.
+    let (name, left) = heads.iter().find(|(k, _)| k.contains("remaining") && ["api-units", "month", "quota"].iter().any(|w| k.contains(w)))?;
+    let other = |to: &str| heads.get(&name.replace("remaining", to)).copied();
+    let until = other("reset").filter(|s| *s < 400 * 24 * 3600).map(|s| (now + jiff::SignedDuration::from_secs(s as i64)).to_string());
+    Some(json!({ "left": left, "of": other("limit"), "until": until, "asked": now.to_string() }))
+}
+async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option<Value>, Trouble> { hear(url, head, &mut None).await }
+/// The same, and what the service says of the units left, with an answer that refuses too.
+async fn hear(url: String, head: Option<(&'static str, String)>, left: &mut Option<Value>) -> Result<Option<Value>, Trouble> {
     // Without the address: it may hold the key.
     let lost = |e: reqwest::Error| Trouble::Other(e.without_url().to_string());
     // The key must not follow a redirect to somewhere else.
@@ -46,6 +59,7 @@ async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option
         ask = ask.header(k, v)
     }
     let r = ask.send().await.map_err(lost)?;
+    if let Some(t) = told(r.headers().iter().filter_map(|(k, v)| Some((k.as_str(), v.to_str().ok()?))), Timestamp::now()) { *left = Some(t) }
     match r.status().as_u16() {
         200 => serde_json::from_slice(&r.bytes().await.map_err(lost)?).map(Some).map_err(|e| Trouble::Other(e.to_string())),
         204 | 404 => Ok(None), 401 | 403 => Err(Trouble::Key), 429 => Err(Trouble::Enough), s => Err(Trouble::Other(s.to_string())),
@@ -53,18 +67,18 @@ async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option
 }
 fn plain(s: &str) -> String { s.chars().filter(char::is_ascii_alphanumeric).collect() }
 /// All the legs flown under this number on this day.
-async fn legs(key: &Key, number: &str, day: &str) -> Result<Value, Trouble> {
+async fn legs(key: &Key, number: &str, day: &str, left: &mut Option<Value>) -> Result<Value, Trouble> {
     let (shop, number) = (key.shop(), plain(number));
-    if shop.today { return Ok(get(format!("{}?access_key={}&flight_iata={number}", shop.at, plain(&key.key)), None).await?.map_or(json!([]), |r| same_words(&r))) }
-    Ok(get(format!("{}/flights/number/{number}/{day}", shop.at), Some((shop.header, key.key.clone()))).await?.unwrap_or(json!([])))
+    if shop.today { return Ok(hear(format!("{}?access_key={}&flight_iata={number}", shop.at, plain(&key.key)), None, left).await?.map_or(json!([]), |r| same_words(&r))) }
+    Ok(hear(format!("{}/flights/number/{number}/{day}", shop.at), Some((shop.header, key.key.clone())), left).await?.unwrap_or(json!([])))
 }
-/// Asks under each number in turn until one of them is this flight. Returns what to write down, and how often it asked.
-pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp) -> (Result<Option<Value>, Trouble>, u64) {
+/// Asks under each number in turn until one of them is this flight. Returns what to write down, how often it asked, and what the service says is left.
+pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp) -> (Result<Option<Value>, Trouble>, u64, Option<Value>) {
     let day = flight.moment("departs").map(|m| m.local.date().to_string()).unwrap_or_default();
-    let mut asked = 0;
+    let (mut asked, mut left) = (0, None);
     for n in numbers {
         asked += 1;
-        match legs(&key, &n, &day).await {
+        match legs(&key, &n, &day, &mut left).await {
             Ok(reply) => if let Some(mut a) = read(&reply, &flight, now) {
                 // A plane that is known only by its transponder is looked up by it.
                 if a["fields"]["registration"].is_null() && let Some(hex) = a["hex"].as_str() && let Ok(Some(p)) = plane(hex).await {
@@ -72,18 +86,20 @@ pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp)
                     if a["fields"]["aircraft"].is_null() { a["fields"]["aircraft"] = named(&p.1) }
                 }
                 a["as"] = n.into();
-                return (Ok(Some(a)), asked)
+                return (Ok(Some(a)), asked, left)
             },
-            Err(e) => return (Err(e), asked),
+            Err(e) => return (Err(e), asked, left),
         }
     }
-    (Ok(None), asked)
+    (Ok(None), asked, left)
 }
 /// Whether the key works. Costs at most one question.
-pub async fn check(key: Key) -> Result<(), Trouble> {
+pub async fn check(key: Key) -> (Result<(), Trouble>, Option<Value>) {
+    let mut left = None;
     let shop = key.shop();
     let (url, head) = if shop.today { (format!("{}?access_key={}&limit=1", shop.at, plain(&key.key)), None) } else { (format!("{}/subscriptions/webhook", shop.at), Some((shop.header, key.key.clone()))) };
-    get(url, head).await.map(|_| ())
+    let r = hear(url, head, &mut left).await.map(|_| ());
+    (r, left)
 }
 /// Where the plane with this tail number is now. Free, and without a key.
 pub async fn seek(tail: String) -> Result<Option<Aloft>, Trouble> {
@@ -93,12 +109,13 @@ pub async fn seek(tail: String) -> Result<Option<Aloft>, Trouble> {
 /// Where it is written down since when a plane flies.
 pub fn plane_id(tail: &str) -> String { format!("answer:plane-{tail}") }
 /// Since when it flies: its first flight, else the day it was finished or handed over. Never the day of its present tail number: that may be its second life.
-pub async fn since(key: Key, tail: String, now: Timestamp) -> Result<Value, Trouble> {
+pub async fn since(key: Key, tail: String, now: Timestamp) -> (Result<Value, Trouble>, Option<Value>) {
+    let mut left = None;
     let shop = key.shop();
     let tail: String = tail.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let r = get(format!("{}/aircrafts/reg/{tail}", shop.at), Some((shop.header, key.key.clone()))).await?.unwrap_or_default();
+    let r = match hear(format!("{}/aircrafts/reg/{tail}", shop.at), Some((shop.header, key.key.clone())), &mut left).await { Ok(r) => r.unwrap_or_default(), Err(e) => return (Err(e), left) };
     let known = [("firstFlightDate", "flew"), ("rolloutDate", "made"), ("deliveryDate", "delivered")].into_iter().find_map(|(k, by)| Some((r[k].as_str()?.get(..10)?.to_string(), by)));
-    Ok(json!({ "asked": now.to_string(), "since": known.as_ref().map(|k| &k.0), "by": known.as_ref().map(|k| k.1) }))
+    (Ok(json!({ "asked": now.to_string(), "since": known.as_ref().map(|k| &k.0), "by": known.as_ref().map(|k| k.1) })), left)
 }
 /// The tail number and type behind a transponder, if the plane is on the air.
 async fn plane(hex: &str) -> Result<Option<(String, String)>, Trouble> {
@@ -454,6 +471,14 @@ mod tests {
         let c = kept(&a, json!({ "status": "Expected", "hex": null, "fields": { "from_terminal": "2", "registration": "XX-ABD" } }));
         assert_eq!((&c["fields"], &c["hex"]), (&json!({ "from_terminal": "2", "belt": "4", "registration": "XX-ABD" }), &Value::Null));
         assert_eq!(kept(&nothing(Timestamp::UNIX_EPOCH), a.clone())["fields"], a["fields"]);
+    }
+    #[test]
+    fn what_is_left_is_what_the_service_says() {
+        let now = at("2030-03-01T00:00:00Z");
+        // As AeroDataBox sends them: requests for each hour and the limit of the shop are something else.
+        let heads = [("X-RateLimit-Requests-Remaining", "1414"), ("X-RateLimit-rapid-free-plans-hard-limit-Remaining", "499814"), ("X-RateLimit-API-Units-Limit", "400"), ("X-RateLimit-API-Units-Remaining", "169"), ("X-RateLimit-API-Units-Reset", "86400")];
+        assert_eq!(told(heads.into_iter(), now), Some(json!({ "left": 169, "of": 400, "until": "2030-03-02T00:00:00Z", "asked": "2030-03-01T00:00:00Z" })));
+        assert_eq!((told(heads.into_iter().take(2), now), told([("content-type", "json")].into_iter(), now)), (None, None));
     }
     #[test]
     fn a_key_is_read_back_as_it_was_written() {

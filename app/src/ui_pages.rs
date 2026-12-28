@@ -411,10 +411,16 @@ impl App_ {
         let mine = self.live.keys.iter().any(|k| k.shop == shop);
         if mine { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, w, cx| { a.keep_key(&live::SHOPS[shop], None, w, cx); a.live.tried = Server::Good("Forgotten."); a.show_key(cx) }, cx)) }
         let tried = match &self.live.tried { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
-        let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
-        // Only of the chosen one, and what was spent only where its own key spent it.
-        let (spent, of) = self.data.as_ref().map(|d| d.spent(&live::SHOPS[shop], &month)).unwrap_or((0, live::SHOPS[shop].month));
-        let limit = if mine { say("{} of {} used this month", &[&spent.to_string(), &of.to_string()]) } else { say("Up to {} a month", &[&live::SHOPS[shop].month.to_string()]) };
+        // Only of the chosen one, only where there is a key of its own, and only in its own words: what the app counts misses what was asked elsewhere.
+        let when = |t: jiff::Timestamp| t.to_zoned_datetime(jiff::tz::TimeZone::system());
+        let limit = match self.data.as_ref().ok().and_then(|d| d.told(&live::SHOPS[shop], jiff::Timestamp::now())) {
+            Some((left, of, until, asked)) if mine => {
+                let all = match until { Some(u) => say("{} of {} left until {}", &[&left.to_string(), &of.to_string(), &crate::words::day(when(u).date())]), None => say("{} of {} left this month", &[&left.to_string(), &of.to_string()]) };
+                format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()]))
+            }
+            _ if mine => tr("The service has not said how many questions are left.").to_string(),
+            _ => say("Up to {} a month", &[&live::SHOPS[shop].month.to_string()]),
+        };
         let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough: one or both. Without a key, everything else works.")))
             .child(div().pt_3().child(shops)).child(div().pt_2().text_xs().text_color(look.soft).child(limit)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
             .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s)));

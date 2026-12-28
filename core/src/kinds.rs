@@ -118,7 +118,8 @@ pub static KINDS: &[Kind] = &[
     // One per question put to an online service, so that no device asks it again. Its answer is one field, never half of one.
     Kind { id: "answer", name: "Saved answer", item: false, shape: Shape::None, fields: fields! { "Answer": "answer" "Answer" Long, "taken" "Being asked by" Text; } },
     // One per service and month. Each device counts its own calls in `calls/<device>`, so none is lost in a merge.
-    Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": "calls" "Calls" Number, "limit" "Limit" Number; } },
+    // And one per service, without a month: what it said itself is left, in one field.
+    Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": "calls" "Calls" Number, "limit" "Limit" Number, "said" "Left, as the service says" Long; } },
     Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": "value" "Value" Text; } },
 ];
 

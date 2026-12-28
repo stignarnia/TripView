@@ -73,7 +73,9 @@ impl App_ {
     pub(super) fn not_asked(&self) -> Option<String> {
         let (d, now, month) = (self.data.as_ref().ok()?, jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
         if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
-        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { let (n, of) = d.spent(k.shop(), &month); say("Flights: {} of {} questions to {} are used this month.", &[&n.to_string(), &of.to_string(), k.shop().name]) })
+        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { match d.told(k.shop(), now) {
+            Some((left, of, ..)) => say("Flights: {} was not asked. It says {} of {} are left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
+            None => say("Flights: {} was not asked, to stay within its {} a month.", &[k.shop().name, &d.spent(k.shop(), &month, now).1.to_string()]) } })
     }
     pub(super) fn trouble(&mut self, text: String) { if let Some(r) = &mut self.round { r.troubles.push(text) } }
     /// Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached, unless the user asks for it.
@@ -303,14 +305,14 @@ impl App_ {
             // Where the user asks, only that of the page that is open.
             let open = match &self.page { Page::Item(i) => d.get(i).and_then(|r| r.text("registration")).filter(|t| d.get(&live::plane_id(t)).is_none()), _ => None };
             let Some(tail) = open.or_else(|| if pressed { None } else { d.plane_unknown() }).map(String::from) else { return };
-            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && d.spare(k.shop(), &month)).cloned() else { return };
+            let Some(key) = self.live.keys.iter().find(|k| !k.shop().today && !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now()) && d.spare(k.shop(), &month, now)).cloned() else { return };
             self.live.busy = true;
             let runtime = self.runtime.clone();
             cx.spawn_in(window, async move |this, cx| {
                 let shop = key.shop();
-                let answer = runtime.spawn(live::since(key, tail.clone(), now)).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
+                let (answer, left) = runtime.spawn(live::since(key, tail.clone(), now)).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), None));
                 let _ = this.update_in(cx, |a, window, cx| {
-                    a.live.busy = false;
+                    a.live.busy = false; a.heard(shop, left);
                     let Some(s) = &mut a.store else { return };
                     let (id, mine) = (live::budget_id(shop, &month), format!("calls/{}", s.device()));
                     let before = s.get(&id).ok().flatten().and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
@@ -338,9 +340,9 @@ impl App_ {
                 });
                 if !matches!(mine, Ok(true)) { return }
             }
-            let (answer, asked) = runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), 1));
+            let (answer, asked, left) = runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), 1, None));
             let _ = this.update_in(cx, |a, window, cx| {
-                a.live.busy = false;
+                a.live.busy = false; a.heard(shop, left);
                 // The call is counted even if it failed: they count it too.
                 let count = |a: &mut Self| -> anyhow::Result<()> {
                     let Some(s) = &mut a.store else { return Ok(()) };
@@ -822,11 +824,18 @@ impl App_ {
         let id = live::key_id(shop.service);
         let step = match key { Some(k) => Step::Set(id, "value".into(), format!("{} {k}", shop.name).into()), None => Step::Delete(id) };
         let Some(s) = &mut self.store else { return false };
-        if let Err(e) = edit::apply(s, &[step]) { log::error!("a key: {e:#}"); return false }
+        // What is left belongs to the key that goes.
+        let mut steps = vec![step];
+        if key.is_none() && s.get(&live::said_id(shop)).ok().flatten().is_some() { steps.push(Step::Delete(live::said_id(shop))) }
+        if let Err(e) = edit::apply(s, &steps) { log::error!("a key: {e:#}"); return false }
         self.reload(window, cx);
         true
     }
 
+    /// Writes down what a service says is left.
+    fn heard(&mut self, shop: &live::Shop, left: Option<serde_json::Value>) {
+        if let (Some(left), Some(s)) = (left, &mut self.store) && let Err(e) = s.edit(|e| e.set(&live::said_id(shop), "said", left)) { log::error!("live: {e:#}") }
+    }
     pub(super) fn check_key(&mut self, window: &Window, cx: &mut Context<Self>) {
         if matches!(self.live.tried, Server::Asking) { return }
         let typed = self.key.read(cx).text().trim().to_string();
@@ -835,8 +844,9 @@ impl App_ {
         self.live.tried = Server::Asking; cx.notify();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let answer = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
+            let (answer, left) = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), None));
             let _ = this.update_in(cx, |a, w, cx| {
+                a.heard(key.shop(), left); a.reload(w, cx);
                 a.live.tried = match answer {
                     Ok(()) => if a.keep_key(key.shop(), Some(&key.key), w, cx) { Server::Good("It works, and it is saved.") } else { Server::Bad(say("That did not work: {}", &[""])) },
                     Err(live::Trouble::Key) => Server::Bad(tr("The key is refused.").into()),

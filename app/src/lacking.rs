@@ -83,7 +83,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
     if !left && !h.seen && d.awaited(h.now, 4).is_some_and(|a| a.id == r.id) { out.push(lack("flight", t("Where the plane is now"), Why::Again)) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
-        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month) => Why::Again, _ => Why::Spent } };
+        let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month, h.now) => Why::Again, _ => Why::Spent } };
         out.push(lack("clock", t("Age of the plane"), why))
     }
     if !left && let Some(a) = d.airline(r) {
@@ -155,5 +155,12 @@ mod tests {
         // Once the month is spent, that is the reason.
         s.edit(|e| e.set(&live::budget_id(shop[0], "2030-03"), "calls/a", 400)).unwrap();
         assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1], ("flight", Why::Spent));
+        // The service knows better than what was counted here.
+        let said = |s: &mut Store, left: u64| s.edit(|e| e.set(&live::said_id(shop[0]), "said", json!({ "left": left, "of": 400, "until": "2030-04-01T00:00:00Z", "asked": "2030-03-09T00:00:00Z" }))).unwrap();
+        said(&mut s, 300);
+        let d = open(&s);
+        assert_eq!((whys(&d, "flight:1", &shop, false)[1].1, d.told(shop[0], now).map(|t| (t.0, t.1)), d.told(shop[0], "2030-04-02T00:00:00Z".parse().unwrap())), (Why::Again, Some((300, 400)), None));
+        said(&mut s, 0);
+        assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1].1, Why::Spent);
     }
 }
