@@ -18,11 +18,14 @@ static ALL: LazyLock<HashMap<&'static str, Airport>> = LazyLock::new(|| {
 });
 
 /// What else is known of an airport with regular flights. From OurAirports as well.
-pub struct About { /** Four letters, for pilots. */ pub icao: &'static str, /** Metres over the sea. */ pub height: Option<i64>, /** Name and metres, the longest first. */ pub runways: Vec<(&'static str, u32)> }
+pub struct About { /** Four letters, for pilots. */ pub icao: &'static str, /** Metres over the sea. */ pub height: Option<i64>, /** The longest first. */ pub runways: Vec<Runway> }
+/// `ends`: metres east and north of the middle of them all, the end of the first name first. Unknown for some.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Runway { pub name: &'static str, pub metres: u32, pub ends: Option<[f32; 4]> }
 pub fn about(code: &str) -> Option<About> {
     let line = include_str!("../data/about.tsv").lines().find(|l| l.split('\t').next() == Some(code))?;
     let mut c = line.split('\t').skip(1);
-    Some(About { icao: c.next()?, height: c.next()?.parse().ok(), runways: c.next()?.split(' ').filter_map(|r| { let (n, m) = r.split_once(':')?; Some((n, m.parse().ok()?)) }).collect() })
+    Some(About { icao: c.next()?, height: c.next()?.parse().ok(), runways: c.next()?.split(' ').filter_map(|r| { let (name, m) = r.split_once(':')?; let (m, at) = m.split_once('@').unwrap_or((m, "")); let at: Vec<f32> = at.split(',').filter_map(|v| v.parse().ok()).collect(); Some(Runway { name, metres: m.parse().ok()?, ends: at.try_into().ok() }) }).collect() })
 }
 pub fn airport(code: &str) -> Option<&'static Airport> { ALL.get(code) }
 /// The time zone of a place far from any airport we know of: that of its city, or of its country if that has only one.
@@ -124,9 +127,9 @@ mod tests {
         for l in include_str!("../data/about.tsv").lines() {
             let (code, parts) = l.split_once('\t').unwrap(); let a = about(code).unwrap();
             assert!(airport(code).is_some() && parts.split('\t').count() == 3, "{l}");
-            assert!(a.runways.is_sorted_by(|a, b| a.1 >= b.1) && a.runways.iter().all(|r| (300..6000).contains(&r.1)), "{l}");
+            assert!(a.runways.is_sorted_by(|a, b| a.metres >= b.metres) && a.runways.iter().all(|r| (300..6000).contains(&r.metres) && r.ends.is_none_or(|e| ((e[2] - e[0]).hypot(e[3] - e[1]) / r.metres as f32 - 1.).abs() < 0.21)), "{l}");
         }
-        let a = about("OSL").unwrap(); assert_eq!((a.icao, a.runways[0]), ("ENGM", ("01L/19R", 3600)));
+        let a = about("OSL").unwrap(); assert_eq!((a.icao, a.runways[0].clone()), ("ENGM", Runway { name: "01L/19R", metres: 3600, ends: Some([-1394., -1059., -399., 2399.]) }));
         assert!(about("???").is_none());
     }
     #[test]
