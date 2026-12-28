@@ -2,10 +2,10 @@
 use super::*;
 
 /// From here on the inside is shown, and until here it stays: else it would come and go at the edge.
-const CLOSE: f64 = 14.6;
-const FAR: f64 = 14.;
+const CLOSE: f64 = 12.5;
+const FAR: f64 = 12.;
 /// Kilometres from the middle of the airport to that of the map.
-const AROUND: f64 = 4.;
+const AROUND: f64 = 6.;
 
 #[derive(Default)]
 pub(super) struct Inside { /** The one that is shown or on its way. */ place: Option<String>, /** A button leads there: until then the map may still be far. */ until: Option<Instant>, was: Option<(f64, f64, f64)>, turn: usize,
