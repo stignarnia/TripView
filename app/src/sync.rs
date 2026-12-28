@@ -306,6 +306,22 @@ pub async fn take(server: &Server, question: &str, device: &str, now: jiff::Time
     Ok(None)
 }
 
+/// Takes away the questions of long ago, whoever took them: an app that is closed soon after asking leaves its own behind.
+/// One that was asked again since stays as long as the newer one, or a third device would find its place free.
+pub async fn tidy(server: &Server, now: jiff::Timestamp) -> Result<usize, Problem> {
+    let mut all: BTreeMap<String, (Vec<String>, bool)> = BTreeMap::new();
+    for f in server.list(TAKEN).await?.unwrap_or_default() {
+        let path = format!("{TAKEN}/{}", f.name);
+        let Some(b) = server.read(&path).await? else { continue };
+        let at = serde_json::from_slice::<Value>(&b).ok().and_then(|v| v["at"].as_str()?.parse::<jiff::Timestamp>().ok());
+        let one = all.entry(f.name.rsplit_once('-').map_or(f.name.as_str(), |x| x.0).to_string()).or_default();
+        one.0.push(path); one.1 |= at.is_some_and(|t| now.duration_since(t).as_secs().abs() <= PATIENCE);
+    }
+    let old: Vec<String> = all.into_values().filter(|x| !x.1).flat_map(|x| x.0).collect();
+    for p in &old { server.remove(p).await? }
+    Ok(old.len())
+}
+
 /// Only what has truly arrived is noted.
 pub fn sent(store: &Store, url: &str, s: &Sent) -> Result<()> {
     if s.mine.is_empty() && s.there.is_none() { return Ok(()) }
@@ -631,6 +647,15 @@ mod tests {
         let all = wait(litter(&s, &[id].into(), now)).unwrap();
         let mut gone: Vec<_> = all.iter().filter(|x| !x.2.starts_with("KEPT")).map(|x| x.0.split('/').next().unwrap()).collect(); gone.sort();
         assert_eq!((gone, all.len()), (vec!["files", "sync", "taken", "tripview-test-1"], 6), "{all:?}");
+    }
+    #[test]
+    fn questions_of_long_ago_are_tidied_up() {
+        let p = Pretend::new(true, true); let s = server(&p); let at = |t: &str| t.parse().unwrap();
+        assert_eq!(wait(tidy(&s, at("2029-01-01T00:00:00Z"))).unwrap(), 0);
+        for (q, t) in [("old", "2029-01-01T00:00:00Z"), ("again", "2029-01-01T00:00:00Z"), ("again", "2029-01-01T00:55:00Z")] { assert!(wait(take(&s, q, if t.contains("55") { "b" } else { "a" }, at(t))).unwrap().is_some()) }
+        assert_eq!(wait(tidy(&s, at("2029-01-01T01:00:00Z"))).unwrap(), 1);
+        assert_eq!(wait(take(&s, "again", "c", at("2029-01-01T01:00:00Z"))).unwrap(), None);
+        assert_eq!(wait(tidy(&s, at("2029-01-01T02:00:00Z"))).unwrap(), 2);
     }
     /// `TRIP_COPY=folder`, with a copy of real data that may be changed: it is split, a new device gets what is to come, and with every year opened all is there again.
     #[test]

@@ -152,7 +152,10 @@ impl App_ {
                 let again = a.sync.dirty; // changed while we were talking
                 match done.and_then(|s| match (s, &a.store) { (Some(s), Some(store)) => sync::sent(store, &url, &s).map(|_| Some(s)).map_err(|e| format!("{e:#}")), _ => Ok(None) }) {
                     Ok(s) => {
-                        if look { a.sync.looked = Some(Instant::now()) }
+                        if look {
+                            a.sync.looked = Some(Instant::now());
+                            let s = server.clone(); a.runtime.spawn(async move { if let Err(e) = sync::tidy(&s, jiff::Timestamp::now()).await { log::warn!("old questions: {e:?}") } });
+                        }
                         a.sync.good = Some((Instant::now(), jiff::ZonedDateTime::now().strftime("%H:%M").to_string()));
                         if let Some(s) = s {
                             // Documents that failed, or are still on their way from another device, are looked for again next time.
