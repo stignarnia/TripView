@@ -593,11 +593,19 @@ impl Render for App_ {
         });
         // The floors of an airport, the highest above, as in a lift.
         let floors = self.floors.as_ref().filter(|f| f.1.levels.len() > 1).map(|(_, f, on)| (f.levels.clone(), *on));
-        let tall = floors.as_ref().map_or(0., |f| f.0.len() as f32 * 38. + 4.);
-        let lift = floors.map(|(levels, on)| {
+        let there = floors.is_some();
+        if there { self.inside.lift = floors }
+        // It unfolds and folds up again, and what is below slides with it.
+        let goal = if there { 1. } else { 0. };
+        let open = self.springs.to(Kind::Sheet, id_of(&"lift"), goal);
+        if open != goal { window.request_animation_frame() } else if !there { self.inside.lift = None }
+        let shown = open.clamp(0., 1.);
+        let least = if modes.is_some() { 84. } else { 0. };
+        let tall = self.inside.lift.as_ref().map_or(0., |f| f.0.len() as f32 * 38. + 4.);
+        let lift = self.inside.lift.clone().map(|(levels, on)| {
             let at = levels.iter().position(|l| *l == on).unwrap_or(0) as f32;
             let slid = self.springs.to(Kind::Selected, id_of(&"floors"), at);
-            let mut all = div().relative().w(px(42.)).h(px(tall)).rounded(px(21.)).bg(look.card).border_1().border_color(look.line).shadow(shade(0.4, night)).occlude()
+            let mut all = div().relative().w(px(42.)).h(px((least + (tall - least) * open).max(0.))).opacity(shown).overflow_hidden().rounded(px(21.)).bg(look.card).border_1().border_color(look.line).shadow(shade(0.4, night)).occlude()
                 .child(div().absolute().left(px(3.)).top(px(3. + 38. * slid)).size(px(34.)).rounded_full().bg(rgba(BLUE)));
             for (i, l) in levels.into_iter().enumerate() {
                 let id = id_of(&Button::Floor(l)); let level = self.level(id).max(0.);
@@ -610,11 +618,16 @@ impl Render for App_ {
         });
         let above = if modes.is_some() { 164. } else { 68. };
         // Where there is a lift, the other buttons go below it, if there is room.
-        let (modes, above) = if lift.is_some() { (None, 80. + tall) } else { (modes, above) };
-        let fits = lift.is_none() || f32::from(self.room(window).height) > above + 170.;
-        let eyes = fits.then(|| self.see_buttons(look, cx));
+        let fits = !there || f32::from(self.room(window).height) > 80. + tall + 170.;
+        let modes = modes.filter(|_| shown < 0.99).map(|m| m.opacity(1. - shown));
+        let above = above + (80. + tall - above) * open;
+        let goal = if fits { 1. } else { 0. };
+        let fit = self.springs.to(Kind::Sheet, id_of(&"eyes"), goal);
+        if fit != goal { window.request_animation_frame() }
+        let fit = fit.clamp(0., 1.);
+        let eyes = (fit > 0.01).then(|| self.see_buttons(look, cx).opacity(fit));
         let hour = self.cloud_hour(look);
-        let below = if fits { above + 96. } else { above };
+        let below = above + 96. * fit;
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))

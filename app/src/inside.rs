@@ -1,14 +1,14 @@
 //! The inside of an airport on the map: walls, rooms, gates and floors, of any airport the map comes close to, on whatever page.
 use super::*;
 
-/// From here on the inside is shown, and until here it stays: else it would come and go at the edge.
-const CLOSE: f64 = 12.5;
-const FAR: f64 = 12.;
+/// From here on the inside is shown, and just below it goes: a hair apart, else it would come and go at the edge.
+const CLOSE: f64 = 11.5;
+const FAR: f64 = 11.4;
 /// Kilometres from the middle of the airport to that of the map.
-const AROUND: f64 = 6.;
+const AROUND: f64 = 8.;
 
 #[derive(Default)]
-pub(super) struct Inside { /** The one that is shown or on its way. */ place: Option<String>, /** A button leads there: until then the map may still be far. */ until: Option<Instant>, was: Option<(f64, f64, f64)>, turn: usize,
+pub(super) struct Inside { /** The floors in the lift and the one chosen, kept while it closes. */ pub lift: Option<(Vec<i32>, i32)>, /** The one that is shown or on its way. */ place: Option<String>, /** A button leads there: until then the map may still be far. */ until: Option<Instant>, was: Option<(f64, f64, f64)>, turn: usize,
     /** Those of which OpenStreetMap knows nothing inside. */ bare: BTreeSet<String>, /** Not again before: the service did not answer. */ rest: BTreeMap<String, Instant> }
 impl Inside { pub fn wait(&mut self, seconds: u64) { self.until = Some(Instant::now() + Duration::from_secs(seconds)) } }
 
@@ -20,6 +20,8 @@ impl App_ {
         if self.round_only || self.inside.was == Some(now) { return }
         self.inside.was = Some(now); self.inside.turn += 1;
         if p.zoom < FAR && self.floors.is_none() { return }
+        // Out again: at once, not when the map has come to rest, or it would shrink to a dot first.
+        if p.zoom < FAR && !self.inside.until.is_some_and(|t| t > Instant::now()) { return self.leave_the_inside(cx) }
         let turn = self.inside.turn;
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(350)).await;

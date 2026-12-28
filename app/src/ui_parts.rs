@@ -223,6 +223,8 @@ impl App_ {
         if let Some(code) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("inside:").map(String::from)) {
             let (code, zoom) = code.split_once('@').map_or((code.clone(), 15.2), |(c, z)| (c.to_string(), z.parse().unwrap_or(15.2)));
             if t > 3. && t < 3.2 && let Some(a) = tripview_core::airports::airport(&code) && self.flight.is_none() { self.fly(Pose { lon: a.lon, lat: a.lat, zoom, pitch: 0., bearing: 0. }, window, cx) }
+            // And out again.
+            if t > 20. && t < 20.2 && self.flight.is_none() { let p = self.pose(cx); self.fly(Pose { zoom: 11.2, ..p }, window, cx) }
             if t > 60. { cx.quit() }
             return
         }
