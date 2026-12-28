@@ -116,6 +116,7 @@ impl App_ {
         let id = id_of(&("fold", key));
         let open = self.chosen.unfolded.contains(&id);
         let part = self.springs.to(Kind::Selected, id, if open { 1. } else { 0. }).clamp(0., 1.);
+        if part != if open { 1. } else { 0. } { self.smooth.inner.set(true) }
         let level = self.level(id);
         let tall = ROW * (FIRST as f32 + more as f32 * part);
         let seen = (tall / ROW).ceil() as usize;

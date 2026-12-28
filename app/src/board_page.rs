@@ -187,6 +187,7 @@ impl App_ {
                 }
                 // Meanwhile another one may have been opened.
                 if a.round.is_none() { a.look_at_the_flight(window, cx) }
+                a.watch_flights(window, cx);
                 cx.notify();
             });
         }).detach();

@@ -140,7 +140,6 @@ pub fn question(side: &str, code: &str, from: i64) -> String {
 pub async fn ask(key: Key, code: String, now: Timestamp) -> (Result<[Value; 2], Trouble>, u64) {
     let mut got = [Value::Null, Value::Null];
     for (i, side) in ["departures", "arrivals"].into_iter().enumerate() {
-        if i > 0 { tokio::time::sleep(std::time::Duration::from_millis(1100)).await }
         match live::sky(&key, &question(side, &code, now.as_second() - BACK)).await { Ok(v) => got[i] = v.unwrap_or_default(), Err(e) => return (Err(e), i as u64 + 1) }
     }
     (Ok(got), 2)
@@ -229,7 +228,6 @@ pub async fn find(key: Key, number: String, now: Timestamp) -> (Result<Option<Fo
     let said = match live::sky(&key, &format!("flight_status/{number}")).await { Ok(Some(v)) => v, Ok(None) => return (Ok(None), 1), Err(e) => return (Err(e), 1) };
     let Some(f) = found(&said, &number, now) else { return (Ok(None), 1) };
     if !is_over(&f, now) { return (Ok(Some(f)), 1) }
-    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let rows = match left(key, f.from.into(), now, now).await { Ok(r) => r, Err(e) => { log::warn!("the board for a flight: {e:?}"); return (Ok(Some(f)), 2) } };
     (Ok(Some(of_today(&rows, &number, f, now))), 2)
 }

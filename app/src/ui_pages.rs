@@ -105,6 +105,7 @@ impl App_ {
         let gone = self.lacking(false, |d, h| crate::lacking::of_trip(d, trip, h));
         self.lacks(gone, &mut out, look, cx);
         let cut = self.springs.to(Kind::Sheet, id_of(&"splitting"), if self.splitting { 1. } else { 0. });
+        if cut != if self.splitting { 1. } else { 0. } { self.smooth.inner.set(true) }
         for (day, rows) in days {
             let n = out.len();
             let title = day.map_or(tr("No date").to_string(), |x| match start.and_then(|s| x.since(s).ok()) { Some(s) if s.get_days() >= 0 => say("{} · day {}", &[&long_day(x), &(s.get_days() + 1).to_string()]), _ => long_day(x) });
@@ -292,7 +293,8 @@ impl App_ {
         let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
         let where_ = soon.then(|| self.where_pill(item, look, cx));
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
+        let mut out: Vec<AnyElement> = [sky, picture.map(|p| photo(p, 170.).mb_1()), Some(head)].into_iter().flatten().map(|e| self.come(0, e)).collect();
+        out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string())))));
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {

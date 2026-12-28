@@ -68,8 +68,33 @@ pub fn told<'a>(heads: impl Iterator<Item = (&'a str, &'a str)>, now: Timestamp)
 /// One question to SkyLink.
 pub async fn sky(key: &Key, path: &str) -> Result<Option<Value>, Trouble> { let shop = key.shop(); get(format!("{}/{path}", shop.at), Some((shop.header, key.key.clone()))).await }
 async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option<Value>, Trouble> { hear(url, head, &mut None).await }
+/// SkyLink takes one question a second, from all parts of the app together: each waits here for its turn. When the last was answered, and until when nobody asks, for it refused twice.
+static TURN: tokio::sync::Mutex<(Option<tokio::time::Instant>, Option<tokio::time::Instant>)> = tokio::sync::Mutex::const_new((None, None));
+const APART: std::time::Duration = std::time::Duration::from_millis(1100);
+/// Seconds without a question after that.
+pub const REFUSED: u64 = 600;
 /// The same, and what the service says of the units left, with an answer that refuses too.
 async fn hear(url: String, head: Option<(&'static str, String)>, left: &mut Option<Value>) -> Result<Option<Value>, Trouble> {
+    if !url.starts_with(SHOPS[4].at) { return hear_at_once(url, head, left).await }
+    let (said, told) = in_turn(&TURN, || { let (url, head) = (url.clone(), head.clone()); async move { let mut left = None; let said = hear_at_once(url, head, &mut left).await; (said, left) } }).await;
+    if told.is_some() { *left = told }
+    said
+}
+type Said = (Result<Option<Value>, Trouble>, Option<Value>);
+async fn in_turn<F: Future<Output = Said>>(turn: &tokio::sync::Mutex<(Option<tokio::time::Instant>, Option<tokio::time::Instant>)>, mut ask: impl FnMut() -> F) -> Said {
+    let mut turn = turn.lock().await;
+    if turn.1.is_some_and(|t| t > tokio::time::Instant::now()) { return (Err(Trouble::Enough), None) }
+    // Another device may have asked in the same second: once more, a little later.
+    for wait in [APART, 3 * APART] {
+        if let Some(last) = turn.0 { tokio::time::sleep_until(last + wait).await }
+        let said = ask().await;
+        turn.0 = Some(tokio::time::Instant::now());
+        if !matches!(said.0, Err(Trouble::Enough)) { return said }
+    }
+    turn.1 = Some(tokio::time::Instant::now() + std::time::Duration::from_secs(REFUSED));
+    (Err(Trouble::Enough), None)
+}
+async fn hear_at_once(url: String, head: Option<(&'static str, String)>, left: &mut Option<Value>) -> Result<Option<Value>, Trouble> {
     // Without the address: it may hold the key.
     let lost = |e: reqwest::Error| Trouble::Other(e.without_url().to_string());
     // The key must not follow a redirect to somewhere else.
@@ -450,6 +475,22 @@ mod tests {
     }
     fn at(t: &str) -> Timestamp { t.parse().unwrap() }
 
+    #[test]
+    fn skylink_is_asked_once_a_second_by_all_together() {
+        use std::sync::{Arc, Mutex};
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_time().build().unwrap();
+        // Three at the same moment, and one that is refused at first.
+        let (turn, times) = (Arc::new(tokio::sync::Mutex::new((None, None))), Arc::new(Mutex::new(vec![])));
+        let all: Vec<_> = (0..3).map(|_| { let (turn, times) = (turn.clone(), times.clone()); rt.spawn(async move { in_turn(&turn, || { times.lock().unwrap().push(std::time::Instant::now()); async { (Ok(None), None) } }).await.0 }) }).collect();
+        for a in all { assert_eq!(rt.block_on(a).unwrap(), Ok(None)) }
+        assert!(times.lock().unwrap().windows(2).all(|w| w[1] - w[0] >= std::time::Duration::from_secs(1)));
+        let mut n = 0;
+        assert_eq!(rt.block_on(in_turn(&turn, || { n += 1; let said = if n == 1 { Err(Trouble::Enough) } else { Ok(None) }; async { (said, None) } })).0, Ok(None));
+        // Refused twice: then nobody asks for a while.
+        let mut n = 0;
+        for _ in 0..2 { assert_eq!(rt.block_on(in_turn(&turn, || { n += 1; async { (Err(Trouble::Enough), None) } })).0, Err(Trouble::Enough)) }
+        assert_eq!(n, 2);
+    }
     #[test]
     fn the_right_leg_is_read_and_times_mean_what_they_say() {
         let a = read(&reply("EnRoute"), &flight(), at("2030-03-01T10:00:00Z")).unwrap();

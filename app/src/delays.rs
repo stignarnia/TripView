@@ -86,7 +86,6 @@ pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(
     if a.warnings { jobs.push(("warnings", tokio::spawn(async move { let v = text("https://aviationweather.gov/api/data/isigmet?format=json").await?; Ok(json!({ "all": warnings(&serde_json::from_str(&v).unwrap_or_default(), (from.lon, from.lat), (to.lon, to.lat), a.leaves, a.lands) })) }))) }
     let (mut out, mut asked, mut lost) = (vec![], 0, vec![]);
     if let Some(key) = key {
-        // One question a second.
         let mut questions = vec![];
         for (at, p) in [("from", from), ("to", to)] {
             if a.notices && let Some(b) = airports::about(p.code) { questions.push(("notices", at, p, format!("notams/{}?include_future=true", b.icao))) }
@@ -94,7 +93,6 @@ pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(
         }
         let mut found: [Option<serde_json::Map<String, Value>>; 2] = [None, None];
         for (what, at, p, path) in questions {
-            if asked > 0 { tokio::time::sleep(Duration::from_millis(1100)).await }
             asked += 1;
             match live::sky(&key, &path).await {
                 Ok(v) => {

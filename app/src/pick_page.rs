@@ -34,6 +34,7 @@ impl App_ {
         let (id, text) = (f.entity_id(), f.read(cx).text().to_string());
         let open = self.picking.as_ref().is_some_and(|p| p.id == id);
         let t = self.springs.to(Kind::Sheet, id_of(&("help", id)), if open { 1. } else { 0. });
+        if t != if open { 1. } else { 0. } { self.smooth.inner.set(true) }
         let mut line = div().flex().items_center().gap_1().child(div().flex_1().min_w_0().child(f.clone()));
         match what {
             Rich::Count => for (sign, by) in [("−", -1i64), ("+", 1)] {
@@ -62,7 +63,7 @@ impl App_ {
                 let app = app.clone();
                 cx.defer(move |cx| app.update(cx, |a, cx| { if a.tall.insert(tall, now).is_none() { a.springs.put(Kind::Sheet, tall, now) } else { a.springs.to(Kind::Sheet, tall, now); } cx.notify() }));
             }, |_, _, _, _| ()).absolute().inset_0();
-            let high = self.tall.get(&tall).copied().map_or(0., |h| self.springs.to(Kind::Sheet, tall, h));
+            let high = self.tall.get(&tall).copied().map_or(0., |h| { let at = self.springs.to(Kind::Sheet, tall, h); if at != h { self.smooth.inner.set(true) } at });
             let inside = div().p_2().rounded(px(12.)).border_1().border_color(look.line).bg(look.back).child(inside);
             div().relative().h(px((high * t).max(0.))).opacity(t.clamp(0., 1.)).when(t < 0.99 || self.springs.to(Kind::Sheet, tall, self.tall.get(&tall).copied().unwrap_or(0.)) < self.tall.get(&tall).copied().unwrap_or(0.) - 0.5, |e| e.overflow_hidden())
                 .child(div().absolute().top_0().left_0().right_0().pt_2().child(inside).child(measure))

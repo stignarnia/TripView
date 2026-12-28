@@ -308,7 +308,8 @@ impl App_ {
 
     pub(super) fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs asks nobody.
-        if self.live.busy || self.script.is_some() { return }
+        // What is asked for a flight of a board is the same question: its answer first.
+        if self.live.busy || self.script.is_some() || self.boards.asking.is_some() { return }
         if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
@@ -380,7 +381,7 @@ impl App_ {
                     }
                     Err(e) => {
                         // Try again later, not every minute.
-                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (3600, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
+                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
                         a.live.rest.retain(|r| r.0 != shop.service); a.live.rest.push((shop.service, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
                         Ok(false)
                     }

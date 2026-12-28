@@ -228,6 +228,19 @@ impl App_ {
             if t > 60. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=fill:<flight>`: its page, on which a plane and what is on board come after 4 seconds, and go after 7: only on a copy of the data.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("fill:").map(String::from)) {
+            let full = d.get(&one).is_some_and(|r| r.text("registration").is_some());
+            if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) }
+            else if full != (4. ..7.).contains(&t) {
+                let Some(s) = &mut self.store else { return };
+                let said = s.edit(|e| { for (k, v) in [("registration", "EI-TEE"), ("aircraft", "Airbus A220-300 (BCS3)"), ("people/person:me/seat", "4A"), ("people/person:me", "yes")] { if full { e.set(&one, k, serde_json::Value::Null)? } else { e.set(&one, k, v)? } } Ok(()) });
+                if let Err(e) = said { log::error!("{e:#}") }
+                self.reload(window, cx)
+            }
+            if t > 10. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=gates:<place>`, or `gates:<place>#A1`: its gates with the lift, and after half a minute the floor below.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("gates:").map(String::from)) {
             let (one, gate) = one.split_once('#').map_or((one.clone(), None), |(p, g)| (p.to_string(), Some(g.to_string())));
@@ -302,7 +315,8 @@ impl App_ {
         let grow = 2. * level;
         // Only the card behind grows. What is pressed and what is read stay where they are: else the row slips from under the pointer at its edge, or its words break elsewhere, over and over.
         let behind = div().absolute().top(px(-grow)).bottom(px(-grow)).left(px(-grow)).right(px(-grow)).rounded(px(14.)).border_1().border_color(mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.))).bg(look.card).shadow(shade(level - 0.6, look.night));
-        self.come(n, div().relative().child(behind).child(div().id(id).relative().rounded(px(14.)).overflow_hidden()
+        let mut row = div(); row.interactivity().element_id = Some(("row", id).into());
+        self.come(n, row.relative().child(behind).child(div().id(id).relative().rounded(px(14.)).overflow_hidden()
             .child(touchable(id, cx.entity(), 13., look.wave)).child(div().relative().p(px(1.)).child(inside)).on_click(on)))
     }
     pub(super) fn come(&self, n: usize, what: Div) -> AnyElement {
@@ -310,14 +324,16 @@ impl App_ {
         what.relative().top(px(18. * (1. - t))).opacity(t).into_any_element()
     }
     pub(super) fn heading(&self, n: usize, text: impl Into<SharedString>, look: Look) -> AnyElement {
-        self.come(n, div().pt_3().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text.into()))
+        let text = text.into();
+        let mut head = div(); head.interactivity().element_id = Some(("head", id_of(&text.as_ref())).into());
+        self.come(n, head.pt_3().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text))
     }
 
     /// The plane one flew on, over the sky of that hour. Without its picture, only what is known of it in words.
     pub(super) fn sky(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?; let r = d.get(item)?;
         // Until it is known which plane it is, its place is kept.
-        if d.plane(r).is_none() && d.is_filling(r, jiff::Timestamp::now()) { return Some(div().mb_3().h(px(190.)).w_full().rounded(px(14.)).border_1().border_dashed().border_color(look.line).flex().flex_col().items_center().justify_center().gap_2().text_sm().text_color(look.soft).child(icon("flight", 28., look.line)).child(tr("Which plane it is, is not known yet").to_string())) }
+        if d.plane(r).is_none() && d.is_filling(r, jiff::Timestamp::now()) { return Some(div().mb_1().h(px(190.)).w_full().rounded(px(14.)).border_1().border_dashed().border_color(look.line).flex().flex_col().items_center().justify_center().gap_2().text_sm().text_color(look.soft).child(icon("flight", 28., look.line)).child(tr("Which plane it is, is not known yet").to_string())) }
         let (plane, hour) = (d.plane(r)?, d.begins(r).filter(|m| !m.day_only).map_or(12, |m| m.local.hour()));
         let come = ease_out(self.entered.elapsed().as_secs_f32() / 1.1);
         let id = id_of(&Button::Copy("the plane".into())); let level = self.level(id);
@@ -344,7 +360,7 @@ impl App_ {
         let tail = plane.registration.map(|n| self.sign("tail", tr("Tail number").into(), n, look, cx));
         let old = plane.age.map(|a| div().text_xs().text_color(look.soft).child(say("{} old on the day", &[&years(a)])));
         let again = (plane.flown > 0).then(|| div().text_xs().text_color(rgba(ORANGE)).child(tr("You have flown on this very plane before")));
-        Some(div().mb_3().children(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(old).children(near.map(|n| div().text_xs().text_color(look.soft).child(n))).children(again)).children(tail)))
+        Some(div().mb_1().children(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(old).children(near.map(|n| div().text_xs().text_color(look.soft).child(n))).children(again)).children(tail)))
     }
 
     /// Asks about the flight that is due, one at a time, and writes down the answer.
@@ -391,7 +407,7 @@ impl App_ {
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let inside = div().relative().w_full().p_3().child(inside).child(measure);
         let shell = card(look).p_0().relative();
-        match tall { None => shell.child(inside), Some(t) => { let at = self.springs.to(Kind::Sheet, id, t); shell.h(px(at + 2.)).when(clip, |e| e.overflow_hidden()).child(div().absolute().top_0().left_0().right_0().child(inside)) } }
+        match tall { None => shell.child(inside), Some(t) => { let at = self.springs.to(Kind::Sheet, id, t); if at != t { self.smooth.inner.set(true) } shell.h(px(at + 2.)).when(clip, |e| e.overflow_hidden()).child(div().absolute().top_0().left_0().right_0().child(inside)) } }
     }
 
     /// Two or more, of which one is on.

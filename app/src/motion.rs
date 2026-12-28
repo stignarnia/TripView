@@ -31,6 +31,7 @@ impl Springs {
         s.at
     }
     pub fn put(&mut self, kind: Kind, id: usize, at: f32) { self.0.insert((kind, id), Spring { at, speed: 0., to: at }); }
+    pub fn forget(&mut self, kind: Kind, id: usize) { self.0.remove(&(kind, id)); }
     /// Moves them all on; true while any still moves. `still` jumps to the end instead.
     pub fn step(&mut self, seconds: f32, still: bool) -> bool {
         let mut moving = false;
