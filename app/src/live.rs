@@ -61,6 +61,8 @@ pub fn told<'a>(heads: impl Iterator<Item = (&'a str, &'a str)>, now: Timestamp)
     let until = other("reset").filter(|s| *s < 400 * 24 * 3600).map(|s| (now + jiff::SignedDuration::from_secs(s as i64)).to_string());
     Some(json!({ "left": left, "of": other("limit"), "until": until, "asked": now.to_string() }))
 }
+/// One question to SkyLink.
+pub async fn sky(key: &Key, path: &str) -> Result<Option<Value>, Trouble> { let shop = key.shop(); get(format!("{}/{path}", shop.at), Some((shop.header, key.key.clone()))).await }
 async fn get(url: String, head: Option<(&'static str, String)>) -> Result<Option<Value>, Trouble> { hear(url, head, &mut None).await }
 /// The same, and what the service says of the units left, with an answer that refuses too.
 async fn hear(url: String, head: Option<(&'static str, String)>, left: &mut Option<Value>) -> Result<Option<Value>, Trouble> {
@@ -183,7 +185,7 @@ fn same_words(reply: &Value) -> Value {
 }
 
 /// What SkyLink says, in the same words. It has no year and no zone: they are those of the flight that is asked about.
-fn sky_words(r: &Value, flight: &Record, now: Timestamp) -> Value {
+pub fn sky_words(r: &Value, flight: &Record, now: Timestamp) -> Value {
     let said = |v: &Value| v.as_str().map(|s| s.trim().trim_matches('-').trim()).filter(|s| !s.is_empty()).map(String::from);
     let state = r["status"].as_str().unwrap_or_default();
     let is = |w: &str| state.to_lowercase().starts_with(w);
@@ -391,6 +393,24 @@ pub fn sentence((k, before, after): &(&'static str, Option<Value>, Value)) -> St
     }
 }
 
+type InTheAir = Option<(String, Aloft)>;
+type Awaited = Option<(String, Aloft, Timestamp)>;
+/// Where the planes were heard last, on this device: for five minutes one in the air, an hour the one that is waited for.
+pub fn aloft_kept(file: &std::path::Path, now: Timestamp) -> (InTheAir, Awaited) {
+    let v: Value = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let one = |v: &Value, most: i64| {
+        let at = Timestamp::from_second(v["at"].as_i64()?).ok()?;
+        let (n, gone) = (|k: &str| v[k].as_f64(), now.duration_since(at).as_secs());
+        (0..most).contains(&gone).then_some(())?;
+        Some((v["flight"].as_str()?.to_string(), Aloft { lon: n("lon")?, lat: n("lat")?, track: n("track"), height: n("height"), km_h: n("km_h"), old: n("old")?, callsign: v["callsign"].as_str()?.into() }, at))
+    };
+    (one(&v["aloft"], 300).map(|(f, p, _)| (f, p)), one(&v["awaited"], 3600))
+}
+pub fn keep_aloft(file: &std::path::Path, aloft: Option<&(String, Aloft)>, awaited: Option<&(String, Aloft, Timestamp)>, now: Timestamp) -> std::io::Result<()> {
+    let one = |f: &str, p: &Aloft, at: Timestamp| json!({ "flight": f, "at": at.as_second(), "lon": p.lon, "lat": p.lat, "track": p.track, "height": p.height, "km_h": p.km_h, "old": p.old, "callsign": p.callsign });
+    if let Some(d) = file.parent() { std::fs::create_dir_all(d)? }
+    std::fs::write(file, json!({ "aloft": aloft.map(|a| one(&a.0, &a.1, now)), "awaited": awaited.map(|a| one(&a.0, &a.1, a.2)) }).to_string())
+}
 /// Where a plane is, by its own signal.
 #[derive(Debug, PartialEq, Clone)]
 pub struct Aloft { pub lon: f64, pub lat: f64, pub track: Option<f64>, /// Metres. On the ground: none.

@@ -27,6 +27,7 @@ mod icons;
 mod lacking;
 mod licences;
 mod live;
+mod board;
 mod logos;
 mod maps;
 mod motion;

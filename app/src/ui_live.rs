@@ -59,9 +59,9 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx);
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
-        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || waits) && !long { return true }
+        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.boards_busy() || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
         said.extend(self.not_asked());
         said.dedup();
@@ -779,11 +779,15 @@ impl App_ {
         window.request_animation_frame();
     }
     /// Follows the plane while it flies. Costs nothing and needs no key.
+    /// Kept on this device alone.
+    fn aloft_file(&self) -> Option<PathBuf> { Some(self.cache.as_ref()?.parent()?.join("aloft.json")) }
     pub(super) fn watch_plane(&mut self, cx: &mut Context<Self>) {
         if self.live.seeking || self.script.is_some() { return }
         let (now, tail_of) = (jiff::Timestamp::now(), |r: &tripview_core::Record| Some((r.id.clone(), r.text("registration")?.to_string())));
         let flying = self.data.as_ref().ok().and_then(|d| d.in_the_air(now)).and_then(tail_of);
         if flying.is_none() && self.live.aloft.take().is_some() { cx.notify() }
+        // Where they were when the app was closed, until they are heard again.
+        if self.live.sought.is_none() && let Some(f) = self.aloft_file() { (self.live.aloft, self.live.awaited) = live::aloft_kept(&f, now); if flying.is_none() { self.live.aloft = None } }
         // Nobody is on the way: then where the plane is that the next flight waits for.
         let waits = flying.is_none();
         let Some((flight, tail)) = flying.or_else(|| self.data.as_ref().ok().and_then(|d| d.awaited(now, 4)).and_then(tail_of)) else { if self.live.awaited.take().is_some() { cx.notify() } return };
@@ -806,6 +810,7 @@ impl App_ {
                     Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
                     Err(e) => log::warn!("where the plane is: {e}"),
                 }
+                if let Some(Err(e)) = a.aloft_file().map(|f| live::keep_aloft(&f, a.live.aloft.as_ref(), a.live.awaited.as_ref(), now)) { log::warn!("where the plane is, is not kept: {e}") }
             });
         }).detach();
     }

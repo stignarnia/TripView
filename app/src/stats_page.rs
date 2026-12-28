@@ -38,7 +38,7 @@ fn scale(most: usize) -> (usize, usize) {
     (step, most.div_ceil(step).max(1))
 }
 /// "7.9", or "7,9" in Italian.
-fn decimal(n: f64) -> String { let s = format!("{n:.1}"); if language() == Language::Italian { s.replace('.', ",") } else { s } }
+pub(super) fn decimal(n: f64) -> String { let s = format!("{n:.1}"); if language() == Language::Italian { s.replace('.', ",") } else { s } }
 fn percent(n: usize, of: usize) -> String { let p = n as f64 * 100. / of.max(1) as f64; if p > 0. && p < 1. { "<1 %".into() } else { format!("{p:.0} %") } }
 /// "20 d 5 h"
 fn days(minutes: u64) -> String { match (minutes / 1440, minutes % 1440 / 60) { (0, _) => length(minutes), (d, h) => format!("{d} {} {h} h", tr("d")) } }

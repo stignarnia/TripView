@@ -63,7 +63,7 @@ impl App_ {
                 let spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
                 match fit(&spots, room) { Some(p) if p.zoom > 2.2 && (self.rails || matches!(self.page, Page::Person(_))) => p, _ if self.page == Page::Trips => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
-            Page::Airport(p) => {
+            Page::Airport(p) | Page::Board(p) => {
                 (pins, routes) = network(d, d.at_airport(p).into_iter());
                 match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }

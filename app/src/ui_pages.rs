@@ -243,7 +243,9 @@ impl App_ {
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let flight = r.kind() == "flight";
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
-        let owed = d.owed(r).map(|(sign, n)| format!("{sign}{n}"));
+        // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
+        let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
+        let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
         let before = self.plane_before(r);
@@ -277,7 +279,7 @@ impl App_ {
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(booked).child(share))];
+        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
@@ -307,7 +309,7 @@ impl App_ {
             let c = late_colour(5, look);
             out.push(self.come(n + 1, card(look).flex().flex_col().gap_2().children(hindered.into_iter().map(|(sign, text, word)| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(sign, 16., c))).child(div().flex_1().min_w_0().child(say(text, &[&word])))))));
         }
-        self.lacks(gone, &mut out, look, cx);
+        if !looked { self.lacks(gone, &mut out, look, cx) }
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
@@ -315,14 +317,14 @@ impl App_ {
         if let Some((all, page)) = deadlines {
             let n = out.len(); out.push(self.heading(n, tr("At the airport"), look));
             let inside = div().p_3().flex().flex_col().gap_2().children(all.into_iter().map(|(name, at)| div().flex().items_center().justify_between().text_sm().child(tr(name).to_string()).child(div().font_weight(FontWeight::BOLD).child(at))))
-                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(tr("As the airline said in December 2026: see its page").to_string()).child(icon("open", 14., look.soft)));
+                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(div().flex_1().min_w_0().child(tr("As the airline said in December 2026: see its page").to_string())).child(icon("open", 14., look.soft)));
             out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
         }
         if let Some(b) = bags {
             let n = out.len(); out.push(self.heading(n, tr("Hand baggage"), look));
             let line = |name: &str, size: String, about: &str| div().flex().items_start().justify_between().gap_3().child(div().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(name).to_string())).child(div().text_xs().text_color(look.soft).child(tr(about).to_string()))).child(div().flex_none().text_sm().child(size));
             let inside = div().p_3().flex().flex_col().gap_3().child(line("Under the seat", b.under.to_string(), "With every ticket")).child(line("Above the seats", b.above.to_string(), if b.always { "With every ticket" } else { "Depends on the ticket" }))
-                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(tr("As the airline said in December 2026: see its page").to_string()).child(icon("open", 14., look.soft)));
+                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(div().flex_1().min_w_0().child(tr("As the airline said in December 2026: see its page").to_string())).child(icon("open", 14., look.soft)));
             let page = b.page; out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
         }
         self.papers(item, papers, &mut out, look, cx);

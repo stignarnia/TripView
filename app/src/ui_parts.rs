@@ -161,6 +161,7 @@ impl App_ {
             if t > 14. { cx.quit() }
             return
         }
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }
         // One item by its id, by day and in the dark.
         // `TRIP_SCRIPT=gates:<place>`, or `gates:<place>#A1`: its gates with the lift, and after half a minute the floor below.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("gates:").map(String::from)) {

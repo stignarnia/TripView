@@ -192,6 +192,8 @@ impl Data {
     pub fn called_by_airline(&self, r: &Record) -> Option<String> { self.called(self.company(r)?) }
     /// What is known of the airline of a flight, on that day.
     pub fn airline(&self, r: &Record) -> Option<Found> { if r.kind() != "flight" { return None } airlines::airline(r.text("airline")?.strip_prefix("company:")?, self.begins(r).map(|m| m.local.date())) }
+    /// The logo an airline has now, by its code.
+    pub fn logo_of(&self, code: &str) -> Option<PathBuf> { self.logos.find(airlines::airline(code, None)?.brand.code, None) }
     /// Who flew it, the airline that sold it too, as far as it is certain: as it is said, else by the tail number, else by the code it flew under.
     fn flew(&self, r: &Record) -> Option<Found> {
         let on = self.begins(r).map(|m| m.local.date());
@@ -276,7 +278,7 @@ impl Data {
     }
     /// A tail number nobody has looked up yet.
     pub fn plane_unknown(&self) -> Option<&str> {
-        self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
+        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r)).filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
     }
     /// Whether it is this service's turn to be asked about a flight. `on`: all that can be asked now, for they share the work.
     pub fn due(&self, r: &Record, shop: &live::Shop, on: &[&live::Shop], now: jiff::Timestamp, pressed: bool) -> bool {
@@ -302,17 +304,17 @@ impl Data {
     }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
+        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r) && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
     }
     /// The flight that leaves within these hours and whose plane is known already, the user's own first.
     pub fn awaited(&self, now: jiff::Timestamp, hours: i64) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < hours * 3600))
+        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r) && r.text("registration").is_some() && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < hours * 3600))
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
     }
     /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
     pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {
-        self.records.values().filter(move |r| r.kind() == "flight" && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
+        self.records.values().filter(move |r| r.kind() == "flight" && !crate::board::looked_at(r) && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
     }
     /// What the track of a flight is found by. None: it is not known by which plane it was, or when, or where.
     pub fn way_of(&self, r: &Record) -> Option<track::Leg> {
@@ -474,6 +476,12 @@ impl Data {
             .filter(|r| r.kind() == "flight" && r.members("people").any(|p| p == ME) && r.get("cancelled") != Some(&Value::Bool(true)) && ["from", "to"].iter().any(|k| r.text(k) == Some(place))).collect();
         all.sort_by_key(|r| (self.begins(r).map(|m| m.order()), &r.id));
         all.dedup_by(|a, b| a.id == b.id);
+        all
+    }
+    /// Flights of others that were opened from the board of an airport, the last first. They are in no trip, and count nowhere.
+    pub fn looked_at(&self, place: &str) -> Vec<&Record> {
+        let mut all: Vec<_> = self.records.values().filter(|r| crate::board::looked_at(r) && ["from", "to"].iter().any(|k| r.text(k) == Some(place))).collect();
+        all.sort_by_key(|r| std::cmp::Reverse(self.begins(r).or_else(|| self.ends(r)).map(|m| m.order())));
         all
     }
     /// How late one usually leaves from there, or lands there: the middle one of all that is known, if it is three at least.

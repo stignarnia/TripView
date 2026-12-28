@@ -40,6 +40,7 @@ impl App_ {
         if let (Some(a), Some(z)) = (past.first().and_then(|r| d.begins(r)), past.last().and_then(|r| d.begins(r))) { say_so("First time", date(a.local.date())); if past.len() > 1 { say_so("Last time", date(z.local.date())) } }
         let (town, ids) = (d.airport_town(place), past.iter().map(|r| r.id.clone()).collect::<Vec<_>>());
         let long: Vec<_> = coming.into_iter().map(|id| { let m = d.get(&id).and_then(|r| d.minutes(r)).map(|m| (length(m), look.soft)); (id, m) }).collect();
+        let looked: Vec<String> = d.looked_at(place).iter().map(|r| r.id.clone()).collect();
         let id = place.to_string();
         let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
         let (mut about, mut ground) = (vec![], None);
@@ -57,7 +58,8 @@ impl App_ {
             ground = self.runways_drawn(&code, &b.runways, look, |m| metres(m.into()), cx);
             about = facts;
         }
-        if let Some(m) = self.money_of(&[a.country], look) { out.push(self.heading(2, tr("Money"), look)); out.push(self.come(3, m)) }
+        self.board_part(place, &code, &mut out, look, cx);
+        if let Some(m) = self.money_of(&[a.country], look) { let n = out.len(); out.push(self.heading(n, tr("Money"), look)); out.push(self.come(n + 1, m)) }
         self.lacks(gone, &mut out, look, cx);
         if !long.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Next flights"), look));
@@ -68,6 +70,10 @@ impl App_ {
             let f = self.facts(facts, look, cx); out.push(self.come(n + 1, f));
             let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See them all").to_string()).child(icon("open", 16., look.soft));
             out.push(self.row(n + 2, Page::Flights(town, ids), look, inside, cx));
+        }
+        if !looked.is_empty() {
+            let n = out.len(); out.push(self.heading(n, tr("Flights you looked at"), look));
+            for id in looked { let n = out.len(); let inside = div().p_2().child(self.flight_line(&id, None, look)); out.push(self.row(n, Page::Item(id), look, inside, cx)) }
         }
         if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = card(look).py_1().children(ground.map(|g| div().pt_2().pb_1().child(g))).children(self.lines(about, look, cx)); out.push(self.come(n + 1, f)) }
         out
