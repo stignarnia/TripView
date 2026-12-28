@@ -6,7 +6,7 @@ use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NotHere }
+pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere }
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
@@ -21,6 +21,8 @@ impl Why {
             Why::NoTail => t("The tail number is not known"),
             Why::NoNumber => t("The flight number is not known"),
             Why::NoHour => t("The hour or the place is not known"),
+            Why::NoGoal => t("The flight services cannot be asked: it is not known yet where it goes"),
+            Why::NoPlan => t("The flight services cannot be asked: the planned hour is not known"),
             Why::NotHere => t("Not in the app yet for this airline"),
         }
     }
@@ -45,13 +47,16 @@ fn unplaced(d: &Data, r: &Record, out: &mut Vec<Lack>) {
 /// Gate, terminal, belt and the like: why no service said them.
 fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
     if r.text("number").is_none() { return Why::NoNumber }
+    // One that was found by its plane: this, and not its age, is why nobody can be asked.
+    if r.text("to").is_none() { return Why::NoGoal }
+    if r.moment("departs").is_none() { return Why::NoPlan }
     if h.shops.is_empty() { return Why::NoKey }
     let answer = |s: &Shop| d.get(&live::answer_id(&r.id, s.service));
     let open: Vec<_> = h.shops.iter().filter(|s| d.due(r, s, h.shops, h.now, true)).collect();
     if open.iter().any(|s| d.room(r, s, h.month, h.now)) { return Why::Again }
     if !open.is_empty() { return Why::Spent }
     let near = crate::data::leaves(r).is_some_and(|t| t.duration_since(h.now).as_hours() < 72);
-    if near && h.shops.iter().any(|s| answer(s).is_some()) { Why::Unsaid } else if d.state(&[r], h.now) == State::Planned { Why::Early } else { Why::Old }
+    if near && h.shops.iter().any(|s| answer(s).is_some()) { Why::Unsaid } else if d.state(&[r], h.now) == State::Planned { Why::Early } else if crate::data::leaves(r).is_some_and(|t| h.now.duration_since(t).as_hours() < 24) { Why::Unsaid } else { Why::Old }
 }
 /// Why there is no track of a flight that has left.
 fn untracked(d: &Data, r: &Record, h: &Here) -> Why {
@@ -149,6 +154,11 @@ mod tests {
         let there = of_airport(&d, "place:OSL", "NO", today, &h);
         assert_eq!(there.iter().map(|l| l.why).collect::<Vec<_>>(), [Why::Again, Why::Again]);
         assert!(money::due(&d, now, today, money::PRESSED, Some("NO")) && !money::due(&d, now, today, money::PRESSED, None), "the page that is open is asked for too");
+        // Found by its plane, which does not say where it goes: that is the reason, not that it is long ago.
+        s.edit(|e| { e.set("flight:4", "number", "KL1")?; e.set("flight:4", "from", "place:LIN")?; e.set("flight:4", "took_off", json!({ "local": "2030-03-10T12:30:00", "zone": "Europe/Rome" })) }).unwrap();
+        assert_eq!(whys(&open(&s), "flight:4", &shop, true), [("flight", Why::NoGoal)]);
+        s.edit(|e| e.set("flight:4", "to", "place:OSL")).unwrap();
+        assert!(whys(&open(&s), "flight:4", &shop, true).contains(&("flight", Why::NoPlan)));
         // Once the month is spent, that is the reason.
         s.edit(|e| e.set(&live::budget_id(shop[0], "2030-03"), "calls/a", 400)).unwrap();
         assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1], ("flight", Why::Spent));
