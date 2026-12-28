@@ -52,7 +52,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 |---|---|---|
 | 1 | Editing everything, moving an item to another trip, deleting, undo | page of an item, trip or person |
 | 3 | Offline map of a trip, and taking it away | page of a trip; not on the phone either |
-| 4 | Weather, and that it is kept for days that are over | settings, then trip and flight |
 | 5 | Money of the country and what it is worth | page of a trip or airport |
 | 6 | Sync button that asks every service | title bar |
 | 7 | Where the plane is before a flight | page of a flight, 4 hours before |
@@ -72,7 +71,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 21 | Who operated old flights | page of a flight, statistics |
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | `gpui-trips mcp` |
-| 24 | Sync on the phone after its password moved | phone |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
