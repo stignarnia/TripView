@@ -59,17 +59,17 @@ impl App_ {
                 // Only what this person was on: others may have joined for a part.
                 let on = |r: &&Record| match &self.page { Page::Person(p) => r.members("people").any(|x| x == p), _ => true };
                 let goes = |r: &&Record| d.shape(r) == Shape::Journey && (r.kind() != "flight") == self.rails && r.kind() != "car" && r.get("cancelled") != Some(&serde_json::Value::Bool(true));
-                (pins, routes) = network(d, trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(on).filter(goes));
+                (pins, routes) = network(d, trips.iter().filter(|t| !d.summed.contains(&t.id)).flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(on).filter(goes), match &self.page { Page::Trips => ME, Page::Person(p) => p, _ => crate::years::OTHERS }, !self.rails);
                 let spots: Vec<Spot> = pins.iter().map(|p| p.at).collect();
                 match fit(&spots, room) { Some(p) if p.zoom > 2.2 && (self.rails || matches!(self.page, Page::Person(_))) => p, _ if self.page == Page::Trips => Self::world(room, &[]), _ => Self::world(room, &spots) }
             }
             Page::Airport(p) | Page::Board(p) => {
-                (pins, routes) = network(d, d.at_airport(p).into_iter());
+                (pins, routes) = network(d, d.at_airport(p).into_iter(), "", true);
                 match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }
             Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
-                (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)));
+                (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)), "", true);
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
             }
             Page::Trip(_) | Page::Way(_) => {
@@ -153,8 +153,20 @@ impl App_ {
         let old = answer.and_then(|a| std::fs::read(d.path(a["file"].as_str()?)?).ok()).and_then(|b| Floors::open(&b));
         let young = answer.and_then(|a| a["asked"].as_str()?.parse::<jiff::Timestamp>().ok()).is_some_and(|t| jiff::Timestamp::now().duration_since(t).as_hours() < floors::FRESH * 24);
         if young && let Some(f) = old { return self.take_floors(f, gate, cx) }
+        // Another device has them: they come from the server, and are not asked for once more.
+        if young && let Some(f) = answer.and_then(|a| a["file"].as_str()).filter(|f| !d.is_here(f)).map(String::from) && self.sync.server.is_some() && self.shown.rest.get(&f).is_none() {
+            self.shown.rest.insert(f.clone(), Instant::now());
+            self.fetch_files(vec![f.clone()], window, cx);
+            let (place, page) = (place.to_string(), page);
+            return cx.spawn_in(window, async move |this, cx| loop {
+                cx.background_executor().timer(Duration::from_millis(200)).await;
+                let done = this.update_in(cx, |a, w, cx| { if a.page != page { return true } if a.is_coming(&f) { return false } a.fetch_floors(&place, at, gate.clone(), w, cx); true });
+                if done.unwrap_or(true) { break }
+            }).detach()
+        }
         if self.floors_of.is_some() { return }
         self.floors_of = Some(place.into());
+        let before = answer.and_then(|a| a["file"].as_str()).map(String::from);
         let (place, task) = (place.to_string(), self.runtime.spawn(floors::ask(at)));
         cx.spawn_in(window, async move |this, cx| {
             let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
@@ -167,6 +179,8 @@ impl App_ {
                             let Some(s) = &mut a.store else { return Ok(()) };
                             let file = tripview_core::Files::open(folder)?.put(&b)?;
                             s.edit(|e| {
+                                // The old one serves nobody any more.
+                                if let Some(b) = before.filter(|b| *b != file) { e.delete(&b)? }
                                 e.set(&file, "name", format!("Floors {}", place.trim_start_matches("place:")))?; e.set(&file, "type", "application/gzip")?; e.set(&file, "bytes", b.len())?;
                                 e.set(&floors::id(&place), "answer", json!({ "asked": jiff::Timestamp::now().to_string(), "by": "overpass", "file": file }))
                             })?;

@@ -11,7 +11,10 @@ pub type Spot = (f64, f64);
 /// One way from here to there: a flight, or several with changes between them.
 pub type Way = Vec<String>;
 
+pub use crate::years::Year;
 pub struct Trip {
+    /// The year on the server it lies in, if it is not on this device: then only what is said here is known.
+    pub away: Option<String>,
     pub id: String, pub name: String, pub start: Option<Date>, pub end: Option<Date>, pub owner: String, pub people: Vec<String>,
     /// In order of time.
     pub items: Vec<String>,
@@ -19,7 +22,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, /** Years that are not here. */ pub years: Vec<Year>, /** Trips that are here, but are counted with such a year. */ pub summed: BTreeSet<String>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -132,7 +135,7 @@ impl Data {
         // And where a station or hotel was found, as long as it is called what was asked for.
         let found: Vec<_> = records.values().filter(|r| r.kind() == "place" && r.get("at").is_none()).filter_map(|r| Some((r.id.clone(), records.get(&places::answer_id(&r.id))?.clone()))).collect();
         for (id, a) in found { if let Some((r, v)) = records.get_mut(&id).zip(a.get("answer")) && v["for"] == places::words(r).as_str() && let Some(f) = v["fields"].as_object() { r.fill(&a, f) } }
-        let mut d = Self { records, trips: vec![], people: vec![], files, pictures: Pictures::nearby(), cabins: Pictures::beside("seats"), found: Default::default(), logos: Logos::nearby(), folder };
+        let mut d = Self { records, trips: vec![], years: vec![], summed: BTreeSet::new(), people: vec![], files, pictures: Pictures::nearby(), cabins: Pictures::beside("seats"), found: Default::default(), logos: Logos::nearby(), folder };
 
         let mut items: BTreeMap<&str, Vec<&Record>> = BTreeMap::new();
         for r in d.records.values().filter(|r| kinds::kind(r.kind()).is_some_and(|k| k.item)) { if let Some(t) = r.text("trip") { items.entry(t).or_default().push(r) } }
@@ -143,12 +146,20 @@ impl Data {
             let on = |f| t.text(f).and_then(|x| x.parse::<Date>().ok());
             let (first, last) = (own.iter().filter_map(|i| d.begins(i)).map(|m| m.local.date()).min(), own.iter().filter_map(|i| d.ends(i)).map(|m| m.local.date()).max());
             trips.push(Trip {
+                away: None,
                 name: t.text("name").unwrap_or("Trip").into(), start: on("start").or(first), end: on("end").or(last), owner: t.text("owner").unwrap_or(ME).into(),
                 people: t.members("people").map(Into::into).collect(),
                 picture: t.text("cover").and_then(|f| d.path(f)).or_else(|| own.iter().find_map(|i| d.path(i.text("picture")?))),
                 items: own.iter().map(|i| i.id.clone()).collect(), ways: d.ways(&own), id: t.id.clone(),
             });
         }
+        let here = crate::sync::here(store)?;
+        d.years = d.records.values().filter(|r| r.kind() == "year").filter_map(crate::years::read).filter(|y| !here.contains(&y.year)).collect();
+        // One that is here all the same, though its year is not: it is counted with its year. If the year was taken off this device it is shown as such too, for nobody tells of changes to it.
+        let (held, today) = (store.held()?, jiff::ZonedDateTime::now().date());
+        for t in d.years.iter().flat_map(|y| &y.trips) { if let Some(r) = d.records.get(&t.id) { let p = tripview_core::parcels::of_trip(r, today); if Some(&p) == t.away.as_ref() { if held.contains(&p) { d.summed.insert(t.id.clone()); } else { trips.retain(|x| x.id != t.id) } } } }
+        let shown: BTreeSet<String> = trips.iter().map(|t| t.id.clone()).collect();
+        for y in &mut d.years { trips.extend(y.trips.drain(..).filter(|t| !shown.contains(&t.id) && (!d.records.contains_key(&t.id) || !held.contains(&y.year)))) }
         trips.sort_by(|a, b| (b.start, &b.id).cmp(&(a.start, &a.id)));
         d.trips = trips;
         let mut people: Vec<_> = d.records.values().filter(|r| r.kind() == "person").map(|r| (r.id != ME, r.id == kinds::UNNAMED, std::cmp::Reverse(d.trips_of(&r.id).len()), r.id.clone())).collect();
@@ -182,6 +193,15 @@ impl Data {
     pub fn get(&self, id: &str) -> Option<&Record> { self.records.get(id) }
     pub fn trip(&self, id: &str) -> Option<&Trip> { self.trips.iter().find(|t| t.id == id) }
     pub fn spot(&self, place: &str) -> Option<Spot> { let at = self.get(place)?.get("at")?.as_array()?; Some((at.first()?.as_f64()?, at.get(1)?.as_f64()?)) }
+    /// The documents and the track of a thing that are not on this device: of a trip, all that is in it.
+    pub fn files_away(&self, id: &str) -> Vec<String> {
+        let mut all: Vec<&Record> = self.get(id).into_iter().chain(self.trip(id).into_iter().flat_map(|t| &t.items).filter_map(|i| self.get(i))).collect();
+        let more: Vec<&Record> = all.iter().flat_map(|r| [r.text("booking").and_then(|b| self.get(b)), self.get(&track::id(&r.id))]).flatten().collect(); all.extend(more);
+        let first: BTreeSet<String> = all.into_iter().flat_map(tripview_core::parcels::files_in).collect();
+        let inner: Vec<String> = first.iter().filter_map(|f| self.get(f)).flat_map(tripview_core::parcels::files_in).collect();
+        first.into_iter().chain(inner).collect::<BTreeSet<_>>().into_iter().filter(|f| self.files.size(f).is_none()).collect()
+    }
+    pub fn is_here(&self, file: &str) -> bool { self.files.size(file).is_some() }
     /// Where a file lies on this device, if it does.
     pub fn path(&self, file: &str) -> Option<PathBuf> { let p = self.folder.join("files").join(file.strip_prefix("file:")?); p.exists().then_some(p) }
     /// The airline or company of an item.
@@ -495,12 +515,13 @@ impl Data {
         let trips = self.trips_of(person);
         let mut c = Count { trips: trips.iter().filter(|t| t.start.is_some_and(|s| s <= today)).count(), ..Default::default() };
         let (mut airports, mut airlines) = (BTreeSet::new(), BTreeSet::new());
-        for f in trips.iter().flat_map(|t| &t.items).filter_map(|i| self.get(i)).filter(|r| r.kind() == "flight" && r.get("cancelled").is_none() && r.members("people").any(|p| p == person)) {
+        for f in trips.iter().filter(|t| !self.summed.contains(&t.id)).flat_map(|t| &t.items).filter_map(|i| self.get(i)).filter(|r| r.kind() == "flight" && r.get("cancelled").is_none() && r.members("people").any(|p| p == person)) {
             if self.begins(f).is_none_or(|m| m.local.date() > today) { continue }
             c.flights += 1;
             for e in ["from", "to"] { airports.extend(f.text(e)) } airlines.extend(self.airline(f).map(|a| a.brand.code).or(f.text("airline")));
             if let (Some(a), Some(b)) = self.ends_at(f) { c.km += distance(a.into(), b.into()) }
         }
+        for s in self.years.iter().filter_map(|y| y.people.get(person)) { c.flights += s.flights; c.km += s.km; airports.extend(s.airports.iter().map(String::as_str)); airlines.extend(s.airlines.iter().map(String::as_str)) }
         (c.airports, c.airlines) = (airports.len(), airlines.len());
         c
     }

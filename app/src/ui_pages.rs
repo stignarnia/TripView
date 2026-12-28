@@ -11,7 +11,7 @@ impl App_ {
         let Some(t) = d.trip(trip) else { return div().into_any_element() };
         let with: Vec<_> = t.people.iter().filter(|p| *p != ME && *p != UNNAMED).map(|p| d.person(p).split(' ').next().unwrap_or_default().to_string()).collect();
         let first = t.items.first().cloned().unwrap_or_default();
-        let sub = [d.contents(t), if with.is_empty() { String::new() } else { say("with {}", &[&with.join(", ")]) }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let sub = [if t.away.is_some() { tr("On the server").into() } else { d.contents(t) }, if with.is_empty() { String::new() } else { say("with {}", &[&with.join(", ")]) }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let inside = div().p_3().flex().items_center().gap_3().child(match &t.picture { Some(p) => img(p.clone()).flex_none().size(px(38.)).rounded(px(10.)).object_fit(ObjectFit::Cover).into_any_element(), None => self.mark(&first, look) })
             .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(t.name.clone())).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
             .child(div().flex_none().text_xs().text_color(look.soft).child(short(t)));
@@ -68,6 +68,7 @@ impl App_ {
     pub(super) fn trip_page(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
         let Some(t) = d.trip(trip) else { return vec![] };
+        if let Some(y) = t.away.clone() { let dates = span(t.start, t.end); return self.away_trip(&y, dates, look, cx) }
         let people = t.people.iter().map(|p| if p == ME { tr("You").into() } else { d.person(p) }).collect::<Vec<_>>().join(", ");
         let mut days: Vec<(Option<Date>, Vec<usize>)> = vec![];
         for (n, w) in t.ways.iter().enumerate() {
@@ -400,10 +401,11 @@ impl App_ {
         if saved { if self.sync.server.is_some() { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.meet(w, cx), cx)) } buttons.push(self.pill(Button::Forget, tr("Forget this server"), false, look, |a, _, cx| a.forget(cx), cx)) }
         let answer = match &self.server { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let state = match &self.sync { s if s.bad.is_some() => s.bad.as_ref().map(|e| (say("Not in sync: {}", &[e]), rgb(0xe11d48))), s if s.good.is_some() => s.good.as_ref().map(|g| (say("Synced at {} · {}", &[&g.1, &count(s.devices.max(1), "device")]), rgb(0x16a34a))), s if s.busy => Some((tr("Syncing…").into(), rgb(0x64748b))), _ => None };
+        let keeping = self.sync.server.is_some().then(|| self.keeping(look, cx));
         let sync = div().text_sm().child(div().text_color(look.soft).child(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring.")))
             .child(self.input(tr("Address of the WebDAV folder"), &self.address, look)).child(self.input(tr("User name"), &self.user, look)).child(self.input(tr("Password"), &self.password, look))
             .when(plain, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("Without https, the password can be read by others on the way."))))
-            .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
+            .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(keeping).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Everything you change is there within seconds, and what your other devices change comes here within a minute.")));
         let shops = self.dropdown("Service", live::SHOPS.iter().map(|s| s.name).collect(), self.live.shop, look, |a, i, _, cx| if a.live.shop != i { a.live.shop = i; a.live.tried = Server::Unasked; a.show_key(cx) }, cx);
@@ -470,7 +472,7 @@ impl App_ {
             Ask::Merge(trip) => {
                 let this = d.trip(trip)?;
                 let far = |t: &Trip| match (t.start, this.start) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
-                let mut near: Vec<_> = d.trips.iter().filter(|t| t.id != *trip && t.owner == this.owner).collect();
+                let mut near: Vec<_> = d.trips.iter().filter(|t| t.away.is_none() && t.id != *trip && t.owner == this.owner).collect();
                 near.sort_by_key(|t| far(t));
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
                 (tr("Merge with which trip?"), Some(tr("Everything in it moves here.")), None)
@@ -484,7 +486,7 @@ impl App_ {
             Ask::Move(item) => {
                 let (this, from) = (d.get(item)?, d.begins(d.get(item)?).map(|m| m.local.date()));
                 let far = |t: &Trip| match (t.start, from) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
-                let mut near: Vec<_> = d.trips.iter().filter(|t| Some(t.id.as_str()) != this.text("trip")).collect();
+                let mut near: Vec<_> = d.trips.iter().filter(|t| t.away.is_none() && Some(t.id.as_str()) != this.text("trip")).collect();
                 near.sort_by_key(|t| far(t));
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
                 (tr("Into which trip?"), None, None)
@@ -563,10 +565,11 @@ impl App_ {
         for p in papers {
             let (n, id) = (out.len(), p.id);
             let (whose, sorted) = (of.to_string(), id.clone());
+            let away = self.data.as_ref().is_ok_and(|d| !d.is_here(&id)).then(|| div().flex_none().text_xs().text_color(look.soft).child(tr(if self.is_coming(&id) { "Fetching…" } else { "On the server" }).to_string()));
             let sign = match p.picture { Some(p) => div().size(px(36.)).flex_none().rounded(px(6.)).bg(white()).child(crisp(p, 36.).size_full().object_fit(ObjectFit::Contain)), None => div().w(px(36.)).flex_none().flex().justify_center().child(icon("file", 18., rgba(BLUE).into())) };
-            let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about)));
+            let inside = div().px_3().py_2().flex().items_center().gap_3().child(sign).child(div().flex_1().min_w_0().child(div().text_sm().child(p.name)).child(div().text_xs().text_color(look.soft).child(p.about))).children(away);
             // Two emails may bring the same picture, so the place in the list is part of the name.
-            let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, _, cx| if let Ok(d) = &a.data { match d.open(&id) { Ok(Some(p)) => cx.open_with_system(&p), Ok(None) => log::warn!("{id} is not on this device"), Err(e) => log::error!("{e:#}") } }), cx);
+            let row = self.press_row(n, id_of(&Button::Paper(format!("{n} {id}"))), look, inside, cx.listener(move |a, _, w, cx| a.open_paper(&id, w, cx)), cx);
             out.push(if p.attached { div().pl_6().child(row).into_any_element() } else {
                 let id = id_of(&Button::SortPaper(sorted.clone())); let level = self.level(id).max(0.);
                 let sort = div().id(id).relative().flex_none().size(px(32.)).rounded_full().flex().items_center().justify_center().cursor_pointer().child(touchable(id, cx.entity(), 16., look.wave))

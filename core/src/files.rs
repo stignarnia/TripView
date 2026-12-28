@@ -24,6 +24,8 @@ impl Files {
         if !path.exists() { let part = path.with_extension("part"); fs::write(&part, bytes)?; fs::rename(part, path)? }
         Ok(id)
     }
+    /// Takes it off this device.
+    pub fn remove(&self, id: &str) -> Result<()> { match fs::remove_file(self.path(id)?) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()), _ => Ok(()) } }
     /// None if it has not been downloaded to this device.
     pub fn get(&self, id: &str) -> Result<Option<Vec<u8>>> {
         match fs::read(self.path(id)?) { Ok(b) => Ok(Some(b)), Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None), Err(e) => Err(e.into()) }

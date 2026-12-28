@@ -59,7 +59,7 @@ fn unseen(d: &Data) -> Vec<String> {
     }
     let pictures: BTreeSet<&str> = d.records.values().flat_map(|r| ["picture", "logo", "cover"].iter().filter_map(|f| r.text(f)).chain(r.get("answer").and_then(|a| a.as_str().or(a["file"].as_str())))).collect(); // logos and tracks are drawn
     let mut out = vec![];
-    for r in d.records.values().filter(|r| !["setting", "answer", "budget"].contains(&r.kind())) {
+    for r in d.records.values().filter(|r| !["setting", "answer", "budget", "year"].contains(&r.kind())) {
         let is = |k: &str| { let last = k.rsplit('/').next().unwrap(); kinds::kind(r.kind()).unwrap().fields.iter().find(|f| f.key == k).or(TRAVELLER.iter().find(|f| k.starts_with("people/") && f.key == last)).map_or(Type::Text, |f| f.is) };
         for k in r.fields().filter(|k| !DRAWN.contains(k)) {
             let v = r.get(k).unwrap();
@@ -172,7 +172,7 @@ fn no_field_of_any_kind_stays_hidden() {
     let picture = Files::open(dir.join("files")).unwrap().put(b"picture").unwrap();
     let mut s = Store::in_memory().unwrap();
     s.edit(|e| {
-        for k in KINDS.iter().filter(|k| !["setting", "answer", "budget"].contains(&k.id)) {
+        for k in KINDS.iter().filter(|k| !["setting", "answer", "budget", "year"].contains(&k.id)) {
             let id = if k.id == "file" { picture.clone() } else if k.id == "person" { ME.into() } else { format!("{}:1", k.id) };
             for f in k.fields {
                 let v = match f.is {

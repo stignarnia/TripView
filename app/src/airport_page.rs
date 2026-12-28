@@ -76,6 +76,11 @@ impl App_ {
             let n = out.len(); out.push(self.heading(n, tr("Flights you looked at"), look));
             for id in looked { let n = out.len(); let inside = div().p_2().child(self.flight_line(&id, None, look)); out.push(self.row(n, Page::Item(id), look, inside, cx)) }
         }
+        let months = self.looked_away(&code);
+        if !months.is_empty() {
+            let go = self.pill(Button::Stat("fetch looked".into()), tr("Fetch them"), false, look, move |a, w, cx| a.bring(months.clone(), w, cx), cx);
+            let n = out.len(); out.push(self.come(n, card(look).p_3().flex().items_center().gap_3().text_sm().child(div().flex_1().min_w_0().child(tr("Flights you looked at in other months are on your server.").to_string())).child(go)))
+        }
         if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = card(look).py_1().children(ground.map(|g| div().pt_2().pb_1().child(g))).children(self.lines(about, look, cx)); out.push(self.come(n + 1, f)) }
         out
     }

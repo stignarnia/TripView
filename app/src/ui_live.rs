@@ -99,16 +99,19 @@ impl App_ {
     pub(super) fn sync_now(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs meets nobody. While busy, what is new waits for the end of this round.
         if self.sync.busy || self.script.is_some() { return }
-        let (Some(server), Some(store)) = (self.sync.server.clone(), &self.store) else { return };
+        let (Some(server), Some(store)) = (self.sync.server.clone(), &mut self.store) else { return };
         let url = server.url().to_string();
-        let seen = sync::Seen::load(store, &url).unwrap_or_default();
+        let today = jiff::ZonedDateTime::now().date();
+        // At the start, when the user asks, and every ten minutes, more is looked at than what changes all the time.
+        let look = self.round.is_some() || self.sync.looked.is_none_or(|t| t.elapsed() > Duration::from_secs(600));
+        let want = match sync::want(store, &url, look || self.sync.dirty, today) { Ok(w) => w, Err(e) => { log::error!("sync: {e:#}"); return } };
         (self.sync.busy, self.sync.tried) = (true, Some(Instant::now()));
         self.turning.get_or_insert(Instant::now());
         if self.page == Page::Settings { cx.notify() }
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
             let off = |e: tokio::task::JoinError| dav::Problem("The server cannot be reached.", e.to_string());
-            let pulled = { let s = server.clone(); runtime.spawn(async move { sync::pull(&s, seen).await }).await.unwrap_or_else(|e| Err(off(e))) };
+            let pulled = { let s = server.clone(); runtime.spawn(async move { sync::pull(&s, want).await }).await.unwrap_or_else(|e| Err(off(e))) };
             // Forgotten or changed on the way: this round is for nothing.
             let still = |a: &Self| a.sync.server.as_ref().is_some_and(|s| s.url() == url);
             let next = this.update_in(cx, |a, w, cx| -> anyhow::Result<Option<(sync::Pack, tripview_core::Files)>> {
@@ -116,12 +119,12 @@ impl App_ {
                 let pulled = pulled.map_err(|p| anyhow::anyhow!("{} {}", tr(p.0), p.1))?;
                 let folder = a.folder.clone();
                 let Some(store) = &mut a.store else { return Ok(None) };
-                let quiet = pulled.quiet(store.device());
+                let quiet = pulled.quiet(&sync::Seen::load(store, &url)?, store.device());
                 a.sync.devices = pulled.devices(store.device());
-                let taken = sync::take_in(store, &url, pulled)?;
+                let taken = sync::take_in(store, &url, pulled, today)?;
                 a.sync.bad = taken.troubles.first().map(|t| say("{} could not be read or sent: {}", &[&t.file, &t.why]));
-                if !taken.changed.is_empty() {
-                    a.show_again(w, cx);
+                if !taken.changed.is_empty() || taken.opened {
+                    a.show_again(w, cx); a.bring_what_is_shown(w, cx);
                     if let Ok(d) = &a.data {
                         if let Some(l) = d.get("setting:language").and_then(|r| by_code(r.text("value")?)) { speak(l) }
                         use_miles(d.get("setting:distances").and_then(|r| r.text("value")) == Some("miles"));
@@ -129,9 +132,11 @@ impl App_ {
                     }
                 }
                 if !taken.back.is_empty() { a.say_so(tr("A trip deleted on another device is back: something in it was changed meanwhile."), cx) }
-                if quiet && !a.sync.dirty && taken.changed.is_empty() { return Ok(None) }
-                let Some(store) = &a.store else { return Ok(None) };
-                let pack = sync::pack(store, &url)?;
+                if taken.more { a.sync.more = true }
+                if quiet && !look && !a.sync.dirty && taken.changed.is_empty() { return Ok(None) }
+                let Some(store) = &mut a.store else { return Ok(None) };
+                if let Ok(d) = &a.data && a.sync.bad.is_none() { crate::years::keep(store, d, &sync::here(store)?, today)? }
+                let pack = sync::pack(store, &url, look, today)?;
                 a.sync.dirty = false;
                 Ok(Some((pack, tripview_core::Files::open(folder.join("files"))?)))
             });
@@ -147,6 +152,7 @@ impl App_ {
                 let again = a.sync.dirty; // changed while we were talking
                 match done.and_then(|s| match (s, &a.store) { (Some(s), Some(store)) => sync::sent(store, &url, &s).map(|_| Some(s)).map_err(|e| format!("{e:#}")), _ => Ok(None) }) {
                     Ok(s) => {
+                        if look { a.sync.looked = Some(Instant::now()) }
                         a.sync.good = Some((Instant::now(), jiff::ZonedDateTime::now().strftime("%H:%M").to_string()));
                         if let Some(s) = s {
                             // Documents that failed, or are still on their way from another device, are looked for again next time.
@@ -156,7 +162,7 @@ impl App_ {
                         }
                         let old: Vec<String> = a.sync.taken.extract_if(.., |t| t.1.elapsed().as_secs() as i64 > sync::PATIENCE).map(|t| t.0).collect();
                         if !old.is_empty() { let s = server.clone(); a.runtime.spawn(async move { for p in old { if let Err(e) = s.remove(&p).await { log::warn!("a question taken: {e:?}") } } }); }
-                        if again { a.sync_soon(w, cx) }
+                        if again || std::mem::take(&mut a.sync.more) { a.sync_soon(w, cx) }
                     }
                     Err(e) => { log::warn!("sync: {e}"); a.sync.dirty = true; a.sync.bad = Some(e.trim().into()) }
                 }

@@ -312,8 +312,9 @@ impl App_ {
 
     pub(super) fn stats_page(&mut self, person: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(s) = self.tally(person) else { return vec![] };
-        if s.all_years.is_empty() { return vec![self.come(0, card(look).text_color(look.soft).child(tr("No flights yet.")))] }
+        if s.all_years.is_empty() { if let Some(y) = self.years_away(look, cx) { return vec![self.come(0, y)] } return vec![self.come(0, card(look).text_color(look.soft).child(tr("No flights yet.")))] }
         let mut out = vec![];
+        if let Some(y) = self.years_away(look, cx) { out.push(self.come(0, y)) }
         for (i, e) in self.sieve(person, &s, look, cx).into_iter().enumerate() { out.push(self.come(i, e)) }
         if s.flights.is_empty() {
             let reset = self.pill(Button::Stat("again".into()), tr("Reset all"), true, look, |a, w, cx| a.sift(|s| *s = Sieve::default(), w, cx), cx);

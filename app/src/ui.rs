@@ -28,6 +28,8 @@ mod seat_page;
 mod edit_page;
 #[path = "airport_page.rs"]
 mod airport_page;
+#[path = "away_page.rs"]
+mod away_page;
 #[path = "board_page.rs"]
 mod board_page;
 #[cfg(target_os = "linux")]
@@ -67,7 +69,7 @@ enum Ask { Name(String), Merge(String), Whose(String), /** With what it is, and 
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
     dirty: bool, tried: Option<Instant>, /// The last time all went well, and when that was by the clock.
     good: Option<(Instant, String)>, devices: usize, bad: Option<String>, /// Questions taken, to be given back once every device has the answer.
-    taken: Vec<(String, Instant)> }
+    taken: Vec<(String, Instant)>, /** When the documents and the flights looked at were counted last. */ looked: Option<Instant>, /** Another round, at once. */ more: bool }
 
 enum Server { Unasked, Asking, /** Said in English here, and translated when it is shown. */ Good(&'static str), Bad(String) }
 /// What a press on the sync button sets going: the server, then every service, before their turns.
@@ -90,8 +92,8 @@ struct Pin { at: Spot, name: String, go: Page, chosen: bool }
 /// `times`: how often it was travelled, in either direction.
 struct Route { from: Spot, to: Spot, air: bool, times: usize }
 
-/// Every airport or station with its code, leading to what left or landed there, and every route once. The most travelled come last, on top.
-fn network<'a>(d: &Data, journeys: impl Iterator<Item = &'a Record>) -> (Vec<Pin>, Vec<Route>) {
+/// Every airport or station with its code, and every route once. `away`: whose journeys count of the years that are not here, and whether those by air or on the ground. The most travelled come last, on top.
+fn network<'a>(d: &'a Data, journeys: impl Iterator<Item = &'a Record>, away: &str, air: bool) -> (Vec<Pin>, Vec<Route>) {
     let key = |s: Spot| ((s.0 * 100.).round() as i64, (s.1 * 100.).round() as i64);
     let (mut places, mut routes) = (BTreeMap::<_, (Spot, &str, Vec<String>)>::new(), BTreeMap::<_, Route>::new());
     for r in journeys {
@@ -101,7 +103,16 @@ fn network<'a>(d: &Data, journeys: impl Iterator<Item = &'a Record>) -> (Vec<Pin
         let (x, y) = (key(from), key(to));
         if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air: r.kind() == "flight", times: 0 }).times += 1 }
     }
-    let pins = places.into_values().map(|(at, p, all)| Pin { at, name: d.code(p).map_or_else(|| d.town(p), Into::into), go: if let [one] = all.as_slice() { Page::Item(one.clone()) } else { Page::Flights(d.town(p), all) }, chosen: false }).collect();
+    // Years that are not here: only how often each way was gone.
+    for w in d.years.iter().flat_map(|y| &y.ways).filter(|w| w.air == air) {
+        let Some(n) = w.times.get(away) else { continue };
+        let (Some(from), Some(to)) = (d.spot(&w.from), d.spot(&w.to)) else { continue };
+        for (at, p) in [(from, &w.from), (to, &w.to)] { places.entry(key(at)).or_insert((at, p, vec![])); }
+        let (x, y) = (key(from), key(to));
+        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air, times: 0 }).times += n }
+    }
+    // An airport leads to its page, a station to what left or arrived there.
+    let pins = places.into_values().map(|(at, p, all)| Pin { at, name: d.code(p).map_or_else(|| d.town(p), Into::into), go: if d.airport(p).is_some() { Page::Airport(p.into()) } else if let [one] = all.as_slice() { Page::Item(one.clone()) } else { Page::Flights(d.town(p), all) }, chosen: false }).collect();
     let mut routes: Vec<Route> = routes.into_values().collect();
     routes.sort_by_key(|r| r.times);
     (pins, routes)
@@ -130,7 +141,7 @@ pub struct App_ {
     floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
-    boards: board_page::Boards,
+    boards: board_page::Boards, fetching: away_page::Fetching,
     folder: PathBuf,
     store: Option<Store>,
     data: Result<Data, String>,
@@ -298,7 +309,7 @@ impl App_ {
             if let Some((at, user, password)) = login { let _ = this.update(cx, |a, cx| {
                 // What is in use is what the fields show; the password as dots.
                 for (f, t) in [(&a.address, &at), (&a.user, &user), (&a.password, &password)] { f.update(cx, |f, cx| f.set(t, cx)) }
-                match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => a.sync.server = Some(s), Err(p) => a.sync.bad = Some(tr(p.0).into()) }
+                match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s) } Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
                 if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx) }).is_err() { break }
@@ -312,7 +323,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, boards: Default::default(), folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, boards: Default::default(), fetching: Default::default(), folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -396,7 +407,7 @@ impl App_ {
         (self.ask, self.splitting, self.picking, self.folding, self.which) = (None, false, None, None, 0);
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
         if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
-        self.look_at_the_board(cx); self.look_at_the_flight(window, cx);
+        self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.bring_what_is_shown(window, cx);
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.

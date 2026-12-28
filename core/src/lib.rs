@@ -2,6 +2,7 @@
 pub mod airports;
 mod files;
 pub mod kinds;
+pub mod parcels;
 mod record;
 mod stamp;
 mod store;

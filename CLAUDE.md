@@ -75,6 +75,8 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 24 | Sync on the phone after its password moved | phone |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
+| 31 | Past years and documents that stay on the server until opened, the switch and the button to make room | settings, an old trip, statistics |
+| 32 | A press on an airport of the map opens its page | map |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
 
 ## Model
@@ -155,8 +157,13 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
 ## Sync and API calls
 
-- One file per device on the user's WebDAV server. A device writes only its own. Not encrypted: the server is.
-- It is `sync/<device>.jsonl`: a line about the file, then one line per field: `{"id":"flight:8f3a…","field":"number","value":"XX 12","changed":"2030-03-01T10:00:00.000Z-000000-<device>"}`.
+- On the user's WebDAV server, not encrypted: the server is. Everything lies in **parcels** (`core/src/parcels.rs`), one file for each parcel and device, and a device writes only its own.
+- `records/now.<device>.jsonl` is **always synced**: settings, people, places, trips under way and to come with everything in them, and a few lines about each year that is over (`year:2024`, worked out by `app/src/years.rs` on a device that holds that year whole), for the lists, the globe and the counts. A trip leaves it 7 days after its end (`AFTER`).
+- **Fetched when it is opened** (`app/src/away_page.rs`): `records/2024.<device>.jsonl`, the trips of a year with their flights, weather and answers; `looked/LIN-2026-12.<device>.jsonl`, the flights only looked at, by airport and month; documents, tracks and floors, one by one. The page says so while it comes, or that it is not here. The same rule holds for every device: whether one keeps everything is a switch in the settings (`keep_all`), off unless the user turns it on. The first run holds what was there before.
+- No limit of size, and nothing is taken off a device by itself. The button "Make room" does (`leaving`, `verify`, `free` in `sync.rs`), only what the server has in full, asked at that moment.
+- `sync/<device>.jsonl` is how it was before: still read, never written.
+- `TRIP_SWEEP=list` starts the app and says what lies on the server and serves nobody (`litter` in `sync.rs`), `TRIP_SWEEP=yes` takes it away: only from a device that holds everything. `TRIP_COPY=folder cargo test --lib a_copy_of_real -- --ignored --nocapture` splits a copy of real data against a pretended server, and brings it back.
+- A file has a line about itself, then one line per field: `{"id":"flight:8f3a…","field":"number","value":"XX 12","changed":"2030-03-01T10:00:00.000Z-000000-<device>"}`.
 - Merge per field, newest stamp wins. Deleting is a write like any other. An edit made after a deletion brings the record back.
 - **Whatever is downloaded is kept and synced**, airport facts too: each thing is fetched once, for all devices. Fetch only what the trips need.
 - **Every API answer is saved as a record**, "not found" included, so no other device asks again.
@@ -171,7 +178,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 - **Where a new station or hotel lies** (`app/src/places.rs`) is asked once of Nominatim, OpenStreetMap's search, with the user's consent: the name, for a hotel the address too, never whose trip or when. The answer is `answer:place-<place>`, and `Data` lays it under the place. A name that fits two spots, or one that no train could have reached in the time, stays off the map. Their rules (operations.osmfoundation.org/policies/nominatim) hold for every change here: at most one question a second, never the same twice, no search while typing, credit on the screen, and another service or none without a new version (`setting:places`, in the settings).
 - **The weather** is Open-Meteo's: no key, free where nothing is sold, credit on the screen (CC BY 4.0), 10 000 questions a day for each address on the internet. It is told only a spot rounded to 0.1 degrees, never a day, but for the archive. `answer:weather-<lat>,<lon>` is asked again after 6 hours, and not shown after 36. Each day of a trip is kept for good in `answer:sky-<lat>,<lon>-<day>` (`keep` in `weather.rs`), with its hours, and shown even with the weather turned off: first as it was said to become, and once it is over as it was. The service gives up to 92 days back without being told a day, so trips of the last three months are filled in. Older ones come from its archive (`long_ago`, from 1940 on), up to 40 spots in one question, each once. It must be told the days, to which the user said yes on 2026-12-27; the settings say so. `TRIP_DEMO=folder cargo test --lib a_made_up_trip -- --ignored` writes a made-up trip with real weather, to look at the app without anyone's data.
 - Files (PDFs, emails, logos, photos) are uploaded once, under the hash of their contents.
-- **Three places, as the user decided on 2026-12-28.** Synced: everything about flights, those opened from a board too, and the floors of airports. Only on the device, in `cache/`: map tiles, signs and offline maps, the boards of airports (`boards/`, for three hours), and where a plane was heard last (`aloft.json`). Not synced either: this device's own server login.
+- **What goes where, as the user decided on 2026-12-28.** On the server: everything about flights, those opened from a board too, and the floors of airports; what of it is on each device is said above. Only on the device, in `cache/`: map tiles, signs and offline maps, the boards of airports (`boards/`, for three hours), and where a plane was heard last (`aloft.json`). Not synced either: this device's own server login.
 - To test first: whether the user's server supports conditional writes (the check in the settings says so), which marking a call as taken relies on.
 - IDs are random and stable. Airports and airlines have their code (`place:XXX`, `company:XX`), files the hash of their contents: the same on every device.
 

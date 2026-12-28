@@ -120,6 +120,8 @@ pub static KINDS: &[Kind] = &[
     // One per service and month. Each device counts its own calls in `calls/<device>`, so none is lost in a merge.
     // And one per service, without a month: what it said itself is left, in one field.
     Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": "calls" "Calls" Number, "limit" "Limit" Number, "said" "Left, as the service says" Long; } },
+    // What there was in a year that is over, in a few lines, for devices that do not hold it: `year:2024`. Any device that holds it whole works it out.
+    Kind { id: "year", name: "Year", item: false, shape: Shape::None, fields: fields! { "Year": "trips" "Trips" Long, "routes" "Routes" Long, "people" "People" Long; } },
     Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": "value" "Value" Text; } },
 ];
 

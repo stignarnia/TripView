@@ -1,5 +1,6 @@
-use crate::{Fact, Record, Stamp, record::{DELETED, kind_of}, stamp::Clock};
+use crate::{Fact, Record, Stamp, parcels::{self, Homes, NOW}, record::{DELETED, kind_of}, stamp::Clock};
 use anyhow::{Context, Result, ensure};
+use jiff::civil::Date;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,9 +45,14 @@ impl Store {
                 CREATE TABLE here (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;")?;
             tx.execute("INSERT INTO here VALUES ('device', ?1)", [&random()?[..8]])?;
         }
+        // Where each record was last, of this device only.
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS homes (record TEXT NOT NULL, parcel TEXT NOT NULL, PRIMARY KEY (record, parcel)) WITHOUT ROWID;")?;
         tx.pragma_update(None, "user_version", VERSION)?;
         let device: String = tx.query_row("SELECT value FROM here WHERE name = 'device'", [], |r| r.get(0))?;
         let last: Option<String> = tx.query_row("SELECT max(stamp) FROM facts", [], |r| r.get(0))?;
+        // What was taken off this device may have been newer than all that is left.
+        let gone: Option<String> = tx.query_row("SELECT value FROM here WHERE name = 'last'", [], |r| r.get(0)).optional()?;
+        let last = last.max(gone);
         tx.commit()?;
         let mut clock = Clock::new(device.clone());
         if let Some(last) = last { clock.see(&Stamp::from_text(last)) }
@@ -103,6 +109,65 @@ impl Store {
         let mut q = self.db.prepare("SELECT record, field, value, stamp FROM facts ORDER BY record, field")?;
         let rows = q.query_map([], entry)?;
         rows.map(|r| { let (record, field, value, stamp) = r?; Ok(Entry { record, field, value: serde_json::from_str(&value)?, stamp: Stamp::from_text(stamp) }) }).collect()
+    }
+
+    /// Every record, the deleted ones too.
+    pub fn records(&self) -> Result<Vec<Record>> { read(&self.db, "1", []) }
+
+    /// The parcels this device holds, beside `now`. None: nobody has asked yet, and all that is here is held.
+    fn held_before(&self) -> Result<Option<BTreeSet<String>>> { Ok(self.here("held")?.and_then(|t| serde_json::from_str(&t).ok())) }
+    pub fn held(&self) -> Result<BTreeSet<String>> { Ok(self.held_before()?.unwrap_or_default()) }
+    pub fn hold(&self, parcel: &str) -> Result<()> { let mut h = self.held()?; if parcel != NOW && h.insert(parcel.into()) { self.set_here("held", &serde_json::to_string(&h)?)? } Ok(()) }
+    /// Whether this device keeps everything there is.
+    pub fn keeps_all(&self) -> Result<bool> { Ok(self.here("keeps_all")?.as_deref() == Some("yes")) }
+    pub fn keep_all(&self, all: bool) -> Result<()> { self.set_here("keeps_all", if all { "yes" } else { "no" }) }
+
+    /// Works out where every record belongs today, and remembers it. A parcel that something known here moved into is held from then on.
+    /// What was moved by an edit stays in the old parcel as well, or a device that holds only that one would never hear of it. What merely grew old does not.
+    /// `strangers`: records that came in just now. Those of parcels that are not held are let go again.
+    pub fn settle(&mut self, today: Date, strangers: &BTreeSet<String>) -> Result<Homes> {
+        let all = self.records()?;
+        let mut homes = parcels::homes(&all, today);
+        let mut before: Homes = BTreeMap::new();
+        for row in self.db.prepare("SELECT record, parcel FROM homes")?.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? { let (r, p) = row?; before.entry(r).or_default().insert(p); }
+        let last = self.here("settled")?.and_then(|t| t.parse::<Date>().ok()).unwrap_or(today);
+        let then = if last == today { None } else { Some(parcels::homes(&all, last)) };
+        let (first, everything) = (self.held_before()?.is_none(), self.keeps_all()?);
+        let mut held = self.held()?;
+        let at_hand = |held: &BTreeSet<String>, h: &BTreeSet<String>| everything || h.iter().any(|p| p == NOW || held.contains(p));
+        let gone: Vec<String> = if first { vec![] } else { strangers.iter().filter(|r| homes.get(*r).is_some_and(|h| !at_hand(&held, h))).cloned().collect() };
+        for r in &gone { homes.remove(r); }
+        let mut rows = vec![];
+        for (r, h) in &mut homes {
+            let old = before.get(r);
+            for p in h.iter().filter(|p| *p != NOW) { if (first || everything || !strangers.contains(r)) && old.is_none_or(|o| !o.contains(p)) { held.insert(p.clone()); } }
+            for p in old.into_iter().flatten().filter(|p| !h.contains(*p)).cloned().collect::<Vec<_>>() {
+                let aged = p == NOW && then.as_ref().is_some_and(|t| t.get(r).is_some_and(|t| t.contains(NOW)));
+                if !aged { h.insert(p); }
+            }
+            if old != Some(h) { rows.push((r.clone(), h.clone())) }
+        }
+        let tx = self.db.transaction()?;
+        for (r, h) in rows { tx.execute("DELETE FROM homes WHERE record = ?1", [&r])?; for p in h { tx.execute("INSERT INTO homes VALUES (?1, ?2)", [&r, &p])?; } }
+        for r in &gone { tx.execute("DELETE FROM facts WHERE record = ?1", [r])?; }
+        for (k, v) in [("held", serde_json::to_string(&held)?), ("settled", today.to_string())] { tx.execute("INSERT INTO here VALUES (?1, ?2) ON CONFLICT DO UPDATE SET value = excluded.value", [k, &v])?; }
+        tx.commit()?;
+        Ok(homes)
+    }
+
+    /// Takes parcels off this device. They must be whole on the server: nothing is deleted there, and nobody hears of it.
+    pub fn forget(&mut self, parcels: &BTreeSet<String>) -> Result<usize> {
+        let mut held = self.held()?; held.retain(|p| !parcels.contains(p));
+        let tx = self.db.transaction()?;
+        let last: Option<String> = tx.query_row("SELECT max(stamp) FROM facts", [], |r| r.get(0))?;
+        if let Some(l) = last { tx.execute("INSERT INTO here VALUES ('last', ?1) ON CONFLICT DO UPDATE SET value = max(value, excluded.value)", [l])?; }
+        let mut homes: Homes = BTreeMap::new();
+        for row in tx.prepare("SELECT record, parcel FROM homes")?.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? { let (r, p) = row?; homes.entry(r).or_default().insert(p); }
+        let gone: Vec<_> = homes.into_iter().filter(|(_, h)| h.iter().any(|p| parcels.contains(p)) && !h.iter().any(|p| p == NOW || held.contains(p))).map(|h| h.0).collect();
+        for r in &gone { for t in ["facts", "homes"] { tx.execute(&format!("DELETE FROM {t} WHERE record = ?1"), [r])?; } }
+        tx.execute("INSERT INTO here VALUES ('held', ?1) ON CONFLICT DO UPDATE SET value = excluded.value", [serde_json::to_string(&held)?])?;
+        tx.commit()?;
+        Ok(gone.len())
     }
 
     /// Takes in what another device knows. The order and number of times does not matter. Returns the records that changed.

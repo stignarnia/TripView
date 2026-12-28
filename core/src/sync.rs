@@ -7,10 +7,11 @@ const VERSION: u32 = 1;
 #[derive(Serialize, Deserialize)]
 struct Head { tripview: u32, device: String, facts: usize }
 
-pub fn write(store: &Store) -> Result<String> {
-    let all = store.entries()?;
-    let mut out = serde_json::to_string(&Head { tripview: VERSION, device: store.device().into(), facts: all.len() })?;
-    for e in &all { out.push('\n'); out.push_str(&serde_json::to_string(e)?) }
+pub fn write(store: &Store) -> Result<String> { write_some(store.device(), &store.entries()?.iter().collect::<Vec<_>>()) }
+/// The same of one parcel.
+pub fn write_some(device: &str, all: &[&Entry]) -> Result<String> {
+    let mut out = serde_json::to_string(&Head { tripview: VERSION, device: device.into(), facts: all.len() })?;
+    for e in all { out.push('\n'); out.push_str(&serde_json::to_string(e)?) }
     out.push('\n');
     Ok(out)
 }
