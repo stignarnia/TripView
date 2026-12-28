@@ -387,11 +387,12 @@ impl App_ {
                 a.reload(window, cx);
                 match done {
                     // What the very first answer says is no news.
-                    Ok(true) => {
+                    // Nor is that of a flight in no trip: nobody the user knows is on it.
+                    Ok(true) if flight.text("trip").is_some() => {
                         let news = a.data.as_ref().ok().and_then(|d| d.get(&flight.id)).map(|after| live::news(&flight, after)).unwrap_or_default();
                         if !news.is_empty() { let text = news.iter().map(live::sentence).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); tell(title, text) }
                     }
-                    Ok(false) => {}
+                    Ok(_) => {}
                     Err(e) => log::error!("live: {e:#}"),
                 }
             });

@@ -137,10 +137,12 @@ pub async fn since(key: Key, tail: String, now: Timestamp) -> (Result<Value, Tro
     let known = [("firstFlightDate", "flew"), ("rolloutDate", "made"), ("deliveryDate", "delivered")].into_iter().find_map(|(k, by)| Some((r[k].as_str()?.get(..10)?.to_string(), by)));
     (Ok(json!({ "asked": now.to_string(), "since": known.as_ref().map(|k| &k.0), "by": known.as_ref().map(|k| k.1) })), left)
 }
-/// The tail number and type behind a transponder, if the plane is on the air.
+/// The tail number and type behind a transponder. adsb.lol knows it only while the plane is on the air: one that stands at the gate is in the list of hexdb.io.
 async fn plane(hex: &str) -> Result<Option<(String, String)>, Trouble> {
     let r = get(format!("https://api.adsb.lol/v2/hex/{}", plain(hex).to_lowercase()), None).await?;
-    Ok(r.and_then(|r| { let a = r["ac"].get(0)?; Some((a["r"].as_str()?.to_string(), a["t"].as_str().unwrap_or_default().to_string())) }))
+    if let Some(p) = r.and_then(|r| { let a = r["ac"].get(0)?; Some((a["r"].as_str()?.to_string(), a["t"].as_str().unwrap_or_default().to_string())) }) { return Ok(Some(p)) }
+    let r = get(format!("https://hexdb.io/api/v1/aircraft/{}", plain(hex).to_uppercase()), None).await?;
+    Ok(r.and_then(|a| Some((a["Registration"].as_str().filter(|t| !t.is_empty())?.to_string(), a["ICAOTypeCode"].as_str().unwrap_or_default().to_string()))))
 }
 /// The service knows no such flight. Written down too, so that nobody asks again at once.
 pub fn nothing(now: Timestamp) -> Value { json!({ "asked": now.to_string(), "status": "none", "final": false, "fields": {} }) }
@@ -285,6 +287,9 @@ pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, p
         if flight.text("registration").is_some() { return None }
         let soon = leaves - jiff::SignedDuration::from_mins(150);
         if now < soon { return Some(soon) }
+        // One that was opened after it landed: the service still speaks of it until the day is over.
+        let m = flight.moment("departs")?;
+        if known.is_none() && now.to_zoned_datetime(jiff::tz::TimeZone::get(m.zone.as_deref()?).ok()?).date() == m.local.date() { return Some(now) }
     }
     // Added long after it was flown: one question, for what the service still knows of the last year.
     if !today && late(flight, now) { return known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|a| a < lands).then_some(now) }
@@ -581,6 +586,12 @@ mod tests {
         for (now, asked) in [("2030-02-28T22:00:00Z", [false, false, true]), ("2030-03-01T05:00:00Z", [true, false, false]), ("2030-03-01T07:00:00Z", [true, true, false])] {
             assert_eq!([Pace::Often, Pace::Plane, Pace::Before].map(|p| next_question(&f, None, at(now), p).is_some_and(|t| t <= at(now))), asked, "{now}");
         }
+        // Opened after it landed: once more on that day, for the plane, and not on the next.
+        assert!(next_question(&f, None, at("2030-03-01T20:00:00Z"), Pace::Plane).is_some_and(|t| t <= at("2030-03-01T20:00:00Z")));
+        assert_eq!(next_question(&f, None, at("2030-03-02T08:00:00Z"), Pace::Plane), None);
+        let mut said = Store::in_memory().unwrap();
+        said.edit(|e| e.set("answer:x", "answer", nothing(at("2030-03-01T07:00:00Z")))).unwrap();
+        assert_eq!(next_question(&f, said.get("answer:x").unwrap().as_ref(), at("2030-03-01T20:00:00Z"), Pace::Plane), None);
         let mut s = Store::in_memory().unwrap();
         s.edit(|e| { e.set("flight:2", "number", "XX12")?; e.set("flight:2", "registration", "XX-ABC")?; e.set("flight:2", "departs", json!({"local":"2030-03-01T10:00:00","zone":"Europe/Oslo"})) }).unwrap();
         assert_eq!(next_question(&s.get("flight:2").unwrap().unwrap(), None, at("2030-03-01T08:00:00Z"), Pace::Plane), None, "the plane is known");
