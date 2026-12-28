@@ -75,9 +75,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 24 | Sync on the phone after its password moved | phone |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
-| 33 | Satellite photos and clouds on the map | the two buttons on the map |
-| 34 | Several travellers at once, on a trip with all in it or on one item | the button Travellers (Whose? on a trip that is nobody's), and editing |
-| 35 | Planes sharp on ordinary screens | page of a flight, statistics |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
 
 ## Model
