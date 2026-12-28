@@ -1,0 +1,17 @@
+{
+ "airline": "TP",
+ "type": "E190",
+ "size": [
+  1470.0,
+  420.0
+ ],
+ "from": "2025-04-11",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in Embraer's own 190 Airport Planning Manual, APM-1901, revision 21, figure 2.1, its heights set right by the hull of the 195",
+  "Livery: as CS-TPZ, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

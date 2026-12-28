@@ -20,3 +20,4 @@ def old(reg,plain=False):
     cowl='<path d="M1016,-10h50q-3,30 -3,68h-50q-1,-30 3,-68z" fill="#d6301f"/>'+text('Scandinavian',1023,26,9,'#f6f7f8',width=42)
     return plane(s,tail=tail,top=top,cowl=cowl,colours=((0,'#e4e4e1'),(.2,'#efefec'),(.55,'#e3e3e0'),(.8,'#c9cac8'),(1,'#9fa3a4')),fin_colour=OLD,parts={'tip':OLD,'root':OLD},tip=f'<g transform="translate(905,68) rotate(-38)">{logo(-14,-5,24,"#fff")}</g>',blind=(0,))
 PLANES={'EI-GEC':new,'EI-FPS':old}
+def draw(reg,plain=False): return PLANES[reg](reg,plain)

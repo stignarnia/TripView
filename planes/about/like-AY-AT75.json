@@ -1,0 +1,17 @@
+{
+ "airline": "AY",
+ "type": "AT75",
+ "size": [
+  1120.0,
+  320.0
+ ],
+ "from": "2024-06-25",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in ATR's own leaflet of the ATR 72-500, https://www.atr-aircraft.com/wp-content/uploads/2020/07/72-500.pdf",
+  "Livery: as OH-ATF, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

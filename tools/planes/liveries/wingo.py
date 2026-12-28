@@ -27,7 +27,7 @@ def rounded_letters(t,x,y,wide,h,s,c,gap=.3):
             n.append('M'+'L'.join(f'{X+p.real*kx:.2f},{y-s/2+p.imag*k:.2f}' for p in z))
         o+=''.join(n); X+=(ROUND[a][0]+gap)*kx
     return f'<path d="{o}" fill="none" stroke="{c}" stroke-width="{s}" stroke-linecap="round" stroke-linejoin="round"/>'
-def draw(reg):
+def draw(reg,plain=False):
     tail=f'<path d="{q("M1121,323L996,475L996,520L1400,520L1400,120L1121,120z")}" fill="{V}"/><path d="{q(BIRD)}" fill="#f2f3f4"/>'
     x,y=q.M@np.array([1238.5,180,1]); x2,y2=q.M@np.array([1258,190.5,1]); tail+=flag(x,y,x2-x,y2-y)
     edge=[(1290,-105),(1256,-67),(1217,-18),(1202,5.7),(1172,26),(1108,55.6),(1047,76),(1000,92),(960,107)]
@@ -36,7 +36,9 @@ def draw(reg):
     p+='L960,220H1620V-40H1308z'; hull=f'<path d="{p}" fill="url(#violet)"/>'
     top=fit(D,277,522,W-23,W+42.3,V)+rounded_letters('wingo.com',1128.5,W-14.6,87.5,10,1.7,INKY,.34)+flag(90,W+19.5,21,11.6)
     top+=f'<path d="M204.500,{W-26}h19v29.500h-19z" fill="{V}"/><circle cx="214" cy="{W-16.5}" r="4.600" fill="none" stroke="#e9eaf2" stroke-width="1.300"/><path d="M208,{W-4}h12M209.500,{W-.5}h9" stroke="#b9b8d8" stroke-width="1.100"/>'
-    top+='<g id="tail">'+rounded_letters(reg,998,W+32,110,11.6,2.5,'#999aa3',.26)+'</g>'+f'<g transform="translate(1113,{W+20})"><path d="M0,0h19v11h-19z" fill="#fff"/><path d="M9.500,0h9.500v5.500h-9.500z" fill="#c8202c"/><path d="M0,5.500h9.500v5.500h-9.500z" fill="#1d3a86"/><circle cx="4.700" cy="2.800" r="1.200" fill="#1d3a86"/><circle cx="14.200" cy="8.200" r="1.200" fill="#c8202c"/></g>'+text('481',1296,W-27,6,'#eceef4','ExtraBold',width=11)
+    if not plain: top+='<g id="tail">'+rounded_letters(reg,998,W+32,110,11.6,2.5,'#999aa3',.26)+'</g>'
+    top+=f'<g transform="translate(1113,{W+20})"><path d="M0,0h19v11h-19z" fill="#fff"/><path d="M9.500,0h9.500v5.500h-9.500z" fill="#c8202c"/><path d="M0,5.500h9.500v5.500h-9.500z" fill="#1d3a86"/><circle cx="4.700" cy="2.800" r="1.200" fill="#1d3a86"/><circle cx="14.200" cy="8.200" r="1.200" fill="#c8202c"/></g>'
+    if not plain: top+=text('481',1296,W-27,6,'#eceef4','ExtraBold',width=11)
     cowl=f'<path d="M554,90H700V230H554z" fill="url(#violet2)"/>'+f'<g transform="translate(0,0)">{address(562,160,75,"#f2f3f6")}</g>'
     tip=f'<path d="M{X(1372)},{Y(488)}L{X(1446)},{Y(516)}H{X(1500)}V{Y(330)}H{X(1372)}z" fill="{V}"/>'
     s=plane(hull=hull,tail=tail,top=top,tip=tip,cowl=cowl,fin_colour='#f2f4f5',white_doors='<path d="M1230,-20H1330V200H1230z"/>',gone=(15,),

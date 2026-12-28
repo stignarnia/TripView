@@ -1,0 +1,17 @@
+{
+ "airline": "P5",
+ "type": "B738",
+ "size": [
+  1600.0,
+  480.0
+ ],
+ "from": "2021-10-23",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: Boeing 737-800 v1.0 by Julien Scavini, https://commons.wikimedia.org/wiki/File:Boeing_737-800_v1.0.png, CC BY-SA 3.0",
+  "Livery: as HP-1523CMP, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

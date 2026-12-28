@@ -1,0 +1,17 @@
+{
+ "airline": "VN",
+ "type": "A359",
+ "size": [
+  2720.0,
+  690.0
+ ],
+ "from": "2024-10-04",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Airbus's own 3-view of the A350-900, https://aircraft.airbus.com (AutoCAD 3-view aircraft drawings); the front door and the window behind it after its A350 Aircraft Characteristics, figure 2-7-0-991-001",
+  "Livery: as VN-A889, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

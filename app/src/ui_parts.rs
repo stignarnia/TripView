@@ -283,11 +283,10 @@ impl App_ {
     pub(super) fn press_row(&mut self, n: usize, id: usize, look: Look, inside: impl IntoElement, on: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static, cx: &mut Context<Self>) -> AnyElement {
         let level = self.level(id);
         let grow = 2. * level;
-        self.come(n, div().relative().child(
-            div().id(id).relative().left(px(-grow)).top(px(-grow.max(0.))).mr(px(-2. * grow)).rounded(px(14.)).border_1().border_color(mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)))
-                .bg(look.card).shadow(shade(level - 0.6, look.night)).overflow_hidden()
-                // What is inside keeps its width: else a long name breaks elsewhere, and the row jumps to another height.
-                .child(touchable(id, cx.entity(), 13., look.wave)).child(div().relative().mx(px(grow)).child(inside)).on_click(on)))
+        // Only the card behind grows. What is pressed and what is read stay where they are: else the row slips from under the pointer at its edge, or its words break elsewhere, over and over.
+        let behind = div().absolute().top(px(-grow)).bottom(px(-grow)).left(px(-grow)).right(px(-grow)).rounded(px(14.)).border_1().border_color(mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.))).bg(look.card).shadow(shade(level - 0.6, look.night));
+        self.come(n, div().relative().child(behind).child(div().id(id).relative().rounded(px(14.)).overflow_hidden()
+            .child(touchable(id, cx.entity(), 13., look.wave)).child(div().relative().p(px(1.)).child(inside)).on_click(on)))
     }
     pub(super) fn come(&self, n: usize, what: Div) -> AnyElement {
         let t = ease_out((self.entered.elapsed().as_secs_f32() - n.min(16) as f32 * 0.03) / 0.34);

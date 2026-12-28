@@ -1,0 +1,17 @@
+{
+ "airline": "FR",
+ "type": "B38M",
+ "size": [
+  1600.0,
+  505.0
+ ],
+ "from": "2024-07-28",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from Boeing's own drawing of the 737-8, https://www.boeing.com/content/dam/boeing/v2/airports/dwgs/737_max8.zip; the middle door of the 737-8200 after Boeing's D6-38A004, revision K; aerials on photos of 9H-VUA",
+  "Livery: as EI-IJC, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

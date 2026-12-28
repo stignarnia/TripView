@@ -1,0 +1,17 @@
+{
+ "airline": "AZ",
+ "type": "BCS1",
+ "size": [
+  1452.0,
+  470.0
+ ],
+ "from": "2026-06-16",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view of the A220-100 in Airbus's A220 Aircraft Characteristics Publication BD500-3AB48-13800-00, December 2026, figure 10; windows on a photo of EI-HLE, 24 October 2024",
+  "Livery: as EI-HLE, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}

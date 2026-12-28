@@ -1,0 +1,17 @@
+{
+ "airline": "SK",
+ "type": "CRJ9",
+ "size": [
+  1470.0,
+  310.0
+ ],
+ "from": "2025-07-02",
+ "until": null,
+ "for": true,
+ "licence": "CC BY-SA 3.0",
+ "sources": [
+  "Shape: lifted from the side view in Bombardier's own CRJ Series Airport Planning Manual CSP C-020, 00-02-02, figure 4",
+  "Livery: as EI-GEC, without its tail number and name"
+ ],
+ "notes": "Stands for planes of this airline and type that have no picture of their own."
+}
