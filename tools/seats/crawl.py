@@ -1,7 +1,7 @@
-"""All layouts of SeatGuru that the Internet Archive has, one question at a time. For each: its first and last copy, and where they differ the day it changed."""
-import gzip,json,os,re,time,urllib.request,urllib.parse,urllib.error,glob
-H={'User-Agent':'Mozilla/5.0'}; os.makedirs('cap2',exist_ok=True)
-START=1766868000 if False else time.time()-1
+"""All layouts of SeatGuru that the Internet Archive has, one question at a time. For each: its first and last copy, and where they differ the day it changed.
+python3 -I tools/seats/crawl.py work/seatguru: all is kept in that folder, and started again it goes on where it was. It takes many hours, and only one may run: the Archive cuts off who asks faster."""
+import sys,gzip,json,os,re,time,urllib.request,urllib.parse,urllib.error
+H={'User-Agent':'Mozilla/5.0'}; os.chdir(sys.argv[1]); os.makedirs('cap2',exist_ok=True); os.makedirs('dump',exist_ok=True)
 def say(*a): print(time.strftime('%H:%M:%S'),*a,flush=True)
 def get(u,wait=60,gap=3.2,tries=6):
     for i in range(tries):
@@ -16,6 +16,19 @@ def get(u,wait=60,gap=3.2,tries=6):
             if i>1: say('  waits',str(e)[:60])
         time.sleep(15*2**i)
     return None,None
+CDX='https://web.archive.org/cdx/search/cdx?'
+def lists():
+    """SeatGuru's own list of airlines, and where drawings were saved."""
+    cdn={'filter':'statuscode:200','collapse':'urlkey','limit':'30000','matchType':'prefix'}
+    for f,u in(('all.html','https://web.archive.org/web/20250601id_/https://www.seatguru.com/browseairlines/browseairlines.php'),
+        ('img.txt',CDX+urllib.parse.urlencode({**cdn,'url':'cdn.seatguru.com/','fl':'timestamp,original,mimetype,length'})),
+        ('im2.txt',CDX+urllib.parse.urlencode({**cdn,'url':'cdn.seatguru.com/en_US/img/','filter':['statuscode:200','original:.*airlines_new/[S-Z].*(svg|jpg|png)$'],'fl':'timestamp,original'},doseq=True)),
+        ('svg.txt',CDX+urllib.parse.urlencode({'url':'cdn.seatguru.com/en_US/img/20250801061157/seatguru/airlines_new/','matchType':'prefix','collapse':'urlkey','fl':'timestamp,original,statuscode,mimetype,length','limit':'5000'}))):
+        if os.path.exists(f): continue
+        at,b=get(u,170,6)
+        if b is None: sys.exit(f'{f} cannot be had now: try again later')
+        open(f,'wb').write(b); say(f,len(b))
+lists()
 PICS={}
 for f in('img.txt','im2.txt','svg.txt'):
     for l in open(f):
@@ -27,8 +40,12 @@ def drawings(n,p,u,a,z,alone):
     inside=[x for x in all_ if a<=x[0]<=z]; other=[x for x in all_ if x not in inside] if alone else []
     return out+sorted(inside,key=lambda x:(not x[1].endswith('svg'),x[0]))[:2]+sorted(other,key=lambda x:(not x[1].endswith('svg'),x[0]))[:2]
 names=set(re.findall(r'/airlines/([A-Za-z0-9_\-]+)/',open('all.html',errors='ignore').read()))
-for f in ['air.txt']+glob.glob('pg-*.txt'): names|=set(re.findall(r'/airlines/([A-Za-z0-9_\-]+)/',open(f).read()))
-for f in('u.txt','im2.txt'): names|=set(re.findall(r'airlines_new/([A-Za-z0-9_\-]+)/',open(f).read()))
+# No longer on that list, but once there.
+names|=set('''ATA_Airlines Adria_Airways Aerolineas Aeromexico AirAsia_Zest AirTran_Airways Air_Berlin Air_Europe Air_Jamaica Air_Pacific All_Nippon_Airways Aloha_Airlines America_West_Airlines Asiana_Airlines Atlasjet Avianca Avianca_Brasil BMI
+California_Pacific Cambodia_Angkor_Air Cape_Air Cathay_Pacific Citilink CityJet Click_Mexicana Continental_Airlines Corsair Cubana_de_Aviacion Delta Emirates Ethiad_Airlines ExpressJet Flybe Germanwings Go_Airlines Hi_Fly Iberia_Airlines
+Independence_Air Island_Air Jet_Airways Jetstar_Airways Jetstar_Asia Kingfisher_Airlines LAN_Airlines LATAM_Airlines LATAM_Brasil LEVEL MDLR_Airlines Maxjet Meridiana_Airlines Mexicana_Airlines Midwest_Airlines Monarch_Airlines Neos Nordwind
+Northwest_Airlines Norwegian Olympic_Air OpenSkies Peach_Aviation Primera_Air Qantas SATA_International Saudia_Airlines Scoot Shenzhen_Airlines Singapore_Airlines SkyWork_Airlines Skybus_Airlines SmartWings Southwest Sri_Lankan_Airlines
+Starlux_Airlines Sun_Country_Airlines Swiss Thomas_Cook_Airlines Tiger_Airways US_Airways Virgin_America WOW_Air bmi_regional bmibaby easyJet_Airlines etihad flyNIKI silk_air'''.split())
 mine='Ryanair easyJet Alitalia SAS_ Vueling Wizz Air_France British_Airways Vietnam TAP Transavia Air_Europa Emirates Air_Berlin Finnair KLM Lufthansa Iberia Eurowings Avianca Uzbekistan Aegean Alaska JetBlue Delta Spirit Copa'.split()
 rank=lambda n:next((i for i,m in enumerate(mine) if n.lower().startswith(m.lower())),99)
 SEAT=re.compile(r'"(?:number|seats)":"(\d+) ?([A-Z])"')
@@ -36,7 +53,7 @@ def parse(b): return sorted({a+c for a,c in SEAT.findall(b.decode(errors='ignore
 def caps(n):
     f=f'cap2/{n}.txt'
     if not os.path.exists(f):
-        at,b=get('https://web.archive.org/cdx/search/cdx?'+urllib.parse.urlencode({'url':f'seatguru.com/airlines/{n}/*','fl':'timestamp,original,statuscode,length','limit':'60000'}),150,5)
+        at,b=get(CDX+urllib.parse.urlencode({'url':f'seatguru.com/airlines/{n}/*','fl':'timestamp,original,statuscode,length','limit':'60000'}),150,5)
         if b is None: say('no list',n); return {}
         open(f,'wb').write(b)
     d={}; low={}
@@ -48,8 +65,7 @@ def caps(n):
     return d
 def layout(n,p,c):
     base=f'dump/{n}__{p}'
-    if os.path.exists(base+'.json') and not any('picture' not in r for r in json.load(open(base+'.json')).get('runs',[])): return
-    if os.path.exists(base+'.json') and os.path.getmtime(base+'.json')>START: return
+    if os.path.exists(base+'.json'): return
     ts=sorted(c); most=max(v[1] for v in c.values()); good=[t for t in ts if c[t][1]>most*0.55]; seen={}
     def look(t):
         if t in seen: return seen[t]

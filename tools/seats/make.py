@@ -1,5 +1,5 @@
 """python3 -I make.py <folder of saved pages> <seats/>: writes a layout for each that can be read, and says which cannot. Layouts written by hand stay.
-The folder is what crawl.py makes: <airline>__<plane>.json with the times a layout was seen, and beside it the pages and drawings."""
+The folder is what crawl.py makes, work/seatguru/dump: <airline>__<plane>.json with the times a layout was seen, and beside it the pages and drawings."""
 import glob,gzip,html,json,pathlib,re,sys
 from collections import Counter
 sys.path.insert(0,str(pathlib.Path(__file__).parent)); import read
@@ -18,7 +18,13 @@ Regional_Express=ZL Rossiya=FV Royal_Air_Maroc=AT Royal_Brunei=BI Royal_Jordania
 Singapore_Air=SQ South_African_Airways=SA Southwest_Airlines=WN SpiceJet=SG Spirit_Airlines=NK Spring_Airlines=9C Spring_Japan_Airlines=IJ SriLankan_Airlines=UL Sun_Country=SY Sunclass_Airlines=DK
 Sunwing_Airlines=WG Swiss_Airlines=LX Swoop_Airlines=WO TAAG_Angola_Airlines=DT Taca_International_Airlines=TA TAP_Portugal=TP Thai_Airways=TG Tigerair_Australia=TT Transavia_Airlines=HV Thomson_Airways=BY
 TUIfly=X3 Tunisair=TU Turkish_Airlines=TK Ukraine_International_Airlines=PS United_Airlines=UA Ural_Airlines=U6 UTair_Aviation=UT Uzbekistan_Airlines=HY Vietnam_Airlines=VN Virgin_Atlantic_Airways=VS
-Virgin_Australia=VA Vistara=UK Viva_Aerobus=VB Volaris=Y4 Volotea=V7 Vueling_Airlines=VY Westjet=WS Wizzair=W6 Xiamen_Airlines=MF'''.split())
+Virgin_Australia=VA Vistara=UK Viva_Aerobus=VB Volaris=Y4 Volotea=V7 Vueling_Airlines=VY Westjet=WS Wizzair=W6 Xiamen_Airlines=MF
+ATA_Airlines=TZ Adria_Airways=JP Aerolineas=AR AirTran_Airways=FL Air_Jamaica=JM Air_Pacific=FJ All_Nippon_Airways=NH Aloha_Airlines=AQ America_West_Airlines=HP Asiana_Airlines=OZ Atlasjet=KK Avianca_Brasil=O6
+BMI=BD Cambodia_Angkor_Air=K6 Cape_Air=9K Cathay_Pacific=CX Citilink=QG CityJet=WX Click_Mexicana=QA Continental_Airlines=CO Corsair=SS Cubana_de_Aviacion=CU Delta=DL Emirates=EK Ethiad_Airlines=EY Flybe=BE
+Germanwings=4U Go_Airlines=G8 Hi_Fly=5K Iberia_Airlines=IB Independence_Air=DH Jet_Airways=9W Jetstar_Airways=JQ Jetstar_Asia=3K Kingfisher_Airlines=IT LAN_Airlines=LA LATAM_Airlines=LA LATAM_Brasil=JJ
+Meridiana_Airlines=IG Mexicana_Airlines=MX Midwest_Airlines=YX Monarch_Airlines=ZB Neos=NO Nordwind=N4 Northwest_Airlines=NW Norwegian=DY Olympic_Air=OA Peach_Aviation=MM Primera_Air=PF Qantas=QF
+SATA_International=S4 Saudia_Airlines=SV Scoot=TR Shenzhen_Airlines=ZH Singapore_Airlines=SQ SmartWings=QS Southwest=WN Sri_Lankan_Airlines=UL Starlux_Airlines=JX Sun_Country_Airlines=SY Swiss=LX Thomas_Cook_Airlines=MT
+Tiger_Airways=TR US_Airways=US Virgin_America=VX WOW_Air=WW bmi_regional=BM etihad=EY flyNIKI=HG silk_air=MI easyJet_Airlines=U2'''.split())
 TYPES=[(r'A220-?100|CS-?100','BCS1'),(r'A220-?300|CS-?300','BCS3'),(r'A318','A318'),(r'A319 ?neo','A19N'),(r'A319','A319'),(r'A320.?neo','A20N'),(r'A320','A320'),(r'A321.?(?:neo|LR|XLR)','A21N'),(r'A321','A321'),
 (r'A330-?200','A332'),(r'A330-?300','A333'),(r'A330-?800','A338'),(r'A330-?900|A330.?neo','A339'),(r'A340-?200','A342'),(r'A340-?300','A343'),(r'A340-?500','A345'),(r'A340-?600','A346'),(r'A350-?900','A359'),(r'A350-?1000','A35K'),(r'A380','A388'),
 (r'717','B712'),(r'737 ?-?MAX ?-?8|737-8 ?MAX|737-?MAX8','B38M'),(r'737 ?-?MAX ?-?9|737-9 ?MAX','B39M'),(r'737-?300','B733'),(r'737-?400','B734'),(r'737-?500','B735'),(r'737-?600','B736'),(r'737-?700','B737'),(r'737-?800','B738'),(r'737-?900','B739'),
