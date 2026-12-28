@@ -189,6 +189,8 @@ impl Floors {
         for l in gates.iter().flat_map(|g| &g.on) { many.entry(*l).or_default(); }
         Some(Self { halls: shapes("halls"), houses: shapes("houses"), gates, rooms, walls, steps, spots, levels: many.into_keys().rev().collect() })
     }
+    /// Nothing to show but what the map has by itself.
+    pub fn is_bare(&self) -> bool { self.halls.is_empty() && self.rooms.is_empty() && self.walls.is_empty() && self.levels.len() < 2 }
     /// The floor with the most gates, to begin with. Where no gate says its own, the ground.
     pub fn first(&self) -> Option<i32> {
         let gates = |l: &i32| self.gates.iter().filter(|g| g.on.contains(l)).count();

@@ -40,6 +40,8 @@ mod away_page;
 mod board_page;
 #[path = "find_page.rs"]
 mod find_page;
+#[path = "inside.rs"]
+mod inside;
 #[path = "plane_page.rs"]
 mod plane_page;
 #[path = "delay_page.rs"]
@@ -149,8 +151,8 @@ pub struct App_ {
     tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
     /// The drawing of an airport's runways: whose, by night, in feet; how high it is; and itself once drawn.
     ground: Option<((String, bool, bool), f32, Option<Arc<Image>>)>,
-    /// The floors of the airport that is shown on a page, and the one chosen. And the airport whose floors are being asked.
-    floors: Option<(Page, crate::floors::Floors, i32)>, floors_of: Option<String>, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
+    /// The airport whose inside is on the map, its floors, and the one chosen. And the airport whose floors are being asked.
+    floors: Option<(String, crate::floors::Floors, i32)>, floors_of: Option<String>, inside: inside::Inside, /** The signs the map has been given. */ signs: BTreeSet<(String, bool)>,
     /// The ticket on show, and its picture once drawn.
     pass: Option<(crate::pass::Pass, Option<Arc<Image>>)>,
     boards: board_page::Boards, delays: delay_page::Delays, fetching: away_page::Fetching, seen: above_page::Seen, /** For the question who is on it. */ ticked: Vec<String>,
@@ -337,7 +339,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, signs: BTreeSet::new(), place_service, pass: None, delays: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, delays: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -431,7 +433,6 @@ impl App_ {
     }
     /// Shows on the map what the page is about, and flies there.
     fn chart_map(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.floors.as_ref().is_some_and(|f| f.0 != self.page) { self.floors = None; self.draw_floors(cx) }
         self.watch_track(window, cx);
         let view = self.marks(window);
         self.pins_at = vec![None; self.pins.len()];
@@ -591,7 +592,7 @@ impl Render for App_ {
             both
         });
         // The floors of an airport, the highest above, as in a lift.
-        let floors = self.floors.as_ref().filter(|f| f.0 == self.page).map(|(_, f, on)| (f.levels.clone(), *on));
+        let floors = self.floors.as_ref().filter(|f| f.1.levels.len() > 1).map(|(_, f, on)| (f.levels.clone(), *on));
         let tall = floors.as_ref().map_or(0., |f| f.0.len() as f32 * 38. + 4.);
         let lift = floors.map(|(levels, on)| {
             let at = levels.iter().position(|l| *l == on).unwrap_or(0) as f32;
@@ -608,10 +609,12 @@ impl Render for App_ {
             all
         });
         let above = if modes.is_some() { 164. } else { 68. };
-        // Inside an airport there is nothing to see from above.
-        let eyes = lift.is_none().then(|| self.see_buttons(look, cx));
-        let hour = self.cloud_hour(look).filter(|_| lift.is_none());
-        let below = if lift.is_some() { 80. + tall } else { above + 96. };
+        // Where there is a lift, the other buttons go below it, if there is room.
+        let (modes, above) = if lift.is_some() { (None, 80. + tall) } else { (modes, above) };
+        let fits = lift.is_none() || f32::from(self.room(window).height) > above + 170.;
+        let eyes = fits.then(|| self.see_buttons(look, cx));
+        let hour = self.cloud_hour(look);
+        let below = if fits { above + 96. } else { above };
         let corner = self.area.top_right() + point(px(-37.), px(33.));
         let map = div().relative().overflow_hidden().flex_1().min_w_0().min_h_0()
             .on_mouse_down(MouseButton::Left, cx.listener(|a, _, _, _| a.flight = None))

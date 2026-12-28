@@ -113,7 +113,8 @@ impl App_ {
     /// The gates of an airport from close by, or one of them, on the map.
     pub(super) fn show_gates(&mut self, place: &str, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
         let Some(at) = self.data.as_ref().ok().and_then(|d| d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat)))) else { return };
-        self.fetch_floors(place, at, gate.clone(), window, cx);
+        self.inside.wait(20);
+        self.fetch_floors(place, at, gate.clone(), true, window, cx);
         let (tiles, runtime, page) = (self.tiles.clone(), self.runtime.clone(), self.page.clone());
         cx.spawn_in(window, async move |this, cx| {
             let got = runtime.spawn(gates::around(tiles, at)).await.unwrap_or_else(|e| Err(e.to_string()));
@@ -145,67 +146,6 @@ impl App_ {
                 }
             });
         }).detach();
-    }
-    /// The floors of an airport: as they were kept, else asked of OpenStreetMap, once for all devices.
-    pub(super) fn fetch_floors(&mut self, place: &str, at: Spot, gate: Option<String>, window: &Window, cx: &mut Context<Self>) {
-        use crate::floors::{self, Floors};
-        let page = self.page.clone();
-        if let Some((_, f, on)) = self.floors.as_mut().filter(|f| f.0 == page) { if let Some(l) = gate.and_then(|g| f.of_gate(&g)) { *on = l; self.draw_floors(cx) } return }
-        let Ok(d) = &self.data else { return };
-        let answer = d.get(&floors::id(place)).and_then(|a| a.get("answer"));
-        let old = answer.and_then(|a| std::fs::read(d.path(a["file"].as_str()?)?).ok()).and_then(|b| Floors::open(&b));
-        let young = answer.and_then(|a| a["asked"].as_str()?.parse::<jiff::Timestamp>().ok()).is_some_and(|t| jiff::Timestamp::now().duration_since(t).as_hours() < floors::FRESH * 24);
-        if young && let Some(f) = old { return self.take_floors(f, gate, cx) }
-        // Another device has them: they come from the server, and are not asked for once more.
-        if young && let Some(f) = answer.and_then(|a| a["file"].as_str()).filter(|f| !d.is_here(f)).map(String::from) && self.sync.server.is_some() && self.shown.rest.get(&f).is_none() {
-            self.shown.rest.insert(f.clone(), Instant::now());
-            self.fetch_files(vec![f.clone()], window, cx);
-            let (place, page) = (place.to_string(), page);
-            return cx.spawn_in(window, async move |this, cx| loop {
-                cx.background_executor().timer(Duration::from_millis(200)).await;
-                let done = this.update_in(cx, |a, w, cx| { if a.page != page { return true } if a.is_coming(&f) { return false } a.fetch_floors(&place, at, gate.clone(), w, cx); true });
-                if done.unwrap_or(true) { break }
-            }).detach()
-        }
-        if self.floors_of.is_some() { return }
-        self.floors_of = Some(place.into());
-        let before = answer.and_then(|a| a["file"].as_str()).map(String::from);
-        let (place, task) = (place.to_string(), self.runtime.spawn(floors::ask(at)));
-        cx.spawn_in(window, async move |this, cx| {
-            let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
-            let _ = this.update_in(cx, |a, window, cx| {
-                a.floors_of = None;
-                let found = match got {
-                    Ok(b) => {
-                        let folder = a.folder.join("files");
-                        let mut write = || -> anyhow::Result<()> {
-                            let Some(s) = &mut a.store else { return Ok(()) };
-                            let file = tripview_core::Files::open(folder)?.put(&b)?;
-                            s.edit(|e| {
-                                // The old one serves nobody any more.
-                                if let Some(b) = before.filter(|b| *b != file) { e.delete(&b)? }
-                                e.set(&file, "name", format!("Floors {}", place.trim_start_matches("place:")))?; e.set(&file, "type", "application/gzip")?; e.set(&file, "bytes", b.len())?;
-                                e.set(&floors::id(&place), "answer", json!({ "asked": jiff::Timestamp::now().to_string(), "by": "overpass", "file": file }))
-                            })?;
-                            Ok(())
-                        };
-                        if let Err(e) = write() { log::error!("the floors: {e:#}") }
-                        a.reload(window, cx);
-                        Floors::open(&b)
-                    }
-                    // Old ones rather than none.
-                    Err(e) => { log::warn!("the floors: {e}"); if old.is_none() && a.page == page { a.say_so(tr("The floors could not be fetched. Try again later."), cx) } old }
-                };
-                if let Some(f) = found && a.page == page { a.take_floors(f, gate, cx) }
-            });
-        }).detach();
-    }
-    pub(super) fn take_floors(&mut self, f: crate::floors::Floors, gate: Option<String>, cx: &mut Context<Self>) {
-        let on = gate.as_ref().and_then(|g| f.of_gate(g)).or_else(|| f.first());
-        let Some(on) = on.filter(|_| f.levels.len() > 1) else { if gate.is_none() { self.say_so(tr("The map does not know the floors of this airport."), cx) } return };
-        self.springs.put(Kind::Selected, id_of(&"floors"), f.levels.iter().position(|l| *l == on).unwrap_or(0) as f32);
-        self.floors = Some((self.page.clone(), f, on));
-        self.draw_floors(cx);
     }
     /// The floor that is chosen, instead of the gates of all floors.
     pub(super) fn draw_floors(&mut self, cx: &mut Context<Self>) {
@@ -342,7 +282,8 @@ impl App_ {
             if t > 2. || still { self.arcs = None }
             moving = true;
         }
-        else if (bulge(self.pose(cx).zoom) - self.bulge).abs() > 0.002 { self.draw_arcs(9., cx) }
+        self.watch_the_inside(window, cx);
+        if self.arcs.is_none() && (bulge(self.pose(cx).zoom) - self.bulge).abs() > 0.002 { self.draw_arcs(9., cx) }
         if let Some((start, covered)) = self.reveal {
             let t = start.elapsed().as_secs_f32();
             if !covered && (t > 0.38 || still) { self.load_style(cx); self.reveal = Some((now, true)) }

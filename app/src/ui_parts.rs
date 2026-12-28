@@ -219,6 +219,12 @@ impl App_ {
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("where:").map(String::from)) { return self.play_where(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }
         // One item by its id, by day and in the dark.
+        // `TRIP_SCRIPT=inside:<code>`: the first page, and the map flies close to that airport.
+        if let Some(code) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("inside:").map(String::from)) {
+            if t > 3. && t < 3.2 && let Some(a) = tripview_core::airports::airport(&code) && self.flight.is_none() { self.fly(Pose { lon: a.lon, lat: a.lat, zoom: 15.2, pitch: 0., bearing: 0. }, window, cx) }
+            if t > 60. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=gates:<place>`, or `gates:<place>#A1`: its gates with the lift, and after half a minute the floor below.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("gates:").map(String::from)) {
             let (one, gate) = one.split_once('#').map_or((one.clone(), None), |(p, g)| (p.to_string(), Some(g.to_string())));
