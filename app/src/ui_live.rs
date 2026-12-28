@@ -71,11 +71,11 @@ impl App_ {
     }
     /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
     pub(super) fn not_asked(&self) -> Option<String> {
-        let (d, now, month) = (self.data.as_ref().ok()?, jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
+        let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
         if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
         self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { match d.told(k.shop(), now) {
             Some((left, of, ..)) => say("Flights: {} was not asked. It says {} of {} are left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
-            None => say("Flights: {} was not asked, to stay within its {} a month.", &[k.shop().name, &d.spent(k.shop(), &month, now).1.to_string()]) } })
+            None => say("Flights: {} was not asked: the app stops at a limit of its own until the service says what is left.", &[k.shop().name]) } })
     }
     pub(super) fn trouble(&mut self, text: String) { if let Some(r) = &mut self.round { r.troubles.push(text) } }
     /// Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached, unless the user asks for it.
@@ -825,8 +825,9 @@ impl App_ {
         let step = match key { Some(k) => Step::Set(id, "value".into(), format!("{} {k}", shop.name).into()), None => Step::Delete(id) };
         let Some(s) = &mut self.store else { return false };
         // What is left belongs to the key that goes.
+        let other = s.get(&live::key_id(shop.service)).ok().flatten().and_then(|r| r.text("value").map(String::from)) != key.map(|k| format!("{} {k}", shop.name));
         let mut steps = vec![step];
-        if key.is_none() && s.get(&live::said_id(shop)).ok().flatten().is_some() { steps.push(Step::Delete(live::said_id(shop))) }
+        if other && s.get(&live::said_id(shop)).ok().flatten().is_some() { steps.push(Step::Delete(live::said_id(shop))) }
         if let Err(e) = edit::apply(s, &steps) { log::error!("a key: {e:#}"); return false }
         self.reload(window, cx);
         true
@@ -846,13 +847,14 @@ impl App_ {
         cx.spawn_in(window, async move |this, cx| {
             let (answer, left) = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), None));
             let _ = this.update_in(cx, |a, w, cx| {
-                a.heard(key.shop(), left); a.reload(w, cx);
                 a.live.tried = match answer {
                     Ok(()) => if a.keep_key(key.shop(), Some(&key.key), w, cx) { Server::Good("It works, and it is saved.") } else { Server::Bad(say("That did not work: {}", &[""])) },
                     Err(live::Trouble::Key) => Server::Bad(tr("The key is refused.").into()),
                     Err(live::Trouble::Enough) => Server::Bad(tr("The service says it was asked too often.").into()),
                     Err(live::Trouble::Other(e)) => Server::Bad(say("The service cannot be reached: {}", &[&e])),
                 };
+                // After the key is kept: a new one takes away what was said of the old one. Of one that is not kept, nothing is written.
+                if a.live.keys.contains(&key) { a.heard(key.shop(), left); a.reload(w, cx) }
                 cx.notify();
             });
         }).detach();

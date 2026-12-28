@@ -12,7 +12,7 @@ pub fn key_id(service: &str) -> String { format!("setting:key-{service}") }
 /// The name it used to have in the keyring.
 pub fn key_name(service: &str) -> String { format!("https://{service}.tripview") }
 
-/// Who sells answers. `cost` and `month` are in its own units. `today`: it knows only the flights of today, and little is free.
+/// Who sells answers. `cost` and `month` are in its own units. `month` is only where the app stops until the service says what is left: for API.Market and AeroDataBox itself nobody has said it, so it is never shown. `today`: it knows only the flights of today, and little is free.
 pub struct Shop { pub name: &'static str, pub service: &'static str, at: &'static str, header: &'static str, pub cost: u64, pub month: u64, pub today: bool }
 pub const SHOPS: [Shop; 4] = [
     Shop { name: "aviationstack", service: "aviationstack", at: "https://api.aviationstack.com/v1/flights", header: "", cost: 1, month: 100, today: true },

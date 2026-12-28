@@ -416,13 +416,14 @@ impl App_ {
         let limit = match self.data.as_ref().ok().and_then(|d| d.told(&live::SHOPS[shop], jiff::Timestamp::now())) {
             Some((left, of, until, asked)) if mine => {
                 let all = match until { Some(u) => say("{} of {} left until {}", &[&left.to_string(), &of.to_string(), &crate::words::day(when(u).date())]), None => say("{} of {} left this month", &[&left.to_string(), &of.to_string()]) };
-                format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()]))
+                Some(format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()])))
             }
-            _ if mine => tr("The service has not said how many questions are left.").to_string(),
-            _ => say("Up to {} a month", &[&live::SHOPS[shop].month.to_string()]),
+            _ if mine => Some(tr("The service has not said how many questions are left.").to_string()),
+            // Without a key nobody has said anything.
+            _ => None,
         };
         let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough: one or both. Without a key, everything else works.")))
-            .child(div().pt_3().child(shops)).child(div().pt_2().text_xs().text_color(look.soft).child(limit)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
+            .child(div().pt_3().child(shops)).children(limit.map(|l| div().pt_2().text_xs().text_color(look.soft).child(l))).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
             .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s)));
         let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));
         let finds = self.data.as_ref().is_ok_and(|d| places::service(d).is_some());
