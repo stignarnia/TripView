@@ -76,15 +76,80 @@ impl App_ {
         let Some(s) = &mut self.store else { return false };
         match edit::apply(s, steps) { Ok(_) => { self.reload(window, cx); true } Err(e) => { log::error!("a flight of the board: {e:#}"); self.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx); false } }
     }
+    /// The number and the plan of a flight that was found by its plane, from the board of the airport it left: the one at hand, else for one question.
+    fn look_for_its_line(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let (Page::Item(id), Ok(d)) = (&self.page, &self.data) else { return };
+        let (id, now) = (id.clone(), jiff::Timestamp::now());
+        let Some(r) = d.get(&id) else { return };
+        let (Some(up), Some(from)) = (board::lacks_its_plan(r, now), r.text("from").and_then(|p| d.airport(p))) else { return };
+        let Some(moment) = r.moment("took_off").and_then(|m| m.instant()) else { return };
+        let code = from.code.to_string();
+        let at_hand = self.boards.all.get(&code).cloned().or_else(|| board::kept(&self.boards_folder()?, &code, now));
+        if let Some(line) = at_hand.and_then(|b| self.its_line(&id, &b.sides[0], up)) {
+            // Not while the page is being drawn up.
+            return cx.spawn_in(window, async move |this, cx| { let _ = this.update_in(cx, |a, window, cx| a.it_is(&id, &line, window, cx)); }).detach()
+        }
+        // Where it goes is being looked up: with that the line is found sooner.
+        if self.shown.rest.get(&format!("goal:{id}")).is_none() && self.data.as_ref().is_ok_and(|d| d.get(&id).is_some_and(|r| r.text("to").is_none())) { return }
+        // By itself once, for all devices: what left then does not change.
+        let before = self.data.as_ref().ok().and_then(|d| d.get(&board::asked_id(&id))?.get("answer")?["looked"].as_i64());
+        if before.is_some_and(|t| self.round.is_none() || now.as_second() - t < board::PRESSED) { return }
+        if self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s.starts_with("where:")) || self.boards.asking.is_some() || self.boards.asked.get(&id).is_some_and(|t| t.elapsed().as_secs() < board::PRESSED as u64) { return }
+        let Some(key) = self.sky_key() else { return };
+        if !self.data.as_ref().is_ok_and(|d| d.spare(key.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), now)) { return }
+        self.boards.asking = Some(id.clone()); self.boards.asked.insert(id.clone(), Instant::now()); cx.notify();
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(board::left(key, code, moment, now)).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
+            // One question a second, and the next may follow at once.
+            cx.background_executor().timer(Duration::from_millis(1100)).await;
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.boards.asking = None; a.asked_sky(1); cx.notify();
+                match got {
+                    Ok(rows) => {
+                        if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "looked": now.as_second() }))) { log::error!("a flight on the board: {e:#}") }
+                        match a.its_line(&id, &rows, up) { Some(line) => { a.boards.asked.remove(&id); a.it_is(&id, &line, window, cx) } None => a.reload(window, cx) }
+                    }
+                    Err(e) => { log::warn!("a flight on the board: {e:?}"); let text = tr("The service did not say more of this flight."); a.trouble(text.into()); a.say_so(text, cx) }
+                }
+            });
+        }).detach();
+    }
+    fn its_line(&self, id: &str, rows: &[Row], up: jiff::civil::DateTime) -> Option<Row> {
+        let d = self.data.as_ref().ok()?;
+        let r = d.get(id)?;
+        let to = r.text("to").and_then(|p| d.airport(p)).map(|a| a.code);
+        board::line_of(rows, r.text("number")?, r.text("airline").and_then(|a| a.strip_prefix("company:")).unwrap_or_default(), to, up).cloned()
+    }
+    /// The flight of that line: from now on one like any other. One that was there already under its number is opened instead.
+    fn it_is(&mut self, id: &str, line: &Row, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = self.data.as_ref().ok() else { return };
+        let Some((r, here)) = d.get(id).and_then(|r| Some((r, d.airport(r.text("from")?)?))) else { return };
+        let up = r.moment("took_off").and_then(|m| m.instant());
+        let there = up.and_then(|up| d.near_in_time(r.text("from")?, up).find(|o| o.id != id && o.text("number") == Some(&line.number)));
+        let mut steps = vec![];
+        if let Some(o) = there {
+            // What the plane said goes with it, but nothing is written into a flight of a trip.
+            if board::looked_at(o) { steps.extend(["registration", "aircraft", "took_off", "landed"].into_iter().filter(|k| o.get(k).is_none_or(|v| v.is_null())).filter_map(|k| Some(Step::Set(o.id.clone(), k.into(), r.get(k)?.clone())))) }
+            steps.push(Step::Delete(id.into()));
+            let (o, shown) = (o.id.clone(), self.page == Page::Item(id.into()));
+            if self.keep_steps(&steps, window, cx) && shown { self.go(Page::Item(o), window, cx) }
+            return
+        }
+        if let Some(a) = tripview_core::airports::airport(&line.code) { crate::add::port(d, a, &mut steps); }
+        steps.extend(board::fields(line, here.code, false).into_iter().filter(|(k, _)| k != "from").map(|(k, v)| Step::Set(id.into(), k, v)));
+        if self.keep_steps(&steps, window, cx) { self.chart_map(window, cx); self.look_at_the_flight(window, cx) }
+    }
     /// Asks for the hour that the board did not say. From then on it is a flight like any other.
     pub(super) fn look_at_the_flight(&mut self, window: &Window, cx: &mut Context<Self>) {
         let (Page::Item(id), Ok(d)) = (&self.page, &self.data) else { return };
         let now = jiff::Timestamp::now();
+        if d.get(id).is_some_and(|r| board::lacks_its_plan(r, now).is_some()) { return self.look_for_its_line(window, cx) }
         let Some(r) = d.get(id).filter(|r| board::lacks_an_hour(r, now)).cloned() else { return };
         let wait = if self.round.is_some() { board::PRESSED } else { board::FRESH };
         // When it was asked last is in the data, so that neither another device nor this one, opened again, asks once more.
         if d.get(&board::asked_id(id)).and_then(|a| a.get("answer")?["asked"].as_i64()).is_some_and(|t| now.as_second() - t < wait) { return }
-        if self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s.starts_with("board:")) || self.boards.asking.is_some() || self.boards.asked.get(id).is_some_and(|t| t.elapsed().as_secs() < wait as u64) { return }
+        if self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s.starts_with("board:") || s.starts_with("where:")) || self.boards.asking.is_some() || self.boards.asked.get(id).is_some_and(|t| t.elapsed().as_secs() < wait as u64) { return }
         let Some(key) = self.sky_key() else { return };
         if !d.spare(key.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), now) { return }
         let id = id.clone();

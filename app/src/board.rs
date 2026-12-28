@@ -1,7 +1,7 @@
 //! Departures and arrivals of an airport, and how late things run there now. SkyLink tells them, for every airport, without gates.
 //! The boards are kept on this device alone, for a while (`cache/boards/`). A flight that is opened from there is a record like the user's own,
 //! saved and synced, but in no trip: so it counts nowhere, and is asked about only while it is on the page.
-use crate::live::{self, Key, Trouble};
+use crate::{airlines, live::{self, Key, Trouble}};
 use jiff::{Timestamp, civil::{Date, DateTime}, tz::TimeZone};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -152,6 +152,34 @@ pub fn lacks_an_hour(r: &Record, now: Timestamp) -> bool {
     let near = ["departs", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| m.order().duration_since(now).as_hours().abs() < 24));
     looked_at(r) && near && hour("departs") != hour("arrives")
 }
+/// Found by its plane, which says neither its hours nor always its number: when it took off, by the clock there. The boards go some days back.
+pub fn lacks_its_plan(r: &Record, now: Timestamp) -> Option<DateTime> {
+    if !looked_at(r) || r.moment("departs").is_some() || r.moment("arrives").is_some() { return None }
+    let up = r.moment("took_off").filter(|m| !m.day_only)?;
+    (0..4 * 24).contains(&now.duration_since(up.instant()?).as_hours()).then_some(up.local)
+}
+/// The line of a flight that took off then: the one with its number, else the only one of that airline to that airport about that hour. Two that fit are none.
+pub fn line_of<'a>(rows: &'a [Row], number: &str, brand: &str, to: Option<&str>, up: DateTime) -> Option<&'a Row> {
+    let brand_of = |c: &str| airlines::airline(c, None).map_or(c.to_string(), |a| a.brand.code.to_string());
+    let left: Vec<&Row> = rows.iter().filter(|r| match (r.state, r.at) {
+        (State::Cancelled | State::Diverted, _) => false,
+        (State::Gone, Some(at)) => minutes(at, up).abs() <= 15,
+        // It was not gone yet when the board was asked for.
+        _ => (-10..=180).contains(&minutes(r.plan, up)),
+    }).collect();
+    let only = |all: Vec<&'a Row>| match all[..] { [one] => Some(one), _ => None };
+    let named: Vec<_> = left.iter().copied().filter(|r| to.is_none_or(|t| t == r.code) && (r.number == number || r.also.iter().any(|a| a == number))).collect();
+    if !named.is_empty() { return only(named) }
+    let there: Vec<_> = left.into_iter().filter(|r| to == Some(r.code.as_str()) && brand_of(r.carrier()) == brand_of(brand)).collect();
+    // One that is known to have gone at that minute comes before those that might have.
+    let gone: Vec<_> = there.iter().copied().filter(|r| r.state == State::Gone).collect();
+    only(if gone.is_empty() { there } else { gone })
+}
+/// What left an airport about that moment, for one question.
+pub async fn left(key: Key, code: String, up: Timestamp, now: Timestamp) -> Result<Vec<Row>, Trouble> {
+    let said = live::sky(&key, &format!("schedules/departures?iata={code}&ts={}", (up.as_second() - 90 * 60) * 1000)).await?.unwrap_or_default();
+    Ok(read(&said, &Value::Null, &code, now).map(|b| { let [left, _] = b.sides; left }).unwrap_or_default())
+}
 /// Both hours of it, and the answer about it, for one question. None: the service speaks of another day, or knows nothing.
 pub async fn ask_more(key: Key, flight: Record, now: Timestamp) -> Result<Option<(Fields, Value)>, Trouble> {
     let Some(reply) = live::sky(&key, &format!("flight_status/{}", flight.text("number").unwrap_or_default())).await? else { return Ok(None) };
@@ -183,6 +211,16 @@ mod tests {
         let out = side(&[("1 Mar", "08:10", "EC100", "AMS", "Departed 08:25"), ("1 Mar", "08:10", "U2100", "AMS", "Scheduled"), ("1 Mar", "08:30", "XX2", "FCO", "Departed 09:15"), ("1 Mar", "09:00", "XX3", "FCO", "Cancelled"), ("1 Mar", "09:10", "XX4", "CDG", "Scheduled"),
             ("1 Mar", "09:20", "XX5", "LHR", "Estimated 09:30"), ("1 Mar", "09:30", "XX6", "OSL", "Departed 09:35"), ("1 Mar", "09:55", "XX7", "LIS", "Departed 10:20"), ("1 Mar", "11:00", "XX8", "BRU", "Scheduled"), ("1 Mar", "23:50", "XX9", "BRU", "Estimated 00:20")]);
         read(&out, &side(&[("1 Mar", "09:30", "XX11", "OSL", "Landed 11:00"), ("1 Mar", "09:40", "XX12", "OSL", "Landed 09:35")]), "LIN", NOW.parse().unwrap()).unwrap()
+    }
+    #[test]
+    fn a_flight_found_by_its_plane_has_one_line_or_none() {
+        let at = |t: &str| format!("2030-03-01T{t}:00").parse::<DateTime>().unwrap();
+        let row = |number: &str, code: &str, plan: &str, gone: Option<&str>| Row { plan: at(plan), at: gone.map(at), state: if gone.is_some() { State::Gone } else { State::Planned }, code: code.into(), town: String::new(), number: number.into(), airline: String::new(), also: vec!["LH9001".into()] };
+        let all = [row("SK689", "LIN", "09:20", Some("09:40")), row("SK691", "LIN", "10:00", None), row("SK6023", "MXP", "09:30", Some("09:41")), row("EC5405", "LIN", "09:30", Some("09:44")), row("FR10", "BVA", "09:20", Some("09:38")), row("FR12", "BVA", "09:35", Some("09:45"))];
+        let find = |n: &str, brand: &str, to: Option<&str>| line_of(&all, n, brand, to, at("09:43")).map(|r| r.number.as_str());
+        assert_eq!((find("SAS63Z", "SK", Some("LIN")), find("SAS63Z", "SK", None), find("SK6023", "SK", None)), (Some("SK689"), None, Some("SK6023")));
+        // A sister of the same brand. Two that fit, one that is not there, and a number that all of them share.
+        assert_eq!((find("EZY1A", "U2", Some("LIN")), find("RYR1A", "FR", Some("BVA")), find("KLM1A", "KL", Some("LIN")), find("LH9001", "LH", None)), (Some("EC5405"), None, None, None));
     }
     #[test]
     fn a_board_is_read_and_says_each_flight_once() {

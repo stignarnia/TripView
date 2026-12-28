@@ -101,7 +101,7 @@ impl App_ {
         let (flight, runtime) = (flight.to_string(), self.runtime.clone());
         cx.spawn_in(window, async move |this, cx| {
             let got = runtime.spawn(async move { crate::routes::goal(&folder, &callsign, from, at).await }).await.unwrap_or_else(|e| Err(e.to_string()));
-            let _ = this.update_in(cx, |a, window, cx| match got { Ok(Some(to)) => a.it_goes_to(flight, to, None, window, cx), Ok(None) => {} Err(e) => log::warn!("where a flight goes: {e}") });
+            let _ = this.update_in(cx, |a, window, cx| match got { Ok(Some(to)) => a.it_goes_to(flight, to, None, window, cx), Ok(None) => a.look_at_the_flight(window, cx), Err(e) => { log::warn!("where a flight goes: {e}"); a.look_at_the_flight(window, cx) } });
         }).detach();
     }
     fn it_goes_to(&mut self, flight: String, to: &'static tripview_core::airports::Airport, landed: Option<serde_json::Value>, window: &mut Window, cx: &mut Context<Self>) {
@@ -110,7 +110,7 @@ impl App_ {
         let id = crate::add::port(d, to, &mut steps);
         steps.push(Step::Set(flight, "to".into(), json!(id)));
         if let (Some(l), Some(Step::Set(f, ..))) = (landed, steps.last()) { let f = f.clone(); steps.push(Step::Set(f, "landed".into(), l)) }
-        if self.keep_steps(&steps, window, cx) { self.chart_map(window, cx) }
+        if self.keep_steps(&steps, window, cx) { self.chart_map(window, cx); self.look_at_the_flight(window, cx) }
     }
 }
 
