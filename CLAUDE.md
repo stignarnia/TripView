@@ -75,8 +75,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 24 | Sync on the phone after its password moved | phone |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
-| 31 | Past years and documents that stay on the server until opened, the switch and the button to make room | settings, an old trip, statistics |
-| 32 | A press on an airport of the map opens its page | map |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
 
 ## Model
