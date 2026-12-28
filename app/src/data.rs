@@ -297,7 +297,7 @@ impl Data {
         Some(since.until(self.begins(r)?.local.date()).ok()?.get_days() as f64 / 365.25).filter(|a| *a >= 0.)
     }
     /// Every flight, in a trip or in none. Not those of a trip that is gone.
-    fn flights(&self) -> impl Iterator<Item = &Record> { self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_none_or(|t| self.trip(t).is_some())) }
+    pub fn flights(&self) -> impl Iterator<Item = &Record> { self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_none_or(|t| self.trip(t).is_some())) }
     /// The flights that left from there within three hours of that moment.
     pub fn near_in_time<'a>(&'a self, from: &'a str, at: jiff::Timestamp) -> impl Iterator<Item = &'a Record> { self.flights().filter(move |r| r.text("from") == Some(from) && ["took_off", "departed", "departs_expected", "departs"].iter().find_map(|k| r.moment(k)?.instant()).is_some_and(|t| t.duration_since(at).as_secs().abs() < 3 * 3600)) }
     /// A tail number nobody has looked up yet.

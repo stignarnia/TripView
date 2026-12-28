@@ -42,7 +42,7 @@ impl App_ {
     }
     /// `TRIP_SCRIPT=where:<flight>`: its page, then the button. Only on a copy of the data.
     pub(super) fn play_where(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
-        if t < 5. { if self.page != Page::Item(one.into()) { self.go(Page::Item(one.into()), window, cx) } } else if self.page == Page::Item(one.into()) { self.follow_the_plane(one, window, cx) }
+        if t < 5. { if self.page != Page::Item(one.into()) { self.go(Page::Item(one.into()), window, cx) } } else if t < 5.2 && self.page == Page::Item(one.into()) && self.toast.is_none() { self.follow_the_plane(one, window, cx) }
         if t > 25. { cx.quit() }
     }
     fn follow_the_plane(&mut self, item: &str, window: &Window, cx: &mut Context<Self>) {

@@ -56,6 +56,8 @@ pub fn homes(all: &[Record], today: Date) -> Homes {
     let mut bookings: HashMap<&str, BTreeSet<String>> = HashMap::new();
     for r in all.iter().filter(|r| kinds::kind(r.kind()).is_some_and(|k| k.item)) {
         let home = match r.text("trip") { Some(t) => out.get(t).cloned().unwrap_or_else(now), None => of_looked(&r.id).map_or_else(now, |p| [p].into()) };
+        // The weather of its day goes with a flight in no trip.
+        if let (None, Some(p)) = (r.text("trip"), of_looked(&r.id)) && let Some(z) = r.moment("arrives").or(r.moment("departs")).map(|m| m.local.date()) { spans.push((z, z, p)) }
         if let Some(short) = r.id.strip_prefix("flight:") { flights.insert(short, home.clone()); }
         if let Some(b) = r.text("booking") { bookings.entry(b).or_default().extend(home.iter().cloned()) }
         out.insert(r.id.clone(), home);

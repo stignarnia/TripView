@@ -127,6 +127,10 @@ pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(&'static str, &'
     out
 }
 
+/// The flights in no trip, and the day each lands.
+fn alone(d: &Data) -> impl Iterator<Item = (&Record, Date)> {
+    d.flights().filter(|r| r.text("trip").is_none() && r.get("cancelled") != Some(&Value::Bool(true))).filter_map(|r| Some((r, r.moment("arrives_expected").or_else(|| d.ends(r))?.local.date())))
+}
 /// The spots of these days, and which days for each: where one is, and where one lands.
 fn needed(d: &Data, first: Date, last: Date) -> BTreeMap<String, (Spot, BTreeSet<Date>)> {
     let mut out: BTreeMap<String, (Spot, BTreeSet<Date>)> = BTreeMap::new();
@@ -135,6 +139,7 @@ fn needed(d: &Data, first: Date, last: Date) -> BTreeMap<String, (Spot, BTreeSet
             .filter_map(|r| Some((r.moment("arrives_expected").or_else(|| d.ends(r))?.local.date(), r.text("to")?.to_string()))).filter(|(day, _)| (first..=last).contains(day));
         for (day, p) in between(d, &t.id, first, last).into_iter().chain(lands) { if let Some(s) = d.spot(&p) { out.entry(key(s)).or_insert((s, BTreeSet::new())).1.insert(day); } }
     }
+    for (r, day) in alone(d).filter(|(_, day)| (first..=last).contains(day)) { if let Some(s) = r.text("to").and_then(|p| d.spot(p)) { out.entry(key(s)).or_insert((s, BTreeSet::new())).1.insert(day); } }
     out
 }
 /// The days of trips that are over, but not kept yet, as far back as can be asked.
@@ -183,6 +188,8 @@ pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>
         let arrivals = t.items.iter().filter_map(|i| d.get(i)).filter(|r| d.shape(r) == Shape::Journey && r.kind() != "car" && d.ends(r).is_some_and(|m| m.order() > now && m.local.date() <= soon)).flat_map(|r| ["from", "to"].into_iter().filter(|k| *k == "to" || r.kind() == "flight").filter_map(|k| r.text(k).map(String::from)));
         for p in days(d, &t.id, today).into_iter().filter(|x| x.0 >= today).map(|x| x.1).chain(arrivals) { if let Some(s) = d.spot(&p) { spots.insert(key(s), s); } }
     }
+    // On the day it lands also after that, for the day to be kept.
+    for (r, _) in alone(d).filter(|(_, day)| (today..=soon).contains(day)) { for s in ["from", "to"].iter().filter_map(|k| d.spot(r.text(k)?)) { spots.insert(key(s), s); } }
     spots.extend(missing(d, today).into_iter().map(|(k, m)| (k, m.0)));
     let first = open.and_then(|p| spot(d, p)).map(|s| (key(s), s));
     first.into_iter().chain(spots).find(|(k, _)| !rests(k) && d.get(&answer_id(k)).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60))
@@ -254,6 +261,19 @@ fn read(v: &Value, now: Timestamp) -> Option<Value> {
 mod tests {
     use super::*;
     use tripview_core::Store;
+    #[test]
+    fn a_flight_in_no_trip_has_its_weather_too() {
+        let (now, today): (Timestamp, Date) = ("2030-03-01T12:00:00Z".parse().unwrap(), "2030-03-01".parse().unwrap());
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| { e.set(SETTING, "value", "on")?;
+            for (p, at) in [("place:LIN", [9.28, 45.45]), ("place:PMO", [13.09, 38.18])] { e.set(p, "at", json!(at))? }
+            for (k, v) in [("from", json!("place:LIN")), ("to", json!("place:PMO")), ("departs", json!({"local":"2030-03-01T09:00:00","zone":"Europe/Rome"})), ("arrives", json!({"local":"2030-03-01T10:30:00","zone":"Europe/Rome"}))] { e.set("flight:board-XX1-2030-03-01-LIN", k, v)? }
+            Ok(()) }).unwrap();
+        let d = Data::from(&s, std::env::temp_dir()).unwrap();
+        // Landed two hours ago, and that day is still kept.
+        assert_eq!(due(&d, now, today, 360, None, |_| false).map(|x| x.0).as_deref(), Some("38.2,13.1"));
+        assert_eq!(needed(&d, today, today).into_keys().collect::<Vec<_>>(), ["38.2,13.1"]);
+    }
     #[test]
     fn it_is_known_where_one_is_and_what_the_weather_is_there() {
         let now: Timestamp = "2030-03-01T06:00:00Z".parse().unwrap(); let today: Date = "2030-03-01".parse().unwrap();
