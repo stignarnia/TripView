@@ -102,7 +102,7 @@ impl App_ {
         // Where it goes is being looked up: with that the line is found sooner.
         if self.shown.rest.get(&format!("goal:{id}")).is_none() && self.data.as_ref().is_ok_and(|d| d.get(&id).is_some_and(|r| r.text("to").is_none())) { return }
         // By itself once, for all devices: what left then does not change.
-        let before = self.data.as_ref().ok().and_then(|d| d.get(&board::asked_id(&id))?.get("answer")?["looked"].as_i64());
+        let before = self.data.as_ref().ok().and_then(|d| d.get(&board::asked_id(&id))?.get("answer")?["looked_there"].as_i64());
         if before.is_some_and(|t| self.round.is_none() || now.as_second() - t < board::PRESSED) { return }
         if self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s.starts_with("where:")) || self.boards.asking.is_some() || self.boards.asked.get(&id).is_some_and(|t| t.elapsed().as_secs() < board::PRESSED as u64) { return }
         let Some(key) = self.sky_key() else { return };
@@ -117,7 +117,7 @@ impl App_ {
                 a.boards.asking = None; a.asked_sky(1); cx.notify();
                 match got {
                     Ok(rows) => {
-                        if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "looked": now.as_second() }))) { log::error!("a flight on the board: {e:#}") }
+                        if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "looked_there": now.as_second() }))) { log::error!("a flight on the board: {e:#}") }
                         match a.its_line(&id, &rows, up) { Some(line) => { a.boards.asked.remove(&id); a.it_is(&id, &line, window, cx) } None => a.reload(window, cx) }
                     }
                     Err(e) => { log::warn!("a flight on the board: {e:?}"); let text = tr("The service did not say more of this flight."); a.trouble(text.into()); a.say_so(text, cx) }

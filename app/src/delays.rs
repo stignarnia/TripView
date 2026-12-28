@@ -90,7 +90,7 @@ pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(
         let mut questions = vec![];
         for (at, p) in [("from", from), ("to", to)] {
             if a.notices && let Some(b) = airports::about(p.code) { questions.push(("notices", at, p, format!("notams/{}?include_future=true", b.icao))) }
-            if a.boards { questions.push(("boards", at, p, format!("schedules/{}?iata={}&ts={}", if at == "from" { "departures" } else { "arrivals" }, p.code, (now.as_second() - NEAR) * 1000))) }
+            if a.boards { questions.push(("boards", at, p, board::question(if at == "from" { "departures" } else { "arrivals" }, p.code, now.as_second() - NEAR))) }
         }
         let mut found: [Option<serde_json::Map<String, Value>>; 2] = [None, None];
         for (what, at, p, path) in questions {

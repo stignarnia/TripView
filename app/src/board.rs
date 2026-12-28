@@ -131,12 +131,17 @@ pub fn keep(folder: &Path, code: &str, said: &[Value; 2], asked: Timestamp) -> s
     for f in std::fs::read_dir(folder)?.flatten() { if f.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() as i64 > KEPT)) { std::fs::remove_file(f.path())? } }
     std::fs::write(folder.join(format!("{code}.json")), json!({ "asked": asked.as_second(), "departures": said[0], "arrivals": said[1] }).to_string())
 }
+/// What to ask for a board from that moment on. The service takes the hour as that of the clock there, though it is written as one of UTC.
+pub fn question(side: &str, code: &str, from: i64) -> String {
+    let there = airports::airport(code).and_then(|a| TimeZone::get(a.zone).ok()).zip(Timestamp::from_second(from).ok()).map_or(0, |(z, t)| z.to_offset(t).seconds() as i64);
+    format!("schedules/{side}?iata={code}&ts={}", (from + there) * 1000)
+}
 /// Both boards of an airport, and how many questions that took.
 pub async fn ask(key: Key, code: String, now: Timestamp) -> (Result<[Value; 2], Trouble>, u64) {
     let mut got = [Value::Null, Value::Null];
     for (i, side) in ["departures", "arrivals"].into_iter().enumerate() {
         if i > 0 { tokio::time::sleep(std::time::Duration::from_millis(1100)).await }
-        match live::sky(&key, &format!("schedules/{side}?iata={code}&ts={}", (now.as_second() - BACK) * 1000)).await { Ok(v) => got[i] = v.unwrap_or_default(), Err(e) => return (Err(e), i as u64 + 1) }
+        match live::sky(&key, &question(side, &code, now.as_second() - BACK)).await { Ok(v) => got[i] = v.unwrap_or_default(), Err(e) => return (Err(e), i as u64 + 1) }
     }
     (Ok(got), 2)
 }
@@ -192,7 +197,7 @@ pub fn line_of<'a>(rows: &'a [Row], number: &str, brand: &str, to: Option<&str>,
 }
 /// What left an airport about that moment, for one question.
 pub async fn left(key: Key, code: String, up: Timestamp, now: Timestamp) -> Result<Vec<Row>, Trouble> {
-    let said = live::sky(&key, &format!("schedules/departures?iata={code}&ts={}", (up.as_second() - 90 * 60) * 1000)).await?.unwrap_or_default();
+    let said = live::sky(&key, &question("departures", &code, up.as_second() - 90 * 60)).await?.unwrap_or_default();
     Ok(read(&said, &Value::Null, &code, now).map(|b| { let [left, _] = b.sides; left }).unwrap_or_default())
 }
 /// Both hours of it, and the answer about it, for one question. None: the service speaks of another day, or knows nothing.
@@ -256,6 +261,12 @@ fn found(said: &Value, asked: &str, now: Timestamp) -> Option<Found> {
 mod tests {
     use super::*;
     fn side(rows: &[(&str, &str, &str, &str, &str)]) -> Value { json!({ "flights": rows.iter().map(|(day, time, number, to, status)| json!({ "Date": day, "Time": time, "Flight": number, "IATA": to, "Destination": to, "Airline": "Some Air", "Status": status, "Codeshares": [{ "Flight": "YY1" }] })).collect::<Vec<_>>() }) }
+    #[test]
+    fn a_board_is_asked_for_by_the_clock_there() {
+        let at = |t: &str| t.parse::<Timestamp>().unwrap().as_second();
+        assert_eq!(question("departures", "SFO", at("2030-03-01T05:00:00Z")), format!("schedules/departures?iata=SFO&ts={}", at("2030-02-28T21:00:00Z") * 1000));
+        assert_eq!(question("arrivals", "LIN", at("2030-07-01T10:00:00Z")), format!("schedules/arrivals?iata=LIN&ts={}", at("2030-07-01T12:00:00Z") * 1000));
+    }
     #[test]
     fn a_number_is_found_however_it_is_typed() {
         for (typed, is) in [("ec5427", Some("EC5427")), ("EC 5427", Some("EC5427")), ("u2-8350", Some("U28350")), ("ity1765", Some("AZ1765")), ("6e12a", Some("6E12A")), ("lin", None), ("roma 2024", None), ("2024", None), ("ec", None), ("ec54271", None), ("milano", None)] { assert_eq!(flight_number(typed).as_deref(), is, "{typed}") }
