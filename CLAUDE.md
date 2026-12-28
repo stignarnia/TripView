@@ -51,8 +51,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | # | What | Where to look |
 |---|---|---|
 | 1 | Editing everything, moving an item to another trip, deleting, undo | page of an item, trip or person |
-| 3 | Offline map of a trip, and taking it away | page of a trip; not on the phone either |
-| 6 | Sync button that asks every service | title bar |
 | 7 | Where the plane is before a flight | page of a flight, 4 hours before |
 | 8 | What may delay a flight | page of a flight |
 | 9 | How the time went, gate to gate | page of a past flight |
