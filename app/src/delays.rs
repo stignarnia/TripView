@@ -111,10 +111,17 @@ pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(
 }
 /// Who tells that part.
 pub fn who(part: &str) -> &'static str { match part { "plane" => "adsb.lol", "held" => "FAA", "forecast" | "warnings" => "Aviation Weather Center", _ => "SkyLink" } }
+/// The weather service answers at once or, now and then, hangs: better asked again soon than waited for.
 async fn text(url: &str) -> Result<String, String> {
-    let lost = |e: reqwest::Error| e.without_url().to_string();
-    let r = reqwest::Client::builder().timeout(Duration::from_secs(25)).user_agent("TripView").build().map_err(lost)?.get(url).send().await.map_err(lost)?;
-    match r.status().as_u16() { 200 => r.text().await.map_err(lost), 204 => Ok(String::new()), s => Err(format!("the service said {s}")) }
+    let mut lost = String::new();
+    for wait in [6, 8, 12] { match text_once(url, wait).await { Ok(t) => return Ok(t), Err((e, true)) => lost = e, Err((e, false)) => return Err(e) } }
+    Err(lost)
+}
+/// And whether it is worth another try: not where it refuses.
+async fn text_once(url: &str, seconds: u64) -> Result<String, (String, bool)> {
+    let lost = |e: reqwest::Error| (e.without_url().to_string(), true);
+    let r = reqwest::Client::builder().timeout(Duration::from_secs(seconds)).user_agent("TripView").build().map_err(lost)?.get(url).send().await.map_err(lost)?;
+    match r.status().as_u16() { 200 => r.text().await.map_err(lost), 204 => Ok(String::new()), s => Err((format!("the service said {s}"), s >= 500)) }
 }
 
 /// When the plane can be ready at the gate it leaves from, at the earliest.
@@ -405,6 +412,16 @@ mod tests {
     use tripview_core::Store;
     fn ts(t: &str) -> Timestamp { t.parse().unwrap() }
     fn port(c: &str) -> &'static Airport { airports::airport(c).unwrap() }
+    #[test]
+    fn one_that_hangs_is_asked_again() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}/", server.local_addr().unwrap());
+        // The first is never answered, the second at once.
+        std::thread::spawn(move || { let first = server.accept().unwrap(); let (mut s, _) = server.accept().unwrap(); let _ = s.read(&mut [0; 2048]); s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").unwrap(); drop(first) });
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        assert_eq!(rt.block_on(super::text(&at)), Ok("ok".into()));
+    }
     #[test]
     fn a_plane_is_ready_no_sooner_than_it_can_be() {
         let (lin, fco, pmo) = (port("LIN"), port("FCO"), port("PMO"));

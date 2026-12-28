@@ -76,7 +76,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
-| 32 | Everything changes its height smoothly | any page, such as a flight of today while it is asked about |
 
 ## Model
 
