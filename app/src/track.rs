@@ -7,7 +7,7 @@ use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use jiff::{Timestamp, tz::TimeZone};
 use serde_json::{Value, json};
 use std::{io::{Read, Write}, ops::Range, sync::Arc};
-use tripview_core::airports::distance;
+use tripview_core::airports::{self, Airport, distance};
 
 type Spot = (f64, f64);
 const FEET: f64 = 0.3048;
@@ -66,18 +66,23 @@ fn points(v: &Value) -> Vec<Point> {
     }).collect()
 }
 
-/// The part of all that this plane did which is this flight. `over`: it has landed. None if it cannot be said for sure: the plane must have been where the flight was, when it was.
-fn part(p: &[Point], leg: &Leg, over: bool) -> Option<Range<usize>> {
-    // Each time in the air.
+/// High up at its end, it was only no longer heard.
+fn high(x: &Point) -> bool { x.feet.or(x.gps).is_none_or(|f| f > 8000.) }
+/// Each time in the air.
+fn runs(p: &[Point]) -> Vec<Range<usize>> {
     let mut runs: Vec<Range<usize>> = vec![];
     let mut flying = false;
     for (i, x) in p.iter().enumerate() {
         if x.ground { flying = false; continue }
-        // In a long silence it may have landed and left again: the two are only joined below, where they fit.
-        if flying && !x.new_leg && x.at - p[i - 1].at < 1500. { runs.last_mut()?.end = i + 1 } else { runs.push(i..i + 1); flying = true }
+        // In a long silence it may have landed and left again: the two are only joined where they fit.
+        if flying && !x.new_leg && x.at - p[i - 1].at < 1500. && let Some(r) = runs.last_mut() { r.end = i + 1 } else { runs.push(i..i + 1); flying = true }
     }
-    // High up at its end, it was only no longer heard.
-    let high = |x: &Point| x.feet.or(x.gps).is_none_or(|f| f > 8000.);
+    runs
+}
+
+/// The part of all that this plane did which is this flight. `over`: it has landed. None if it cannot be said for sure: the plane must have been where the flight was, when it was.
+fn part(p: &[Point], leg: &Leg, over: bool) -> Option<Range<usize>> {
+    let runs = runs(p);
     // Near the airport, or a little further off and still climbing away from it, or already coming down to it.
     let starts = |r: &Range<usize>| { let x = &p[r.start]; km(x, leg.from) < 60. || km(x, leg.from) < 120. && x.climb.is_some_and(|c| c > 500.) && x.feet.is_some_and(|f| f < 28000.) };
     let ends = |r: &Range<usize>| { let x = &p[r.end - 1]; km(x, leg.to) < 60. || km(x, leg.to) < 120. && x.climb.is_some_and(|c| c < -500.) && x.feet.is_some_and(|f| f < 28000.) };
@@ -144,15 +149,32 @@ pub async fn hex(tail: &str) -> Result<Option<String>, String> {
     Ok(get(&format!("https://hexdb.io/reg-hex?reg={tail}")).await?.and_then(|b| good(std::str::from_utf8(&b).ok()?.trim())))
 }
 
-/// Where a plane was heard last, within a day.
-pub async fn last_heard(tail: &str, now: Timestamp) -> Result<Option<crate::live::Aloft>, String> {
-    let Some(hex) = hex(tail).await? else { return Ok(None) };
-    Ok(get(&format!("{API}/1/trace/full/{hex}")).await?.and_then(|b| unpack(&b)).and_then(|v| last_of(&v, tail, now)))
+/// The flight a plane is on now, or the last it was on.
+pub struct Flown { pub tail: String, pub hex: String, /// Its type, in four letters.
+    pub kind: String, pub callsign: Option<String>, pub from: &'static Airport, /// Where it landed. None: it flies, and it does not say where to.
+    pub to: Option<&'static Airport>, /// Off the runway, in seconds since 1970.
+    pub up: f64, pub track: Track }
+/// Asks adsb.lol what this plane did in the last day. None: nobody heard it, or not where its flight began.
+pub async fn now_on(tail: &str, code: Option<String>) -> Result<Option<Flown>, String> {
+    let Some(h) = (match code { Some(h) => Some(h), None => hex(tail).await? }) else { return Ok(None) };
+    Ok(get(&format!("{API}/1/trace/full/{h}")).await?.and_then(|b| unpack(&b)).and_then(|v| last_flight(&v, tail)))
 }
-fn last_of(v: &Value, tail: &str, now: Timestamp) -> Option<crate::live::Aloft> {
+fn last_flight(v: &Value, tail: &str) -> Option<Flown> {
     v["r"].as_str().filter(|r| plain(r) == plain(tail))?;
-    let all = points(v); let p = all.last()?;
-    Some(crate::live::Aloft { lon: p.lon, lat: p.lat, track: p.way, height: (!p.ground).then(|| p.feet.or(p.gps).unwrap_or(0.) * 0.3048), km_h: p.knots.map(|k| k * 1.852), old: (now.as_second() as f64 - p.at).max(0.), callsign: String::new() })
+    let p = points(v);
+    let near = |x: &Point, km: f64| airports::nearest([x.lon, x.lat], km);
+    // What was only lost for a while, high up, is one flight.
+    let mut last: Option<Range<usize>> = None;
+    for r in runs(&p) { last = Some(match last { Some(b) if high(&p[b.end - 1]) && high(&p[r.start]) => b.start..r.end, _ => r }) }
+    let r = last?;
+    let from = match r.start.checked_sub(1).map(|i| &p[i]).filter(|g| g.ground && p[r.start].at - g.at < 900.) { Some(g) => near(g, 8.), None if !high(&p[r.start]) => near(&p[r.start], 12.), None => None }?;
+    let to = p.get(r.end).filter(|g| g.ground).and_then(|g| near(g, 8.));
+    let (up, spot) = (p[r.start].at, |a: &Airport| (a.lon, a.lat));
+    let leg = Leg { tail: tail.into(), from: spot(from), to: to.map_or(spot(from), spot), leaves: up, lands: p[r.end - 1].at };
+    let callsign = p[r].iter().rev().find_map(|x| x.more.as_ref()?["flight"].as_str().map(plain)).filter(|c| !c.is_empty());
+    let track = Track { points: points(&cut(std::slice::from_ref(v), &leg, to.is_some())?) };
+    let word = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    Some(Flown { tail: word("r"), hex: word("icao"), kind: word("t"), callsign, from, to, up, track })
 }
 
 /// The whole track of a flight that has landed, as a file to keep. None: nobody heard it, or it is not surely this flight.
@@ -295,12 +317,17 @@ mod tests {
     fn ends(v: &Option<Value>) -> Option<(f64, f64, usize)> { let p = points(v.as_ref()?); Some(((p[0].at - T) / 60., (p.last()?.at - T) / 60., p.len())) }
 
     #[test]
-    fn a_plane_that_is_silent_was_somewhere() {
-        let v = json!({ "r": "XX-ABC", "timestamp": 1000., "trace": [[0., 60.2, 11.1, 3000, 200., 90., 0], [600., 45.45, 9.28, "ground", 5., 90., 0]] });
-        let now = Timestamp::from_second(9000).unwrap();
-        let p = last_of(&v, "XXABC", now).unwrap();
-        assert_eq!((p.lat, p.height, p.old), (45.45, None, 7400.));
-        assert!(last_of(&v, "XX-ABD", now).is_none());
+    fn the_flight_a_plane_is_on_is_its_last() {
+        let at = |c: &str| { let a = airports::airport(c).unwrap(); (a.lon, a.lat) };
+        // From Linate to Rome, and on to Palermo.
+        let v = day(T, &[at("LIN"), at("FCO"), at("PMO")], 0..0);
+        let whole = v["trace"].as_array().unwrap().len();
+        let upto = |n: usize| { let mut v = v.clone(); v["trace"].as_array_mut().unwrap().truncate(n); last_flight(&v, "XXABC") };
+        let said = |f: Option<Flown>| f.map(|f| (f.from.code, f.to.map(|a| a.code), f.callsign, f.track.points.iter().any(|p| !p.ground)));
+        assert_eq!(said(upto(whole - 20)), Some(("FCO", None, Some("XXX12".into()), true)));
+        // On the ground in Rome: the one that brought it there.
+        assert_eq!(said(upto(110)), Some(("LIN", Some("FCO"), Some("XXX12".into()), true)));
+        assert!(last_flight(&v, "XX-ABD").is_none());
     }
     #[test]
     fn a_flight_is_cut_out_of_the_day_of_its_plane() {

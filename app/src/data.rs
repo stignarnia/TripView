@@ -298,6 +298,8 @@ impl Data {
     }
     /// Every flight, in a trip or in none. Not those of a trip that is gone.
     fn flights(&self) -> impl Iterator<Item = &Record> { self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_none_or(|t| self.trip(t).is_some())) }
+    /// The flights that left from there within three hours of that moment.
+    pub fn near_in_time<'a>(&'a self, from: &'a str, at: jiff::Timestamp) -> impl Iterator<Item = &'a Record> { self.flights().filter(move |r| r.text("from") == Some(from) && ["took_off", "departed", "departs_expected", "departs"].iter().find_map(|k| r.moment(k)?.instant()).is_some_and(|t| t.duration_since(at).as_secs().abs() < 3 * 3600)) }
     /// A tail number nobody has looked up yet.
     pub fn plane_unknown(&self) -> Option<&str> {
         self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
@@ -324,17 +326,13 @@ impl Data {
         let journey = all.iter().find(|x| self.shape(x.2) == Shape::Journey && x.2.kind() != "car" && now.duration_since(x.1).as_secs() < 1800);
         journey.filter(|x| x.0.duration_since(now).as_hours() < 36).or_else(|| all.iter().find(|x| self.shape(x.2) == Shape::Stay && x.0 <= now && now < x.1)).or_else(|| all.iter().find(|x| x.0 > now)).or(journey).map(|x| x.2)
     }
-    /// The flight in the air now whose plane is known, the user's own first.
+    /// The flight of a trip that is in the air now and whose plane is known, the user's own first: that is shown on the first page.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
+        self.flights().filter(|r| r.text("trip").is_some() && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
     }
-    /// Whether it leaves within a day: then one wants to know where its plane is.
-    pub fn is_soon(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < live::LOOKED_FOR * 3600) }
-    /// The next flight whose plane is known already, the user's own first.
-    pub fn awaited(&self, now: jiff::Timestamp) -> Option<&Record> {
-        self.records.values().filter(|r| r.text("registration").is_some() && self.is_soon(r, now)).min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
-    }
+    /// Whether it leaves within a day: then its page has the button to where its plane is.
+    pub fn is_soon(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < 24 * 3600) }
     /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
     pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {
         self.records.values().filter(move |r| r.kind() == "flight" && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
@@ -344,10 +342,10 @@ impl Data {
     /// The same with a plane that is not known: only for the archive, which can tell whose it was if both hours are known.
     pub fn way_unknown(&self, r: &Record) -> Option<track::Leg> { if r.text("registration").is_some() || !["arrived", "arrives_expected", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| !m.day_only)) { return None } self.airline(r)?; self.way_by(r, "") }
     fn way_by(&self, r: &Record, tail: &str) -> Option<track::Leg> {
-        let at = |keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)?.instant()).map(|t| t.as_second() as f64);
-        let leaves = at(["departed", "departs_expected", "departs"])?;
+        let at = |keys: [&str; 4]| keys.iter().find_map(|k| r.moment(k)?.instant()).map(|t| t.as_second() as f64);
+        let leaves = at(["departed", "departs_expected", "departs", "took_off"])?;
         let (from, to) = self.ends_at(r);
-        Some(track::Leg { tail: tail.into(), from: from?, to: to?, leaves, lands: at(["arrived", "arrives_expected", "arrives"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
+        Some(track::Leg { tail: tail.into(), from: from?, to: to.or(from.filter(|_| r.text("to").is_none()))?, leaves, lands: at(["arrived", "arrives_expected", "arrives", "landed"]).unwrap_or(leaves + 3. * 3600.).max(leaves) })
     }
     /// The time zones where it leaves and lands.
     pub fn zones(&self, r: &Record) -> [Option<&str>; 2] { ["from", "to"].map(|k| self.get(r.text(k)?)?.text("zone")) }
@@ -368,7 +366,7 @@ impl Data {
     /// A flight that is long over and has no track, for the archive: the one on the page first, then the last flown. Each is looked for once, unless its plane or its time was corrected since.
     pub fn to_dig(&self, page: Option<&str>, now: jiff::Timestamp) -> impl Iterator<Item = (&Record, track::Leg)> {
         let now_s = now.as_second() as f64;
-        let mut all: Vec<_> = self.flights().filter(|r| self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r).or_else(|| self.way_unknown(r))?)))
+        let mut all: Vec<_> = self.flights().filter(|r| r.text("to").is_some() && self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r).or_else(|| self.way_unknown(r))?)))
             .filter(|(r, l)| l.leaves > archive::SINCE && l.lands + archive::PUBLISHED < now_s && self.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string() && a["archive"].as_str() != Some(&l.sought()))).collect();
         all.sort_by(|a, b| (Some(b.0.id.as_str()) == page).cmp(&(Some(a.0.id.as_str()) == page)).then(b.1.leaves.total_cmp(&a.1.leaves)));
         all.into_iter()
@@ -427,8 +425,8 @@ impl Data {
     pub fn company_called(&self, name: &str) -> Option<&Record> { self.records.values().find(|r| r.kind() == "company" && r.text("name").is_some_and(|n| n.eq_ignore_ascii_case(name))) }
     pub fn town_or(&self, place: &str, name: &str) -> String { if self.get(place).is_some() { self.town(place) } else { name.into() } }
     pub fn shape(&self, r: &Record) -> Shape { kinds::kind(r.kind()).map_or(Shape::None, |k| k.shape) }
-    pub fn begins(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "departs" } else { "arrives" }) }
-    pub fn ends(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "arrives" } else { "departs" }) }
+    pub fn begins(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "departs" } else { "arrives" }).or_else(|| r.moment("took_off")) }
+    pub fn ends(&self, r: &Record) -> Option<Moment> { r.moment(if self.shape(r) == Shape::Journey { "arrives" } else { "departs" }).or_else(|| r.moment("landed")) }
     /// From, to. A stay is in one place.
     pub fn ends_at(&self, r: &Record) -> (Option<Spot>, Option<Spot>) { let s = |f| r.text(f).and_then(|p| self.spot(p)); if self.shape(r) == Shape::Journey { (s("from"), s("to")) } else { (s("place"), None) } }
 
@@ -613,7 +611,7 @@ impl Data {
         let k = if leaving { ["from", "departs", "departs_expected", "departed", "took_off", "boarding"] } else { ["to", "arrives", "arrives_expected", "arrived", "landed", ""] };
         let [plan, expected, actual, wheels, boarding] = [1, 2, 3, 4, 5].map(|i| r.moment(k[i]));
         let late = |m: &Option<Moment>| Some(between(plan.as_ref().filter(|p| !p.day_only)?, m.as_ref().filter(|m| !m.day_only)?));
-        let known = if actual.is_some() { &actual } else { &expected };
+        let known = if actual.is_some() { &actual } else if expected.is_none() && plan.is_none() { &wheels } else { &expected };
         // A time on another day than planned says so.
         let clock = |m: &Moment| { let days = plan.as_ref().and_then(|p| p.local.date().until(m.local.date()).ok()).map_or(0, |s| s.get_days()); if days == 0 { time(m) } else { format!("{} {days:+}", time(m)) } };
         let mut steps = vec![];
@@ -624,7 +622,7 @@ impl Data {
         let place = r.text(k[0]);
         End {
             airport: place.filter(|p| self.code(p).and_then(airports::airport).is_some()).map(Into::into), code: place.and_then(|p| self.code(p)).map(Into::into), town: place.map(|p| self.town(p)).unwrap_or_default(),
-            date: plan.as_ref().map(|p| [Some(date(p.local.date())), offset(p)].into_iter().flatten().collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+            date: plan.as_ref().or(wheels.as_ref()).map(|p| [Some(date(p.local.date())), offset(p)].into_iter().flatten().collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
             planned: plan.as_ref().filter(|p| !p.day_only).map(clock), real: known.as_ref().filter(|m| !m.day_only).map(clock), late: late(known), steps,
             signs: signs.iter().filter_map(|(k, n)| Some((*k, t(n).to_string(), r.text(k)?.to_string()))).collect(),
         }
@@ -640,10 +638,12 @@ impl Data {
     /// How far along the whole of a way is.
     pub fn state(&self, way: &[&Record], now: jiff::Timestamp) -> State {
         let (Some(a), Some(z)) = (way.first(), way.last()) else { return State::Planned };
-        let at = |r: &Record, keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)).map(|m| m.order());
+        // Of a plane that was looked for, only what it did itself is known.
+        let at = |r: &Record, keys: [&str; 4]| keys.iter().find_map(|k| r.moment(k)).map(|m| m.order());
+        let up = at(a, ["departed", "departs_expected", "departs", "took_off"]);
         if way.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true))) { State::Cancelled }
-        else if z.moment("arrived").is_some() || at(z, ["arrived", "arrives_expected", "arrives"]).is_some_and(|t| t <= now) { State::Done }
-        else if a.moment("departed").is_some() || at(a, ["departed", "departs_expected", "departs"]).is_some_and(|t| t <= now) { State::Moving }
+        else if z.moment("arrived").is_some() || at(z, ["arrived", "arrives_expected", "arrives", "landed"]).or(up.filter(|_| z.kind() == "flight").and_then(|t| t.checked_add(jiff::SignedDuration::from_hours(24)).ok())).is_some_and(|t| t <= now) { State::Done }
+        else if a.moment("departed").is_some() || up.is_some_and(|t| t <= now) { State::Moving }
         else { State::Planned }
     }
     /// What comes next, and when: only from times that are known.
@@ -657,7 +657,7 @@ impl Data {
         let steps = [
             ("Boarding in {}", boarding.filter(|_| !gone && !there)),
             (if boarding.is_some() { "Boarding now, leaves in {}" } else { "Leaves in {}" }, left(&["departs_expected", "departs"]).filter(|_| !gone && !there)),
-            (if flight { "On board, lands in {}" } else { "On board, arrives in {}" }, left(&["arrives_expected", "arrives"]).filter(|_| !there)),
+            (if flight { "In the air, lands in {}" } else { "On board, arrives in {}" }, left(&["arrives_expected", "arrives"]).filter(|_| !there)),
         ];
         // For three hours after landing: the time of the belt and of the way out.
         steps.into_iter().find_map(|(w, m)| Some((w, m.filter(|m| *m > 0)?)))

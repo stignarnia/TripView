@@ -399,31 +399,16 @@ pub fn sentence((k, before, after): &(&'static str, Option<Value>, Value)) -> St
 }
 
 type InTheAir = Option<(String, Aloft)>;
-/// Where the plane is that a flight waits for: which one, and when that was asked.
-#[derive(Debug, PartialEq, Clone)]
-pub struct Waited { pub tail: String, pub plane: Aloft, pub asked: Timestamp }
-/// By flight.
-pub type Awaited = std::collections::BTreeMap<String, Waited>;
-/// For so long before it leaves, in hours, the plane of a flight is looked for.
-pub const LOOKED_FOR: i64 = 24;
-/// Seconds between two questions about it: often once it matters.
-pub fn again(leaves: Timestamp, now: Timestamp) -> u64 { if leaves.duration_since(now).as_hours() < 4 { 295 } else { 895 } }
-/// Where the planes were heard last, on this device: for five minutes one in the air, a day those that are waited for.
-pub fn aloft_kept(file: &std::path::Path, now: Timestamp) -> (InTheAir, Awaited) {
-    let v: Value = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let one = |v: &Value, most: i64| {
-        let at = Timestamp::from_second(v["at"].as_i64()?).ok()?;
-        let (n, gone) = (|k: &str| v[k].as_f64(), now.duration_since(at).as_secs());
-        (0..most).contains(&gone).then_some(())?;
-        Some((v["flight"].as_str()?.to_string(), Aloft { lon: n("lon")?, lat: n("lat")?, track: n("track"), height: n("height"), km_h: n("km_h"), old: n("old")?, callsign: v["callsign"].as_str()?.into() }, at))
-    };
-    let waited = v["awaited"].as_array().into_iter().flatten().filter_map(|w| { let (f, plane, asked) = one(w, LOOKED_FOR * 3600)?; Some((f, Waited { tail: w["tail"].as_str()?.into(), plane, asked })) }).collect();
-    (one(&v["aloft"], 300).map(|(f, p, _)| (f, p)), waited)
+/// Where the plane in the air was heard last, on this device: worth showing for five minutes.
+pub fn aloft_kept(file: &std::path::Path, now: Timestamp) -> InTheAir {
+    let v: Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    let (v, n) = (&v["aloft"], |k: &str| v["aloft"][k].as_f64());
+    (0..300).contains(&now.duration_since(Timestamp::from_second(v["at"].as_i64()?).ok()?).as_secs()).then_some(())?;
+    Some((v["flight"].as_str()?.to_string(), Aloft { lon: n("lon")?, lat: n("lat")?, track: n("track"), height: n("height"), km_h: n("km_h"), old: n("old")?, callsign: v["callsign"].as_str()?.into() }))
 }
-pub fn keep_aloft(file: &std::path::Path, aloft: Option<&(String, Aloft)>, awaited: &Awaited, now: Timestamp) -> std::io::Result<()> {
-    let one = |f: &str, p: &Aloft, at: Timestamp, tail: &str| json!({ "flight": f, "tail": tail, "at": at.as_second(), "lon": p.lon, "lat": p.lat, "track": p.track, "height": p.height, "km_h": p.km_h, "old": p.old, "callsign": p.callsign });
+pub fn keep_aloft(file: &std::path::Path, aloft: Option<&(String, Aloft)>, now: Timestamp) -> std::io::Result<()> {
     if let Some(d) = file.parent() { std::fs::create_dir_all(d)? }
-    std::fs::write(file, json!({ "aloft": aloft.map(|a| one(&a.0, &a.1, now, "")), "awaited": awaited.iter().map(|(f, w)| one(f, &w.plane, w.asked, &w.tail)).collect::<Vec<_>>() }).to_string())
+    std::fs::write(file, json!({ "aloft": aloft.map(|(f, p)| json!({ "flight": f, "at": now.as_second(), "lon": p.lon, "lat": p.lat, "track": p.track, "height": p.height, "km_h": p.km_h, "old": p.old, "callsign": p.callsign })) }).to_string())
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -431,30 +416,6 @@ pub struct Aloft { pub lon: f64, pub lat: f64, pub track: Option<f64>, /// Metre
     pub height: Option<f64>, pub km_h: Option<f64>, /// Seconds since it was heard.
     pub old: f64, pub callsign: String }
 
-/// Where the plane is that a flight waits for.
-#[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Before { Here, /** At another airport, by its code. */ At(&'static str), /** Kilometres away, in the air. */ Flying(f64) }
-/// Faster than any airliner flies over a whole way, and quicker than any is made ready: what is worked out with them is the earliest, never a guess.
-const FASTEST: f64 = 1000.;
-const READY: f64 = 20.;
-/// Seconds after which it is no more where it was heard, for all one knows.
-pub const HEARD: f64 = 900.;
-/// Where it is, seen from the airport it is to leave from, and the earliest it could leave again if that is later than planned.
-pub fn before(p: &Aloft, from: [f64; 2], leaves: Timestamp, now: Timestamp) -> Option<(Before, Option<Timestamp>)> {
-    let km = tripview_core::airports::distance([p.lon, p.lat], from);
-    let at = match p.height { Some(_) => Before::Flying(km), None if km < 6. => Before::Here, None => Before::At(tripview_core::airports::nearest([p.lon, p.lat], 6.)?.code) };
-    // Heard long ago, it may be anywhere by now: that is said as it was then, and nothing follows from it.
-    if at == Before::Here || p.old > HEARD { return Some((at, None)) }
-    let earliest = now + std::time::Duration::from_secs(((km / FASTEST * 60. + READY) * 60.) as u64);
-    // Some minutes do not count: they are lost and found again.
-    Some((at, (earliest.duration_since(leaves).as_secs() > 300).then_some(earliest)))
-}
-
-/// Where the plane with this tail number is, or was when it was heard last within a day: one that stands somewhere for the night says nothing.
-pub async fn whereabouts(tail: String) -> Result<Option<Aloft>, Trouble> {
-    if let Some(p) = seek(tail.clone()).await? { return Ok(Some(p)) }
-    crate::track::last_heard(&tail, Timestamp::now()).await.map_err(Trouble::Other)
-}
 /// Reads what adsb.lol says of one plane.
 pub fn aloft(reply: &Value) -> Option<Aloft> {
     let a = reply["ac"].as_array()?.iter().find(|a| a["lat"].is_number() && a["lon"].is_number())?;
@@ -640,23 +601,6 @@ mod tests {
         let k = Key::read("RapidAPI ab 12").unwrap();
         assert_eq!((k.shop().service, k.key.as_str()), ("aerodatabox", "ab 12"));
         assert!(Key::read("Nobody ab12").is_none() && Key::read("RapidAPI").is_none());
-    }
-    #[test]
-    fn the_plane_one_waits_for_is_somewhere() {
-        let (now, osl) = (at("2030-03-01T08:00:00Z"), [11.1, 60.19]);
-        let p = |lon, lat, height, old| Aloft { lon, lat, track: None, height, km_h: None, old, callsign: String::new() };
-        let leaves = at("2030-03-01T09:00:00Z");
-        assert_eq!(before(&p(11.09, 60.2, None, 3.), osl, leaves, now), Some((Before::Here, None)));
-        // In Milan an hour before: it cannot be there in time, not even at full speed.
-        let (b, late) = before(&p(9.28, 45.45, None, 3.), osl, leaves, now).unwrap();
-        assert_eq!(b, Before::At("LIN")); assert!(late.is_some_and(|t| t > at("2030-03-01T09:55:00Z") && t < at("2030-03-01T10:05:00Z")));
-        assert_eq!(before(&p(9.28, 45.45, None, 3.), osl, at("2030-03-01T13:00:00Z"), now).unwrap().1, None);
-        // Near, but still flying.
-        assert!(matches!(before(&p(11.1, 59.2, Some(3000.), 3.), osl, leaves, now), Some((Before::Flying(km), None)) if km > 100. && km < 120.));
-        assert_eq!(before(&p(0., 0., None, 3.), osl, leaves, now), None);
-        // Heard an hour ago: where it was, and nothing about when one leaves.
-        assert_eq!(before(&p(9.28, 45.45, None, 4000.), osl, leaves, now), Some((Before::At("LIN"), None)));
-        assert_eq!((again(leaves, now), again(at("2030-03-02T07:00:00Z"), now)), (295, 895));
     }
     #[test]
     fn a_plane_in_the_air_is_read() {

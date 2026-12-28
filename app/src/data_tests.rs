@@ -305,7 +305,7 @@ fn what_comes_next_and_what_may_be_owed() {
     assert_eq!(d.moved(a, f), Some(("Another airport or station: {} → {}", "LHR".into(), "MXP".into())));
     assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
     let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
-    assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("On board, lands in {}", 45)), None]);
+    assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("In the air, lands in {}", 45)), None]);
 }
 #[test]
 fn an_airport_knows_the_flights_one_had_there() {

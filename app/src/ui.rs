@@ -38,6 +38,8 @@ mod above_page;
 mod away_page;
 #[path = "board_page.rs"]
 mod board_page;
+#[path = "plane_page.rs"]
+mod plane_page;
 #[cfg(target_os = "linux")]
 #[path = "widget.rs"]
 pub mod widget;
@@ -83,7 +85,7 @@ struct Round { since: Instant, /** The server was met, or could not be. */ met: 
 /// The service for flights to come: its key, the shop it is from, what came of trying it, and until when not to ask.
 struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest: Vec<(&'static str, Instant)>,
     /// The plane in the air: its flight, and where it was heard last.
-    aloft: Option<(String, live::Aloft)>, /** Those that flights wait for. */ awaited: live::Awaited, seeking: bool, sought: Option<Instant>, /** For which flights, and when. */ sought_for: BTreeMap<String, Instant>, /** What was kept on this device is read. */ recalled: bool }
+    aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant>, /** For which flight the way of its plane is asked. */ following: Option<String>, /** What was kept on this device is read. */ recalled: bool }
 /// The real way of the flight on the page.
 #[derive(Default)]
 struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
@@ -335,7 +337,7 @@ impl App_ {
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, bulge: 0., last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
-            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, awaited: Default::default(), seeking: false, sought: None, sought_for: Default::default(), recalled: false }, key, open: None,
+            live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None, following: None, recalled: false }, key, open: None,
         }
     }
 

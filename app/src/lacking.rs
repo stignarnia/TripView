@@ -30,7 +30,7 @@ pub struct Lack { pub sign: &'static str, pub name: String, pub why: Why }
 fn lack(sign: &'static str, name: impl Into<String>, why: Why) -> Lack { Lack { sign, name: name.into(), why } }
 
 /// What the app knows without the data: the services there are keys for, the month, and what is on the screen already.
-pub struct Here<'a> { pub now: Timestamp, pub today: Date, pub shops: &'a [&'static Shop], pub month: &'a str, /// The way of a plane in the air, or where one is that is waited for.
+pub struct Here<'a> { pub now: Timestamp, pub today: Date, pub shops: &'a [&'static Shop], pub month: &'a str, /// The way of a plane in the air.
     pub seen: bool }
 
 /// The places of an item that are not on the map.
@@ -80,7 +80,6 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
         out.push(lack("flight", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), unsaid(d, r, h)))
     }
     if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
-    if !left && !h.seen && d.is_soon(r, h.now) { out.push(lack("flight", t("Where the plane is now"), if r.text("registration").is_some() { Why::Again } else { Why::NoTail })) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
         let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { match h.shops.iter().find(|s| !s.today) { None => Why::NoKey, Some(s) if d.spare(s, h.month, h.now) => Why::Again, _ => Why::Spent } };
         out.push(lack("clock", t("Age of the plane"), why))

@@ -72,7 +72,7 @@ impl App_ {
         steps.extend(board::fields(row, here.code, arrivals).into_iter().map(|(k, v)| Step::Set(id.clone(), k, v)));
         if self.keep_steps(&steps, window, cx) { self.go(Page::Item(id), window, cx) }
     }
-    fn keep_steps(&mut self, steps: &[Step], window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn keep_steps(&mut self, steps: &[Step], window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(s) = &mut self.store else { return false };
         match edit::apply(s, steps) { Ok(_) => { self.reload(window, cx); true } Err(e) => { log::error!("a flight of the board: {e:#}"); self.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx); false } }
     }

@@ -217,36 +217,6 @@ impl App_ {
                 .child(corner(&to, true, large, look)))
     }
 
-    /// Where the plane is that this flight waits for, and what follows if it cannot be there in time.
-    pub(super) fn plane_before(&self, r: &tripview_core::Record) -> Option<(String, Option<String>)> {
-        let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
-        let w = self.live.awaited.get(&r.id).filter(|_| d.is_soon(r, now))?;
-        // What it was when it was heard, and how old that is now.
-        let p = live::Aloft { old: w.plane.old + now.duration_since(w.asked).as_secs() as f64, ..w.plane.clone() };
-        let (from, leaves) = (r.text("from")?, crate::data::leaves(r)?);
-        let s = d.spot(from)?;
-        let (at, late) = live::before(&p, [s.0, s.1], leaves, now)?;
-        let zone = r.moment("departs").and_then(|m| m.zone).and_then(|z| jiff::tz::TimeZone::get(&z).ok())?;
-        let near = leaves.duration_since(now).as_hours() < 4;
-        let town = |code: &str| tripview_core::airports::airport(code).map_or(code.to_string(), |a| format!("{} ({code})", a.city));
-        let away = |km: f64| format!("{} {}", thousands(far(km).round() as u64), if miles() { "mi" } else { "km" });
-        let text = if p.old > live::HEARD {
-            let (then, today) = (zone.to_datetime(now - Duration::from_secs(p.old as u64)), zone.to_datetime(now).date());
-            let hour = then.strftime("%H:%M").to_string();
-            let when = if then.date() == today { hour } else { format!("{}, {hour}", crate::words::day(then.date())) };
-            match at {
-                live::Before::Here => say("The plane was last heard at this airport: {}", &[&when]),
-                live::Before::At(code) => say("The plane was last heard at {}: {}", &[&town(code), &when]),
-                live::Before::Flying(km) => say("The plane was last heard in the air, {} away: {}", &[&away(km), &when]),
-            }
-        } else { match at {
-            // Long before, it comes and goes some more times.
-            live::Before::Here => tr(if near { "The plane is at the airport already" } else { "The plane is at this airport now" }).to_string(),
-            live::Before::At(code) => say(if near { "The plane is still at {}" } else { "The plane is at {} now" }, &[&town(code)]),
-            live::Before::Flying(km) => say("The plane is in the air, {} away", &[&away(km)]),
-        } };
-        Some((text, late.map(|t| say("With it you cannot leave before {}", &[&zone.to_datetime(t).strftime("%H:%M").to_string()]))))
-    }
     /// The page of a flight, a train, a bus or a car.
     pub(super) fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
@@ -254,15 +224,14 @@ impl App_ {
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
         let (from, to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
-        let flight = r.kind() == "flight";
+        let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
         let (head, purpose) = (self.ticket(&[r], look, true), d.purpose(r).map(|p| cap(tr(p))));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
         let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = weather::hindrances(d, r, jiff::Timestamp::now());
-        let before = self.plane_before(r);
-        let seen = before.is_some() || self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
+        let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
         let phases = d.phases(r);
         let deadlines = d.deadlines(r, jiff::Timestamp::now());
@@ -288,12 +257,13 @@ impl App_ {
             let fast = p.km_h.map(|v| format!("{} {}", far(v).round(), if miles() { "mph" } else { "km/h" }));
             div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child([high, fast].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         });
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).children(before.map(|(text, late)| div().mt_1().text_center().text_sm().text_color(look.soft).child(text).children(late.map(|l| div().text_color(late_colour(15, look)).child(l))))).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
         let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
+        let where_ = soon.then(|| self.where_pill(item, look, cx));
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
+        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {

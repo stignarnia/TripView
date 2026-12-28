@@ -98,7 +98,7 @@ impl App_ {
                     match pins[..] {
                         [] => Self::world(room, &[]),
                         // One place: down to the street, looking at it from the side.
-                        [Pin { at, .. }] => Pose { lon: at.0, lat: at.1, zoom: 16.4, pitch: 0.96, bearing: -0.35 },
+                        [Pin { at, .. }] if self.shown.track.is_none() => Pose { lon: at.0, lat: at.1, zoom: 16.4, pitch: 0.96, bearing: -0.35 },
                         _ => fit(&pins.iter().map(|p| p.at).chain(self.shown.track.iter().flat_map(|t| t.points.iter().step_by(8).map(|p| (p.lon, p.lat)))).collect::<Vec<_>>(), room).unwrap(),
                     }
                 }
@@ -257,14 +257,15 @@ impl App_ {
         let (mut air, mut ground) = (vec![], vec![]);
         // One flight alone, whose real way is known: that, coloured by height. Where nobody heard it, a thin grey line.
         let mut real = vec![];
-        if let (Some(k), Some(r)) = (&self.shown.track, self.routes.first()) {
+        if let Some(k) = &self.shown.track {
+            let r = self.routes.first();
             let n = ((ease(t / 1.6) * k.points.len() as f32) as usize).min(k.points.len());
             let line = |a: Spot, b: Spot, x: [f32; 3], y: [f32; 3], a_: f32, w: f32| { let c = |c: [f32; 3]| pack_color(MapColour { r: c[0], g: c[1], b: c[2], a: a_ }); ArcInstance { source: [a.0 as f32, a.1 as f32], target: [b.0 as f32, b.1 as f32], source_color: c(x), target_color: c(y), width_px: w, filter: f32::NAN } };
             let (at, grey) = (|p: &track::Point| (p.lon, p.lat), [0.5, 0.55, 0.62]);
             let far_off = |p: &track::Point, s: Spot| tripview_core::airports::distance([p.lon, p.lat], [s.0, s.1]) > 5.;
-            if let Some(p) = k.points.first().filter(|p| far_off(p, r.from)) { real.push(line(r.from, at(p), grey, grey, 0.6, 1.6)) }
+            if let Some((p, r)) = k.points.first().zip(r).filter(|(p, r)| far_off(p, r.from)) { real.push(line(r.from, at(p), grey, grey, 0.6, 1.6)) }
             for i in 0..n.saturating_sub(1) { let (p, q) = (&k.points[i], &k.points[i + 1]); real.push(if k.heard(i) { line(at(p), at(q), track::colour(p), track::colour(q), 1., 3.4) } else { line(at(p), at(q), grey, grey, 0.6, 1.6) }) }
-            if let Some(p) = k.points.last().filter(|p| n == k.points.len() && far_off(p, r.to)) { real.push(line(at(p), r.to, grey, grey, 0.6, 1.6)) }
+            if let Some((p, r)) = k.points.last().zip(r).filter(|(p, r)| n == k.points.len() && far_off(p, r.to)) { real.push(line(at(p), r.to, grey, grey, 0.6, 1.6)) }
         }
         let instead = !real.is_empty() || self.shown.track.is_some();
         for (i, r) in self.routes.iter().enumerate().filter(|_| !instead) {
@@ -538,7 +539,7 @@ pub(super) fn over_map(app: Entity<App_>, corner: Point<Pixels>) -> impl IntoEle
         }
         // The plane in the air, and the one under the pointer on its track, turned the way they fly on the screen.
         let planes: Vec<(f64, f64, f64, Hsla)> = { let a = app.read(cx); let r = |c: [f32; 3]| Hsla::from(Rgba { r: c[0], g: c[1], b: c[2], a: 1. });
-            a.live.aloft.as_ref().map(|(_, p)| p).or(if let Page::Item(id) = &a.page { a.live.awaited.get(id).map(|w| &w.plane) } else { None }).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
+            a.live.aloft.as_ref().filter(|(f, _)| matches!(&a.page, Page::Item(i) if i == f) || a.data.as_ref().is_ok_and(|d| d.get(f).is_some_and(|r| r.text("trip").is_some()))).map(|(_, p)| p).map(|p| (p.lon, p.lat, p.track.unwrap_or(0.), rgba(ORANGE).into())).into_iter().chain(a.shown.track.as_ref().zip(a.shown.at).and_then(|(t, i)| t.points.get(i)).map(|p| (p.lon, p.lat, p.way.unwrap_or(0.), r(track::colour(p))))).collect() };
         for (lon, lat, way, colour) in planes {
             let Some((x, y)) = projector.project(lon, lat) else { continue };
             let way = way.to_radians();
