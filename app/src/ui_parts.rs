@@ -177,6 +177,14 @@ impl App_ {
             if t > 14. { cx.quit() }
             return
         }
+        // `TRIP_SCRIPT=aboard:<id>`: who is on it, with two new names ticked, which are not saved.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("aboard:").map(String::from)) {
+            let want = if one.starts_with("trip:") { Page::Trip(one.clone()) } else { Page::Item(one.clone()) };
+            if self.page != want { self.go(want, window, cx) }
+            if t > 4. && self.ask.is_none() { self.ask(Ask::Aboard(one), window, cx); for n in ["Cleo Reed", "Dan Reed"] { self.name.update(cx, |f, cx| f.set(n, cx)); self.tick_new(cx); } }
+            if t > 14. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=pass:<id of an item>`: its ticket to share.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pass:").map(String::from)) {
             let want = if t < 5. { Page::Item(one) } else { Page::Pass(one) };
@@ -225,7 +233,7 @@ impl App_ {
         self.go(want, window, cx);
         self.splitting = (16. ..18.).contains(&t);
         // Only shown: the tour changes nothing.
-        let ask = if (18. ..20.).contains(&t) { Some(Ask::Merge(id)) } else if (21. ..24.).contains(&t) { Some(Ask::Whose(friend)) } else { None };
+        let ask = if (18. ..20.).contains(&t) { Some(Ask::Merge(id)) } else if (21. ..24.).contains(&t) { Some(Ask::Aboard(friend)) } else { None };
         if ask != self.ask { self.ask = ask }
         if t > 32. { cx.quit() }
     }

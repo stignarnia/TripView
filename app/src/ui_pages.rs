@@ -78,7 +78,6 @@ impl App_ {
             match days.last_mut() { Some(l) if l.0 == day => l.1.push(n), _ => days.push((day, vec![n])) }
         }
         let (picture, dates, start, ways) = (t.picture.clone(), span(t.start, t.end), t.start, t.ways.clone());
-        let can_give = edit::can_give(d, trip);
         let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, cap(tr(p))));
         let (sections, papers) = d.get(trip).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
@@ -86,7 +85,7 @@ impl App_ {
             .children(purpose.map(|(i, w)| div().flex().items_center().gap_1().child(icon(i, 14., look.soft)).child(w)))))];
         let mut buttons = vec![];
         let id = trip.to_string();
-        if can_give { buttons.push(self.pill(Button::Whose, tr("Whose?"), true, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Whose(id.clone()), w, cx) }, cx)) }
+        buttons.push(self.aboard_pill(&id, look, cx));
         buttons.push(self.edit_pills(&id, look, cx).0);
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
@@ -281,8 +280,9 @@ impl App_ {
         let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).children(aloft).children(before.map(|(text, late)| div().mt_1().text_center().text_sm().text_color(look.soft).child(text).children(late.map(|l| div().text_color(late_colour(15, look)).child(l))))).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
+        let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
-        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
+        let mut out = vec![self.come(0, div().children(sky).children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string()))))];
 
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
@@ -498,30 +498,27 @@ impl App_ {
                 picks.push(("yes".into(), tr("Delete it").into(), if all > 0 { say("With all that is in it: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
                 (tr("Delete it?"), Some(tr("On all your devices. Right after it, it can be undone.")), None)
             }
-            Ask::Whose(trip) => {
-                let this = d.trip(trip)?;
-                picks.extend(d.people.iter().filter(|p| **p != this.owner && *p != ME).map(|p| (p.clone(), d.person(p), String::new())));
-                (tr("Whose trip is it?"), None, Some(tr("Someone new")))
-            }
+            Ask::Aboard(id) => (tr("Who is on it?"), Some(tr(if id.starts_with("trip:") { "On everything in this trip." } else { "Only here. Who is new joins the trip too." })), Some(tr("Someone new"))),
         };
-        let mut list = vec![];
+        let mut list = if let Ask::Aboard(id) = &ask { self.aboard_rows(id, look, cx) } else { vec![] };
         for (id, name, sub) in picks {
             let person = id.starts_with("person:");
             let inside = div().px_3().py_2().flex().items_center().gap_3().when(person, |e| e.child(face(&id, &name, 28.))).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).truncate().child(name.clone())).when(!sub.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).truncate().child(sub))));
             let ask = ask.clone();
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
                 let Ok(d) = &a.data else { return };
-                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)), Ask::Whose(t) => (say("Trip given to {}.", &[&d.person(&id)]), edit::give(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) => return,
+                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)),
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) => return,
                     Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)), Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
                 // The page of what was edited is over.
                 if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
                 a.change(text, steps, w, cx)
             }), cx));
         }
-        let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| a.save_name(w, cx), cx));
+        let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| if matches!(a.ask, Some(Ask::Aboard(_))) { a.save_aboard(w, cx) } else { a.save_name(w, cx) }, cx));
         let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| a.leave_ask(w, cx), cx);
-        let field = typed.map(|t| self.input(t, &self.name, look));
+        let one_more = matches!(ask, Ask::Aboard(_)).then(|| self.pill(Button::Pick("one more".into()), tr("Add"), false, look, |a, _, cx| { a.tick_new(cx); }, cx));
+        let field = typed.map(|t| div().flex().items_end().gap_2().child(self.input(t, &self.name, look).flex_1().min_w_0()).children(one_more));
         let high = self.tall.get(&id_of(&("tall", "asked"))).copied().unwrap_or(700.);
         let app = cx.entity();
         let measure = canvas({ let app = app.clone(); move |b, _, cx| app.update(cx, |a, _| { a.tall.insert(id_of(&("tall", "asked")), b.size.height.into()); }) }, |_, _, _, _| ()).absolute().size_full();
@@ -555,7 +552,8 @@ impl App_ {
         let chips: Vec<_> = chips.into_iter().map(|(k, n, v)| self.sign(k, n.into(), v, look, cx)).collect();
         let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
         let (change, booked) = self.edit_pills(item, look, cx);
-        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().gap_2().child(change).children(booked))];
+        let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
+        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().gap_2().child(change).children(aboard).children(booked))];
         self.papers(item, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out

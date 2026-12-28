@@ -232,6 +232,7 @@ impl App_ {
         let now = match (&ask, &self.data) { (Ask::Name(r), Ok(d)) => d.get(r).and_then(|r| r.text("name")).unwrap_or_default().to_string(), _ => String::new() };
         self.name.update(cx, |f, cx| f.set(&now, cx));
         if let Ask::Name(_) = ask { window.focus(&self.name.read(cx).focus.clone(), cx) }
+        if let Ask::Aboard(id) = &ask { self.begin_ticking(id) }
         self.ask = Some(ask);
         cx.notify();
     }
@@ -240,7 +241,6 @@ impl App_ {
         if name.is_empty() { return }
         match self.ask.clone() {
             Some(Ask::Name(r)) => self.change(tr("Renamed.").into(), edit::rename(&r, &name), window, cx),
-            Some(Ask::Whose(trip)) => { let steps = self.data.as_ref().ok().and_then(|d| edit::give_new(d, &trip, &name).ok()).unwrap_or_default(); self.change(say("Trip given to {}.", &[&name]), steps, window, cx) }
             _ => {}
         }
     }

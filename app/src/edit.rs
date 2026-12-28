@@ -53,18 +53,27 @@ pub fn split(d: &Data, trip: &str, at: usize) -> Result<(Vec<Step>, String)> {
     Ok((out, new))
 }
 
-/// Whose trip it is. Its owner so far was only standing in, and leaves it.
-pub fn give(d: &Data, trip: &str, person: &str) -> Vec<Step> {
-    let Some(t) = d.trip(trip).filter(|t| t.owner != person) else { return vec![] };
-    let mut out = vec![set(trip, "owner", person)];
-    for r in std::iter::once(trip).chain(t.items.iter().map(String::as_str)) { out.push(set(r, &format!("people/{}", t.owner), false)); out.push(set(r, &format!("people/{person}"), true)) }
-    out
-}
-/// The same for someone who was not known yet.
-pub fn give_new(d: &Data, trip: &str, name: &str) -> Result<Vec<Step>> {
-    let who = new_id("person")?;
-    let mut out = vec![Create(who.clone()), set(&who, "name", name.trim())];
-    out.extend(give(d, trip, &who));
+/// Who is on it, from now on: a trip with all that is in it, or one thing alone, whose trip they join. `new`: what stands before the name of one not known yet.
+/// A trip whose owner is no longer on it becomes that of the first one, but the user's own stay theirs.
+pub fn aboard(d: &Data, id: &str, who: &[String], new: &str) -> Result<Vec<Step>> {
+    let Some(r) = d.get(id).filter(|_| !who.is_empty()) else { return Ok(vec![]) };
+    let mut out = vec![];
+    let mut all: Vec<String> = vec![];
+    for w in who { all.push(match w.strip_prefix(new) { Some(name) => { let p = new_id("person")?; out.extend([Create(p.clone()), set(&p, "name", name.trim())]); p } None => w.clone() }) }
+    let has = |r: &tripview_core::Record, p: &str| r.members("people").any(|m| m == p);
+    let change = |out: &mut Vec<Step>, r: &tripview_core::Record, gone: &[&String], come: &[&String]| {
+        for (list, on) in [(gone, false), (come, true)] { for p in list.iter().filter(|p| has(r, p) != on) { out.push(set(&r.id, &format!("people/{p}"), on)) } }
+    };
+    if let Some(t) = d.trip(id) {
+        let gone: Vec<&String> = t.people.iter().chain(std::iter::once(&t.owner)).filter(|p| !all.contains(p)).collect();
+        let come: Vec<&String> = all.iter().filter(|p| !t.people.contains(p)).collect();
+        if t.owner != tripview_core::kinds::ME && !all.contains(&t.owner) { out.push(set(id, "owner", all[0].as_str())) }
+        for r in std::iter::once(r).chain(t.items.iter().filter_map(|i| d.get(i))) { change(&mut out, r, &gone, &come) }
+    } else {
+        let gone: Vec<String> = r.members("people").filter(|p| !all.iter().any(|a| a == p)).map(String::from).collect();
+        change(&mut out, r, &gone.iter().collect::<Vec<_>>(), &all.iter().collect::<Vec<_>>());
+        if let Some(t) = r.text("trip").and_then(|t| d.get(t)) { change(&mut out, t, &[], &all.iter().collect::<Vec<_>>()) }
+    }
     Ok(out)
 }
 /// A document that is in the files already, put with a record.
@@ -97,7 +106,6 @@ fn what_is(bytes: &[u8], name: &str) -> &'static str {
 }
 
 /// Only a friend's trip may change hands: the user's own has the user's seats and bookings in it.
-pub fn can_give(d: &Data, trip: &str) -> bool { d.trip(trip).is_some_and(|t| t.owner != tripview_core::kinds::ME) }
 
 #[cfg(test)]
 mod tests {
@@ -167,13 +175,32 @@ mod tests {
     }
     #[test]
     fn an_unnamed_friends_trip_gets_a_name() {
-        there_and_back(|d| give_new(d, "trip:b", " Ann Reed ").unwrap(), |d| {
+        there_and_back(|d| aboard(d, "trip:b", &["new: Ann Reed ".into(), "new:Bob".into(), "new:Cleo".into()], "new:").unwrap(), |d| {
             let t = d.trip("trip:b").unwrap();
-            assert_eq!((d.person(&t.owner).as_str(), t.people.len()), ("Ann Reed", 1));
-            assert!(d.get("flight:3").unwrap().members("people").eq([t.owner.as_str()]));
+            let mut names: Vec<_> = d.get("flight:3").unwrap().members("people").map(|p| d.person(p)).collect(); names.sort();
+            assert_eq!((d.person(&t.owner).as_str(), t.people.len(), names.join(", ").as_str()), ("Ann Reed", 3, "Ann Reed, Bob, Cleo"));
             assert_eq!(d.trips_of(UNNAMED).len(), 1);
         });
-        there_and_back(|d| give(d, "trip:a", ME), |d| assert_eq!(d.trips_of(ME).len(), 1));
+        there_and_back(|d| aboard(d, "trip:a", &[ME.into()], "new:").unwrap(), |d| assert_eq!(d.trips_of(ME).len(), 1));
+        assert!(aboard(&data(&store()), "trip:a", &[], "new:").unwrap().is_empty());
+    }
+    #[test]
+    fn people_come_and_go_on_one_flight_or_on_all() {
+        let on = |d: &Data, id: &str| { let mut n: Vec<_> = d.get(id).unwrap().members("people").map(|p| d.person(p)).collect(); n.sort(); n.join(" ") };
+        let mut s = store();
+        let first = aboard(&data(&s), "trip:a", &[ME.into(), "new:Bob".into(), "new:Cleo".into()], "new:").unwrap(); apply(&mut s, &first).unwrap();
+        let d = data(&s); let all = on(&d, "trip:a"); assert_eq!(d.trip("trip:a").unwrap().people.len(), 3);
+        assert_eq!((on(&d, "flight:1"), on(&d, "flight:2")), (all.clone(), all.clone()));
+        // One flight without Bob and with Dan: the trip has all four.
+        let id = |d: &Data, n: &str| d.people.iter().find(|p| d.person(p) == n).unwrap().clone();
+        apply(&mut s, &aboard(&d, "flight:1", &[ME.into(), id(&d, "Cleo"), "new:Dan".into()], "new:").unwrap()).unwrap();
+        let d = data(&s); assert!(!on(&d, "flight:1").contains("Bob") && on(&d, "flight:1").contains("Dan") && on(&d, "flight:2") == all && d.trip("trip:a").unwrap().people.len() == 4);
+        // A friend's trip that has a name already: another one joins, and it stays the friend's.
+        let given = aboard(&d, "trip:b", &["new:Mia".into()], "new:").unwrap(); apply(&mut s, &given).unwrap(); let d = data(&s); let mia = d.trip("trip:b").unwrap().owner.clone();
+        let more = aboard(&d, "trip:b", &[mia.clone(), "new:Leo".into(), "new:Noa".into()], "new:").unwrap(); apply(&mut s, &more).unwrap(); let d = data(&s);
+        assert_eq!((on(&d, "trip:b"), on(&d, "flight:3"), &d.trip("trip:b").unwrap().owner), ("Leo Mia Noa".into(), "Leo Mia Noa".into(), &mia));
+        // Nothing changed is nothing written.
+        assert!(aboard(&d, "trip:a", &d.trip("trip:a").unwrap().people, "new:").unwrap().iter().all(|s| !matches!(s, Set(r, ..) if r == "trip:a")));
     }
     #[test]
     fn a_name_can_be_changed_twice_and_taken_back_twice() {
