@@ -422,7 +422,7 @@ impl App_ {
             // Without a key nobody has said anything.
             _ => None,
         };
-        let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough: one or both. Without a key, everything else works.")))
+        let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough. With several keys the services share the work, and none is asked for what another says. Without a key, everything else works.")))
             .child(div().pt_3().child(shops)).children(limit.map(|l| div().pt_2().text_xs().text_color(look.soft).child(l))).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
             .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s)));
         let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));

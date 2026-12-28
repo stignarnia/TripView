@@ -47,7 +47,7 @@ fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
     if r.text("number").is_none() { return Why::NoNumber }
     if h.shops.is_empty() { return Why::NoKey }
     let answer = |s: &Shop| d.get(&live::answer_id(&r.id, s.service));
-    let open: Vec<_> = h.shops.iter().filter(|s| live::wanted_now(r, answer(s), h.now, s.today)).collect();
+    let open: Vec<_> = h.shops.iter().filter(|s| d.due(r, s, h.shops, h.now, true)).collect();
     if open.iter().any(|s| d.room(r, s, h.month, h.now)) { return Why::Again }
     if !open.is_empty() { return Why::Spent }
     let near = crate::data::leaves(r).is_some_and(|t| t.duration_since(h.now).as_hours() < 72);

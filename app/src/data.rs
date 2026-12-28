@@ -278,10 +278,18 @@ impl Data {
     pub fn plane_unknown(&self) -> Option<&str> {
         self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
     }
+    /// Whether it is this service's turn to be asked about a flight. `on`: all that can be asked now, for they share the work.
+    pub fn due(&self, r: &Record, shop: &live::Shop, on: &[&live::Shop], now: jiff::Timestamp, pressed: bool) -> bool {
+        let known = |s: &str| self.get(&live::answer_id(&r.id, s));
+        let pace = live::pace(shop, on);
+        // The one that followed it to the end has said what there is.
+        if !shop.today && live::late(r, now) && known("skylink").and_then(|a| a.get("answer")).is_some_and(|a| a["final"] == true) { return false }
+        if pressed { live::wanted_now(r, known(shop.service), now, pace) } else { live::next_question(r, known(shop.service), now, pace).is_some_and(|t| t <= now) }
+    }
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
-    pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop, pressed: bool) -> Option<&Record> {
+    pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop, on: &[&live::Shop], pressed: bool) -> Option<&Record> {
         self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
-            .filter(|r| { let known = self.get(&live::answer_id(&r.id, shop.service)); if pressed { live::wanted_now(r, known, now, shop.today) } else { live::next_question(r, known, now, shop.today).is_some_and(|t| t <= now) } }).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
+            .filter(|r| self.due(r, shop, on, now, pressed)).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
     /// What the user needs to know of next: a journey that is under way or near, else where they are staying, else whatever comes first.
     pub fn ahead(&self, now: jiff::Timestamp) -> Option<&Record> {

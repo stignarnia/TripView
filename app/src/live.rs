@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use tripview_core::{Moment, Record};
 
 /// The services, the first believed most: where both say something, it is live and the other is often only the timetable.
-pub const SERVICES: [&str; 2] = ["aviationstack", "aerodatabox"];
+pub const SERVICES: [&str; 3] = ["skylink", "aviationstack", "aerodatabox"];
 /// Where the key of a service is, in the data: every device of the user has it.
 pub fn key_id(service: &str) -> String { format!("setting:key-{service}") }
 /// The name it used to have in the keyring.
@@ -14,12 +14,27 @@ pub fn key_name(service: &str) -> String { format!("https://{service}.tripview")
 
 /// Who sells answers. `cost` and `month` are in its own units. `month` is only where the app stops until the service says what is left: for API.Market and AeroDataBox itself nobody has said it, so it is never shown. `today`: it knows only the flights of today, and little is free.
 pub struct Shop { pub name: &'static str, pub service: &'static str, at: &'static str, header: &'static str, pub cost: u64, pub month: u64, pub today: bool }
-pub const SHOPS: [Shop; 4] = [
+pub const SHOPS: [Shop; 5] = [
     Shop { name: "aviationstack", service: "aviationstack", at: "https://api.aviationstack.com/v1/flights", header: "", cost: 1, month: 100, today: true },
     Shop { name: "RapidAPI", service: "aerodatabox", at: "https://aerodatabox.p.rapidapi.com", header: "X-RapidAPI-Key", cost: 2, month: 400, today: false },
     Shop { name: "API.Market", service: "aerodatabox", at: "https://prod.api.market/api/v1/aedbx/aerodatabox", header: "x-api-market-key", cost: 2, month: 400, today: false },
     Shop { name: "AeroDataBox", service: "aerodatabox", at: "https://api.aerodatabox.com", header: "X-Api-Key", cost: 2, month: 400, today: false },
+    // Its headers tell a limit for each day, not what is left of the 1000 for 30 days.
+    Shop { name: "SkyLink", service: "skylink", at: "https://data.skylinkapi.com/v3.1", header: "x-api-key", cost: 1, month: 1000, today: true },
 ];
+/// How often a service is asked. With SkyLink they share the work, so that no two are asked for the same: AeroDataBox before the day of the flight, SkyLink on it, aviationstack only for the plane, which SkyLink does not name.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pace { /// Days ahead and on the day, alone.
+    Days, /// Only until the day begins.
+    Before, /// On the day, with few questions.
+    Today, /// On the day, with many.
+    Often, /// Only for the plane.
+    Plane }
+/// `on`: the services that can be asked now. One that is refused or spent leaves its share to the others.
+pub fn pace(shop: &Shop, on: &[&Shop]) -> Pace {
+    let shared = on.iter().any(|s| s.service == "skylink");
+    match shop.service { "skylink" => Pace::Often, "aviationstack" => if shared { Pace::Plane } else { Pace::Today }, _ => if shared { Pace::Before } else { Pace::Days } }
+}
 #[derive(Clone, PartialEq)]
 pub struct Key { pub shop: usize, pub key: String }
 impl Key {
@@ -67,18 +82,21 @@ async fn hear(url: String, head: Option<(&'static str, String)>, left: &mut Opti
 }
 fn plain(s: &str) -> String { s.chars().filter(char::is_ascii_alphanumeric).collect() }
 /// All the legs flown under this number on this day.
-async fn legs(key: &Key, number: &str, day: &str, left: &mut Option<Value>) -> Result<Value, Trouble> {
+async fn legs(key: &Key, number: &str, flight: &Record, now: Timestamp, left: &mut Option<Value>) -> Result<Value, Trouble> {
     let (shop, number) = (key.shop(), plain(number));
+    if shop.service == "skylink" { return Ok(hear(format!("{}/flight_status/{number}", shop.at), Some((shop.header, key.key.clone())), left).await?.map_or(json!([]), |r| sky_words(&r, flight, now))) }
+    let day = flight.moment("departs").map(|m| m.local.date().to_string()).unwrap_or_default();
     if shop.today { return Ok(hear(format!("{}?access_key={}&flight_iata={number}", shop.at, plain(&key.key)), None, left).await?.map_or(json!([]), |r| same_words(&r))) }
     Ok(hear(format!("{}/flights/number/{number}/{day}", shop.at), Some((shop.header, key.key.clone())), left).await?.unwrap_or(json!([])))
 }
 /// Asks under each number in turn until one of them is this flight. Returns what to write down, how often it asked, and what the service says is left.
 pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp) -> (Result<Option<Value>, Trouble>, u64, Option<Value>) {
-    let day = flight.moment("departs").map(|m| m.local.date().to_string()).unwrap_or_default();
     let (mut asked, mut left) = (0, None);
     for n in numbers {
+        // SkyLink wants a second between two questions.
+        if asked > 0 { tokio::time::sleep(std::time::Duration::from_millis(1100)).await }
         asked += 1;
-        match legs(&key, &n, &day, &mut left).await {
+        match legs(&key, &n, &flight, now, &mut left).await {
             Ok(reply) => if let Some(mut a) = read(&reply, &flight, now) {
                 // A plane that is known only by its transponder is looked up by it.
                 if a["fields"]["registration"].is_null() && let Some(hex) = a["hex"].as_str() && let Ok(Some(p)) = plane(hex).await {
@@ -97,7 +115,7 @@ pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp)
 pub async fn check(key: Key) -> (Result<(), Trouble>, Option<Value>) {
     let mut left = None;
     let shop = key.shop();
-    let (url, head) = if shop.today { (format!("{}?access_key={}&limit=1", shop.at, plain(&key.key)), None) } else { (format!("{}/subscriptions/webhook", shop.at), Some((shop.header, key.key.clone()))) };
+    let (url, head) = if shop.service == "skylink" { (format!("{}/flight_status/BA117", shop.at), Some((shop.header, key.key.clone()))) } else if shop.today { (format!("{}?access_key={}&limit=1", shop.at, plain(&key.key)), None) } else { (format!("{}/subscriptions/webhook", shop.at), Some((shop.header, key.key.clone()))) };
     let r = hear(url, head, &mut left).await.map(|_| ());
     (r, left)
 }
@@ -164,14 +182,60 @@ fn same_words(reply: &Value) -> Value {
     })).collect()
 }
 
+/// What SkyLink says, in the same words. It has no year and no zone: they are those of the flight that is asked about.
+fn sky_words(r: &Value, flight: &Record, now: Timestamp) -> Value {
+    let said = |v: &Value| v.as_str().map(|s| s.trim().trim_matches('-').trim()).filter(|s| !s.is_empty()).map(String::from);
+    let state = r["status"].as_str().unwrap_or_default();
+    let is = |w: &str| state.to_lowercase().starts_with(w);
+    let when = |day: &Value, time: &str, field: &str| -> Option<(String, Timestamp)> {
+        let plan = flight.moment(field)?;
+        let (n, month) = day.as_str()?.split_once(' ')?;
+        let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| *m == month)? as i8 + 1;
+        // Around New Year the day may be of the year before or after.
+        let date = (-1..=1).filter_map(|y| jiff::civil::Date::new(plan.local.year() + y, month, n.parse().ok()?).ok()).min_by_key(|d| (*d - plan.local.date()).get_days().abs())?;
+        let at = date.to_datetime(time.parse().ok()?);
+        Some((at.strftime("%Y-%m-%d %H:%M").to_string(), jiff::tz::TimeZone::get(plan.zone.as_deref()?).ok()?.to_timestamp(at).ok()?))
+    };
+    let (d, a) = (&r["departure"], &r["arrival"]);
+    let local = |t: Option<(String, Timestamp)>| t.map_or(Value::Null, |t| json!({ "local": t.0 }));
+    let revised = |e: &Value, k: &str, field: &str| when(&e[format!("{k}_date")], e[format!("{k}_time")].as_str()?, field);
+    // It says "Landed 11:00" while the plane is still in the air: that is when it is expected. Its other estimate is of no use any more once it is there.
+    let landing = is("landed").then(|| when(&a["estimated_date"], state.split_once(' ')?.1.trim(), "arrives")).flatten();
+    let there = landing.as_ref().is_some_and(|t| t.1 <= now);
+    let expected = landing.clone().or_else(|| revised(a, "estimated", "arrives"));
+    let gone = is("departed") || is("en route") || is("landed") || is("arrived");
+    let end = |e: &Value, field: &str, code: &str, revised: Value, runway: Value, belt: bool| {
+        // Linate has one terminal, and there it says T0.
+        let terminal = said(&e["terminal"]).filter(|t| t != "T0").map(|t| t.strip_prefix('T').filter(|n| n.starts_with(|c: char| c.is_ascii_digit())).map(String::from).unwrap_or(t));
+        json!({ "airport": { "iata": e["airport"].as_str().and_then(|s| s.split_whitespace().next()), "timeZone": flight.moment(field).and_then(|m| m.zone) }, "scheduledTime": local(when(&e["scheduled_date"], e["scheduled_time"].as_str().unwrap_or_default(), field)),
+            "revisedTime": revised, "runwayTime": runway, "terminal": terminal, "gate": said(&e["gate"]), code: said(&e[if belt { "baggage" } else { "checkin" }]) })
+    };
+    json!([{
+        "status": if is("cancel") { "Canceled" } else if is("divert") { "Diverted" } else if there { "Arrived" } else if gone { "EnRoute" } else if is("scheduled") || is("estimated") || is("delayed") { "Expected" } else { "Unknown" },
+        "departure": end(d, "departs", "checkInDesk", local(revised(d, "actual", "departs")), Value::Null, false),
+        "arrival": end(a, "arrives", "baggageBelt", local(expected), if there { local(landing) } else { Value::Null }, true),
+        "aircraft": {},
+    }])
+}
+
 const HOUR: i64 = 3600;
 
 /// The record that holds what a service answered about a flight.
 pub fn answer_id(flight: &str, service: &str) -> String { format!("answer:live-{}-{service}", flight.trim_start_matches("flight:")) }
 
 /// How long an answer stays good, in seconds, so many seconds before leaving and after landing. None: nothing more to ask.
-fn good_for(to_go: i64, since_landing: i64, today: bool) -> Option<i64> {
-    if today { return Some(match to_go {
+fn good_for(to_go: i64, since_landing: i64, pace: Pace) -> Option<i64> {
+    // Before leaving and in the air.
+    if pace == Pace::Plane { return (since_landing < 0).then_some(4 * HOUR) }
+    if pace == Pace::Often { return Some(match to_go {
+        t if t > 5 * HOUR => 3 * HOUR,
+        t if t > 5 * HOUR / 2 => HOUR,
+        t if t > 0 => HOUR / 4,
+        _ if since_landing < -HOUR => 2 * HOUR,
+        _ if since_landing < 6 * HOUR => HOUR / 3,
+        _ => return None,
+    }) }
+    if pace == Pace::Today { return Some(match to_go {
         t if t > 5 * HOUR => 6 * HOUR,
         t if t > 5 * HOUR / 2 => 3 * HOUR / 2,
         t if t > 0 => HOUR / 2,
@@ -183,6 +247,7 @@ fn good_for(to_go: i64, since_landing: i64, today: bool) -> Option<i64> {
     Some(match to_go {
         t if t > 3 * 24 * HOUR => 7 * 24 * HOUR,
         t if t > 24 * HOUR => 24 * HOUR,
+        _ if pace == Pace::Before => 12 * HOUR,
         t if t > 3 * HOUR => 5 * HOUR,
         t if t > 0 => HOUR / 4,
         // In the air the plane itself says where it is. The service is asked for the belt and the gate.
@@ -199,29 +264,36 @@ pub fn late(flight: &Record, now: Timestamp) -> bool {
 }
 
 /// When this flight should be asked about next. A time that is past means now. None: never again.
-pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, today: bool) -> Option<Timestamp> {
+pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, pace: Pace) -> Option<Timestamp> {
     if flight.text("number").is_none() || flight.get("cancelled") == Some(&Value::Bool(true)) { return None }
     let known = answer.and_then(|a| a.get("answer"));
     if known.is_some_and(|k| k["final"] == true) { return None }
     let at = |keys: [&str; 2]| keys.iter().find_map(|k| flight.moment(k)?.instant());
     let leaves = at(["departs_expected", "departs"])?;
     let lands = at(["arrives_expected", "arrives"]).unwrap_or(leaves + jiff::SignedDuration::from_hours(3));
-    // Where only today is known, asking before that day begins there is for nothing.
-    if today {
+    let today = !matches!(pace, Pace::Days | Pace::Before);
+    if pace != Pace::Days {
         let m = flight.moment("departs")?;
         let begins = jiff::tz::TimeZone::get(m.zone.as_deref()?).ok()?.to_timestamp(m.local.date().at(0, 5, 0, 0)).ok()?;
-        if now < begins { return Some(begins) }
+        // Where only today is known, asking before that day begins there is for nothing.
+        if today && now < begins { return Some(begins) }
+        if !today && now >= begins && !late(flight, now) { return None }
+    }
+    if pace == Pace::Plane {
+        if flight.text("registration").is_some() { return None }
+        let soon = leaves - jiff::SignedDuration::from_mins(150);
+        if now < soon { return Some(soon) }
     }
     // Added long after it was flown: one question, for what the service still knows of the last year.
     if !today && late(flight, now) { return known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok()).is_none_or(|a| a < lands).then_some(now) }
-    let wait = good_for(leaves.duration_since(now).as_secs(), now.duration_since(lands).as_secs(), today)?;
+    let wait = good_for(leaves.duration_since(now).as_secs(), now.duration_since(lands).as_secs(), pace)?;
     let asked = known.and_then(|k| k["asked"].as_str()?.parse::<Timestamp>().ok());
     Some(asked.map_or(now, |a| a + jiff::SignedDuration::from_secs(wait)))
 }
 
 /// The user wants to know now: a flight of these days that may still change is asked about before its turn. Not again within minutes, for each question is one of a few.
-pub fn wanted_now(flight: &Record, answer: Option<&Record>, now: Timestamp, today: bool) -> bool {
-    let Some(next) = next_question(flight, answer, now, today) else { return false };
+pub fn wanted_now(flight: &Record, answer: Option<&Record>, now: Timestamp, pace: Pace) -> bool {
+    let Some(next) = next_question(flight, answer, now, pace) else { return false };
     let asked = answer.and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
     let near = ["departs_expected", "departs"].iter().find_map(|k| flight.moment(k)?.instant()).is_some_and(|t| t.duration_since(now).as_secs() < 3 * 24 * HOUR);
     next <= now || near && asked.is_some_and(|a| now.duration_since(a).as_secs() > 300)
@@ -394,27 +466,27 @@ mod tests {
         let mut s = Store::in_memory().unwrap();
         let mut after = |asked: &str, last: bool| {
             s.edit(|e| e.set("answer:live-1", "answer", json!({ "asked": asked, "final": last }))).unwrap();
-            next_question(&f, s.get("answer:live-1").unwrap().as_ref(), at(asked), false).map(|t| t.duration_since(at(asked)).as_secs() / 60)
+            next_question(&f, s.get("answer:live-1").unwrap().as_ref(), at(asked), Pace::Days).map(|t| t.duration_since(at(asked)).as_secs() / 60)
         };
         let waits: Vec<_> = ["2030-02-01T09:00:00Z", "2030-02-27T09:00:00Z", "2030-02-28T20:00:00Z", "2030-03-01T08:00:00Z", "2030-03-01T13:30:00Z"].iter().map(|t| after(t, false).unwrap()).collect();
         assert_eq!(waits, [7 * 24 * 60, 24 * 60, 300, 15, 60]);
         assert_eq!((after("2030-03-01T14:30:00Z", true), after("2030-03-03T14:30:00Z", false)), (None, None));
         let now = at("2030-02-01T09:00:00Z");
-        assert_eq!(next_question(&f, None, now, false), Some(now));
+        assert_eq!(next_question(&f, None, now, Pace::Days), Some(now));
         // Added late: once, within the year, and only where the past is known.
         let (week, years) = (at("2030-03-08T09:00:00Z"), at("2031-03-08T09:00:00Z"));
-        assert_eq!((next_question(&f, None, week, false), next_question(&f, None, week, true), next_question(&f, None, years, false)), (Some(week), None, None));
+        assert_eq!((next_question(&f, None, week, Pace::Days), next_question(&f, None, week, Pace::Today), next_question(&f, None, years, Pace::Days)), (Some(week), None, None));
         for (asked, again) in [("2030-02-20T09:00:00Z", Some(week)), ("2030-03-07T09:00:00Z", None)] {
             s.edit(|e| e.set("answer:live-1", "answer", json!({ "asked": asked, "final": false }))).unwrap();
-            assert_eq!(next_question(&f, s.get("answer:live-1").unwrap().as_ref(), week, false), again);
+            assert_eq!(next_question(&f, s.get("answer:live-1").unwrap().as_ref(), week, Pace::Days), again);
         }
     }
     #[test]
-    fn a_whole_flight_costs_little() { for (today, most) in [(false, 20..=32), (true, 6..=11)] {
+    fn a_whole_flight_costs_little() { for (pace, most) in [(Pace::Days, 20..=32), (Pace::Today, 6..=11), (Pace::Before, 4..=8), (Pace::Often, 15..=26), (Pace::Plane, 1..=3)] {
         let f = flight();
         let (mut now, end, mut s, mut asked) = (at("2030-02-15T09:00:00Z"), at("2030-03-05T00:00:00Z"), Store::in_memory().unwrap(), 0);
         while now < end {
-            let Some(t) = next_question(&f, s.get("answer:live-1").unwrap().as_ref(), now, today) else { break };
+            let Some(t) = next_question(&f, s.get("answer:live-1").unwrap().as_ref(), now, pace) else { break };
             if t <= now {
                 asked += 1;
                 let done = now > at("2030-03-01T14:00:00Z");
@@ -422,7 +494,7 @@ mod tests {
             }
             now += jiff::SignedDuration::from_mins(5);
         }
-        assert!(most.contains(&asked), "{asked}");
+        assert!(most.contains(&asked), "{pace:?} {asked}");
     } }
     #[test]
     fn a_service_of_today_is_read_the_same_way() {
@@ -438,10 +510,45 @@ mod tests {
         // Pressed: before its turn, but not twice in a row, nor on a day the service does not know yet, nor for what is final or far away.
         let known = |asked: &str, last: bool| { let mut s = Store::in_memory().unwrap(); s.edit(|e| e.set("answer:p", "answer", json!({ "asked": asked, "final": last }))).unwrap(); s.get("answer:p").unwrap().unwrap() };
         let press = |asked: &str, now: &str, today| wanted_now(&flight(), Some(&known(asked, false)), at(now), today);
-        assert_eq!((press("2030-02-28T12:00:00Z", "2030-02-28T12:20:00Z", false), press("2030-02-28T12:00:00Z", "2030-02-28T12:03:00Z", false)), (true, false));
-        assert!(next_question(&flight(), Some(&known("2030-02-28T12:00:00Z", false)), at("2030-02-28T12:20:00Z"), false).unwrap() > at("2030-02-28T12:20:00Z"));
-        assert!(!wanted_now(&flight(), None, at("2030-02-28T12:00:00Z"), true) && !wanted_now(&flight(), Some(&known("2030-02-28T12:00:00Z", true)), at("2030-02-28T12:20:00Z"), false) && !press("2030-02-20T12:00:00Z", "2030-02-20T13:00:00Z", false));
-        assert_eq!(next_question(&flight(), None, at("2030-02-28T12:00:00Z"), true), Some(at("2030-02-28T23:05:00Z")));
+        assert_eq!((press("2030-02-28T12:00:00Z", "2030-02-28T12:20:00Z", Pace::Days), press("2030-02-28T12:00:00Z", "2030-02-28T12:03:00Z", Pace::Days)), (true, false));
+        assert!(next_question(&flight(), Some(&known("2030-02-28T12:00:00Z", false)), at("2030-02-28T12:20:00Z"), Pace::Days).unwrap() > at("2030-02-28T12:20:00Z"));
+        assert!(!wanted_now(&flight(), None, at("2030-02-28T12:00:00Z"), Pace::Today) && !wanted_now(&flight(), Some(&known("2030-02-28T12:00:00Z", true)), at("2030-02-28T12:20:00Z"), Pace::Days) && !press("2030-02-20T12:00:00Z", "2030-02-20T13:00:00Z", Pace::Days));
+        assert_eq!(next_question(&flight(), None, at("2030-02-28T12:00:00Z"), Pace::Today), Some(at("2030-02-28T23:05:00Z")));
+    }
+    #[test]
+    fn skylink_is_read_the_same_way() {
+        let data = |status: &str, day: &str| json!({ "flight_number": "XX12", "status": status,
+            "departure": { "airport": "OSL \u{2022} Oslo", "scheduled_time": "10:00", "scheduled_date": day, "actual_time": "10:20", "actual_date": day, "terminal": "T0", "gate": "B4", "checkin": "B44-" },
+            "arrival": { "airport": "LIS \u{2022} Lisbon", "scheduled_time": "13:00", "scheduled_date": day, "estimated_time": "13:19", "estimated_date": day, "terminal": "T1", "gate": "--", "baggage": "03" } });
+        let ask = |status: &str, day: &str, now: &str| read(&sky_words(&data(status, day), &flight(), at(now)), &flight(), at(now));
+        let a = ask("Departed 10:20", "1 Mar", "2030-03-01T10:00:00Z").unwrap();
+        let f = &a["fields"];
+        assert_eq!((&f["from_gate"], &f["check_in"], &f["belt"], &f["to_terminal"], &f["from_terminal"], &f["to_gate"]), (&json!("B4"), &json!("B44"), &json!("03"), &json!("1"), &Value::Null, &Value::Null));
+        assert_eq!((&f["departs_expected"], &f["arrives_expected"]["local"]), (&json!({ "local": "2030-03-01T10:20:00", "zone": "Europe/Oslo" }), &json!("2030-03-01T13:19:00")));
+        // Landed at 13:13 there, or so it says while the plane is still in the air.
+        let early = ask("Landed 13:13", "1 Mar", "2030-03-01T11:00:00Z").unwrap();
+        assert_eq!((&early["status"], &early["fields"]["landed"], &early["fields"]["arrives_expected"]["local"], &early["final"]), (&json!("EnRoute"), &Value::Null, &json!("2030-03-01T13:13:00"), &json!(false)));
+        let there = ask("Landed 13:13", "1 Mar", "2030-03-01T14:30:00Z").unwrap();
+        assert_eq!((&there["status"], &there["fields"]["landed"]["local"], &there["fields"]["arrived"], &there["final"]), (&json!("Arrived"), &json!("2030-03-01T13:13:00"), &Value::Null, &json!(true)));
+        // The flight of the day before, under the same number, is another one.
+        assert!(ask("Departed 10:20", "28 Feb", "2030-03-01T08:00:00Z").is_none());
+        assert_eq!(ask("Cancelled", "1 Mar", "2030-03-01T08:00:00Z").unwrap()["fields"]["cancelled"], json!(true));
+    }
+    #[test]
+    fn no_two_are_asked_for_the_same() {
+        let shop = |n: &str| SHOPS.iter().find(|s| s.name == n).unwrap();
+        let (sky, stack, box_) = (shop("SkyLink"), shop("aviationstack"), shop("RapidAPI"));
+        let all = [sky, stack, box_];
+        assert_eq!(all.map(|s| pace(s, &all)), [Pace::Often, Pace::Plane, Pace::Before]);
+        assert_eq!([stack, box_].map(|s| pace(s, &all[1..])), [Pace::Today, Pace::Days]);
+        // The day begins at 23:05 UTC. Then it is SkyLink's.
+        let f = flight();
+        for (now, asked) in [("2030-02-28T22:00:00Z", [false, false, true]), ("2030-03-01T05:00:00Z", [true, false, false]), ("2030-03-01T07:00:00Z", [true, true, false])] {
+            assert_eq!([Pace::Often, Pace::Plane, Pace::Before].map(|p| next_question(&f, None, at(now), p).is_some_and(|t| t <= at(now))), asked, "{now}");
+        }
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| { e.set("flight:2", "number", "XX12")?; e.set("flight:2", "registration", "XX-ABC")?; e.set("flight:2", "departs", json!({"local":"2030-03-01T10:00:00","zone":"Europe/Oslo"})) }).unwrap();
+        assert_eq!(next_question(&s.get("flight:2").unwrap().unwrap(), None, at("2030-03-01T08:00:00Z"), Pace::Plane), None, "the plane is known");
     }
     #[test]
     fn a_flight_is_asked_for_under_the_number_it_is_known_by() {

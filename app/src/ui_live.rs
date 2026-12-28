@@ -69,11 +69,19 @@ impl App_ {
         self.say_so(&text, cx);
         false
     }
+    /// The services that have a key, are not resting and have questions left: they share the work.
+    fn in_service(&self, d: &Data, now: jiff::Timestamp) -> Vec<&'static live::Shop> {
+        let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
+        // A minute's rest, while another device asks, does not hand its share to others.
+        let out = |s: &live::Shop| self.live.rest.iter().any(|r| r.0 == s.service && r.1 > Instant::now() + Duration::from_secs(60)) || { let (n, of) = d.spent(s, &month, now); n + s.cost > of };
+        self.live.keys.iter().map(|k| k.shop()).filter(|s| !out(s)).collect()
+    }
     /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
     pub(super) fn not_asked(&self) -> Option<String> {
         let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
-        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
-        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), true).is_some()).map(|k| { match d.told(k.shop(), now) {
+        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], &[], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
+        let on = self.in_service(d, now);
+        self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service) && d.to_ask(now, k.shop(), &on, true).is_some()).map(|k| { match d.told(k.shop(), now) {
             Some((left, of, ..)) => say("Flights: {} was not asked. It says {} of {} are left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
             None => say("Flights: {} was not asked: the app stops at a limit of its own until the service says what is left.", &[k.shop().name]) } })
     }
@@ -294,10 +302,10 @@ impl App_ {
         if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let (now, month) = (jiff::Timestamp::now(), jiff::ZonedDateTime::now().strftime("%Y-%m").to_string());
-        let pressed = self.round.is_some();
+        let (pressed, on) = (self.round.is_some(), self.in_service(d, now));
         // The first service that has something to be asked, and room for it this month.
         let due = self.live.keys.iter().filter(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().service && r.1 > Instant::now())).find_map(|k| {
-            let f = d.to_ask(now, k.shop(), pressed)?;
+            let f = d.to_ask(now, k.shop(), &on, pressed)?;
             d.room(f, k.shop(), &month, now).then(|| (k.clone(), f, d.known_as(f, k.shop())))
         });
         let Some((key, f, numbers)) = due else {
