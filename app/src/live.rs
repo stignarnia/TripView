@@ -285,8 +285,6 @@ pub fn next_question(flight: &Record, answer: Option<&Record>, now: Timestamp, p
     }
     if pace == Pace::Plane {
         if flight.text("registration").is_some() { return None }
-        let soon = leaves - jiff::SignedDuration::from_mins(150);
-        if now < soon { return Some(soon) }
         // One that was opened after it landed: the service still speaks of it until the day is over.
         let m = flight.moment("departs")?;
         if known.is_none() && now.to_zoned_datetime(jiff::tz::TimeZone::get(m.zone.as_deref()?).ok()?).date() == m.local.date() { return Some(now) }
@@ -483,7 +481,7 @@ mod tests {
         }
     }
     #[test]
-    fn a_whole_flight_costs_little() { for (pace, most) in [(Pace::Days, 20..=32), (Pace::Today, 6..=11), (Pace::Before, 4..=8), (Pace::Often, 15..=26), (Pace::Plane, 1..=3)] {
+    fn a_whole_flight_costs_little() { for (pace, most) in [(Pace::Days, 20..=32), (Pace::Today, 6..=11), (Pace::Before, 4..=8), (Pace::Often, 15..=26), (Pace::Plane, 1..=4)] {
         let f = flight();
         let (mut now, end, mut s, mut asked) = (at("2030-02-15T09:00:00Z"), at("2030-03-05T00:00:00Z"), Store::in_memory().unwrap(), 0);
         while now < end {
@@ -544,7 +542,7 @@ mod tests {
         assert_eq!([stack, box_].map(|s| pace(s, &all[1..])), [Pace::Today, Pace::Days]);
         // The day begins at 23:05 UTC. Then it is SkyLink's.
         let f = flight();
-        for (now, asked) in [("2030-02-28T22:00:00Z", [false, false, true]), ("2030-03-01T05:00:00Z", [true, false, false]), ("2030-03-01T07:00:00Z", [true, true, false])] {
+        for (now, asked) in [("2030-02-28T22:00:00Z", [false, false, true]), ("2030-03-01T05:00:00Z", [true, true, false]), ("2030-03-01T07:00:00Z", [true, true, false])] {
             assert_eq!([Pace::Often, Pace::Plane, Pace::Before].map(|p| next_question(&f, None, at(now), p).is_some_and(|t| t <= at(now))), asked, "{now}");
         }
         // Opened after it landed: once more on that day, for the plane, and not on the next.

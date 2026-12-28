@@ -6,7 +6,7 @@ use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere, /** The one that knows the plane has not been asked yet. */ Near }
+pub enum Why { Again, Off, NoKey, Spent, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere }
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
@@ -24,7 +24,6 @@ impl Why {
             Why::NoGoal => t("The flight services cannot be asked: it is not known yet where it goes"),
             Why::NoPlan => t("The flight services cannot be asked: the planned hour is not known"),
             Why::NotHere => t("Not in the app yet for this airline"),
-            Why::Near => t("Not asked yet: it is asked from two and a half hours before it leaves"),
         }
     }
 }
@@ -80,15 +79,10 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     let names: Vec<&str> = [("aircraft", t("plane"), true), ("registration", t("tail number"), true), ("from_terminal", t("departure terminal"), true), ("from_gate", t("departure gate"), true), ("departed", t("real departure"), left),
         ("to_terminal", t("arrival terminal"), true), ("to_gate", t("arrival gate"), left), ("arrived", t("real arrival"), over), ("belt", t("baggage belt"), left)]
         .into_iter().filter(|(k, _, when)| *when && r.get(k).is_none()).map(|x| x.1).collect();
-    // The others may have answered long before the one that names the plane has its turn.
-    let why = unsaid(d, r, h);
-    let waits = why == Why::Unsaid && r.text("registration").is_none() && h.shops.iter().any(|s| live::pace(s, h.shops) == live::Pace::Plane && d.get(&live::answer_id(&r.id, s.service)).is_none() && live::next_question(r, None, h.now, live::Pace::Plane).is_some_and(|t| t > h.now));
-    let (plane, rest): (Vec<&str>, Vec<&str>) = names.into_iter().partition(|n| waits && [t("plane"), t("tail number")].contains(n));
-    for (names, why) in [(plane, Why::Near), (rest, why)] {
-        if names.is_empty() { continue }
+    if !names.is_empty() {
         let all = names.join(", ");
         let mut c = all.chars();
-        out.push(lack("flight", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), why))
+        out.push(lack("flight", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), unsaid(d, r, h)))
     }
     if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
@@ -165,11 +159,11 @@ mod tests {
         assert_eq!(whys(&open(&s), "flight:4", &shop, true), [("flight", Why::NoGoal)]);
         s.edit(|e| e.set("flight:4", "to", "place:OSL")).unwrap();
         assert!(whys(&open(&s), "flight:4", &shop, true).contains(&("flight", Why::NoPlan)));
-        // The one that names the plane has not had its turn yet, though the other has answered: it is not said that nobody knows.
+        // The one that names the plane is asked on the day of the flight, however early: until then it is not said that nobody knows.
         let both = [&live::SHOPS[0], &live::SHOPS[4]];
         s.edit(|e| { for (k, v) in [("number", json!("KL2")), ("from", json!("place:LIN")), ("to", json!("place:OSL")), ("departs", json!({ "local": "2030-03-10T18:00:00", "zone": "Europe/Rome" })), ("arrives", json!({ "local": "2030-03-10T21:00:00", "zone": "Europe/Oslo" }))] { e.set("flight:5", k, v)? } e.set(&live::answer_id("flight:5", "skylink"), "answer", json!({ "asked": "2030-03-10T11:58:00Z", "status": "Expected", "final": false, "fields": {} })) }).unwrap();
         let of = |s: &Store, now: &str| { let d = open(s); of_item(&d, d.get("flight:5").unwrap(), &Here { now: now.parse().unwrap(), today, shops: &both, month: "2030-03", seen: false }).into_iter().filter(|l| l.sign == "flight").map(|l| l.why).collect::<Vec<_>>() };
-        assert_eq!((of(&s, "2030-03-10T12:00:00Z"), of(&s, "2030-03-10T14:45:00Z")), (vec![Why::Near, Why::Unsaid], vec![Why::Again]));
+        assert_eq!(of(&s, "2030-03-10T12:00:00Z"), [Why::Again]);
         // Once the month is spent, that is the reason.
         s.edit(|e| e.set(&live::budget_id(shop[0], "2030-03"), "calls/a", 400)).unwrap();
         assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1], ("flight", Why::Spent));
