@@ -51,11 +51,12 @@ impl App_ {
             let mut say_so = |name: &str, value: String| facts.push(Line { name: tr(name).into(), value, ..Default::default() });
             if !b.icao.is_empty() { say_so("Code for pilots", b.icao.into()) }
             if let Some(h) = b.height { say_so("Height above the sea", metres(h)) }
-            for (i, r) in b.runways.iter().enumerate() {
+            ground = self.runways_drawn(&code, &b.runways, look, |m| metres(m.into()), cx);
+            // The drawing says it all. Only one that is not in it is listed.
+            for (i, r) in b.runways.iter().enumerate().filter(|(_, r)| ground.is_none() || b.runways.len() > 1 && r.ends.is_none()) {
                 let ways = runways::heading(r).map(|h| format!(" · {} / {}", runways::degrees(h), runways::degrees(h + 180))).unwrap_or_default();
                 say_so(if i == 0 { "Runways" } else { "" }, format!("{}{ways} · {}", r.name, metres(r.metres.into())));
             }
-            ground = self.runways_drawn(&code, &b.runways, look, |m| metres(m.into()), cx);
             about = facts;
         }
         self.board_part(place, &code, &mut out, look, cx);

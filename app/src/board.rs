@@ -136,6 +136,8 @@ fn made(fields: &Fields) -> Option<Record> {
 pub fn looked_at(r: &Record) -> bool { r.kind() == "flight" && r.text("trip").is_none() }
 /// The same on every device: its number, and the day and the airport it was found at.
 pub fn id(row: &Row, here: &str) -> String { format!("flight:board-{}-{}-{here}", row.number, row.plan.date()) }
+/// Where it is written when the service was asked about it last, whatever it said.
+pub fn asked_id(flight: &str) -> String { format!("answer:board-{}", flight.trim_start_matches("flight:")) }
 /// What the board says of a flight, as the fields of one's own.
 pub fn fields(row: &Row, here: &str, arrivals: bool) -> Fields {
     let (a, b) = if arrivals { (row.code.as_str(), here) } else { (here, row.code.as_str()) };

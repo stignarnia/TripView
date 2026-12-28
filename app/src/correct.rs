@@ -210,6 +210,11 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
             }
         }
     }
+    // Whoever comes on a trip is on everything in it. From a stretch they did not make, the user takes them off.
+    if let Some(trip) = d.trip(id) {
+        let new: Vec<String> = out.iter().filter_map(|s| match s { Step::Set(r, f, Value::Bool(true)) if r == id => f.strip_prefix("people/").filter(|p| !p.contains('/') && !trip.people.iter().any(|x| x == p)).map(String::from), _ => None }).collect();
+        for r in trip.items.iter().filter_map(|i| d.get(i)) { for p in new.iter().filter(|p| !r.members("people").any(|x| x == **p)) { out.push(set(&r.id, &format!("people/{p}"), json!(true))) } }
+    }
     // Whoever is on it is on the trip.
     if let Some(trip) = own.text("trip").and_then(|t| d.trip(t)) {
         let new: Vec<String> = out.iter().filter_map(|s| match s { Step::Set(r, f, Value::Bool(true)) if r == id => f.strip_prefix("people/").filter(|p| !p.contains('/') && !trip.people.iter().any(|x| x == p)).map(String::from), _ => None }).collect();
@@ -339,6 +344,18 @@ mod tests {
         let d = data(&s);
         assert_eq!((d.trip("trip:1").unwrap().start.unwrap().to_string(), d.get("flight:1").unwrap().text("from_gate"), local(&s, "flight:1", "departs")), ("2030-03-01".into(), Some("B7"), "01 08:00 Europe/Rome".into()));
         assert!(before.is_some());
+    }
+    #[test]
+    fn who_joins_a_trip_joins_all_that_is_in_it() {
+        let mut s = store(); let on = |s: &Store, id: &str| s.record(id).unwrap().unwrap().members("people").map(String::from).collect::<Vec<_>>();
+        let undo = typed(&mut s, "trip:1", &[("someone", Part::Someone, "bob")]).unwrap();
+        for id in ["trip:1", "flight:1", "flight:2"] { assert_eq!(on(&s, id), ["person:b", ME], "{id}") }
+        assert_eq!(on(&s, "trip:2"), [ME]);
+        apply(&mut s, &undo).unwrap();
+        for id in ["trip:1", "flight:1", "flight:2"] { assert_eq!(on(&s, id), [ME], "{id}") }
+        // On one stretch alone: on the trip, but not on the other stretch.
+        typed(&mut s, "flight:1", &[("someone", Part::Someone, "Bob")]).unwrap();
+        assert_eq!((on(&s, "trip:1").len(), on(&s, "flight:1").len(), on(&s, "flight:2").len()), (2, 2, 1));
     }
     #[test]
     fn another_airport_number_and_booking() {

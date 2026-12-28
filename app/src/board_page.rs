@@ -82,6 +82,8 @@ impl App_ {
         let now = jiff::Timestamp::now();
         let Some(r) = d.get(id).filter(|r| board::looked_at(r) && board::may_change(r, now)).cloned() else { return };
         let wait = if self.round.is_some() { board::PRESSED } else { board::FRESH };
+        // When it was asked last is in the data, so that neither another device nor this one, opened again, asks once more.
+        if d.get(&board::asked_id(id)).and_then(|a| a.get("answer")?["asked"].as_i64()).is_some_and(|t| now.as_second() - t < wait) { return }
         if self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s.starts_with("board:")) || self.boards.asking.is_some() || self.boards.asked.get(id).is_some_and(|t| t.elapsed().as_secs() < wait as u64) { return }
         let Some(key) = self.sky_key() else { return };
         if !d.spare(key.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), now) { return }
@@ -92,13 +94,14 @@ impl App_ {
             let got = runtime.spawn(board::ask_more(key, r, now)).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.boards.asking = None; a.asked_sky(1);
+                if got.is_ok() && let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "asked": now.as_second() }))) { log::error!("a flight of the board: {e:#}") }
                 match got {
                     Ok(Some(all)) => {
                         // Only what is new is written.
                         let steps: Vec<_> = match a.data.as_ref().ok().and_then(|d| d.get(&id)) { Some(r) => all.into_iter().filter(|(k, v)| r.get(k) != Some(v)).map(|(k, v)| Step::Set(id.clone(), k, v)).collect(), None => vec![] };
-                        if !steps.is_empty() { a.keep_steps(&steps, window, cx); }
+                        if steps.is_empty() { a.reload(window, cx) } else { a.keep_steps(&steps, window, cx); }
                     }
-                    Ok(None) => a.say_so(tr("The service knows nothing more of this flight."), cx),
+                    Ok(None) => { a.reload(window, cx); a.say_so(tr("The service knows nothing more of this flight."), cx) }
                     Err(e) => { log::warn!("a flight of the board: {e:?}"); let text = tr("The service did not say more of this flight."); a.trouble(text.into()); a.say_so(text, cx) }
                 }
                 // Meanwhile another one may have been opened.
