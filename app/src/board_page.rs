@@ -76,11 +76,11 @@ impl App_ {
         let Some(s) = &mut self.store else { return false };
         match edit::apply(s, steps) { Ok(_) => { self.reload(window, cx); true } Err(e) => { log::error!("a flight of the board: {e:#}"); self.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx); false } }
     }
-    /// Asks for the gate and the rest of a flight that is in no trip, while it is on the page.
+    /// Asks for the hour that the board did not say. From then on it is a flight like any other.
     pub(super) fn look_at_the_flight(&mut self, window: &Window, cx: &mut Context<Self>) {
         let (Page::Item(id), Ok(d)) = (&self.page, &self.data) else { return };
         let now = jiff::Timestamp::now();
-        let Some(r) = d.get(id).filter(|r| board::looked_at(r) && board::may_change(r, now)).cloned() else { return };
+        let Some(r) = d.get(id).filter(|r| board::lacks_an_hour(r, now)).cloned() else { return };
         let wait = if self.round.is_some() { board::PRESSED } else { board::FRESH };
         // When it was asked last is in the data, so that neither another device nor this one, opened again, asks once more.
         if d.get(&board::asked_id(id)).and_then(|a| a.get("answer")?["asked"].as_i64()).is_some_and(|t| now.as_second() - t < wait) { return }
@@ -96,9 +96,10 @@ impl App_ {
                 a.boards.asking = None; a.asked_sky(1);
                 if got.is_ok() && let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "asked": now.as_second() }))) { log::error!("a flight of the board: {e:#}") }
                 match got {
-                    Ok(Some(all)) => {
+                    Ok(Some((hours, answer))) => {
+                        if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&live::answer_id(&id, "skylink"), "answer", answer)) { log::error!("a flight of the board: {e:#}") }
                         // Only what is new is written.
-                        let steps: Vec<_> = match a.data.as_ref().ok().and_then(|d| d.get(&id)) { Some(r) => all.into_iter().filter(|(k, v)| r.get(k) != Some(v)).map(|(k, v)| Step::Set(id.clone(), k, v)).collect(), None => vec![] };
+                        let steps: Vec<_> = match a.data.as_ref().ok().and_then(|d| d.get(&id)) { Some(r) => hours.into_iter().filter(|(k, v)| r.get(k) != Some(v)).map(|(k, v)| Step::Set(id.clone(), k, v)).collect(), None => vec![] };
                         if steps.is_empty() { a.reload(window, cx) } else { a.keep_steps(&steps, window, cx); }
                     }
                     Ok(None) => { a.reload(window, cx); a.say_so(tr("The service knows nothing more of this flight."), cx) }

@@ -150,13 +150,33 @@ pub async fn fetch(hex: &str, leg: &Leg) -> Result<Found, String> {
     Ok(if !there { Found::NotThere } else if out.is_empty() { Found::Nothing } else { Found::Days(out) })
 }
 
-/// Where all planes were, every half hour of a day, lies at its beginning: which half hour, from where, how long.
+/// Where all planes were, every half hour of a day: which half hour, from where, how long. They lie before all the planes, or after them.
 async fn halves(day: &Source) -> Result<BTreeMap<usize, (usize, usize)>, String> {
-    let (mut out, mut at) = (BTreeMap::new(), 0);
+    let first = walk(day, 0, 0).await?;
+    if !first.is_empty() { return Ok(first) }
+    // From the end back to the last of the planes: first in long steps, then in short ones.
+    let is_plane = |f: &(usize, String, usize)| f.1.contains("/traces/");
+    let (mut from, mut to) = (0, day.size());
+    for step in [8 * PIECE, PIECE] {
+        let mut a = to;
+        while a > from {
+            a = a.saturating_sub(step).max(from) / 512 * 512;
+            if files(&day.read(a, a + LOOK).await?).iter().any(is_plane) { (from, to) = (a, (a + 2 * step).min(to)); break }
+            if a == 0 { return Ok(first) }
+        }
+    }
+    let b = files(&day.read(from, from + PIECE + LOOK).await?);
+    let Some((at, _, size)) = b.iter().rfind(|f| is_plane(f)) else { return Ok(first) };
+    // A look may have hit the middle of a long file: then some planes still follow.
+    walk(day, from + at + 512 + size.div_ceil(512) * 512, 500).await
+}
+/// From one file to the next, until all half hours are found or more planes come than may.
+async fn walk(day: &Source, mut at: usize, mut planes: usize) -> Result<BTreeMap<usize, (usize, usize)>, String> {
+    let mut out = BTreeMap::new();
     while at < day.size() && out.len() < 48 {
         let h = day.read(at, at + 512).await?;
         let Some((_, name, size)) = files(&h).pop() else { break };
-        if name.contains("/traces/") { break }
+        if group(&name).is_some() { if planes == 0 { break } planes -= 1 }
         if let Some(n) = name.split_once("heatmap/").and_then(|n| n.1.strip_suffix(".bin.ttf")?.parse().ok()) { out.insert(n, (at + 512, size)); }
         at += 512 + size.div_ceil(512) * 512;
     }
@@ -269,6 +289,22 @@ mod tests {
         }
     }
     #[test]
+    fn the_half_hours_are_found_before_and_after_the_planes() {
+        let run = tokio::runtime::Runtime::new().unwrap();
+        let half = |n: usize| (format!("./heatmap/{n:02}.bin.ttf"), vec![n as u8; 900_000]);
+        let planes = || (0..1500u32).map(|n| (format!("./traces/{:02x}/trace_full_4000{:02x}.json", n / 10, n / 10), vec![1; 30_000 + n as usize * 20]));
+        let read = ("./README.txt".to_string(), vec![1; 700]);
+        let before: Vec<_> = [read.clone()].into_iter().chain((0..48).map(half)).chain(planes()).collect();
+        let after: Vec<_> = [read.clone()].into_iter().chain(planes()).chain([("./LICENSE.txt".to_string(), vec![1; 700])]).chain((0..48).rev().map(half)).collect();
+        for all in [before, after] {
+            let day = Source::Here(tar(&all));
+            let found = run.block_on(halves(&day)).unwrap();
+            assert_eq!(found.len(), 48);
+            for (n, (at, size)) in found { assert_eq!((run.block_on(day.read(at, at + 1)).unwrap()[0] as usize, size), (n, 900_000)) }
+        }
+        assert!(run.block_on(halves(&Source::Here(tar(&planes().collect::<Vec<_>>())))).unwrap().is_empty());
+    }
+    #[test]
     fn the_only_plane_of_that_airline_at_both_ends_is_the_one() {
         let (lin, osl) = ((9.28, 45.45), (11.1, 60.19));
         let row = |hex: u32, a: i32, b: i32, alt: i16| { let mut r = vec![]; r.extend(hex.to_le_bytes()); r.extend(a.to_le_bytes()); r.extend(b.to_le_bytes()); r.extend(alt.to_le_bytes()); r.extend(0i16.to_le_bytes()); r };
@@ -291,6 +327,8 @@ mod tests {
         let run = tokio::runtime::Runtime::new().unwrap();
         let mut all: Vec<_> = d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|r| r.kind() == "flight" && r.moment("departed").is_some() && r.moment("arrived").is_some()).filter_map(|r| Some((d.way_of(r)?, d.airline(r)?.brand.code))).filter(|w| w.0.leaves > SINCE + 86400.).collect();
         all.sort_by(|a, b| b.0.leaves.total_cmp(&a.0.leaves));
+        // `TRIP_UNTIL=2026-03-01`: older ones.
+        if let Some(t) = std::env::var("TRIP_UNTIL").ok().and_then(|d| format!("{d}T00:00Z").parse::<jiff::Timestamp>().ok()) { all.retain(|w| w.0.leaves < t.as_second() as f64) }
         let some: Vec<_> = all.into_iter().take(4).map(|(l, b)| run.spawn(async move { let hex = crate::track::hex(&l.tail).await; (hex, who(&l, b, true).await, b) })).collect();
         for s in some { println!("{:?}", run.block_on(s).unwrap()) }
     }

@@ -55,8 +55,7 @@ fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
 }
 /// Why there is no track of a flight that has left.
 fn untracked(d: &Data, r: &Record, h: &Here) -> Why {
-    if r.text("registration").is_none() { return Why::NoTail }
-    let Some(way) = d.way_of(r) else { return Why::NoHour };
+    let Some(way) = d.way_of(r).or_else(|| d.way_unknown(r)) else { return if r.text("registration").is_none() { Why::NoTail } else { Why::NoHour } };
     if d.leg(r, h.now).is_some() || d.to_dig(Some(&r.id), h.now).any(|x| x.0.id == r.id) { return Why::Again }
     if way.leaves <= archive::SINCE { return Why::Old }
     if way.lands + archive::PUBLISHED > h.now.as_second() as f64 { Why::Later } else { Why::Unsaid }

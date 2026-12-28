@@ -323,7 +323,7 @@ impl App_ {
             let c = late_colour(5, look);
             out.push(self.come(n + 1, card(look).flex().flex_col().gap_2().children(hindered.into_iter().map(|(sign, text, word)| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(sign, 16., c))).child(div().flex_1().min_w_0().child(say(text, &[&word])))))));
         }
-        if !looked { self.lacks(gone, &mut out, look, cx) }
+        self.lacks(gone, &mut out, look, cx);
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }

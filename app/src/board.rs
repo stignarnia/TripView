@@ -138,26 +138,25 @@ pub fn looked_at(r: &Record) -> bool { r.kind() == "flight" && r.text("trip").is
 pub fn id(row: &Row, here: &str) -> String { format!("flight:board-{}-{}-{here}", row.number, row.plan.date()) }
 /// Where it is written when the service was asked about it last, whatever it said.
 pub fn asked_id(flight: &str) -> String { format!("answer:board-{}", flight.trim_start_matches("flight:")) }
-/// What the board says of a flight, as the fields of one's own.
+/// What was planned, as the fields of one's own. How it goes is asked as of every flight.
 pub fn fields(row: &Row, here: &str, arrivals: bool) -> Fields {
     let (a, b) = if arrivals { (row.code.as_str(), here) } else { (here, row.code.as_str()) };
     let at = |t: DateTime| json!({ "local": t.to_string(), "zone": airports::airport(here).map(|a| a.zone) });
-    let mut f = vec![("number", json!(row.number)), ("airline", json!(format!("company:{}", row.carrier()))), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), (if arrivals { "arrives" } else { "departs" }, at(row.plan))];
-    if let Some(t) = row.at { f.push((if arrivals { "arrives_expected" } else { "departs_expected" }, at(t))) }
-    if row.state == State::Cancelled { f.push(("cancelled", json!(true))) }
+    let f = vec![("number", json!(row.number)), ("airline", json!(format!("company:{}", row.carrier()))), ("from", json!(format!("place:{a}"))), ("to", json!(format!("place:{b}"))), (if arrivals { "arrives" } else { "departs" }, at(row.plan))];
     f.into_iter().map(|(k, v)| (k.into(), v)).collect()
 }
-/// Whether the service can say more of it: it speaks of flights of the day, and what is over does not change.
-pub fn may_change(r: &Record, now: Timestamp) -> bool {
+/// The board says one of the two hours: without the other it cannot be asked about like any flight. The service speaks only of flights of the day.
+pub fn lacks_an_hour(r: &Record, now: Timestamp) -> bool {
+    let hour = |k: &str| r.moment(k).is_some_and(|m| !m.day_only);
     let near = ["departs", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| m.order().duration_since(now).as_hours().abs() < 24));
-    near && r.moment("landed").or(r.moment("arrived")).is_none() && r.get("cancelled") != Some(&Value::Bool(true))
+    looked_at(r) && near && hour("departs") != hour("arrives")
 }
-/// Gate, terminal, belt and both hours of it: one question. None: the service speaks of another day, or knows nothing.
-pub async fn ask_more(key: Key, flight: Record, now: Timestamp) -> Result<Option<Fields>, Trouble> {
+/// Both hours of it, and the answer about it, for one question. None: the service speaks of another day, or knows nothing.
+pub async fn ask_more(key: Key, flight: Record, now: Timestamp) -> Result<Option<(Fields, Value)>, Trouble> {
     let Some(reply) = live::sky(&key, &format!("flight_status/{}", flight.text("number").unwrap_or_default())).await? else { return Ok(None) };
     Ok(more(&reply, &flight, now))
 }
-fn more(reply: &Value, f: &Record, now: Timestamp) -> Option<Fields> {
+fn more(reply: &Value, f: &Record, now: Timestamp) -> Option<(Fields, Value)> {
     // The board of arrivals does not say when it left, that of departures not when it lands.
     let (here, there) = if f.moment("departs").is_some() { ("departs", "arrives") } else { ("arrives", "departs") };
     let plan = f.moment(here)?;
@@ -169,10 +168,9 @@ fn more(reply: &Value, f: &Record, now: Timestamp) -> Option<Fields> {
     let hour = |end: &str| { let e = if end == "departs" { "departure" } else { "arrival" }; Some(json!({ "local": words[0][e]["scheduledTime"]["local"].as_str()?.replace(' ', "T") + ":00", "zone": zone(end)? })) };
     // Under the same number there may be the flight of another day.
     if hour(here)?["local"].as_str()?.get(..10)? != plan.local.date().to_string() { return None }
-    let mut out: Fields = vec![(here.into(), hour(here)?), (there.into(), hour(there)?)];
+    let out: Fields = vec![(here.into(), hour(here)?), (there.into(), hour(there)?)];
     let answer = live::read(&words, &with(out.clone())?, now)?;
-    for (k, v) in answer["fields"].as_object()? { out.push((k.clone(), v.clone())) }
-    Some(out)
+    Some((out, answer))
 }
 
 #[cfg(test)]
@@ -209,10 +207,13 @@ mod tests {
         let row = &b.sides[0][4];
         let f = made(&fields(row, "LIN", false)).unwrap();
         assert_eq!((id(row, "LIN").as_str(), f.text("from"), f.text("to"), looked_at(&f)), ("flight:board-XX5-2030-03-01-LIN", Some("place:LIN"), Some("place:LHR"), true));
-        assert!(may_change(&f, NOW.parse().unwrap()) && !may_change(&f, "2030-03-03T09:00:00Z".parse().unwrap()));
+        assert!(lacks_an_hour(&f, NOW.parse().unwrap()) && !lacks_an_hour(&f, "2030-03-03T09:00:00Z".parse().unwrap()));
         let reply = |day: &str| json!({ "status": "Scheduled", "departure": { "airport": "LIN • Milan", "scheduled_time": "09:20", "scheduled_date": day, "actual_time": "--:--", "actual_date": "", "terminal": "T0", "gate": "A18", "checkin": "8" },
             "arrival": { "airport": "LHR • London", "scheduled_time": "10:30", "scheduled_date": day, "estimated_time": "10:41", "estimated_date": day, "terminal": "5", "gate": "--", "baggage": "3" } });
-        let f = made(&more(&reply("1 Mar"), &f, NOW.parse().unwrap()).unwrap()).unwrap();
+        let (hours, answer) = more(&reply("1 Mar"), &f, NOW.parse().unwrap()).unwrap();
+        let known = made(&fields(row, "LIN", false).into_iter().chain(hours.clone()).collect()).unwrap();
+        assert!(!lacks_an_hour(&known, NOW.parse().unwrap()) && known.get("from_gate").is_none(), "an answer stays an answer");
+        let f = made(&hours.into_iter().chain(answer["fields"].as_object().unwrap().clone()).collect()).unwrap();
         assert_eq!((f.text("from_gate"), f.text("to_terminal"), f.text("belt"), f.moment("arrives").unwrap().zone.as_deref()), (Some("A18"), Some("5"), Some("3"), Some("Europe/London")));
         // It does not say when it is expected to leave: what the board said is not touched.
         assert_eq!((f.get("departs_expected"), f.moment("arrives_expected").unwrap().local.to_string()), (None, "2030-03-01T10:41:00".into()));

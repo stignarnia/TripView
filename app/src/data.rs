@@ -296,9 +296,11 @@ impl Data {
         // A plane younger than its flight is another one that has the number today.
         Some(since.until(self.begins(r)?.local.date()).ok()?.get_days() as f64 / 365.25).filter(|a| *a >= 0.)
     }
+    /// Every flight, in a trip or in none. Not those of a trip that is gone.
+    fn flights(&self) -> impl Iterator<Item = &Record> { self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_none_or(|t| self.trip(t).is_some())) }
     /// A tail number nobody has looked up yet.
     pub fn plane_unknown(&self) -> Option<&str> {
-        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r)).filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
+        self.records.values().filter(|r| r.kind() == "flight").filter_map(|r| r.text("registration")).find(|t| self.get(&live::plane_id(t)).is_none())
     }
     /// Whether it is this service's turn to be asked about a flight. `on`: all that can be asked now, for they share the work.
     pub fn due(&self, r: &Record, shop: &live::Shop, on: &[&live::Shop], now: jiff::Timestamp, pressed: bool) -> bool {
@@ -310,7 +312,7 @@ impl Data {
     }
     /// The flight to ask the service about now: of those that are due, the one that leaves first.
     pub fn to_ask(&self, now: jiff::Timestamp, shop: &live::Shop, on: &[&live::Shop], pressed: bool) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && r.text("trip").is_some_and(|t| self.trip(t).is_some()))
+        self.flights()
             .filter(|r| self.due(r, shop, on, now, pressed)).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
     /// What the user needs to know of next: a journey that is under way or near, else where they are staying, else whatever comes first.
@@ -324,23 +326,23 @@ impl Data {
     }
     /// The flight in the air now whose plane is known, the user's own first.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
-        self.records.values().filter(|r| r.kind() == "flight" && !crate::board::looked_at(r) && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
+        self.records.values().filter(|r| r.kind() == "flight" && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)
             .min_by_key(|r| (!r.members("people").any(|p| p == ME), self.begins(r).map(|m| m.order())))
     }
     /// Whether it leaves within a day: then one wants to know where its plane is.
     pub fn is_soon(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && self.state(&[r], now) == State::Planned && leaves(r).is_some_and(|t| t.duration_since(now).as_secs() < live::LOOKED_FOR * 3600) }
     /// The next flight whose plane is known already, the user's own first.
     pub fn awaited(&self, now: jiff::Timestamp) -> Option<&Record> {
-        self.records.values().filter(|r| !crate::board::looked_at(r) && r.text("registration").is_some() && self.is_soon(r, now)).min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
+        self.records.values().filter(|r| r.text("registration").is_some() && self.is_soon(r, now)).min_by_key(|r| (!r.members("people").any(|p| p == ME), leaves(r)))
     }
     /// Flights that landed not long ago: their track is still at hand, and is fetched without being asked for.
     pub fn landed(&self, now: jiff::Timestamp) -> impl Iterator<Item = &Record> {
-        self.records.values().filter(move |r| r.kind() == "flight" && !crate::board::looked_at(r) && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
+        self.records.values().filter(move |r| r.kind() == "flight" && self.state(&[r], now) == State::Done && self.ends(r).is_some_and(|m| now.duration_since(m.order()).as_secs() < track::AT_HAND))
     }
     /// What the track of a flight is found by. None: it is not known by which plane it was, or when, or where.
     pub fn way_of(&self, r: &Record) -> Option<track::Leg> { self.way_by(r, r.text("registration")?) }
     /// The same with a plane that is not known: only for the archive, which can tell whose it was if both hours are known.
-    fn way_unknown(&self, r: &Record) -> Option<track::Leg> { if r.text("registration").is_some() || !["arrived", "arrives_expected", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| !m.day_only)) { return None } self.airline(r)?; self.way_by(r, "") }
+    pub fn way_unknown(&self, r: &Record) -> Option<track::Leg> { if r.text("registration").is_some() || !["arrived", "arrives_expected", "arrives"].iter().any(|k| r.moment(k).is_some_and(|m| !m.day_only)) { return None } self.airline(r)?; self.way_by(r, "") }
     fn way_by(&self, r: &Record, tail: &str) -> Option<track::Leg> {
         let at = |keys: [&str; 3]| keys.iter().find_map(|k| r.moment(k)?.instant()).map(|t| t.as_second() as f64);
         let leaves = at(["departed", "departs_expected", "departs"])?;
@@ -366,7 +368,7 @@ impl Data {
     /// A flight that is long over and has no track, for the archive: the one on the page first, then the last flown. Each is looked for once, unless its plane or its time was corrected since.
     pub fn to_dig(&self, page: Option<&str>, now: jiff::Timestamp) -> impl Iterator<Item = (&Record, track::Leg)> {
         let now_s = now.as_second() as f64;
-        let mut all: Vec<_> = self.records.values().filter(|r| r.kind() == "flight" && (r.text("trip").is_some_and(|t| self.trip(t).is_some()) || crate::board::looked_at(r)) && self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r).or_else(|| self.way_unknown(r).filter(|_| crate::board::looked_at(r)))?)))
+        let mut all: Vec<_> = self.flights().filter(|r| self.state(&[r], now) == State::Done).filter_map(|r| Some((r, self.way_of(r).or_else(|| self.way_unknown(r))?)))
             .filter(|(r, l)| l.leaves > archive::SINCE && l.lands + archive::PUBLISHED < now_s && self.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string() && a["archive"].as_str() != Some(&l.sought()))).collect();
         all.sort_by(|a, b| (Some(b.0.id.as_str()) == page).cmp(&(Some(a.0.id.as_str()) == page)).then(b.1.leaves.total_cmp(&a.1.leaves)));
         all.into_iter()
