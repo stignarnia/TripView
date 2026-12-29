@@ -200,7 +200,9 @@ pub fn steps(d: &Data, r: &Ready, trip: Option<&str>) -> Result<(Vec<Step>, Stri
         if !seat.is_empty() && !seat.contains(',') { out.push(set(&ride, &format!("people/{p}/seat"), json!(seat))) }
         if p != owner && !on.contains(&p) { out.push(set(&trip, &format!("people/{p}"), json!(true))) }
     }
-    for (f, v) in [("number", &x.number), ("service", &x.service), ("coach", &x.coach), ("seats", &x.seats)] { if !v.trim().is_empty() { out.push(set(&ride, f, json!(v.trim()))) } }
+    // Whose these are, the ticket does not say.
+    let unsaid = if x.seats.split(", ").all(|s| who.iter().any(|w| w.1 == s)) { String::new() } else { x.seats.clone() };
+    for (f, v) in [("number", &x.number), ("service", &x.service), ("coach", &x.coach), ("seats", &unsaid)] { if !v.trim().is_empty() { out.push(set(&ride, f, json!(v.trim()))) } }
     if !x.company.is_empty() {
         let id = match d.company_called(&x.company) { Some(c) => c.id.clone(), None => { let id = new_id("company")?; out.extend([Step::Create(id.clone()), set(&id, "name", json!(x.company))]); id } };
         out.push(set(&ride, "company", json!(id)));
@@ -255,6 +257,10 @@ mod tests {
         let d = data(&s); let r = d.get(&id).unwrap();
         assert!(twice(&d, &both) && !twice(&d, &hers));
         assert_eq!((r.text(&format!("people/{ME}/seat")), r.text("people/person:ann/seat"), r.moment("departs").unwrap().zone.as_deref(), d.trips[0].people.len()), (Some("5C"), Some("5D"), Some("Europe/Rome"), 2));
+        // Each has their own, so nothing is said of all together. Without names it is.
+        assert_eq!(r.text("seats"), None);
+        let nameless = Ride { riders: vec![], seats: "5C, 5D".into(), ..all[0].clone() };
+        assert!(steps(&d, &check(&d, &nameless, today()).unwrap(), None).unwrap().0.iter().any(|s| format!("{s:?}").contains("5C, 5D")));
         // The station it arrived at is the one the next leaves from.
         let (st, id2) = steps(&d, &hers, None).unwrap(); apply(&mut s, &st).unwrap();
         let d = data(&s);

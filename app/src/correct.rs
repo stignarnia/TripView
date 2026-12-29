@@ -32,7 +32,7 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
     let Some(k) = kinds::kind(r.kind()) else { return out };
     for f in k.fields {
         let (name, section, v) = (t(f.name), t(f.section), r.get(f.key));
-        if ["trip", "owner", "status"].contains(&f.key) && k.item || f.key == "owner" { continue }
+        if ["trip", "owner", "status"].contains(&f.key) && k.item || ["owner", "seats"].contains(&f.key) { continue }
         match f.is {
             Type::Of("file") | Type::Set(_) | Type::Point => {}
             Type::Moment => {
@@ -54,11 +54,13 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
             Type::Of("company") => put(f.key, Part::Company, name, section, r.text(f.key).map(|c| d.company_name(c)).unwrap_or_default()),
             Type::Of("booking") => put(f.key, Part::Booking, t("Booking code"), section, r.text(f.key).and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).unwrap_or_default().into()),
             Type::Of(_) => {}
+            // Said of the whole trip, unless this one has its own.
+            _ if f.key == "purpose" => put(f.key, Part::Pick(PURPOSES), name, section, d.purpose(r).unwrap_or_default().into()),
             Type::Long => put(f.key, Part::Long, name, section, plain(v)),
             _ => put(f.key, picks(f.key).map_or(Part::Words, Part::Pick), name, section, plain(v)),
         }
     }
-    for key in r.fields().filter(|x| !x.contains('/') && !k.fields.iter().any(|f| f.key == *x) && matches!(r.get(x), Some(Value::String(_)))) { put(key, Part::Words, key, t("Other"), plain(r.get(key))) }
+    for key in r.fields().filter(|x| *x != "seats" && !x.contains('/') && !k.fields.iter().any(|f| f.key == *x) && matches!(r.get(x), Some(Value::String(_)))) { put(key, Part::Words, key, t("Other"), plain(r.get(key))) }
     if r.kind() == "person" { for key in r.fields().filter(|x| x.starts_with("loyalty/")) { put(key, Part::Words, &d.company_name(&key[8..]), t("Loyalty"), plain(r.get(key))) } }
     if k.fields.iter().any(|f| matches!(f.is, Type::Set("person"))) && r.kind() != "booking" {
         // Those on board first.
@@ -335,6 +337,18 @@ mod tests {
         let r = s.record("flight:1").unwrap().unwrap();
         assert_eq!((r.text(&format!("people/{ME}/seat")), r.get("from_gate"), data(&s).get("flight:1").unwrap().text("from_gate")), (Some("12A"), None, Some("B7")));
         assert_ne!(Some(r), before);
+    }
+    #[test]
+    fn the_purpose_of_the_trip_is_on_show_and_written_only_where_it_differs() {
+        let mut s = store(); s.edit(|e| { e.set("trip:1", "purpose", "leisure")?; e.set("flight:1", "seats", "1A, 1B") }).unwrap();
+        let d = data(&s); let all = entries(&d, d.get("flight:1").unwrap());
+        assert_eq!(all.iter().find(|e| e.key == "purpose").map(|e| (e.text.as_str(), e.part)), Some(("leisure", Part::Pick(PURPOSES))));
+        // The seats of all together are nowhere to type.
+        assert!(!all.iter().any(|e| e.key == "seats"));
+        assert_eq!(typed(&mut s, "flight:1", &[]), Ok(vec![]));
+        typed(&mut s, "flight:1", &[("purpose", Part::Pick(PURPOSES), "business")]).unwrap();
+        let own = |s: &Store, id: &str| s.record(id).unwrap().unwrap().text("purpose").map(String::from);
+        assert_eq!((own(&s, "flight:1").as_deref(), own(&s, "trip:1").as_deref()), (Some("business"), Some("leisure")));
     }
     #[test]
     fn a_flight_on_another_day_takes_its_times_and_its_trip_along() {

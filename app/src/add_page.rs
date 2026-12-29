@@ -169,7 +169,7 @@ impl App_ {
         let (names, hints) = if staying {
             ([tr("Name"), tr("City"), tr("Check-in"), tr("From (hour)"), tr("Check-out"), tr("Until (hour)"), tr("Address"), tr("Booking code")], ["", "", tr("1 March"), "15:00", tr("4 March"), "11:00", "", ""])
         } else if what > 0 {
-            ([tr("Number"), tr("Day"), tr("From"), tr("To"), tr("Leaves at"), tr("Arrives at"), tr("Coach"), tr("Seats")], ["9600", tr("1 March"), "Milano Centrale", "Roma Termini", "9:05", "12:40", "3", "12A"])
+            ([tr("Number"), tr("Day"), tr("From"), tr("To"), tr("Leaves at"), tr("Arrives at"), tr("Coach"), tr("Seat")], ["9600", tr("1 March"), "Milano Centrale", "Roma Termini", "9:05", "12:40", "3", "12A"])
         } else {
             ([tr("Flight number"), tr("Day"), tr("From"), tr("To"), tr("Leaves at"), tr("Lands at"), tr("Booking code"), tr("Seat")], ["AZ1234", tr("1 March"), "LIN", "JFK", "9:05", "12:40", "ABC123", "12A"])
         };

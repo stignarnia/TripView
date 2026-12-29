@@ -7,6 +7,9 @@ pub struct Editing { id: String, pub(super) all: Vec<(Entry, Option<Entity<Field
 impl Editing {
     /// The fields that are typed in, one after the other.
     pub fn fields(&self) -> impl Iterator<Item = &Entity<Field>> { self.all.iter().filter_map(|e| e.1.as_ref()) }
+    /// The people who are ticked now.
+    pub fn aboard(&self) -> Vec<String> { self.people().into_iter().filter(|p| p.1).map(|p| p.0).collect() }
+    fn people(&self) -> Vec<(String, bool)> { self.all.iter().filter(|e| e.0.part == Part::Yes).filter_map(|e| Some((e.0.key.strip_prefix("people/")?.to_string(), !e.0.text.is_empty()))).collect() }
 }
 
 impl App_ {
@@ -20,7 +23,9 @@ impl App_ {
             if let Some(f) = &field { listening.push(Self::listen(f, window, cx)) }
             (e, field)
         }).collect();
-        self.editing = Some(Editing { id: id.into(), all, bad: None, _listening: listening });
+        let e = Editing { id: id.into(), all, bad: None, _listening: listening };
+        self.crowd(e.people());
+        self.editing = Some(e);
     }
     fn listen(f: &Entity<Field>, window: &Window, cx: &mut Context<Self>) -> Subscription {
         cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } a.one_more(w, cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })
@@ -78,9 +83,17 @@ impl App_ {
             }));
             // The seats of one who is not on board are of no use.
             let (mut absent, mut half, mut under): (Option<String>, Option<Div>, Option<Div>) = (None, None, None);
+            // Those folded away are gathered apart, and stand below the others.
+            let (mut apart, mut tucked, mut crowd) = (div().flex().flex_col(), false, section == t("Travellers") && !self.crowd.away.is_empty());
             for k in i..end {
                 let (x, f) = &all[k];
                 if absent.as_ref().is_some_and(|p| x.key.starts_with(p.as_str())) { continue }
+                if x.key.starts_with("people/") && x.part == Part::Yes || x.part == Part::Someone {
+                    if let Some(h) = half.take() { inside = inside.child(h).children(under.take()) }
+                    let away = x.key.strip_prefix("people/").is_some_and(|p| self.crowd.away.iter().any(|a| a == p));
+                    if away != tucked { std::mem::swap(&mut inside, &mut apart); tucked = away }
+                    if x.part == Part::Someone && std::mem::take(&mut crowd) { let rows = std::mem::replace(&mut apart, div()); inside = inside.child(self.crowded(rows, look, cx).pt_3()) }
+                }
                 match (x.part, f) {
                     (Part::Yes, _) => {
                         if let Some(h) = half.take() { inside = inside.child(h).children(under.take()) }

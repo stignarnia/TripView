@@ -117,16 +117,20 @@ impl App_ {
         let open = self.chosen.unfolded.contains(&id);
         let part = self.springs.to(Kind::Selected, id, if open { 1. } else { 0. }).clamp(0., 1.);
         if part != if open { 1. } else { 0. } { self.smooth.inner.set(true) }
-        let level = self.level(id);
         let tall = ROW * (FIRST as f32 + more as f32 * part);
         let seen = (tall / ROW).ceil() as usize;
+        let button = self.fold_button(id, more, open, part, look, move |a, _| if !a.chosen.unfolded.remove(&id) { a.chosen.unfolded.insert(id); }, cx);
+        div().child(div().h(px(tall)).overflow_hidden().flex().flex_col().children(rows.into_iter().take(seen))).child(button)
+    }
+    /// Below a list that does not show all: how many more there are, or back to fewer.
+    pub(super) fn fold_button(&mut self, id: usize, more: usize, open: bool, part: f32, look: Look, on: impl Fn(&mut Self, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> Div {
+        let level = self.level(id);
         let grow = 3. * level.max(0.);
-        div().child(div().h(px(tall)).overflow_hidden().flex().flex_col().children(rows.into_iter().take(seen)))
-            .child(div().h(px(38.)).pt_1().child(div().id(id).relative().mx(px(3. - grow)).h(px(32. + grow)).rounded(px(16.)).flex().items_center().justify_center().gap_2().text_size(px(13. + 1.5 * level.max(0.))).font_weight(FontWeight::BOLD)
+        div().h(px(38.)).pt_1().child(div().id(id).relative().mx(px(3. - grow)).h(px(32. + grow)).rounded(px(16.)).flex().items_center().justify_center().gap_2().text_size(px(13. + 1.5 * level.max(0.))).font_weight(FontWeight::BOLD)
                 .text_color(mix_h(mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into(), level.max(0.))).bg(mix_h(mix(0x2563eb1c, 0x6b9bff30, look.night), mix(0xff8a0030, 0xff8a0044, look.night), level.max(0.)))
                 .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(if open { tr("Show fewer").to_string() } else { say("and {} more", &[&more.to_string()]) }))
                 .child(icon("more", 16., mix_h(mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into(), level.max(0.))).with_transformation(Transformation::rotate(radians(part * std::f32::consts::PI))))
-                .on_click(cx.listener(move |a, _, _, cx| { if !a.chosen.unfolded.remove(&id) { a.chosen.unfolded.insert(id); } cx.notify() }))))
+                .on_click(cx.listener(move |a, _, _, cx| { on(a, cx); cx.notify() })))
     }
 
     /// One of a kind: its sign, its name, how many flights, over a band as long as its part.

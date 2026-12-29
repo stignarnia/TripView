@@ -178,6 +178,7 @@ impl App_ {
             if t < 9. { if self.page != Page::Edit(one.clone()) { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one.clone()), window, cx) } self.go(Page::Edit(one), window, cx) } }
             else if let Page::Edit(_) = self.page { self.type_hour("09:30", cx); self.save_edits(window, cx) }
             if t > 2. && t < 9. { self.type_names(cx) }
+            self.show_crowd(t > 6.5 && t < 9., cx);
             if (3. ..9.).contains(&t) { self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y * ((t - 3.) / 3.).min(1.))) }
             if t > 12. && self.ask.is_none() && self.toast.is_some() { self.toast = None; self.ask(Ask::Delete(std::env::var("TRIP_SCRIPT").unwrap_or_default()[5..].into()), window, cx) }
             if t > 17. { cx.quit() }
@@ -190,6 +191,8 @@ impl App_ {
             let want = if one.starts_with("trip:") { Page::Trip(one.clone()) } else { Page::Item(one.clone()) };
             if self.page != want { self.go(want, window, cx) }
             if t > 4. && self.ask.is_none() { self.ask(Ask::Aboard(one), window, cx); for n in ["Cleo Reed", "Dan Reed"] { self.name.update(cx, |f, cx| f.set(n, cx)); self.tick_new(cx); } }
+            // All the people from the seventh second to the eleventh.
+            self.show_crowd((7. ..11.).contains(&t), cx);
             if t > 14. { cx.quit() }
             return
         }

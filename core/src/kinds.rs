@@ -54,7 +54,7 @@ pub static KINDS: &[Kind] = &[
             "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment, "took_off" "Took off" Moment;
         "Arrival": "to" "To" Of("place"), "to_terminal" "Terminal" Code, "to_gate" "Gate" Code, "belt" "Baggage belt" Code,
             "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "landed" "Landed" Moment, "arrived" "Actual" Moment;
-        "Travellers": "people" "Travellers" Set("person"), "seats" "Seats" Text,
+        "Travellers": "people" "Travellers" Set("person"),
             // Only where it is not the purpose of the whole trip.
             "purpose" "Purpose" Text;
         "Aircraft": "aircraft" "Aircraft" Text, "registration" "Registration" Code, "picture" "Picture" Of("file");
@@ -125,6 +125,7 @@ pub static KINDS: &[Kind] = &[
     Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": "value" "Value" Text; } },
 ];
 
+// `seats`: those of a ticket that does not say who sits where. Shown until each has their own, never typed.
 const GROUND: &[Field] = fields! {
     "Journey": "service" "Service" Text, "number" "Number" Code, "company" "Company" Of("company"), "status" "Status" Text, "cancelled" "Cancelled" Yes;
     "Departure": "from" "From" Of("place"), "from_platform" "Platform" Code, "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment;
