@@ -40,6 +40,7 @@ mod ui;
 pub use ui::widget;
 mod taps;
 mod delays;
+mod notices;
 mod routes;
 mod track;
 mod text;

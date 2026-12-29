@@ -180,7 +180,7 @@ fn queue(rows: &[Row], there: DateTime) -> Option<Value> {
 }
 
 fn utc(t: &str) -> Option<Timestamp> { TimeZone::UTC.to_timestamp(DateTime::strptime("%Y%m%d%H%M", t.get(..12)?).ok()?).ok() }
-/// The notices that may hold a flight up: the airport or a runway closed, a strike. Most are about cranes, lamps and taxiways.
+/// The notices that may hold a flight up: the airport or a runway closed, a strike, and what `notices.rs` finds. Most are about cranes, lamps and taxiways.
 fn notices(said: &Value, here: &Airport, when: Timestamp) -> Vec<Value> {
     let icao = airports::about(here.code).map_or("", |a| a.icao);
     let mut out = vec![];
@@ -192,7 +192,8 @@ fn notices(said: &Value, here: &Airport, when: Timestamp) -> Vec<Value> {
         let near = |a: Timestamp, z: Timestamp| a.as_second() - 12 * 3600 < when.as_second() && when.as_second() < z.as_second().saturating_add(12 * 3600);
         if !near(from, until) { continue }
         let strike = (body.contains("INDUSTRIAL ACTION") || body.contains("STRIKE")) && !["BIRD", "WILDLIFE", "LIGHTNING", "ANIMAL", "NO STRIKE"].iter().any(|w| body.contains(w));
-        let kind = if strike { ("strike", String::new()) } else if word("location") != icao || word("scope") == "FIR" { continue } else if closed(&body, &["AD", "AD AP", "AERODROME", "AIRPORT"]) { ("closed", String::new()) } else if let Some(r) = runway(&body) { ("runway", r) } else { continue };
+        let own = word("location") == icao && word("scope") != "FIR";
+        let kind = if strike { ("strike", String::new()) } else if own && closed(&body, &["AD", "AD AP", "AERODROME", "AIRPORT"]) { ("closed", String::new()) } else if let Some(r) = runway(&body).filter(|_| own) { ("runway", r) } else if let Some(k) = crate::notices::other(n, &body, here, icao) { k } else { continue };
         let times = match n["schedule"].as_str().filter(|s| !s.trim().is_empty()) { None => Some(vec![(from, until)]), Some(s) => times(s, from, until, when) };
         let estimated = end.ends_with("EST") || end == "PERM";
         match times {
@@ -318,7 +319,7 @@ fn warnings(all: &Value, a: Spot, z: Spot, leaves: Timestamp, lands: Timestamp) 
     }
     out
 }
-fn inside(area: &[Spot], p: Spot) -> bool {
+pub fn inside(area: &[Spot], p: Spot) -> bool {
     let mut is = false;
     for (n, a) in area.iter().enumerate() {
         let b = area[(n + 1) % area.len()];
@@ -326,6 +327,22 @@ fn inside(area: &[Spot], p: Spot) -> bool {
     }
     is
 }
+
+/// What the forecast for an airport says of that moment, and whether only at times.
+fn words_at(said: &Value, code: &str, at: i64) -> Vec<(String, bool)> {
+    let mut words: Vec<(String, bool)> = vec![];
+    for p in said["forecast"]["all"][code].as_array().into_iter().flatten().filter(|p| p["from"].as_i64().is_some_and(|a| a <= at) && p["until"].as_i64().is_some_and(|z| z > at)) {
+        for w in p["words"].as_array().into_iter().flatten().filter_map(Value::as_str) { let maybe = p["maybe"] == true; match words.iter_mut().find(|x| x.0 == w) { Some(x) => x.1 &= maybe, None => words.push((w.to_string(), maybe)) } }
+    }
+    words
+}
+/// Whether a notice of that kind matters: a landing system only where one lands without seeing, de-icing only where one leaves in snow or ice.
+pub fn counts(said: &Value, kind: &str, leaving: bool, code: &str, at: i64) -> bool {
+    let sky = |of: &[&str]| words_at(said, code, at).iter().any(|w| of.contains(&w.0.as_str()));
+    match kind { "ils" => !leaving && sky(&["fog", "low", "snow"]), "deice" => leaving && sky(&["snow", "ice"]), _ => true }
+}
+/// The kinds of `notices.rs`: their sign, and what they are called in the drawing.
+pub const OTHERS: [(&str, &str, &str); 6] = [("fuel", "drop", "Fuel"), ("deice", "snow", "De-icing"), ("ils", "landing", "ILS"), ("atc", "person", "Air traffic control"), ("airspace", "cloud", "Airspace"), ("shorter", "takeoff", "Shorter runway")];
 
 /// Why a flight to come may be late, as far as it is known now, the longest first.
 pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
@@ -373,6 +390,21 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                     else { out.push(Reason { part: "notices", sign: "warning", text: say("A runway of {} is closed at that hour: {}", &[&name(port.code), &names.join(", ")]), least: None }) }
                 }
                 if !now_on("strike").is_empty() || all.iter().any(|x| x["kind"] == "strike" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "person", text: say("A strike is announced for {} or the sky around it", &[&name(port.code)]), least: None }) }
+                for (kind, sign, _) in OTHERS {
+                    let mine: Vec<&Value> = now_on(kind).into_iter().chain(all.iter().copied().filter(|x| x["kind"] == kind && x["at_times"] == true)).collect();
+                    if mine.is_empty() || !counts(&said, kind, end == "from", port.code, at) { continue }
+                    let mut names: Vec<&str> = mine.iter().filter_map(|x| x["name"].as_str()).filter(|n| !n.is_empty()).collect(); names.sort(); names.dedup();
+                    let (town, names) = (name(port.code), names.join(", "));
+                    let text = match kind {
+                        "fuel" => say("Fuel is short or missing in {}", &[&town]),
+                        "deice" => say("De-icing is limited or missing in {}, with snow or ice at that hour", &[&town]),
+                        "ils" => say("A landing system of {} is out of use or limited, with little to be seen at that hour: {}", &[&town, if names.is_empty() { "ILS" } else { &names }]),
+                        "atc" => say("Air traffic control of {} is limited at that hour", &[&town]),
+                        "airspace" => say("The sky over {} is closed at that hour", &[&town]),
+                        _ => say("A runway of {} is shorter at that hour: {}", &[&town, &names]),
+                    };
+                    out.push(Reason { part: "notices", sign, text, least: None })
+                }
             }
         }
         if let Some(b) = fresh("boards") {
@@ -397,15 +429,12 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
         }
         if weather::wanted(d) {
             for (n, (port, plan)) in [(from, leaves), (to, lands)].into_iter().enumerate() {
-                let Some(all) = fresh("forecast").and_then(|f| f["all"][port.code].as_array()) else { continue };
+                if fresh("forecast").is_none_or(|f| !f["all"][port.code].is_array()) { continue }
                 // The forecast for the airport itself comes before the other one.
                 told[n] = true;
-                let mut words: Vec<(&str, bool)> = vec![];
-                for p in all.iter().filter(|p| p["from"].as_i64().is_some_and(|a| a <= plan.as_second()) && p["until"].as_i64().is_some_and(|z| z > plan.as_second())) {
-                    for w in p["words"].as_array().into_iter().flatten().filter_map(Value::as_str) { let maybe = p["maybe"] == true; match words.iter_mut().find(|x| x.0 == w) { Some(x) => x.1 &= maybe, None => words.push((w, maybe)) } }
-                }
+                let words = words_at(&said, port.code, plan.as_second());
                 for (w, maybe) in words {
-                    let (what, sign) = match w { "thunder" => (t("Thunderstorm"), "bolt"), "ice" => (t("Freezing rain"), "snow"), "snow" => (t("Snow"), "snow"), "fog" => (t("Fog"), "cloud"), "low" => (t("Very low clouds"), "cloud"), _ => (t("Strong wind"), "wind") };
+                    let (what, sign) = match w.as_str() { "thunder" => (t("Thunderstorm"), "bolt"), "ice" => (t("Freezing rain"), "snow"), "snow" => (t("Snow"), "snow"), "fog" => (t("Fog"), "cloud"), "low" => (t("Very low clouds"), "cloud"), _ => (t("Strong wind"), "wind") };
                     let text = match (n, maybe) { (0, false) => say("{} where you leave from, at that hour", &[what]), (0, true) => say("{} at times where you leave from, at that hour", &[what]), (_, false) => say("{} where you land, at that hour", &[what]), _ => say("{} at times where you land, at that hour", &[what]) };
                     out.push(Reason { part: ["here", "there"][n], sign, text, least: None })
                 }
@@ -450,6 +479,23 @@ mod tests {
         // Going to Palermo first, it turns around there too. One that stands elsewhere has not left before now.
         assert!(r(Some(pmo), None, fco, 1000.) > straight + 52 * 60 + 1800);
         assert_eq!(r(Some(fco), Some(1000.), fco, 9000.) - r(Some(fco), Some(1000.), fco, 8000.), 1000);
+    }
+    /// `TRIP_NOTAMS=folder`: what is kept of real answers, `<ICAO>.json` each.
+    #[test] #[ignore]
+    fn what_real_notices_say() {
+        let mut all = 0;
+        for f in std::fs::read_dir(std::env::var("TRIP_NOTAMS").unwrap()).unwrap().flatten() {
+            let icao = f.path().file_stem().unwrap().to_string_lossy().to_string();
+            let Some(here) = airports::all().find(|a| airports::about(a.code).is_some_and(|b| b.icao == icao)) else { println!("{icao}?"); continue };
+            let v: Value = serde_json::from_slice(&std::fs::read(f.path()).unwrap()).unwrap();
+            for n in v["notams"].as_array().into_iter().flatten() {
+                all += 1;
+                // Each on a day on which it is valid.
+                let Some(when) = n["effective"].as_str().and_then(utc) else { continue };
+                for k in notices(&json!({ "notams": [n] }), here, when).iter().take(1) { println!("{icao} {} {} | {} | {}", k["kind"], k["name"], n["q_code"], n["body"].as_str().unwrap().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(170).collect::<String>()) }
+            }
+        }
+        println!("of {all}");
     }
     #[test]
     fn of_all_notices_only_those_that_hold_flights_up_are_kept() {

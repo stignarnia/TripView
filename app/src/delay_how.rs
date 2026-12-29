@@ -83,7 +83,7 @@ impl App_ {
         out.push(part("clock", tr("Queues"), "SkyLink", worth(&of(&["boards"]), boards.is_some_and(|b| b["from"].is_object() || b["to"].is_object()), look), vec![both], look));
 
         let notices = fresh("notices");
-        let ends = [("from", from, leaves, "takeoff"), ("to", to, lands, "landing")].into_iter().filter_map(|(end, port, at, sign)| Some(Self::closures(notices.map(|n| &n[end]), port, at?, sign, look))).flatten().collect();
+        let ends = [("from", from, leaves, "takeoff"), ("to", to, lands, "landing")].into_iter().filter_map(|(end, port, at, sign)| Some(Self::closures(notices.map(|n| &n[end]), &said, port, at?, sign, look))).flatten().collect();
         out.push(part("warning", tr("Notices"), "NOTAM · SkyLink", worth(&of(&["notices"]), notices.is_some(), look), ends, look));
 
         if delays::american(from) || delays::american(to) {
@@ -204,7 +204,7 @@ impl App_ {
             .child(chips(if leaving { vec![chip(format!("9/10 ≥ {}", length(LEAST as u64)), true, look)] } else { vec![chip(format!("{} ≥ {}", tr("Average"), length(30)), true, look)] }))
     }
     /// The airport and its long runways around the hour of the plan: open, or closed from when until when.
-    fn closures(all: Option<&Value>, port: &Airport, plan: i64, sign: &'static str, look: Look) -> Vec<Div> {
+    fn closures(all: Option<&Value>, said: &Value, port: &Airport, plan: i64, sign: &'static str, look: Look) -> Vec<Div> {
         let all: Option<Vec<&Value>> = all.map(|a| a.as_array().into_iter().flatten().collect());
         let x = Axis { from: plan - 3 * 3600, to: plan + 3 * 3600 };
         let red = late_colour(15, look);
@@ -220,7 +220,19 @@ impl App_ {
         };
         let mut out = vec![row(sign, port.code.into(), "closed", None)];
         out.extend(airports::about(port.code).into_iter().flat_map(|a| a.runways).filter(|w| w.metres >= 1500).map(|w| row("more", w.name.into(), "runway", Some(w.name))));
+        let leaving = sign == "takeoff";
         if let Some(n) = all.as_ref().and_then(|a| a.iter().find(|n| n["kind"] == "strike")) { let (a, z) = (n["from"].as_i64().unwrap_or(x.from), n["until"].as_i64().unwrap_or(x.to)); out.push(lane("person", "", Some(0.5), vec![x.bar(a, z, amber(look))], ("+?".into(), amber(look)), look)) }
+        // What else is announced: amber where it matters for this flight, pale where the weather or the hour makes it harmless.
+        for (kind, sign, called) in delays::OTHERS {
+            let mut names: Vec<&str> = all.iter().flatten().filter(|n| n["kind"] == kind).map(|n| n["name"].as_str().unwrap_or_default()).collect(); names.sort(); names.dedup();
+            for name in names {
+                let mine: Vec<&Value> = all.iter().flatten().copied().filter(|n| n["kind"] == kind && n["name"] == name).collect();
+                let on = mine.iter().any(|n| n["at_times"] == true || n["from"].as_i64().is_some_and(|a| a <= plan) && n["until"].as_i64().is_some_and(|z| z > plan)) && delays::counts(said, kind, leaving, port.code, plan);
+                let ink = if on { amber(look) } else { look.soft.opacity(0.4) };
+                let bars = mine.iter().map(|n| x.bar(n["from"].as_i64().unwrap_or(x.from), n["until"].as_i64().unwrap_or(x.to), ink)).collect();
+                out.push(lane(sign, format!("{} {name}", tr(called)).trim(), Some(0.5), bars, if on { ("+?".into(), ink) } else { ("–".into(), look.soft) }, look))
+            }
+        }
         out.push(foot(0.5, clock(plan, port.zone), look));
         out
     }
