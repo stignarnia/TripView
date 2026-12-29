@@ -80,7 +80,7 @@ impl App_ {
             match days.last_mut() { Some(l) if l.0 == day => l.1.push(n), _ => days.push((day, vec![n])) }
         }
         let (picture, dates, start, ways) = (t.picture.clone(), span(t.start, t.end), t.start, t.ways.clone());
-        let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, cap(tr(p))));
+        let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, tr(&cap(p)).to_string()));
         let (sections, papers) = d.get(trip).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
             .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
@@ -253,7 +253,7 @@ impl App_ {
         let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
         let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
-        let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| cap(tr(p))));
+        let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
         let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));

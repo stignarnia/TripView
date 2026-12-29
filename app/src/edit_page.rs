@@ -109,7 +109,7 @@ impl App_ {
                         // One that is kept but not among them is offered too.
                         let mut picks: Vec<String> = words.iter().map(|w| w.to_string()).collect();
                         if !x.was.is_empty() && !picks.contains(&x.was) { picks.push(x.was.clone()) }
-                        let picks: Vec<_> = picks.into_iter().map(|w| { let on = x.text == w; let name = cap(t(&w)); self.pill(Button::Pick(format!("{} {w}", x.key)), &name, on, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = if on { String::new() } else { w.clone() }; cx.notify() }, cx) }).collect();
+                        let picks: Vec<_> = picks.into_iter().map(|w| { let on = x.text == w; let name = if x.key == "purpose" { t(&cap(&w)).to_string() } else { cap(t(&w)) }; self.pill(Button::Pick(format!("{} {w}", x.key)), &name, on, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = if on { String::new() } else { w.clone() }; cx.notify() }, cx) }).collect();
                         inside = inside.child(div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(x.name.clone())).child(div().flex().flex_wrap().gap_2().children(picks)));
                     }
                     (_, Some(f)) => {
