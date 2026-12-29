@@ -419,6 +419,8 @@ impl App_ {
         let now = jiff::Timestamp::now();
         let page = match &self.page { Page::Item(i) => d.get(i), _ => None };
         let Some((flight, leg, flying)) = page.into_iter().chain(d.landed(now)).filter(|r| self.shown.rest.get(&r.id).is_none_or(|t| *t < Instant::now())).find_map(|r| { let (l, f) = d.leg(r, now)?; Some((r.id.clone(), l, f)) }) else { return };
+        // It leaves about now, and may be heard any moment.
+        let just = now.as_second() as f64 - leg.leaves < 3600.;
         let recent = flying && self.shown.flight == flight && self.shown.track.is_some() && self.shown.whole.is_some_and(|t| t.elapsed() < Duration::from_secs(300));
         let known = d.get(&track::hex_id(&leg.tail)).and_then(|a| a.get("answer").cloned());
         let said = live::SERVICES.iter().find_map(|s| d.get(&live::answer_id(&flight, s))?.get("answer")?["hex"].as_str().map(str::to_lowercase)).filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
@@ -438,7 +440,7 @@ impl App_ {
                 a.shown.busy = false;
                 let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.trouble(tr("The way a plane flew: the service did not answer.").into()); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
                 if flying {
-                    a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else { 600 }));
+                    a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else if just { 120 } else { 600 }));
                     if let Some(t) = live && a.shown.flight == flight {
                         match &mut a.shown.track { Some(old) if recent => { let n = old.points.len(); old.grow(t); if old.points.len() == n { a.shown.whole = a.shown.whole.filter(|w| w.elapsed() < Duration::from_secs(120)) } } _ => (a.shown.track, a.shown.whole, a.shown.at) = (Some(t), Some(Instant::now()), None) }
                         a.where_it_goes(&flight, window, cx);

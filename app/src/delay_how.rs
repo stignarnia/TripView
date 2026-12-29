@@ -29,9 +29,10 @@ impl Axis {
 }
 fn bar(a: f32, z: f32, colour: Hsla) -> Div { div().absolute().bottom(px(5.)).h(px(10.)).left(at_(a)).w(at_((z - a).max(0.008))).rounded(px(4.)).bg(colour) }
 /// One line of a drawing: a sign, what lies on the track with words over it, and a number. `plan`: where the plan is.
-fn lane(sign: &'static str, words: &str, plan: Option<f32>, on: Vec<Div>, right: (String, Hsla), look: Look) -> Div {
+fn lane(sign: &'static str, words: &str, plan: Option<f32>, on: Vec<Div>, right: (String, Hsla), look: Look) -> Div { lane_of(icon(sign, 17., look.soft).into_any_element(), words, plan, on, right, look) }
+fn lane_of(sign: AnyElement, words: &str, plan: Option<f32>, on: Vec<Div>, right: (String, Hsla), look: Look) -> Div {
     div().h(px(LANE)).flex().items_center()
-        .child(div().flex_none().w(px(LEFT)).child(icon(sign, 17., look.soft)))
+        .child(div().flex_none().w(px(LEFT)).child(sign))
         .child(div().relative().flex_1().min_w_0().h_full()
             .child(div().absolute().left_0().right_0().bottom(px(9.5)).h(px(1.)).bg(look.line))
             .children(plan.map(|p| div().absolute().top_0().bottom_0().left(at_(p)).w(px(2.)).bg(rgba(BLUE)).opacity(0.7)))
@@ -62,7 +63,7 @@ fn chip(text: String, counts: bool, look: Look) -> Div {
 fn chips(all: Vec<Div>) -> Div { div().pt_2().flex().flex_wrap().gap_1().children(all) }
 
 impl App_ {
-    pub(super) fn how_late(&self, item: &str, look: Look) -> Option<Vec<AnyElement>> {
+    pub(super) fn how_late(&self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Vec<AnyElement>> {
         let d = self.data.as_ref().ok()?;
         let (r, now) = (d.get(item)?, jiff::Timestamp::now());
         let (from, to) = (d.airport(r.text("from")?)?, d.airport(r.text("to")?)?);
@@ -75,7 +76,7 @@ impl App_ {
         let mut out = vec![Self::together(&why, ["plane", "boards", "notices", "held", "forecast", "warnings"].iter().any(|w| fresh(w).is_some()), look)];
 
         let plane = fresh("plane").filter(|p| p["tail"].as_str() == r.text("registration"));
-        out.push(part("flight", tr("The plane"), "adsb.lol", worth(&of(&["plane"]), plane.is_some(), look), Self::plane_way(plane, leaves, from, look), look));
+        out.push(part("flight", tr("The plane"), "adsb.lol", worth(&of(&["plane"]), plane.is_some(), look), self.plane_way(plane, leaves, from, look, cx), look));
 
         let boards = fresh("boards");
         let both = div().flex().gap_4().children([("from", from, "takeoff"), ("to", to, "landing")].map(|(end, port, sign)| Self::queue(boards.map(|b| &b[end]), end == "from", port, sign, look)));
@@ -135,33 +136,44 @@ impl App_ {
             .children(lanes).child(chips(vec![chip(format!("< {}", length(LEAST as u64)), false, look), chip("A + B".into(), false, look), chip("max(A, B)".into(), true, look)])).into_any_element()
     }
     /// What the plane has to do before it can leave: each step begins where the one before it ends.
-    fn plane_way(p: Option<&Value>, leaves: Option<i64>, from: &Airport, look: Look) -> Vec<Div> {
+    fn plane_way(&self, p: Option<&Value>, leaves: Option<i64>, from: &Airport, look: Look, cx: &mut Context<Self>) -> Vec<Div> {
         let steps: Vec<(&str, &str, &str, i64, i64)> = p.and_then(|p| p["way"].as_array()).into_iter().flatten().filter_map(|s| Some((s[0].as_str()?, s[1].as_str()?, s[2].as_str()?, s[3].as_i64()?, s[4].as_i64()?))).collect();
-        let sign = |s: &str| match s { "fly" => "flight", "turn" => "sync", _ => "takeoff" };
+        // `n`: which step, for the same may come twice. `here`: at the airport the flight leaves from.
+        let mut sign = |n: usize, s: &str, here: bool| {
+            let (sign, text) = match s {
+                "fly" => ("flight", tr("The flight of the plane before yours. It cannot land sooner: a straight line, at 900 km/h or more.")),
+                "turn" if here => ("sync", tr("Turnaround: passengers off, cleaning, fuel, passengers on, and out to the runway. Counted as fast as it usually gets for this type of plane.")),
+                "turn" => ("sync", tr("It goes elsewhere first: it has to turn around there before it flies to you.")),
+                "taxi" => ("takeoff", tr("From the gate to the runway. It is taken off again, for your time is that of leaving the gate.")),
+                _ => ("clock", tr("When it can leave the gate, at the earliest. What lies past the blue line is the delay.")),
+            };
+            self.hint(&format!("{n} {s}"), sign, text, look, cx)
+        };
         let rules = chips(vec![chip(format!("> {}", length(ANOTHER as u64)), false, look), chip(format!("< {}", length(LEAST as u64)), false, look)]);
         let (Some(plan), Some(last)) = (leaves, steps.last()) else {
             // The same steps, empty.
-            let empty = [("fly", 0.05, 0.4), ("turn", 0.4, 0.8), ("taxi", 0.68, 0.8)].map(|(s, a, z)| lane(sign(s), "", Some(0.5), vec![bar(a, z, look.line)], ("–".into(), look.soft), look));
+            let mut n = 0;
+            let empty = [("fly", 0.05, 0.4), ("turn", 0.4, 0.8), ("taxi", 0.68, 0.8), ("ready", 0.5, 0.68)].map(|(s, a, z)| lane_of({ n += 1; sign(n, s, true) }, if s == "ready" { tr("Ready") } else { "" }, Some(0.5), vec![bar(a, z, look.line)], ("–".into(), look.soft), look));
             return empty.into_iter().chain([foot(0.5, leaves.map(|t| clock(t, from.zone)).unwrap_or_default(), look), rules]).collect();
         };
         let ready = last.3;
         // What lies long before is cut: only its end matters.
         let x = Axis::of(steps.iter().flat_map(|s| [s.3.max(plan - 6 * 3600), s.4]), plan);
         let blue: Hsla = mix(BLUE, 0x8db4ffff, look.night);
-        let mut out: Vec<Div> = steps.iter().map(|(s, a, b, t, z)| {
+        let mut out: Vec<Div> = steps.iter().enumerate().map(|(n, (s, a, b, t, z))| {
             let (words, colour, right) = match *s {
                 "fly" => (format!("{a} → {b}"), blue, clock(*z, from.zone)),
                 "turn" => (a.to_string(), look.soft, format!("+{}", length(((z - t) / 60) as u64))),
                 _ => (a.to_string(), look.soft.opacity(0.45), format!("−{}", length(((z - t) / 60) as u64))),
             };
-            lane(sign(s), &words, Some(x.at(plan)), vec![x.bar(*t, *z, colour)], (right, look.text), look)
+            lane_of(sign(n + 1, s, *a == from.code), &words, Some(x.at(plan)), vec![x.bar(*t, *z, colour)], (right, look.text), look)
         }).collect();
         let late = (ready - plan).div_euclid(60);
         let counts = (LEAST..=ANOTHER).contains(&late);
         let ink = if counts { late_colour(late, look) } else if late > ANOTHER { look.soft } else { green(look) };
         let gap = x.bar(plan.min(ready), plan.max(ready), if late > 0 { ink } else { ink.opacity(0.35) });
         let dot = div().absolute().bottom(px(3.)).left(at_(x.at(ready))).ml(px(-7.)).size(px(14.)).rounded_full().bg(ink);
-        out.push(lane("clock", tr("Ready"), Some(x.at(plan)), vec![gap, dot], (clock(ready, from.zone), ink), look));
+        out.push(lane_of(sign(0, "ready", true), tr("Ready"), Some(x.at(plan)), vec![gap, dot], (clock(ready, from.zone), ink), look));
         out.push(foot(x.at(plan), format!("{} {}", tr("Planned"), clock(plan, from.zone)), look));
         out.push(rules);
         out

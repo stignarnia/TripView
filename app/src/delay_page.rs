@@ -76,7 +76,11 @@ impl App_ {
     pub(super) fn play_how(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Item(one.into()) { self.go(Page::Item(one.into()), window, cx) }
         if t > 2. && t < 9. && self.modals.open.is_none() { self.open_modal(modal::About::Delay(one.into()), cx) }
-        if t > 5. { self.modals.scroll.set_offset(point(px(0.), -self.modals.scroll.max_offset().y)) }
+        // `TRIP_POINT=x,y`: the pointer goes there, instead of down the page.
+        if let Some((x, y)) = std::env::var("TRIP_POINT").ok().and_then(|p| { let (x, y) = p.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) }) {
+            if t > 3. && !self.ignore_up { self.ignore_up = true; let at = point(px(x), px(y)); window.defer(cx, move |w, cx| { w.dispatch_event(gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position: at, pressed_button: None, modifiers: Default::default() }), cx); }) }
+        }
+        else if t > 5. { self.modals.scroll.set_offset(point(px(0.), -self.modals.scroll.max_offset().y)) }
         if t > 12. { cx.quit() }
     }
     /// `TRIP_SCRIPT=delay:<flight>`: its page, with what may delay it. It asks: only on a copy of the data.
