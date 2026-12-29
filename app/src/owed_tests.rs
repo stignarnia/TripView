@@ -91,3 +91,31 @@ fn the_sums_of_israel_rise_with_its_prices() {
 #[test]
 #[ignore = "asks Israel's statistics office"]
 fn the_prices_of_a_year() { println!("{:?}", tokio::runtime::Runtime::new().unwrap().block_on(ask_prices(2027, jiff::Timestamp::now()))) }
+#[test]
+fn only_the_laws_of_both_ends_are_told() {
+    let of = |a: &str, b: &str, day: &str| LAWS.iter().filter(|l| [a, b].iter().any(|x| l.is_of(airports::airport(x).unwrap(), day.parse().unwrap()))).map(|l| l.lands[0]).collect::<Vec<_>>();
+    assert_eq!(of("TLV", "DXB", "2026-03-01"), ["IL"]);
+    assert_eq!(of("FCO", "TLV", "2026-03-01"), ["EU", "IL"]);
+    assert_eq!(of("FCO", "ZRH", "2026-03-01"), ["EU"]);
+    assert_eq!((of("LHR", "FCO", "2026-03-01"), of("LHR", "FCO", "2019-03-01")), (vec!["EU", "GB"], vec!["EU"]));
+    assert_eq!(of("LIM", "UIO", "2026-03-01"), ["PE"]);
+    assert!(of("JFK", "DXB", "2026-03-01").is_empty());
+}
+#[test]
+fn of_several_laws_the_one_that_gives_most_is_shown() {
+    let day = "2026-03-01";
+    let of = |land: &'static str, sum: Sum, small: Option<f64>| Owed { land, law: LAWS.iter().find(|l| l.lands.contains(&land)).unwrap(), at: (0, 0), sum, small, flight: "flight:1".into() };
+    let mut s = Store::in_memory().unwrap();
+    s.edit(|e| { e.set("trip:1", "name", "x")?; e.set("flight:1", "trip", "trip:1")?; e.set("flight:1", "departs", json!({ "local": "2026-03-01T10:00:00", "zone": "UTC" }))?;
+        e.set(&format!("answer:rates-{day}"), "answer", json!({ "day": day, "rates": { "GBP": 0.8, "CAD": 1.6 } })) }).unwrap();
+    let d = Data::from(&s, std::env::temp_dir()).unwrap();
+    let lands = |all: &[Owed]| best(&d, all).iter().map(|o| o.land).collect::<Vec<_>>();
+    let (eu, gb) = (of("EU", Sum::Of(250., "EUR"), None), of("GB", Sum::Of(220., "GBP"), None));
+    assert_eq!(lands(&[eu.clone(), gb.clone()]), ["GB"]);
+    // 1000 dollars are 625 euros, but 500 for a small airline are 312: nobody can say which is more.
+    assert_eq!(lands(&[of("EU", Sum::Of(600., "EUR"), None), of("CA", Sum::Of(1000., "CAD"), Some(500.))]), ["EU", "CA"]);
+    assert_eq!(lands(&[eu.clone(), of("CA", Sum::Of(1000., "CAD"), Some(500.))]), ["CA"]);
+    // A percentage of a price that is not known.
+    assert_eq!(lands(&[eu.clone(), of("PE", Sum::Part(25.), None)]), ["EU", "PE"]);
+    assert_eq!((lands(&[eu.clone(), eu.clone()]).len(), lands(&[]).len()), (1, 0));
+}

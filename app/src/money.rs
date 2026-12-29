@@ -112,17 +112,20 @@ fn lines(d: &Data, all: impl Iterator<Item = Money>, said: Option<&Value>, witho
     } else { Err(without) } }).collect()
 }
 /// Such a sum in the user's own money, by the rates of that day, or the last there are for one that is not over.
-pub fn in_own(d: &Data, amount: f64, code: &str, day: Date) -> Option<String> {
+pub fn in_own(d: &Data, amount: f64, code: &str, day: Date) -> Option<String> { Some(own_words(d, changed(d, amount, code, day)?)) }
+/// The same as a number, to compare.
+pub fn changed(d: &Data, amount: f64, code: &str, day: Date) -> Option<f64> {
     let home = home(d);
-    let own = if code == home { amount } else {
-        let last = d.get(ANSWER).and_then(|r| r.get("answer")).filter(|a| a["day"].as_str().and_then(|x| x.parse::<Date>().ok()).is_some_and(|x| x <= day));
-        let said = d.get(&day_id(day)).and_then(|r| r.get("answer")).or(last)?;
-        let rate = |c: &str| if c == "EUR" { Some(1.) } else { said["rates"][c].as_f64().filter(|r| *r > 0.) };
-        amount / rate(code)? * rate(home)?
-    };
+    if code == home { return Some(amount) }
+    let last = d.get(ANSWER).and_then(|r| r.get("answer")).filter(|a| a["day"].as_str().and_then(|x| x.parse::<Date>().ok()).is_some_and(|x| x <= day));
+    let said = d.get(&day_id(day)).and_then(|r| r.get("answer")).or(last)?;
+    let rate = |c: &str| if c == "EUR" { Some(1.) } else { said["rates"][c].as_f64().filter(|r| *r > 0.) };
+    Some(amount / rate(code)? * rate(home)?)
+}
+fn own_words(d: &Data, own: f64) -> String {
     // Whole where it is, or where cents do not matter.
     let text = if own >= 1000. || (own - own.round()).abs() < 0.005 { crate::words::thousands(own.round() as u64) } else { format!("{own:.2}") };
-    Some(format!("{} {}", if language() == Language::Italian && text.contains('.') && own < 1000. { text.replace('.', ",") } else { text }, sign(home)))
+    format!("{} {}", if language() == Language::Italian && text.contains('.') && own < 1000. { text.replace('.', ",") } else { text }, sign(home(d)))
 }
 fn sign(code: &str) -> &str { if code == "EUR" { "€" } else { code } }
 /// A round sum of it that is worth one or more of the user's own. `rate`: how much of it is one of those.

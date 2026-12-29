@@ -223,6 +223,12 @@ impl App_ {
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("delay:").map(String::from)) { return self.play_delay(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("where:").map(String::from)) { return self.play_where(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }
+        // `TRIP_SCRIPT=way:<first flight>`: the page of connecting ones.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("way:").map(String::from)) {
+            if self.page != Page::Way(one.clone()) { self.go(Page::Way(one), window, cx) }
+            if t > 12. { cx.quit() }
+            return
+        }
         // One item by its id, by day and in the dark.
         // `TRIP_SCRIPT=inside:<code>`, or `inside:<code>@13`: the first page, and the map flies close to that airport.
         if let Some(code) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("inside:").map(String::from)) {

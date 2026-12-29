@@ -8,8 +8,8 @@ pub(super) fn owed_card(d: &Data, all: &[Owed], missed: bool, look: Look, why: A
     if all.is_empty() { return None }
     let c = late_colour(5, look);
     let head = tr(if missed { "A connection was missed: you may be owed compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed compensation: ask the airline, unless the cause was out of its control" });
-    let rows = all.iter().map(|o| {
-        let said = owed::shown(d, o);
+    let rows = owed::best(d, all).into_iter().map(|o| {
+        let said = owed::shown(d, &o);
         let mut notes = vec![];
         if let Sum::Part(p) = o.sum { let p = format!("{p}%"); notes.push(if d.get(&o.flight).and_then(|r| d.share(r)).is_some() { say("{} of the price of this flight", &[&p]) } else { tr("Of the price of this flight, which is not in the booking").to_string() }) }
         if let Some((_, Some(small))) = &said { notes.push(say("{} if it carries fewer than two million passengers a year", &[small])) }
@@ -32,21 +32,26 @@ fn when(law: &Law, r: &Row) -> String {
 }
 
 impl App_ {
-    /// Every law with its rules, those that count for this flight first, and the one that counts lit.
+    /// The laws of the country it leaves from and of the one it goes to, those that count first, and the sum that counts lit. One of another country is there only where it counts too, such as Britain's for its airlines.
     pub(super) fn how_owed(&self, flight: &str, way: bool, look: Look, cx: &mut Context<Self>) -> Option<Vec<AnyElement>> {
         let d = self.data.as_ref().ok()?;
         let r = d.get(flight)?;
         let day = d.begins(r)?.local.date();
-        let owed = if way { d.owed_on_the_way(&d.way(flight)) } else { d.owed(r) };
+        let legs = if way { d.way(flight) } else { vec![r] };
+        let owed = if way { d.owed_on_the_way(&legs) } else { d.owed(r) };
+        let ends: Vec<_> = [legs.first()?.text("from"), legs.last()?.text("to")].into_iter().flatten().filter_map(|p| d.airport(p)).collect();
         let of = |l: &Law| owed.iter().find(|o| o.law.name == l.name);
-        let (first, rest): (Vec<&Law>, Vec<&Law>) = LAWS.iter().partition(|l| of(l).is_some());
+        let best = owed::best(d, &owed);
+        let (first, rest): (Vec<&Law>, Vec<&Law>) = LAWS.iter().filter(|l| of(l).is_some() || ends.iter().any(|a| l.is_of(a, day))).partition(|l| of(l).is_some());
         let intro = div().text_sm().text_color(look.soft).child(tr("Each country has its own law. The airline owes nothing where the cause was out of its control. Sums are for each passenger, in your own currency on the day of the flight."));
         let mut out = vec![intro.into_any_element()];
-        out.extend(first.into_iter().chain(rest).map(|l| Self::law(d, l, of(l), day, look, cx)));
+        let wins = |l: &Law| best.iter().any(|o| o.law.name == l.name);
+        let (won, less): (Vec<&Law>, Vec<&Law>) = first.into_iter().partition(|l| wins(l));
+        out.extend(won.into_iter().chain(less).chain(rest).map(|l| Self::law(d, l, of(l), wins(l), day, look, cx)));
         Some(out)
     }
-    fn law(d: &Data, law: &'static Law, owed: Option<&Owed>, day: Date, look: Look, cx: &mut Context<Self>) -> AnyElement {
-        let lit = late_colour(5, look);
+    fn law(d: &Data, law: &'static Law, owed: Option<&Owed>, wins: bool, day: Date, look: Look, cx: &mut Context<Self>) -> AnyElement {
+        let lit = if wins { late_colour(5, look) } else { look.text };
         let name = owed.map_or_else(|| law.lands.iter().map(|l| land_name(l)).collect::<Vec<_>>().join(", "), |o| land_name(o.land).into());
         let right = match owed {
             Some(o) => div().flex_none().font_weight(FontWeight::BOLD).text_color(lit).child(owed::shown(d, o).map_or("…".into(), |s| s.0)),
@@ -63,7 +68,7 @@ impl App_ {
                 let text = if r.money == "%" { say("{} of the price", &[&format!("{sum}%")]) } else { owed::worth(d, law, *sum, r.money, day).unwrap_or("…".into()) };
                 // From how far, where the last one has no end.
                 let far = if km.is_finite() { say("up to {}", &[&distance_words(*km)]) } else if let Some(before) = k.checked_sub(1).map(|b| r.sums[b].0) { say("over {}", &[&distance_words(before)]) } else { String::new() };
-                div().flex_1().min_w_0().rounded(px(8.)).px_1().py_1().border_1().border_color(if on { lit } else { look.line }).when(on, |e| e.bg(lit.opacity(0.14))).flex().flex_col().items_center()
+                div().flex_1().min_w_0().rounded(px(8.)).px_1().py_1().border_1().border_color(if on { lit } else { look.line }).when(on && wins, |e| e.bg(lit.opacity(0.14))).flex().flex_col().items_center()
                     .child(div().text_sm().font_weight(FontWeight::BOLD).when(on, |e| e.text_color(lit)).child(text)).when(!far.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).child(far)))
             });
             div().pt_2().child(div().pb_1().text_xs().text_color(look.soft).child(words)).child(div().flex().gap_1().children(boxes))
@@ -72,7 +77,7 @@ impl App_ {
         let since = if law.late_since > law.since { say("Counted here for flights from {} on, and for delays from {} on", &[&date(law.since), &date(law.late_since)]) } else { say("Counted here for flights from {} on", &[&date(law.since)]) };
         div().mt_4().pt_3().border_t_1().border_color(look.line).flex().flex_col()
             .child(div().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().font_weight(FontWeight::BOLD).child(name)).child(right))
-            .child(source).child(div().pt_1().text_sm().child(tr(law.who))).children(rows)
+            .child(source).when(owed.is_some() && !wins, |e| e.child(div().pt_1().text_sm().child(tr("It holds too, but gives less: one is paid only once")))).child(div().pt_1().text_sm().child(tr(law.who))).children(rows)
             .child(div().pt_2().text_xs().text_color(look.soft).child(since))
             .when(law.indexed, |e| e.child(div().text_xs().text_color(look.soft).child(say("The sums rise with prices every January, by the law itself: these are those of {}", &[&day.year().to_string()]))))
             .into_any_element()

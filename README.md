@@ -46,7 +46,7 @@ On Android:
 Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service: SkyLink, aviationstack or AeroDataBox, and their free plans are enough. With several keys they share the work, and where one has nothing left, the next is asked. Without one, everything else still works.
 
 - **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
-- **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of every country and the day each was read.
+- **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of the countries it links and the day each was read.
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
 - **Any flight.** Type a number in the search, or press a line on the board of an airport.
 

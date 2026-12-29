@@ -146,6 +146,8 @@ impl Case<'_> {
     fn with(&self, homes: &[&str]) -> bool { self.homes.iter().all(|h| h.is_some_and(|h| homes.contains(&h))) }
 }
 impl Law {
+    /// Whether it is of the country a flight leaves from or lands in, whoever flies it.
+    pub fn is_of(&self, a: &Airport, day: Date) -> bool { self.lands.contains(&a.country) && !(a.country == "GB" && day < self.since) || self.lands[0] == "EU" && (EUROPE.contains(&a.country) || a.country == "GB" && day < date(2021, 1, 1)) }
     /// Whose it is for this flight, if it holds for it.
     fn holds(&self, c: &Case) -> Option<&'static str> {
         let land = self.lands[0];
@@ -198,9 +200,23 @@ pub fn missing(d: &Data, open: Option<&str>, today: Date) -> (Vec<Date>, Vec<i16
     (open.and_then(day).filter(|x| codes().any(|c| money::lacks(d, *x, c))).into_iter().collect(), years)
 }
 /// One sum of a law in the user's own money, on the day of a flight. None while what is needed for it is asked for.
-pub fn worth(d: &Data, law: &Law, sum: f64, code: &str, day: Date) -> Option<String> {
-    let sum = if law.indexed { (sum * factor(d, day.year())? / 10.).round() * 10. } else { sum };
-    money::in_own(d, sum, code, day)
+pub fn worth(d: &Data, law: &Law, sum: f64, code: &str, day: Date) -> Option<String> { money::in_own(d, of_year(d, law, sum, day)?, code, day) }
+fn of_year(d: &Data, law: &Law, sum: f64, day: Date) -> Option<f64> { if law.indexed { Some((sum * factor(d, day.year())? / 10.).round() * 10.) } else { Some(sum) } }
+/// The least and the most it may be, in the user's own money. None where the price or a rate is missing.
+fn between(d: &Data, o: &Owed) -> Option<(f64, f64)> {
+    let r = d.get(&o.flight)?;
+    let day = d.begins(r)?.local.date();
+    let own = |a: f64, c: &str| money::changed(d, of_year(d, o.law, a, day)?, c, day);
+    match o.sum {
+        Sum::Of(a, c) => { let most = own(a, c)?; Some((match o.small { Some(s) => own(s, c)?, None => most }, most)) }
+        Sum::Part(p) => { let (a, c) = d.share(r)?; let own = money::changed(d, a * p / 100., &c, day)?; Some((own, own)) }
+    }
+}
+/// One is paid once for a delay, so of several laws only the one that gives most is for the user. More than one is left only where nobody can say which that is: a percentage of a price that is not known, or a sum that depends on how large the airline is.
+pub fn best(d: &Data, all: &[Owed]) -> Vec<Owed> {
+    let worth: Vec<_> = all.iter().map(|o| between(d, o)).collect();
+    let beaten = |n: usize| worth[n].is_some_and(|(_, most)| worth.iter().enumerate().any(|(k, w)| k != n && w.is_some_and(|(least, _)| least > most || least == most && k < n)));
+    all.iter().enumerate().filter(|(n, _)| !beaten(*n)).map(|(_, o)| o.clone()).collect()
 }
 
 /// What is shown of one: the sum in the user's own money, or how much of the price. None while the rate is asked for.
