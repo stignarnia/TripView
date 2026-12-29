@@ -46,6 +46,8 @@ static ITALIAN_BY_KEY: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| ITALIAN.
 /// Something the app says. What has no translation stays as it is.
 pub fn t(english: &str) -> &str { match language() { Language::English => english, Language::Italian => ITALIAN_BY_KEY.get(english).copied().unwrap_or(english) } }
 /// The same, with things put where the `{}` are.
+#[cfg(test)]
+pub fn is_known(english: &str) -> bool { ITALIAN.iter().any(|w| w.0 == english) }
 pub fn say(english: &str, with: &[&str]) -> String { let mut out = String::new(); let mut with = with.iter(); for (i, part) in t(english).split("{}").enumerate() { if i > 0 { out.push_str(with.next().unwrap_or(&"")) } out.push_str(part) } out }
 
 /// "2 flights"
@@ -107,8 +109,22 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Another terminal: {} → {}", "Altro terminal: {} → {}"), ("Another airport or station: {} → {}", "Altro aeroporto o stazione: {} → {}"), ("Boarding in {}", "Imbarco tra {}"), ("Leaves in {}", "Parte tra {}"), ("In the air, lands in {}", "In volo, atterra tra {}"), ("On board, arrives in {}", "A bordo, arriva tra {}"),
     ("A connection was missed: you may be owed compensation. Ask the airline, unless the cause was out of its control", "Hai perso una coincidenza: potrebbe spettarti una compensazione. Chiedila alla compagnia, salvo cause fuori dal suo controllo"),
     ("You may be owed compensation: ask the airline, unless the cause was out of its control", "Potrebbe spettarti una compensazione: chiedila alla compagnia, salvo cause fuori dal suo controllo"), ("European Union", "Unione europea"),
+    ("Compensation", "Compensazione"), ("Each country has its own law. The airline owes nothing where the cause was out of its control. Sums are for each passenger, in your own currency on the day of the flight.", "Ogni paese ha la sua legge. La compagnia non deve nulla se la causa era fuori dal suo controllo. Le cifre sono per passeggero, nella tua valuta, al cambio del giorno del volo."),
+    ("From {} late on arrival", "Da {} di ritardo all'arrivo"), ("From {} late in leaving", "Da {} di ritardo alla partenza"), ("From {} late in leaving or on arrival", "Da {} di ritardo alla partenza o all'arrivo"),
+    ("More than {} late on arrival", "Oltre {} di ritardo all'arrivo"), ("More than {} late in leaving", "Oltre {} di ritardo alla partenza"), ("More than {} late in leaving or on arrival", "Oltre {} di ritardo alla partenza o all'arrivo"),
+    ("{}, or cancelled", "{}, o cancellato"), ("Cancelled flight", "Volo cancellato"), ("{} of the price", "{} del prezzo"), ("up to {}", "fino a {}"), ("over {}", "oltre {}"), ("Between these countries", "Tra questi paesi"),
+    ("{} · read on {} at {}", "{} · letta il {} su {}"), ("Counted here for flights from {} on", "Qui conta per i voli dal {}"), ("Counted here for flights from {} on, and for delays from {} on", "Qui conta per i voli dal {}, e per i ritardi dal {}"),
+    ("The sums rise with prices every January, by the law itself: these are those of {}", "Le cifre salgono ogni gennaio con i prezzi, lo dice la legge stessa: queste sono quelle del {}"),
+    ("Prices in Israel, by which its compensation rises", "I prezzi in Israele, con cui sale la sua compensazione"),
+    ("From the EU, Iceland, Norway and Switzerland with any airline, and to there with one of theirs", "Da UE, Islanda, Norvegia e Svizzera con qualsiasi compagnia, e verso questi paesi con una delle loro"),
+    ("From the United Kingdom with any airline, to there with a British or European one, and to the EU with a British one", "Dal Regno Unito con qualsiasi compagnia, verso il Regno Unito con una britannica o europea, e verso l'UE con una britannica"),
+    ("From Turkey with any airline, and to there with a Turkish one", "Dalla Turchia con qualsiasi compagnia, e verso la Turchia con una turca"),
+    ("To, from and within Canada, with any airline", "Da, per e dentro il Canada, con qualsiasi compagnia"), ("To, from and within Israel, with any airline", "Da, per e dentro Israele, con qualsiasi compagnia"), ("To, from and within Nigeria, with any airline", "Da, per e dentro la Nigeria, con qualsiasi compagnia"),
+    ("Within Thailand and from there, with any airline", "Dentro la Thailandia e in partenza da lì, con qualsiasi compagnia"), ("Within Vietnam and from there, with any airline", "Dentro il Vietnam e in partenza da lì, con qualsiasi compagnia"), ("Within Mexico and from there, with any airline", "Dentro il Messico e in partenza da lì, con qualsiasi compagnia"),
+    ("Within Colombia and from there, with any airline", "Dentro la Colombia e in partenza da lì, con qualsiasi compagnia"), ("Within Peru, Ecuador and Bolivia and from there, with any airline", "Dentro Perù, Ecuador e Bolivia e in partenza da lì, con qualsiasi compagnia"),
+    ("Within Indonesia, to there and from there, with Indonesian airlines alone", "Da, per e dentro l'Indonesia, solo con compagnie indonesiane"),
     ("{} of the price of this flight", "{} del prezzo di questo volo"), ("Of the price of this flight, which is not in the booking", "Del prezzo di questo volo, che nella prenotazione non c'è"),
-    ("{} if it carries fewer than two million passengers a year", "{} se trasporta meno di due milioni di passeggeri all'anno"), ("By the sums of {}: they change every year", "Con le cifre del {}: cambiano ogni anno"),
+    ("{} if it carries fewer than two million passengers a year", "{} se trasporta meno di due milioni di passeggeri all'anno"),
     ("Worked out from the rates of {}, {}", "Calcolato con i cambi di {}, {}"),
     ("Statistics", "Statistiche"), ("times around the Earth", "volte il giro della Terra"), ("in the air", "in volo"), ("countries", "paesi"), ("Countries", "Paesi"), ("Airports", "Aeroporti"), ("Airlines", "Compagnie"), ("Routes", "Rotte"), ("Planes", "Aerei"),
     ("Delays", "Ritardi"), ("known for {} of {} flights", "noto per {} voli su {}"), ("and {} more", "e altri {}"),

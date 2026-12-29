@@ -66,6 +66,7 @@ pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>
 fn by_this(r: Option<&Record>) -> bool { r.and_then(|r| r.get("answer")).is_some_and(|a| a["by"] == CREDIT) }
 /// The rates of that day are there, or this bank was asked and has none for it.
 fn has(d: &Data, day: Date, code: &str) -> bool { let r = d.get(&day_id(day)); by_this(r) || r.and_then(|r| r.get("answer")).is_some_and(|a| code == "EUR" || a["rates"][code].is_number()) }
+pub fn lacks(d: &Data, day: Date, code: &str) -> bool { day >= FIRST && code != home(d) && !(has(d, day, code) && has(d, day, home(d))) }
 fn foreign(d: &Data, m: Money) -> bool { m.code != home(d) && rated(m.code) }
 /// The days whose rates are still missing: of trips that are over, and of what was priced or is owed in another money.
 pub fn long_ago(d: &Data, today: Date) -> Vec<Date> {
@@ -132,7 +133,7 @@ fn told(code: &str, home: &str, rate: f64) -> Option<String> {
     Some(format!("{} {code} = {} {}", crate::words::thousands(sum), if language() == Language::Italian { own.replace('.', ",") } else { own }, sign(home)))
 }
 
-pub async fn ask(now: Timestamp) -> Result<Value, String> { read(&fetch(&client()?, "latestRates?lang=en").await?, now).ok_or_else(|| "not a list of rates".into()) }
+pub async fn ask(now: Timestamp) -> Result<Value, String> { read(&fetch(&client()?, &format!("{SERVICE}latestRates?lang=en")).await?, now).ok_or_else(|| "not a list of rates".into()) }
 /// For each day its rates, or those of the last working day before it. Not more than some at once: the rest is for the next time.
 pub async fn ask_long_ago(days: &[Date], now: Timestamp) -> Result<Vec<(String, Value)>, String> {
     let (client, mut out) = (client()?, vec![]);
@@ -142,7 +143,7 @@ pub async fn ask_long_ago(days: &[Date], now: Timestamp) -> Result<Vec<(String, 
             let on = day.saturating_sub(jiff::Span::new().days(back));
             // It is closed at weekends.
             if on.weekday().to_monday_zero_offset() > 4 { continue }
-            said = read(&fetch(&client, &format!("dailyRates?referenceDate={on}&currencyIsoCode=EUR&lang=en")).await?, now);
+            said = read(&fetch(&client, &format!("{SERVICE}dailyRates?referenceDate={on}&currencyIsoCode=EUR&lang=en")).await?, now);
             if said.is_some() { break }
         }
         out.push((day_id(*day), said.ok_or("no rates of that day")?));
@@ -150,9 +151,9 @@ pub async fn ask_long_ago(days: &[Date], now: Timestamp) -> Result<Vec<(String, 
     Ok(out)
 }
 fn lost(e: reqwest::Error) -> String { e.without_url().to_string() }
-fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost) }
-async fn fetch(client: &reqwest::Client, what: &str) -> Result<Value, String> {
-    let r = client.get(format!("{SERVICE}{what}")).header("Accept", "application/json").send().await.map_err(lost)?;
+pub fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost) }
+pub async fn fetch(client: &reqwest::Client, what: &str) -> Result<Value, String> {
+    let r = client.get(what).header("Accept", "application/json").send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
     let bytes = r.bytes().await.map_err(lost)?;
     if bytes.len() > 8 << 20 { return Err("too long".into()) }

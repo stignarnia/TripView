@@ -4,10 +4,10 @@ use super::*;
 
 /// What can be opened.
 #[derive(Clone, PartialEq, Hash)]
-pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String) }
+pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String), /** What may be owed for this flight, or for the connecting ones that begin with it, and by which laws. */ Owed(String, bool) }
 /// `shown` stays until it has faded away.
 #[derive(Default)]
-pub(super) struct Modals { pub open: Option<About>, shown: Option<About>, pub scroll: ScrollHandle, /** The sign that is explained now, and how far that has come; and the last one, until it has faded. */ hint: Option<usize>, hinted: Option<usize>, hint_at: f32 }
+pub(super) struct Modals { pub open: Option<About>, shown: Option<About>, pub scroll: ScrollHandle, /** The sign that is explained now, and how far that has come; and the last one, until it has faded. */ hint: Option<usize>, hinted: Option<usize>, hint_at: f32, /** What it needs was asked for. */ asked: bool }
 
 /// The widest it gets.
 const WIDE: f32 = 580.;
@@ -15,7 +15,8 @@ const WIDE: f32 = 580.;
 impl App_ {
     /// Its title and what is in it. None: there is nothing to say.
     fn modal_of(&self, about: &About, look: Look, cx: &mut Context<Self>) -> Option<(String, Vec<AnyElement>)> {
-        match about { About::Delay(flight) => Some((tr("What may delay it").into(), self.how_late(flight, look, cx)?)) }
+        match about { About::Delay(flight) => Some((tr("What may delay it").into(), self.how_late(flight, look, cx)?)),
+            About::Owed(flight, way) => Some((tr("Compensation").into(), self.how_owed(flight, *way, look, cx)?)) }
     }
     pub(super) fn open_modal(&mut self, about: About, cx: &mut Context<Self>) {
         self.springs.put(Kind::Sheet, id_of(&"modal"), 0.);
@@ -51,6 +52,7 @@ impl App_ {
     /// The one that is open, to be laid over the whole window.
     pub(super) fn modal(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let open = if self.modals.open.is_some() { 1. } else { 0. };
+        if matches!(self.modals.open, Some(About::Owed(..))) && !std::mem::replace(&mut self.modals.asked, true) { self.look_at_money(window, cx) }
         let come = self.springs.to(Kind::Sheet, id_of(&"modal"), open);
         if come != open { window.request_animation_frame() }
         if self.modals.open.is_some() { self.modals.shown = self.modals.open.clone() } else if come < 0.02 { self.modals.shown = None }

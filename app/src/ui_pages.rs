@@ -166,13 +166,14 @@ impl App_ {
     /// Connecting flights: the whole of it above, then each with the change between.
     pub(super) fn way_page(&mut self, first: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let numbers = self.numbers(first, true, look, cx);
+        let why = self.info(modal::About::Owed(first.into(), true), look, cx);
         let Ok(d) = &self.data else { return vec![] };
         let legs = d.way(first);
         let Some(a) = legs.first() else { return vec![] };
         let head = card(look).p_4().child(self.ticket(&legs, look, numbers));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
         let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, None)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
-        let owed = owed_card(d, &d.owed_on_the_way(&legs), d.missed(&legs).is_some(), look);
+        let owed = owed_card(d, &d.owed_on_the_way(&legs), d.missed(&legs).is_some(), look, why);
         let mut out = vec![self.come(0, head)];
         if let Some(o) = owed { out.push(self.come(1, o)) }
         let n = out.len(); out.push(self.heading(n, title, look));
@@ -246,6 +247,7 @@ impl App_ {
     pub(super) fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let numbers = self.numbers(item, false, look, cx);
         let info = self.info(modal::About::Delay(item.into()), look, cx);
+        let why = self.info(modal::About::Owed(item.into(), false), look, cx);
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
@@ -256,7 +258,7 @@ impl App_ {
         let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
-        let owed = if looked { None } else { owed_card(d, &d.owed(r), false, look) };
+        let owed = if looked { None } else { owed_card(d, &d.owed(r), false, look, why) };
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = self.delay_card(d, item, look, info);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);

@@ -2,7 +2,7 @@
 //! The reason decides, and that is not known here. Sums are for each passenger.
 use crate::{airlines, data::Data, money};
 use jiff::civil::{Date, date};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tripview_core::{Moment, Record, airports::{self, Airport, distance}, kinds::ME};
 
 /// Where the European rules on passengers' rights hold, Britain aside.
@@ -12,20 +12,63 @@ const TURKISH: &[&str] = &["TK", "PC", "VF", "XQ"];
 const INDONESIAN: &[&str] = &["GA", "QG", "JT", "ID", "IW", "SJ", "QZ", "IP", "IU"];
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sum { Of(f64, &'static str), /** Percent of the price of the flight. */ Part(f64) }
-#[derive(Clone, Debug, PartialEq)]
-pub struct Owed {
+/// Which delay counts.
+#[derive(Clone, Copy, PartialEq)]
+pub enum On { Coming, Leaving, Either }
+/// One rule of a law. What `after` how many minutes: 181 is "more than three hours". The last that fits counts.
+pub struct Row { /** Within the country, to or from abroad, or both. */ pub inside: Option<bool>, pub after: i64, /** For a cancelled flight too. */ pub off: bool, /** "%", or the money of the sums. */ pub money: &'static str, /** Up to how many km, and how much. */ pub sums: &'static [(f64, f64)], /** What a small airline owes. */ pub small: Option<f64> }
+/// Late has no hour: only for a cancelled flight.
+pub const NEVER: i64 = i64::MAX;
+const FAR: f64 = f64::INFINITY;
+/// The calculation and what is told of it both read this table, so they cannot differ.
+pub struct Law {
     /// Two letters, or "EU".
-    pub land: &'static str, pub law: &'static str, pub sum: Sum,
-    /// What a small airline owes, where the law tells them apart.
-    pub small: Option<f64>,
-    /// The year whose sums these are, where they change every year and the flight was later.
-    pub year: Option<i16>,
-    /// The flight it is for.
-    pub flight: String,
+    pub lands: &'static [&'static str], pub name: &'static str,
+    /// The day it was read, and where.
+    pub read: Date, pub site: &'static str,
+    /// For which flights, in words.
+    pub who: &'static str, pub on: On,
+    /// From which flights on it is counted here, cancelled and late ones. The day it came into force where the text says it (EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico), else a day by which it surely was.
+    pub since: Date, pub late_since: Date,
+    /// Its sums rise with prices, every January.
+    pub indexed: bool, pub rows: &'static [Row],
 }
+const fn row(inside: Option<bool>, after: i64, off: bool, money: &'static str, sums: &'static [(f64, f64)]) -> Row { Row { inside, after, off, money, sums, small: None } }
+const fn part(inside: Option<bool>, after: i64, off: bool, sums: &'static [(f64, f64)]) -> Row { row(inside, after, off, "%", sums) }
+const READ: Date = date(2026, 12, 29);
+pub static LAWS: &[Law] = &[
+    // The article on delays gives no money: the Court of Justice does (C-402/07), and the Commission's page says so.
+    Law { lands: &["EU"], name: "EC 261/2004", read: READ, site: "https://europa.eu/youreurope/citizens/travel/passenger-rights/air/index_en.htm", who: "From the EU, Iceland, Norway and Switzerland with any airline, and to there with one of theirs", on: On::Coming, since: date(2005, 2, 17), late_since: date(2005, 2, 17), indexed: false, rows: &[
+        row(Some(true), 180, true, "EUR", &[(1500., 250.), (FAR, 400.)]), row(Some(false), 180, false, "EUR", &[(1500., 250.), (3500., 400.), (FAR, 300.)]), row(Some(false), 240, true, "EUR", &[(1500., 250.), (3500., 400.), (FAR, 600.)])] },
+    Law { lands: &["GB"], name: "UK 261", read: READ, site: "https://www.legislation.gov.uk/eur/2004/261/contents", who: "From the United Kingdom with any airline, to there with a British or European one, and to the EU with a British one", on: On::Coming, since: date(2021, 1, 1), late_since: date(2021, 1, 1), indexed: false, rows: &[
+        row(None, 180, false, "GBP", &[(1500., 220.), (3500., 350.), (FAR, 260.)]), row(None, 240, true, "GBP", &[(1500., 220.), (3500., 350.), (FAR, 520.)])] },
+    Law { lands: &["TR"], name: "SHY-YOLCU", read: READ, site: "https://web.shgm.gov.tr/documents/sivilhavacilik/files/mevzuat/SHY-YY.pdf", who: "From Turkey with any airline, and to there with a Turkish one", on: On::Coming, since: date(2012, 1, 1), late_since: date(2024, 12, 10), indexed: false, rows: &[
+        row(Some(true), 180, true, "EUR", &[(FAR, 100.)]), row(Some(false), 180, true, "EUR", &[(1500., 250.), (3500., 400.), (FAR, 600.)])] },
+    // Of a cancelled flight nobody says how one went on: the first row is also what those get who took the money back.
+    // Large is who carried two million passengers in each of the last two years. No open source says it of every airline, so both sums are told.
+    Law { lands: &["CA"], name: "APPR, SOR/2019-150", read: READ, site: "https://otc-cta.gc.ca/eng/publication/flight-delays-and-cancellations-a-guide", who: "To, from and within Canada, with any airline", on: On::Coming, since: date(2019, 12, 15), late_since: date(2019, 12, 15), indexed: false, rows: &[
+        Row { small: Some(125.), ..row(None, 180, true, "CAD", &[(FAR, 400.)]) }, Row { small: Some(250.), ..row(None, 360, false, "CAD", &[(FAR, 700.)]) }, Row { small: Some(500.), ..row(None, 540, false, "CAD", &[(FAR, 1000.)]) }] },
+    // The sums of 2012: section 13 says how they rise (`factor`).
+    Law { lands: &["IL"], name: "Aviation Services Law 5772-2012", read: READ, site: "https://he.wikisource.org/wiki/חוק_שירותי_תעופה_(פיצוי_וסיוע_בשל_ביטול_טיסה_או_שינוי_בתנאיה)", who: "To, from and within Israel, with any airline", on: On::Leaving, since: date(2012, 8, 16), late_since: date(2012, 8, 16), indexed: true, rows: &[
+        row(None, 480, true, "ILS", &[(2000., 1250.), (4500., 2000.), (FAR, 3000.)])] },
+    Law { lands: &["TH"], name: "CAB 101", read: READ, site: "https://www.thaiairways.com/en-th/content/passenger-rights/", who: "Within Thailand and from there, with any airline", on: On::Leaving, since: date(2025, 5, 20), late_since: date(2025, 5, 20), indexed: false, rows: &[
+        row(Some(true), 301, false, "THB", &[(FAR, 1200.)]), row(Some(true), NEVER, true, "THB", &[(FAR, 1500.)]), row(Some(false), 301, false, "THB", &[(FAR, 1500.)]), row(Some(false), 601, true, "THB", &[(1500., 2000.), (3500., 3500.), (FAR, 4500.)])] },
+    // What was owed before July 2026 could not be read.
+    Law { lands: &["VN"], name: "48/2026/TT-BXD", read: READ, site: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/7/48-bxd.signed.pdf", who: "Within Vietnam and from there, with any airline", on: On::Leaving, since: date(2026, 7, 1), late_since: date(2026, 7, 1), indexed: false, rows: &[
+        row(Some(true), 240, true, "VND", &[(500., 220_000.), (1000., 330_000.), (FAR, 440_000.)]), row(Some(false), 240, true, "USD", &[(1000., 28.), (2500., 55.), (5000., 88.), (FAR, 165.)])] },
+    // For a cancelled one the ticket is paid back, and no more.
+    Law { lands: &["ID"], name: "PM 89/2015", read: READ, site: "https://peraturan.bpk.go.id/Download/94165/PM_89_TAHUN_2015.pdf", who: "Within Indonesia, to there and from there, with Indonesian airlines alone", on: On::Either, since: date(2015, 5, 12), late_since: date(2015, 5, 12), indexed: false, rows: &[row(None, 241, false, "IDR", &[(FAR, 300_000.)])] },
+    Law { lands: &["MX"], name: "Ley de Aviación Civil, 47 Bis", read: READ, site: "https://www.gob.mx/cms/uploads/attachment/file/834913/ley-aviacion-civil-ur-vigente.pdf", who: "Within Mexico and from there, with any airline", on: On::Leaving, since: date(2017, 6, 27), late_since: date(2017, 6, 27), indexed: false, rows: &[part(None, 241, true, &[(FAR, 25.)])] },
+    Law { lands: &["CO"], name: "RAC 3", read: READ, site: "https://www.aireuropa.com/co/es/aea/informacion-para-volar/condiciones/derechos-de-los-pasajeros", who: "Within Colombia and from there, with any airline", on: On::Leaving, since: date(2015, 7, 1), late_since: date(2015, 7, 1), indexed: false, rows: &[part(None, 301, true, &[(FAR, 30.)])] },
+    // Of the whole Andean Community. Colombia has a rule of its own that gives more. Nothing for a cancelled flight.
+    Law { lands: &["PE", "EC", "BO"], name: "Decisión 619 CAN", read: READ, site: "https://www.comunidadandina.org/StaticFiles/DocOf/DEC619.pdf", who: "Within Peru, Ecuador and Bolivia and from there, with any airline", on: On::Leaving, since: date(2006, 1, 1), late_since: date(2006, 1, 1), indexed: false, rows: &[part(None, 361, false, &[(FAR, 25.)])] },
+    Law { lands: &["NG"], name: "Nig.CARs 19", read: READ, site: "https://www.ncaa.gov.ng/media/rwgp0f2z/soc-nig-cars-part-19.pdf", who: "To, from and within Nigeria, with any airline", on: On::Leaving, since: date(2024, 1, 1), late_since: date(2024, 1, 1), indexed: false, rows: &[part(Some(true), 361, true, &[(FAR, 25.)]), part(Some(false), 120, true, &[(FAR, 30.)])] },
+];
+#[derive(Clone)]
+pub struct Owed { /** Whose law, of those it is of. */ pub land: &'static str, pub law: &'static Law, /** Which of its rows, and of its distances. */ pub at: (usize, usize), pub sum: Sum, pub small: Option<f64>, /** The flight it is for. */ pub flight: String }
 
 /// A journey as the laws look at it.
-struct Case<'a> { from: &'static Airport, to: &'static Airport, day: Date, km: f64, cancelled: bool, /** Minutes. */ left: Option<i64>, came: Option<i64>, /** Who flew it, else who sold it. */ by: Option<&'a str>, legs: &'a [&'a Record] }
+struct Case<'a> { from: &'static Airport, to: &'static Airport, day: Date, km: f64, cancelled: bool, /** Minutes. */ left: Option<i64>, came: Option<i64>, /** Who flew it, else who sold it. */ by: Option<&'a str>, /** Whose airlines flew: "EU", "GB" or neither. */ homes: Vec<Option<&'static str>>, flight: &'a str }
 
 impl Data {
     pub fn owed(&self, r: &Record) -> Vec<Owed> {
@@ -50,7 +93,7 @@ impl Data {
         };
         let mut out = self.owed_between(legs, late);
         // Other laws look at each flight apart, and at how late it left.
-        for r in legs { for o in self.owed(r) { if !["EU", "GB", "TR", "CA"].contains(&o.land) && !out.iter().any(|x| x.law == o.law) { out.push(o) } } }
+        for r in legs { for o in self.owed(r) { if o.law.on != On::Coming && !out.iter().any(|x| x.law.name == o.law.name) { out.push(o) } } }
         out
     }
     /// When one came to where the next flight had already left, if that is so.
@@ -65,24 +108,10 @@ impl Data {
             let one = legs.len() == 1;
             let code = |k: &str| first.text(k)?.strip_prefix("company:");
             Some(Case { from, to, day: self.begins(first)?.local.date(), km: distance([from.lon, from.lat], [to.lon, to.lat]), cancelled: legs.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true))),
-                left: self.end(first, true).late.filter(|_| one && first.moment("departed").is_some()), came, by: self.flew(first).map(|f| f.code).or(code("operator")).or(code("airline")), legs })
+                left: self.end(first, true).late.filter(|_| one && first.moment("departed").is_some()), came, by: self.flew(first).map(|f| f.code).or(code("operator")).or(code("airline")), homes: legs.iter().map(|r| self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home)).collect(), flight: &first.id })
         };
         let Some(c) = case().filter(|c| c.cancelled || c.left.max(c.came).is_some_and(|m| m >= 120)) else { return vec![] };
-        [self.european(&c), turkish(&c), canadian(&c), israeli(&c), thai(&c), vietnamese(&c), indonesian(&c), mexican(&c), colombian(&c), andean(&c), nigerian(&c)].into_iter().flatten().collect()
-    }
-    /// EC 261/2004 or the British rules, which were the same until 2021: from three hours late at the end.
-    fn european(&self, c: &Case) -> Option<Owed> {
-        if c.day < date(2005, 2, 17) || !c.cancelled && c.came.is_none_or(|m| m < 180) { return None }
-        let apart = c.day >= date(2021, 1, 1);
-        let zone = |l: &str| if l == "GB" { Some(if apart { "GB" } else { "EU" }) } else { EUROPE.contains(&l).then_some("EU") };
-        // From there with anyone; to there with an airline of theirs, on every flight. The British accept European ones too.
-        let theirs = |z: &str| c.legs.iter().all(|r| self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home).is_some_and(|h| !apart || h == z || z == "GB"));
-        let (a, b) = (zone(c.from.country), zone(c.to.country));
-        let rules = a.or_else(|| b.filter(|z| theirs(z)))?;
-        let step = if c.km <= 1500. { 0 } else if c.km <= 3500. || a == Some("EU") && b == Some("EU") && rules == "EU" { 1 } else { 2 };
-        // The longest ones, three hours late but not four, are owed half.
-        let half = if step == 2 && !c.cancelled && c.came.is_some_and(|m| m < 240) { 0.5 } else { 1. };
-        Some(if rules == "GB" { c.is("GB", "UK 261", Sum::Of([220., 350., 520.][step] * half, "GBP")) } else { c.is("EU", "EC 261/2004", Sum::Of([250., 400., 600.][step] * half, "EUR")) })
+        LAWS.iter().filter_map(|l| l.owes(&c)).collect()
     }
     /// What the booking says this flight cost each of those on it: of the price, as much as it is of the whole distance. None if it does not say, or if there is more than flights in it.
     pub fn share(&self, r: &Record) -> Option<(f64, String)> {
@@ -108,69 +137,78 @@ impl Data {
     }
 }
 impl Case<'_> {
-    fn is(&self, land: &'static str, law: &'static str, sum: Sum) -> Owed { Owed { land, law, sum, small: None, year: None, flight: self.legs[0].id.clone() } }
     fn from(&self, land: &str) -> bool { self.from.country == land }
     fn to(&self, land: &str) -> bool { self.to.country == land }
     fn by(&self, all: &[&str]) -> bool { self.by.is_some_and(|c| all.contains(&c)) }
-    fn step(&self, ends: [f64; 2]) -> usize { ends.iter().filter(|e| self.km > **e).count() }
-    /// It left more than so many minutes late, or not at all.
-    fn left_after(&self, minutes: i64) -> bool { self.cancelled || self.left.is_some_and(|m| m > minutes) }
+    /// Britain went its own way in 2021.
+    fn apart(&self) -> bool { self.day >= date(2021, 1, 1) }
+    fn europe(&self, a: &Airport) -> bool { EUROPE.contains(&a.country) || a.country == "GB" && !self.apart() }
+    fn with(&self, homes: &[&str]) -> bool { self.homes.iter().all(|h| h.is_some_and(|h| homes.contains(&h))) }
 }
-/// SHY-YOLCU, articles 2, 6, 7 and 8: cancelled since 2012, three hours late at the end since 10 December 2024.
-fn turkish(c: &Case) -> Option<Owed> {
-    let late = c.day >= date(2024, 12, 10) && c.came.is_some_and(|m| m >= 180);
-    if !(late || c.cancelled && c.day >= date(2012, 1, 1)) || !(c.from("TR") || c.to("TR") && c.by(TURKISH)) { return None }
-    Some(c.is("TR", "SHY-YOLCU", Sum::Of(if c.from("TR") && c.to("TR") { 100. } else { [250., 400., 600.][c.step([1500., 3500.])] }, "EUR")))
+impl Law {
+    /// Whose it is for this flight, if it holds for it.
+    fn holds(&self, c: &Case) -> Option<&'static str> {
+        let land = self.lands[0];
+        let ok = match land {
+            "EU" => c.europe(c.from) || c.europe(c.to) && c.with(if c.apart() { &["EU"] } else { &["EU", "GB"] }),
+            "GB" => c.from("GB") || c.to("GB") && c.with(&["EU", "GB"]) || c.europe(c.to) && c.with(&["GB"]),
+            "TR" => c.from("TR") || c.to("TR") && c.by(TURKISH),
+            "ID" => (c.from("ID") || c.to("ID")) && c.by(INDONESIAN),
+            "CA" | "IL" | "NG" => c.from(land) || c.to(land),
+            _ => return self.lands.iter().copied().find(|l| c.from(l)),
+        };
+        ok.then_some(land)
+    }
+    fn owes(&'static self, c: &Case) -> Option<Owed> {
+        let land = self.holds(c)?;
+        let inside = if land == "EU" { c.europe(c.from) && c.europe(c.to) } else { c.from(land) && c.to(land) };
+        let late = match self.on { On::Coming => c.came, On::Leaving => c.left, On::Either => c.left.max(c.came) }.filter(|_| c.day >= self.late_since);
+        let off = c.cancelled && c.day >= self.since;
+        let n = self.rows.iter().rposition(|r| r.inside.is_none_or(|i| i == inside) && (off && r.off || late.is_some_and(|m| m >= r.after)))?;
+        let r = &self.rows[n];
+        let km = r.sums.iter().position(|s| c.km <= s.0)?;
+        let sum = r.sums[km].1;
+        Some(Owed { land, law: self, at: (n, km), sum: if r.money == "%" { Sum::Part(sum) } else { Sum::Of(sum, r.money) }, small: r.small, flight: c.flight.into() })
+    }
 }
-/// SOR/2019-150, section 19. Of a cancelled flight nobody says how one went on: the least it is for those who did, and what those get who took the money back.
-fn canadian(c: &Case) -> Option<Owed> {
-    let late = match c.came { Some(m) => m, None if c.cancelled => 180, None => return None };
-    if c.day < date(2019, 12, 15) || late < 180 || !(c.from("CA") || c.to("CA")) { return None }
-    let step = if c.cancelled && c.came.is_none() { 0 } else { ((late - 180) / 180).min(2) as usize };
-    let (large, small) = ([400., 700., 1000.][step], [125., 250., 500.][step]);
-    // Large is who carried two million passengers in each of the last two years. No open source says it of every airline, so both sums are told.
-    Some(Owed { small: Some(small), ..c.is("CA", "APPR, SOR/2019-150", Sum::Of(large, "CAD")) })
+
+/// How much more than in 2012 Israel's sums are in that year, by section 13 of its law: the price index that is published in November before, by that of January 2012, and the sum rounded to ten.
+pub fn prices_id(year: i16) -> String { format!("answer:prices-{year}") }
+fn factor(d: &Data, year: i16) -> Option<f64> { if year == 2012 { return Some(1.) } d.get(&prices_id(year))?.get("answer")?["factor"].as_f64() }
+pub const PRICES: &str = "Israel Central Bureau of Statistics";
+/// Its calculator joins the index over all the times its base was changed. Checked on 29 December 2026: it gives the sums that were published for 2018, 2019, 2023, 2024 and 2026.
+pub async fn ask_prices(year: i16, now: jiff::Timestamp) -> Result<(String, Value), String> {
+    let said = money::fetch(&money::client()?, &format!("https://api.cbs.gov.il/index/data/calculator/120010?value=1000000&date=01-20-2012&toDate=11-20-{}&format=json&download=false&lang=en", year - 1)).await?;
+    Ok((prices_id(year), prices_of(&said, year, now).ok_or("not the prices of that year")?))
 }
-/// Eight hours late is as good as cancelled. The sums are those of 2026: they change every January, and earlier ones were not read.
-fn israeli(c: &Case) -> Option<Owed> {
-    if c.day < date(2026, 1, 1) || !c.left_after(479) || !(c.from("IL") || c.to("IL")) { return None }
-    Some(Owed { year: (c.day.year() > 2026).then_some(2026), ..c.is("IL", "Aviation Services Law 5772-2012", Sum::Of([1530., 2450., 3670.][c.step([2000., 4500.])], "ILS")) })
+fn prices_of(said: &Value, year: i16, now: jiff::Timestamp) -> Option<Value> {
+    let a = &said["answer"];
+    // The index of December 2011 and of October are those published in the months the law names.
+    (a["from_index_date"] == "2011-12" && a["to_index_date"] == format!("{}-10", year - 1)).then_some(())?;
+    Some(json!({ "by": PRICES, "asked": now.to_string(), "factor": a["to_value"].as_f64().filter(|v| *v > 500_000.)? / 1e6 }))
 }
-fn thai(c: &Case) -> Option<Owed> {
-    if c.day < date(2025, 5, 20) || !c.from("TH") || !c.left_after(300) { return None }
-    let sum = if c.to("TH") { if c.cancelled { 1500. } else { 1200. } } else if c.left_after(600) { [2000., 3500., 4500.][c.step([1500., 3500.])] } else { 1500. };
-    Some(c.is("TH", "CAB 101", Sum::Of(sum, "THB")))
+/// What is still to be asked for: the days whose rates are missing, and the years of Israel's prices. `open`: the flight whose rules are looked at, for they tell the sums of every law.
+pub fn missing(d: &Data, open: Option<&str>, today: Date) -> (Vec<Date>, Vec<i16>) {
+    let day = |r: &Record| d.begins(r).map(|m| m.local.date()).filter(|x| *x < today);
+    let mine = d.records.values().filter(|r| r.kind() == "flight" && r.members("people").any(|p| p == ME) && d.owed(r).iter().any(|o| o.law.indexed));
+    let open = open.and_then(|f| d.get(f));
+    let mut years: Vec<i16> = mine.chain(open).filter_map(day).map(|x| x.year()).filter(|y| *y >= 2013 && d.get(&prices_id(*y)).is_none()).collect();
+    years.sort(); years.dedup();
+    let codes = || LAWS.iter().flat_map(|l| l.rows).map(|r| r.money).filter(|m| *m != "%");
+    (open.and_then(day).filter(|x| codes().any(|c| money::lacks(d, *x, c))).into_iter().collect(), years)
 }
-/// Decree 208/2026 and Circular 48/2026, article 5. What was owed before July 2026 could not be read.
-fn vietnamese(c: &Case) -> Option<Owed> {
-    if c.day < date(2026, 7, 1) || !c.from("VN") || !c.left_after(239) { return None }
-    let step = |ends: &[f64]| ends.iter().filter(|e| c.km >= **e).count();
-    let sum = if c.to("VN") { Sum::Of([220_000., 330_000., 440_000.][step(&[500., 1000.])], "VND") } else { Sum::Of([28., 55., 88., 165.][step(&[1000., 2500., 5000.])], "USD") };
-    Some(c.is("VN", "48/2026/TT-BXD", sum))
-}
-/// PM 89/2015, articles 3 and 9: late in leaving or in coming. For a cancelled one the ticket is paid back, and no more.
-fn indonesian(c: &Case) -> Option<Owed> {
-    (c.day >= date(2015, 5, 8) && !c.cancelled && c.left.max(c.came).is_some_and(|m| m > 240) && (c.from("ID") || c.to("ID")) && c.by(INDONESIAN)).then(|| c.is("ID", "PM 89/2015", Sum::Of(300_000., "IDR")))
-}
-fn mexican(c: &Case) -> Option<Owed> { (c.day >= date(2017, 6, 27) && c.from("MX") && c.left_after(240)).then(|| c.is("MX", "Ley de Aviación Civil, 47 Bis", Sum::Part(25.))) }
-fn colombian(c: &Case) -> Option<Owed> { (c.day >= date(2015, 7, 1) && c.from("CO") && c.left_after(300)).then(|| c.is("CO", "RAC 3", Sum::Part(30.))) }
-/// Decision 619 of the Andean Community, article 8: for a delay, not for a cancelled flight. Colombia has a rule of its own that gives more.
-fn andean(c: &Case) -> Option<Owed> {
-    let land = ["PE", "EC", "BO"].into_iter().find(|l| c.from(l))?;
-    (c.day >= date(2006, 1, 1) && !c.cancelled && c.left_after(360)).then(|| c.is(land, "Decisión 619 CAN", Sum::Part(25.)))
-}
-/// Nig.CARs 2023, 19.6 to 19.8.
-fn nigerian(c: &Case) -> Option<Owed> {
-    let inside = c.from("NG") && c.to("NG");
-    (c.day >= date(2024, 1, 1) && (c.from("NG") || c.to("NG")) && c.left_after(if inside { 360 } else { 119 })).then(|| c.is("NG", "Nig.CARs 19", Sum::Part(if inside { 25. } else { 30. })))
+/// One sum of a law in the user's own money, on the day of a flight. None while what is needed for it is asked for.
+pub fn worth(d: &Data, law: &Law, sum: f64, code: &str, day: Date) -> Option<String> {
+    let sum = if law.indexed { (sum * factor(d, day.year())? / 10.).round() * 10. } else { sum };
+    money::in_own(d, sum, code, day)
 }
 
 /// What is shown of one: the sum in the user's own money, or how much of the price. None while the rate is asked for.
 pub fn shown(d: &Data, o: &Owed) -> Option<(String, Option<String>)> {
     let r = d.get(&o.flight)?;
     let day = d.begins(r)?.local.date();
-    let own = |a: f64, c: &str| money::in_own(d, a, c, day);
-    let sum = match o.sum { Sum::Of(a, c) => own(a, c)?, Sum::Part(p) => match d.share(r) { Some((a, c)) => own(a * p / 100., &c)?, None => format!("{p}%") } };
+    let own = |a: f64, c: &str| worth(d, o.law, a, c, day);
+    let sum = match o.sum { Sum::Of(a, c) => own(a, c)?, Sum::Part(p) => match d.share(r) { Some((a, c)) => money::in_own(d, a * p / 100., &c, day)?, None => format!("{p}%") } };
     let small = match (o.small, o.sum) { (Some(s), Sum::Of(_, c)) => Some(own(s, c)?), _ => None };
     Some((sum, small))
 }

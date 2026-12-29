@@ -46,7 +46,7 @@ On Android:
 Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service: SkyLink, aviationstack or AeroDataBox, and their free plans are enough. With several keys they share the work, and where one has nothing left, the next is asked. Without one, everything else still works.
 
 - **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
-- **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency.
+- **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of every country and the day each was read.
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
 - **Any flight.** Type a number in the search, or press a line on the board of an airport.
 
@@ -142,6 +142,7 @@ Run the tests with `cargo test`.
 - [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
 - [CarrySizer](https://carrysizer.com/open-data/), for what each airline lets you take on board, CC BY 4.0
 - The [Bank of Italy](https://tassidicambio.bancaditalia.it), for the exchange rates of some 170 currencies. Sums worked out with them are the app's own, not the bank's
+- [Israel Central Bureau of Statistics](https://www.cbs.gov.il/en/Pages/Enduser-license.aspx), for the prices by which the compensation of Israel's law rises every year
 - [Aviation Weather Center](https://aviationweather.gov) (public domain) and the [FAA](https://nasstatus.faa.gov), for what may delay a flight
 - [Virtual Radar Server](https://github.com/vradarserver/standing-data)'s list of routes, for where a plane in the air goes. CC0.
 - [OurAirports](https://ourairports.com/data/), for the airports, and [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), for their time zones (from OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/))

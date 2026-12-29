@@ -4,11 +4,12 @@ use tripview_core::Store;
 
 /// from, to, airline, day, minutes late in leaving and in coming (999: cancelled), and the laws that count, with their sums.
 const CASES: &[(&str, &str, &str, &str, i64, i64, &[(&str, f64)])] = &[
-    ("LIN", "FCO", "AZ", "2026-03-01", 200, 180, &[("EU", 250.)]), ("LIN", "FCO", "AZ", "2026-03-01", 200, 179, &[]), ("LHR", "FCO", "BA", "2026-03-01", 200, 190, &[("GB", 220.)]),
+    ("LIN", "FCO", "AZ", "2026-03-01", 200, 180, &[("EU", 250.)]), ("LIN", "FCO", "AZ", "2026-03-01", 200, 179, &[]), ("LHR", "FCO", "BA", "2026-03-01", 200, 190, &[("GB", 220.)]), ("LHR", "FCO", "AZ", "2026-03-01", 200, 190, &[("EU", 250.), ("GB", 220.)]), ("FCO", "LHR", "BA", "2019-03-01", 200, 190, &[("EU", 250.)]), ("JFK", "FCO", "BA", "2026-03-01", 200, 190, &[("GB", 260.)]), ("JFK", "FCO", "AZ", "2026-03-01", 999, 0, &[("EU", 600.)]),
+   
     ("IST", "ESB", "TK", "2026-03-01", 190, 190, &[("TR", 100.)]), ("IST", "FCO", "TK", "2026-03-01", 190, 190, &[("TR", 250.)]), ("FCO", "IST", "TK", "2026-03-01", 190, 190, &[("EU", 250.), ("TR", 250.)]), ("DXB", "IST", "EK", "2026-03-01", 190, 190, &[]), ("IST", "ESB", "TK", "2024-03-01", 190, 190, &[]), ("IST", "ESB", "TK", "2024-03-01", 999, 0, &[("TR", 100.)]),
     ("YYZ", "YVR", "AC", "2026-03-01", 190, 190, &[("CA", 400.)]), ("YYZ", "YVR", "AC", "2026-03-01", 400, 360, &[("CA", 700.)]), ("YYZ", "YVR", "AC", "2026-03-01", 600, 540, &[("CA", 1000.)]), ("YYZ", "FCO", "AC", "2026-03-01", 200, 200, &[("CA", 400.)]),
     ("YYZ", "DXB", "EK", "2026-03-01", 200, 200, &[("CA", 400.)]),
-    ("TLV", "DXB", "EK", "2026-03-01", 480, 100, &[("IL", 2450.)]), ("TLV", "DXB", "EK", "2026-03-01", 479, 479, &[]), ("TLV", "DXB", "EK", "2025-03-01", 480, 480, &[]),
+    ("TLV", "DXB", "EK", "2026-03-01", 480, 100, &[("IL", 2000.)]), ("TLV", "DXB", "EK", "2026-03-01", 479, 479, &[]), ("TLV", "DXB", "EK", "2012-08-15", 480, 480, &[]),
     ("BKK", "HKT", "TG", "2026-03-01", 301, 200, &[("TH", 1200.)]), ("BKK", "SIN", "SQ", "2026-03-01", 301, 200, &[("TH", 1500.)]), ("BKK", "SIN", "SQ", "2026-03-01", 601, 600, &[("TH", 2000.)]), ("BKK", "HKT", "TG", "2026-03-01", 300, 300, &[]), ("SIN", "BKK", "SQ", "2026-03-01", 601, 600, &[]),
     ("HAN", "SGN", "VN", "2026-08-01", 240, 200, &[("VN", 440_000.)]), ("HAN", "BKK", "VN", "2026-08-01", 240, 200, &[("VN", 28.)]), ("HAN", "SGN", "VN", "2026-06-30", 240, 240, &[]),
     ("CGK", "DPS", "GA", "2026-03-01", 10, 241, &[("ID", 300_000.)]), ("CGK", "SIN", "SQ", "2026-03-01", 300, 300, &[]), ("CGK", "DPS", "GA", "2026-03-01", 999, 0, &[]),
@@ -62,3 +63,31 @@ fn a_part_of_the_price_is_worked_out_and_in_the_users_money() {
     s.edit(|e| e.set(money::HOME, "value", "CAD")).unwrap();
     assert_eq!(show(&open(&s), 1), Some(("18.75 CAD".into(), None)));
 }
+#[test]
+fn what_is_told_of_each_law_is_whole() {
+    for l in LAWS {
+        assert!(crate::words::is_known(l.who), "{}", l.who);
+        assert!(l.site.starts_with("https://") && l.read <= date(2026, 12, 29) && l.late_since >= l.since, "{}", l.name);
+        for r in l.rows { assert!(r.sums.last().unwrap().0.is_infinite() && r.sums.windows(2).all(|w| w[0].0 < w[1].0) && (r.after != NEVER || r.off) && (r.money == "%" || money::rated(r.money)), "{}", l.name) }
+    }
+}
+#[test]
+fn the_sums_of_israel_rise_with_its_prices() {
+    let _turn = crate::words::TURN.lock().unwrap(); crate::words::speak(crate::words::Language::English);
+    let now: jiff::Timestamp = "2026-12-29T10:00:00Z".parse().unwrap();
+    // As its calculator answered.
+    let said = |to: &str, v: f64| json!({ "answer": { "from_index_date": "2011-12", "to_index_date": to, "to_value": v } });
+    assert!(prices_of(&said("2025-8", 1e6), 2026, now).is_none() && prices_of(&json!({}), 2026, now).is_none());
+    let mut s = Store::in_memory().unwrap();
+    s.edit(|e| { e.set(money::HOME, "value", "ILS")?; for (y, v) in [(2018, 1_026_540.), (2019, 1_038_790.), (2024, 1_153_820.), (2026, 1_223_920.)] { e.set(&prices_id(y), "answer", prices_of(&said(&format!("{}-10", y - 1), v), y, now).unwrap())? } Ok(()) }).unwrap();
+    let d = Data::from(&s, std::env::temp_dir()).unwrap();
+    let law = LAWS.iter().find(|l| l.indexed).unwrap();
+    // As published in those years.
+    for (y, sums) in [(2018, ["1 280 ILS", "2 050 ILS", "3 080 ILS"]), (2019, ["1 300 ILS", "2 080 ILS", "3 120 ILS"]), (2024, ["1 440 ILS", "2 310 ILS", "3 460 ILS"]), (2026, ["1 530 ILS", "2 450 ILS", "3 670 ILS"])] {
+        assert_eq!([0, 1, 2].map(|n| worth(&d, law, law.rows[0].sums[n].1, "ILS", date(y, 5, 1)).unwrap()), sums);
+    }
+    assert!(worth(&d, law, 1250., "ILS", date(2027, 5, 1)).is_none());
+}
+#[test]
+#[ignore = "asks Israel's statistics office"]
+fn the_prices_of_a_year() { println!("{:?}", tokio::runtime::Runtime::new().unwrap().block_on(ask_prices(2027, jiff::Timestamp::now()))) }

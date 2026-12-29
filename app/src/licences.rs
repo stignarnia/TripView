@@ -53,6 +53,7 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Outlines of the continents", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
     ("Hand baggage", crate::bags::CREDIT, crate::bags::SITE),
     ("What money is worth", crate::money::CREDIT, crate::money::SITE),
+    ("Prices in Israel, by which its compensation rises", crate::owed::PRICES, "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx"),
     ("Names of countries and of their money", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),
 ];
 
