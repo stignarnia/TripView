@@ -64,7 +64,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 14 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
 | 15 | Trains, buses and hotels out of confirmations | the + |
 | 16 | Rename, merge, split, whose a trip is | page of a trip |
-| 17 | Sharing a ticket, and the card of the statistics | page of a flight, statistics; not on the phone |
 | 18 | Reminders, and the button to check-in | page of a flight |
 | 19 | Documents: add, sort, take away | page of an item |
 | 20 | Warning of another terminal or airport | flights with a change |
@@ -74,7 +73,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
-| 34 | How the delay is worked out, in drawings | the (i) in the box "What may delay it" |
 
 ## Model
 
