@@ -176,7 +176,7 @@ impl Law {
 pub fn prices_id(year: i16) -> String { format!("answer:prices-{year}") }
 fn factor(d: &Data, year: i16) -> Option<f64> { if year == 2012 { return Some(1.) } d.get(&prices_id(year))?.get("answer")?["factor"].as_f64() }
 pub const PRICES: &str = "Israel Central Bureau of Statistics";
-/// Its calculator joins the index over all the times its base was changed. Checked on 29 December 2026: it gives the sums that were published for 2018, 2019, 2023, 2024 and 2026.
+/// Its calculator joins the index over all the times its base was changed. Checked on 29 December 2026: it gives the sums published for 2019, 2023 and 2026, and those of two notices that do not say their year (2018 and 2024 by this).
 pub async fn ask_prices(year: i16, now: jiff::Timestamp) -> Result<(String, Value), String> {
     let said = money::fetch(&money::client()?, &format!("https://api.cbs.gov.il/index/data/calculator/120010?value=1000000&date=01-20-2012&toDate=11-20-{}&format=json&download=false&lang=en", year - 1)).await?;
     Ok((prices_id(year), prices_of(&said, year, now).ok_or("not the prices of that year")?))

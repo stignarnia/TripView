@@ -82,7 +82,7 @@ fn the_sums_of_israel_rise_with_its_prices() {
     s.edit(|e| { e.set(money::HOME, "value", "ILS")?; for (y, v) in [(2018, 1_026_540.), (2019, 1_038_790.), (2024, 1_153_820.), (2026, 1_223_920.)] { e.set(&prices_id(y), "answer", prices_of(&said(&format!("{}-10", y - 1), v), y, now).unwrap())? } Ok(()) }).unwrap();
     let d = Data::from(&s, std::env::temp_dir()).unwrap();
     let law = LAWS.iter().find(|l| l.indexed).unwrap();
-    // As published in those years.
+    // 2019 and 2026 as published; the others as in notices that do not say their year.
     for (y, sums) in [(2018, ["1 280 ILS", "2 050 ILS", "3 080 ILS"]), (2019, ["1 300 ILS", "2 080 ILS", "3 120 ILS"]), (2024, ["1 440 ILS", "2 310 ILS", "3 460 ILS"]), (2026, ["1 530 ILS", "2 450 ILS", "3 670 ILS"])] {
         assert_eq!([0, 1, 2].map(|n| worth(&d, law, law.rows[0].sums[n].1, "ILS", date(y, 5, 1)).unwrap()), sums);
     }
