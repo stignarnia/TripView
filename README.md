@@ -9,7 +9,8 @@
 > server.
 > **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
-> the map, wind and turbulence, the weather reports of airports, and comparing yourself with friends.
+> the map, wind and turbulence, the weather reports of airports, the
+> gates and delays of a flight's last days, and comparing yourself with friends.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
@@ -53,6 +54,7 @@ Delays, gates, terminals, baggage belts and actual times, with an alert when som
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
 - **Another way there.** When a flight is cancelled or very late: the other flights to the same place, those with a stop on the way too.
 - **Wind and turbulence.** How much the wind up there shortens or lengthens your flight, and warnings of turbulence on the way.
+- **The last days of this flight.** One button shows which gate it usually had and how late it was. It says how many times you can still ask this month.
 - **Public holidays.** A word when you leave on one, for queues and transport.
 - **Any flight.** Type a number in the search, or press a line on the board of an airport. One that lands on the way and goes on, such as Dubai, Athens, Newark, shows all its legs.
 
