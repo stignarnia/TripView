@@ -474,8 +474,8 @@ fn after_the_documents_nothing_is_twice_and_nothing_missing() {
         e.set("booking:1", "price", json!({ "amount": 90, "currency": "EUR" }))?; e.set("booking:1", "people/person:me", true)
     }).unwrap();
     let left = |s: &Store, id: &str| { let d = Data::from(s, std::env::temp_dir()).unwrap(); let mut v: Vec<String> = d.rest(d.get(id).unwrap()).into_iter().flat_map(|s| s.lines).flat_map(|l| l.of).map(|(id, k)| format!("{} {k}", id.split(':').next().unwrap())).collect(); v.sort(); v };
-    assert_eq!(left(&s, "flight:1"), ["booking phone", "booking price", "booking reference", "company phone", "company website", "flight note", "place country"]);
-    assert_eq!(left(&s, "trip:1"), ["place country", "trip note"]);
+    assert_eq!(left(&s, "flight:1"), ["booking phone", "booking price", "booking reference", "company phone", "company website", "flight note"]);
+    assert_eq!(left(&s, "trip:1"), ["trip note"]);
     // Without a code of the airline the other one is above.
     s.edit(|e| e.set("booking:1", "code", Value::Null)).unwrap();
     assert!(!left(&s, "flight:1").contains(&"booking reference".to_string()));

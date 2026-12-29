@@ -615,12 +615,12 @@ impl App_ {
     pub(super) fn lacks(&mut self, all: Vec<crate::lacking::Lack>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
         use crate::lacking::Why;
         if all.is_empty() { return }
-        let (again, asking) = (all.iter().any(|l| l.why == Why::Again), self.round.is_some());
+        let (again, asking) = (all.iter().any(|l| l.why == Why::Again), self.round.is_some() || matches!(&self.page, Page::Item(i) if self.asking_more(i)));
         let n = out.len(); out.push(self.heading(n, tr("Not available"), look));
         // With the number, where the service said it.
         let kept = self.live.keys.iter().map(|k| k.shop()).find(|s| !s.today).zip(self.data.as_ref().ok()).map(|(s, d)| d.why_not(s, &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), jiff::Timestamp::now()));
         let rows = all.into_iter().map(|l| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(l.sign, 16., look.soft)))
-            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(match (&kept, l.why) { (Some(k), Why::Kept) => k.clone(), _ => l.why.words().to_string() }))));
+            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(match (&kept, l.why) { (Some(k), Why::Kept) => k.clone(), (_, Why::Again) if asking => tr("Asking…").to_string(), _ => l.why.words().to_string() }))));
         let mut inside = card(look).flex().flex_col().gap_2().children(rows);
         if again { let go = self.pill(Button::Stat("try again".into()), tr(if asking { "Asking…" } else { "Sync and try again" }), asking, look, |a, w, cx| a.meet(w, cx), cx); inside = inside.child(div().pt_1().flex().child(go)) }
         out.push(self.come(n + 1, inside));

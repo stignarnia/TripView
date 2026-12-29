@@ -95,7 +95,7 @@ A record is a set of fields. A field has one value, and when it was written. No 
 2. **Trip:** a timeline by day beside the map. Choosing in one moves the other.
 3. **Item:** what is needed now first (gate, seat, code, address), then every useful field in sections. A test fails if any field reaches no page (`app/src/data.rs`).
    Flights, trains, buses and cars are shown like a ticket: `ON_CARDS` names the fields the cards take over from the lists.
-   After the documents comes only what is nowhere above on the page (`rest` in `data.rs`): notes, the price, phones and websites, the country. Nothing is there twice, and nothing is left out.
+   After the documents comes only what is nowhere above on the page (`rest` in `data.rs`): notes, the price, phones and websites. Nothing is there twice, and nothing is left out but the countries, which the user does not want there.
 4. **Friends and family:** who is travelling now and next, and for each person their trips, the trips taken together,
    their flights on the map, loyalty numbers and statistics. Their trips stay out of the user's own statistics.
 

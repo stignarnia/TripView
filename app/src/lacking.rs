@@ -1,12 +1,12 @@
 //! What a page could tell and does not, and why: nothing that can be fetched is left out in silence.
 //! `Why::Again` is said only where pressing sync really asks for it once more.
-use crate::{archive, bags, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
+use crate::{archive, bags, board, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
 use jiff::{Timestamp, civil::Date};
 use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan }
+pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, Type }
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
@@ -24,6 +24,7 @@ impl Why {
             Why::NoHour => t("The hour or the place is not known"),
             Why::NoGoal => t("The flight services cannot be asked: it is not known yet where it goes"),
             Why::NoPlan => t("The flight services cannot be asked: the planned hour is not known"),
+            Why::Type => t("No service gives it: add it with Edit"),
         }
     }
 }
@@ -60,6 +61,24 @@ fn unsaid(d: &Data, r: &Record, h: &Here) -> Why {
     let near = crate::data::leaves(r).is_some_and(|t| t.duration_since(h.now).as_hours() < 72);
     if near && h.shops.iter().any(|s| answer(s).is_some()) { Why::Unsaid } else if d.state(&[r], h.now) == State::Planned { Why::Early } else if crate::data::leaves(r).is_some_and(|t| h.now.duration_since(t).as_hours() < 24) { Why::Unsaid } else { Why::Old }
 }
+/// The planned hours nobody said, and why. Of a flight from a board or found by its plane, the boards are asked again; of any other, only the user can say them.
+fn unplanned(d: &Data, r: &Record, h: &Here) -> Option<Lack> {
+    let names: Vec<&str> = [("departs", t("planned departure")), ("arrives", t("planned arrival"))].into_iter().filter(|(k, _)| r.moment(k).is_none_or(|m| m.day_only)).map(|x| x.1).collect();
+    if names.is_empty() { return None }
+    let (hour, plan) = (board::lacks_an_hour(r, h.now), board::lacks_its_plan(r, h.now).is_some());
+    let why = if !hour && !plan { if board::looked_at(r) { Why::Old } else { Why::Type } } else {
+        let asked = d.get(&board::asked_id(&r.id)).and_then(|a| a.get("answer")?[if hour { "asked" } else { "looked_there" }].as_i64());
+        match h.shops.iter().find(|s| s.service == "skylink") {
+            None => Why::NoKey,
+            Some(s) if !d.spare(s, h.month, h.now) => if remains(d, s, h) { Why::Kept } else { Why::Spent },
+            Some(_) if asked.is_some_and(|t| h.now.as_second() - t < board::PRESSED) => Why::Unsaid,
+            _ => Why::Again,
+        }
+    };
+    let all = names.join(", ");
+    let mut c = all.chars();
+    Some(lack("clock", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), why))
+}
 /// Why there is no track of a flight that has left.
 fn untracked(d: &Data, r: &Record, h: &Here) -> Why {
     let Some(way) = d.way_of(r).or_else(|| d.way_unknown(r)) else { return if r.text("registration").is_none() { Why::NoTail } else { Why::NoHour } };
@@ -76,6 +95,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
         && let Some(m) = r.moment("arrives_expected").or_else(|| d.ends(r)).filter(|m| !m.day_only)
         && let Some(why) = r.text("to").and_then(|p| weather::why(d, p, m.local.date(), h.today)) { out.push(lack("cloud", t("Weather on arrival"), why)) }
     if r.kind() != "flight" { return out }
+    out.extend(unplanned(d, r, h));
     let state = d.state(&[r], h.now);
     let (left, over) = (state != State::Planned, state == State::Done);
     let names: Vec<&str> = [("aircraft", t("plane"), true), ("registration", t("tail number"), true), ("from_terminal", t("departure terminal"), true), ("from_gate", t("departure gate"), true), ("departed", t("real departure"), left), ("took_off", t("real take-off"), left),
@@ -168,9 +188,21 @@ mod tests {
         assert!(money::due(&d, now, today, money::PRESSED, Some("NO")) && !money::due(&d, now, today, money::PRESSED, None), "the page that is open is asked for too");
         // Found by its plane, which does not say where it goes: that is the reason, not that it is long ago.
         s.edit(|e| { e.set("flight:4", "number", "KL1")?; e.set("flight:4", "from", "place:LIN")?; e.set("flight:4", "took_off", json!({ "local": "2030-03-10T12:30:00", "zone": "Europe/Rome" })) }).unwrap();
-        assert_eq!(whys(&open(&s), "flight:4", &shop, true), [("flight", Why::NoGoal)]);
+        assert_eq!(whys(&open(&s), "flight:4", &shop, true), [("clock", Why::NoKey), ("flight", Why::NoGoal)]);
         s.edit(|e| e.set("flight:4", "to", "place:OSL")).unwrap();
         assert!(whys(&open(&s), "flight:4", &shop, true).contains(&("flight", Why::NoPlan)));
+        // A board says one hour: the other is on the list with the hint to press sync, but for the two minutes in which that would not ask.
+        s.edit(|e| { for (k, v) in [("number", json!("EK1")), ("from", json!("place:LIN")), ("to", json!("place:OSL")), ("departs", json!({ "local": "2030-03-10T18:00:00", "zone": "Europe/Rome" }))] { e.set("flight:board-EK1-2030-03-10-LIN", k, v)? } Ok(()) }).unwrap();
+        let hour = |s: &Store, shops: &[&'static Shop]| { let d = open(s); of_item(&d, d.get("flight:board-EK1-2030-03-10-LIN").unwrap(), &Here { now, today, shops, month: "2030-03", seen: false }).into_iter().find(|l| l.sign == "clock").map(|l| (l.name.split(", ").count(), l.why)) };
+        let sky = [live::SHOPS.iter().find(|s| s.service == "skylink").unwrap()];
+        assert_eq!((hour(&s, &sky), hour(&s, &[])), (Some((1, Why::Again)), Some((1, Why::NoKey))));
+        for (ago, why) in [(60, Why::Unsaid), (300, Why::Again)] { s.edit(|e| e.set(&board::asked_id("flight:board-EK1-2030-03-10-LIN"), "answer", json!({ "asked": now.as_second() - ago }))).unwrap(); assert_eq!(hour(&s, &sky), Some((1, why))); }
+        s.edit(|e| e.set("flight:board-EK1-2030-03-10-LIN", "arrives", json!({ "local": "2030-03-10T21:00:00", "zone": "Europe/Oslo" }))).unwrap();
+        assert_eq!(hour(&s, &sky), None);
+        // One in a trip: no service gives its planned hours, only the user can.
+        s.edit(|e| { for (k, v) in [("trip", json!("trip:1")), ("number", json!("EK1")), ("from", json!("place:LIN")), ("to", json!("place:OSL")), ("departs", json!({ "local": "2030-03-10T18:00:00", "zone": "Europe/Rome" }))] { e.set("flight:6", k, v)? } Ok(()) }).unwrap();
+        assert!(whys(&open(&s), "flight:6", &sky, false).contains(&("clock", Why::Type)));
+        s.edit(|e| e.delete("flight:6")).unwrap();
         // The one that names the plane is asked on the day of the flight, however early: until then it is not said that nobody knows.
         let both = [&live::SHOPS[0], &live::SHOPS[4]];
         s.edit(|e| { for (k, v) in [("number", json!("KL2")), ("from", json!("place:LIN")), ("to", json!("place:OSL")), ("departs", json!({ "local": "2030-03-10T18:00:00", "zone": "Europe/Rome" })), ("arrives", json!({ "local": "2030-03-10T21:00:00", "zone": "Europe/Oslo" }))] { e.set("flight:5", k, v)? } e.set(&live::answer_id("flight:5", "skylink"), "answer", json!({ "asked": "2030-03-10T11:58:00Z", "status": "Expected", "final": false, "fields": {} })) }).unwrap();

@@ -756,7 +756,7 @@ impl Data {
         };
         [Some(number).filter(|n| !n.is_empty()), name].into_iter().flatten().collect::<Vec<_>>().join(" · ")
     }
-    /// All that is known of a journey or a trip and is nowhere above on its page: notes, prices, phones, the country. Nothing twice.
+    /// All that is known of a journey or a trip and is nowhere above on its page: notes, prices, phones, websites. Nothing twice, and not the countries.
     pub fn rest(&self, r: &Record) -> Vec<Section> {
         let mut out = self.about(r);
         let booking = r.text("booking").and_then(|b| self.get(b));
@@ -775,9 +775,9 @@ impl Data {
                 // It stands above where there is no other code.
                 ("booking", "reference") => booking.is_some_and(|b| b.text("code").is_none()),
                 ("booking", k) => k.starts_with("people/"),
-                ("company", "code") | ("place", "code" | "type") => true,
+                ("company", "code") | ("place", "code" | "type" | "country") => true,
                 // An airport goes by its town and its code.
-                // A station has a line of its own only where its name tells more, such as the street. Its country has one already.
+                // A station has a line of its own only where its name tells more, such as the street.
                 ("place", "name" | "city") => self.code(id).is_some() || seen() || { let town = self.town(id).to_lowercase(); said.rsplit_once(", ").map_or(said.as_str(), |x| x.0).split([',', ' ']).all(|w| town.contains(w)) },
                 ("company", "name") => seen(),
                 _ => false,
