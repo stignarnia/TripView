@@ -7,7 +7,7 @@
 > trips, people, statistics, the map, live flight status, what may delay a flight, airports with their
 > departures, arrivals and floors, adding and editing, documents, the weather, and sync with a WebDAV
 > server.
-> **Not finished yet:** baggage rules for most airlines, and reminders while the
+> **Not finished yet:** checked baggage, bag drop and gate times for most airlines, and reminders while the
 > app is closed on Android.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
@@ -140,6 +140,7 @@ Run the tests with `cargo test`.
 - [Inter](https://github.com/rsms/inter), the letters, SIL Open Font License
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
 - [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
+- [CarrySizer](https://carrysizer.com/open-data/), for what each airline lets you take on board, CC BY 4.0
 - The [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/), for what money is worth
 - [Aviation Weather Center](https://aviationweather.gov) (public domain) and the [FAA](https://nasstatus.faa.gov), for what may delay a flight
 - [Virtual Radar Server](https://github.com/vradarserver/standing-data)'s list of routes, for where a plane in the air goes. CC0.

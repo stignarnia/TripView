@@ -1,4 +1,4 @@
-use crate::{archive, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, bags, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -100,7 +100,7 @@ struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant>, /** For which flight the way of its plane is asked. */ following: Option<String>, /** What was kept on this device is read. */ recalled: bool }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** And what may be taken on board. */ bags: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 
@@ -335,7 +335,7 @@ impl App_ {
                 match dav::address(&at).and_then(|u| dav::Server::new(u, &user, &password)) { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s) } Err(p) => a.sync.bad = Some(tr(p.0).into()) }
             }); }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(55)) { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_bags(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach();

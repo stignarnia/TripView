@@ -1,5 +1,5 @@
 """python3 -I make.py <folder of saved pages> <seats/>: writes a layout for each that can be read, and says which cannot. Layouts written by hand stay.
-The folder is what crawl.py makes, work/seatguru/dump: <airline>__<plane>.json with the times a layout was seen, and beside it the pages and drawings."""
+The folder is what common.py and rest.py make, work/seatguru/dump: <airline>__<plane>.json with the times a layout was seen, and beside it the pages and drawings."""
 import glob,gzip,html,json,pathlib,re,sys
 from collections import Counter
 sys.path.insert(0,str(pathlib.Path(__file__).parent)); import read

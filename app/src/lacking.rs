@@ -1,6 +1,6 @@
 //! What a page could tell and does not, and why: nothing that can be fetched is left out in silence.
 //! `Why::Again` is said only where pressing sync really asks for it once more.
-use crate::{airlines, archive, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
+use crate::{airlines, archive, bags, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
 use jiff::{Timestamp, civil::Date};
 use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
@@ -93,7 +93,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
         out.push(lack("clock", t("Age of the plane"), why))
     }
     if !left && let Some(a) = d.airline(r) {
-        if airlines::cabin(a.brand.code).is_none() { out.push(lack("business", t("Hand baggage"), Why::NotHere)) }
+        if bags::of(d, a.brand.code).is_none() { out.push(lack("business", t("Hand baggage"), if bags::has_come(d) { Why::Unsaid } else { Why::Again })) }
         if airlines::before(a.brand.code).is_none() { out.push(lack("clock", t("When bags and gate close"), Why::NotHere)) }
     }
     out

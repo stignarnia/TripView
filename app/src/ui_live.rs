@@ -59,9 +59,9 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
-        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.delays.busy || self.boards_busy() || waits) && !long { return true }
+        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.shown.bags || self.delays.busy || self.boards_busy() || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
         said.extend(self.not_asked());
         said.dedup();
@@ -582,6 +582,23 @@ impl App_ {
                 a.shown.money = false;
                 let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in v { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
                 match kept { Ok(_) => { a.reload(window, cx); a.look_at_money(window, cx) } Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+            });
+        }).detach();
+    }
+    /// What may be taken on board, about once a month while a flight is to come.
+    pub(super) fn look_at_bags(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.bags || self.script.is_some() || !self.may_ask() || self.shown.rest.get(bags::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
+        let Ok(d) = &self.data else { return };
+        let now = jiff::Timestamp::now();
+        if !bags::due(d, now, if self.round.is_some() { bags::PRESSED } else { bags::FRESH }, match &self.page { Page::Item(i) => Some(i), _ => None }) { return }
+        self.shown.bags = true;
+        let runtime = self.runtime.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let got = runtime.spawn(bags::ask(now)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let _ = this.update_in(cx, |a, window, cx| {
+                a.shown.bags = false;
+                let kept = got.and_then(|v| a.store.as_mut().ok_or_else(|| "no data".to_string())?.edit(|e| e.set(bags::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")));
+                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("bags: {e}"); a.trouble(refused(&e, tr("Hand baggage: the list did not answer."))); a.shown.rest.insert(bags::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
             });
         }).detach();
     }

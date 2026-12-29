@@ -47,6 +47,7 @@ mod text;
 mod floors;
 mod signs;
 mod gates;
+mod bags;
 mod money;
 mod weather;
 mod words;
