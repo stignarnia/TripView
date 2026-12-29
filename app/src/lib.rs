@@ -25,6 +25,7 @@ mod frame;
 mod fly;
 mod icons;
 mod lacking;
+mod legs;
 mod licences;
 mod live;
 mod board;

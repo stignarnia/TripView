@@ -59,7 +59,7 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
+        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_for_ways(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
         if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.shown.bags || self.delays.busy || self.boards_busy() || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
@@ -342,6 +342,8 @@ impl App_ {
             }).detach();
             return
         };
+        // A ticket that names only both ends of a flight with a stop: no service knows such a flight, but its legs.
+        let via = d.to_cut(f);
         let (flight, title) = (f.clone(), format!("{} · {} → {}", d.called_by(f), f.text("from").map(|p| d.town(p)).unwrap_or_default(), f.text("to").map(|p| d.town(p)).unwrap_or_default()));
         self.live.busy = true;
         // The same words on every device that knows the same.
@@ -359,7 +361,12 @@ impl App_ {
                 });
                 if !matches!(mine, Ok(true)) { return }
             }
-            let (answer, asked, left) = runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), 1, None));
+            let lost = |e: tokio::task::JoinError| live::Trouble::Other(e.to_string());
+            let mut hours = None;
+            let (answer, asked, left) = if via.is_empty() { runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(lost(e)), 1, None)) } else {
+                let (said, asked, left) = runtime.spawn(crate::legs::ask(key, flight.clone(), via, numbers, now)).await.unwrap_or_else(|e| (Err(lost(e)), 1, None));
+                (said.map(|h| { hours = h; None }), asked, left)
+            };
             let _ = this.update_in(cx, |a, window, cx| {
                 a.live.busy = false; a.heard(shop, left);
                 // The call is counted even if it failed: they count it too.
@@ -388,6 +395,7 @@ impl App_ {
                     }
                 });
                 a.reload(window, cx);
+                if let Some(h) = hours { a.cut_flight(&flight.id, &h, window, cx) }
                 match done {
                     // What the very first answer says is no news.
                     // Nor is that of a flight in no trip: nobody the user knows is on it.

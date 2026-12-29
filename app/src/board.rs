@@ -78,7 +78,7 @@ impl Board {
 }
 
 /// "28 Dec", of the year that is nearest.
-fn date(text: &str, near: Date) -> Option<Date> {
+pub fn date(text: &str, near: Date) -> Option<Date> {
     let (n, month) = text.split_once(' ')?;
     let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|m| *m == month)? as i8 + 1;
     (-1..=1).filter_map(|y| Date::new(near.year() + y, month, n.parse().ok()?).ok()).min_by_key(|d| (*d - near).get_days().abs())

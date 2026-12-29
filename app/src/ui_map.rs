@@ -54,7 +54,14 @@ impl App_ {
         let counted: Vec<String> = match self.page.clone() { Page::Stats(p) | Page::Card(p) => self.tally(&p).map(|s| s.flights.clone()).unwrap_or_default(), Page::Flights(_, f) => f, _ => vec![] };
         let (mut pins, mut routes): (Vec<Pin>, Vec<Route>) = (vec![], vec![]);
         let Ok(d) = &self.data else { return Self::world(room, &[]) };
-        let route = |i: &str| { let r = d.get(i)?; let (a, b) = d.ends_at(r); (d.shape(r) == Shape::Journey && a != b).then_some(Route { from: a?, to: b?, air: r.kind() == "flight", times: 1 }) };
+        // One that lands on the way goes by its stops.
+        let route = |i: &str| -> Vec<Route> {
+            let Some(r) = d.get(i) else { return vec![] };
+            let (Some(a), Some(b)) = d.ends_at(r) else { return vec![] };
+            if d.shape(r) != Shape::Journey || a == b { return vec![] }
+            let by: Vec<Spot> = [a].into_iter().chain(d.via(r).iter().map(|x| (x.lon, x.lat))).chain([b]).collect();
+            by.windows(2).map(|w| Route { from: w[0], to: w[1], air: r.kind() == "flight", times: 1 }).collect()
+        };
         let same = |a: Spot, b: Spot| (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3;
         let view = match &self.page {
             Page::Trips | Page::People | Page::Person(_) => {
@@ -95,6 +102,13 @@ impl App_ {
                     let (a, b) = d.ends_at(r);
                     let towns = d.shape(r) == Shape::Journey;
                     for (at, field) in [(a, "from"), (b, "to")] { if let Some(at) = at { if !pins.iter().any(|p| same(p.at, at)) { pins.push(Pin { at, name: if towns { r.text(field).map(|p| d.town(p)).unwrap_or_default() } else { d.title(r) }, go: self.page.clone(), chosen: true }) } } }
+                    // The rest of a flight with a stop.
+                    let whole = d.route_of(r);
+                    for w in whole.windows(2) {
+                        let (a, b) = ((w[0].lon, w[0].lat), (w[1].lon, w[1].lat));
+                        if !routes.iter().any(|x| same(x.from, a) && same(x.to, b)) { routes.push(Route { from: a, to: b, air: true, times: 1 }) }
+                    }
+                    for a in whole { let at = (a.lon, a.lat); if !pins.iter().any(|p| tripview_core::airports::distance(p.at.into(), at.into()) < 20.) { let place = format!("place:{}", a.code); pins.push(Pin { at, name: d.airport_town(&place), go: Page::Airport(place), chosen: false }) } }
                     match pins[..] {
                         [] => Self::world(room, &[]),
                         // One place: down to the street, looking at it from the side.

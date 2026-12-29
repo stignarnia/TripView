@@ -48,7 +48,7 @@ Delays, gates, terminals, baggage belts and actual times, with an alert when som
 - **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
 - **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of the countries it links and the day each was read.
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
-- **Any flight.** Type a number in the search, or press a line on the board of an airport.
+- **Any flight.** Type a number in the search, or press a line on the board of an airport. One that lands on the way and goes on, such as Dubai, Athens, Newark, shows all its legs.
 
 ### Airports
 

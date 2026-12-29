@@ -1,5 +1,5 @@
 //! Between which airports flights with a callsign go: the list of Virtual Radar Server (CC0), which its users keep, new almost every day. No key, and nobody counts.
-//! A file for each airline is fetched when one of its planes is followed, and again only if it changed: never the whole list.
+//! A file for each airline is fetched when one of its planes is followed or one of its flights is looked at, and again only if it changed: never the whole list.
 //! The list may be wrong or old, so it only counts where the plane itself agrees with it: it left from there, and is on the way.
 use crate::data::Spot;
 use std::{collections::HashMap, path::Path, sync::LazyLock, time::Duration};
@@ -36,11 +36,14 @@ fn onward(route: &[&str], from: &Airport, at: Spot) -> Option<&'static Airport> 
 }
 /// The file of an airline, new or as it is kept on this device.
 async fn list(folder: &Path, name: &str, code: &str) -> Result<Option<String>, String> {
+    kept(folder, name, format!("{LIST}/{}/{name}", &code[..1])).await
+}
+async fn kept(folder: &Path, name: &str, url: String) -> Result<Option<String>, String> {
     let (file, mark) = (folder.join(name), folder.join(format!("{name}.etag")));
     let lost = |e: reqwest::Error| e.without_url().to_string();
     let had = std::fs::read_to_string(&file).ok();
     let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).user_agent("TripView").build().map_err(lost)?;
-    let mut ask = client.get(format!("{LIST}/{}/{name}", &code[..1]));
+    let mut ask = client.get(url);
     if had.is_some() && let Ok(m) = std::fs::read_to_string(&mark) { ask = ask.header("If-None-Match", m) }
     let r = match ask.send().await { Ok(r) => r, Err(e) => return had.map(Some).ok_or_else(|| lost(e)) };
     match r.status().as_u16() {
@@ -56,15 +59,33 @@ async fn list(folder: &Path, name: &str, code: &str) -> Result<Option<String>, S
         s => had.map(Some).ok_or_else(|| format!("the list of routes: {s}")),
     }
 }
-/// Where the plane with this callsign goes, which left from there and is at this spot now. None: the list does not know it, or it does not agree with the plane.
-pub async fn goal(folder: &Path, callsign: &str, from: &Airport, at: Spot) -> Result<Option<&'static Airport>, String> {
-    let Some((code, number)) = parts(callsign) else { return Ok(None) };
+/// Its line in the file of its airline.
+async fn route(folder: &Path, code: &str, number: &str) -> Result<Vec<String>, String> {
     // One that has grown since may have been split, too.
     let mut names = [format!("{code}-all.csv"), format!("{code}-{}.csv", &number[..1])];
     if SPLIT.contains(&code) { names.reverse() }
-    let mut found = None;
-    for name in names { found = list(folder, &name, code).await?; if found.is_some() { break } }
-    Ok(found.and_then(|l| onward(&read(&l, code, number), from, at)))
+    for name in names { if let Some(l) = list(folder, &name, code).await? { return Ok(read(&l, code, number).into_iter().map(String::from).collect()) } }
+    Ok(vec![])
+}
+/// The way of a flight by its number, "EK209", if it holds these two airports and a stop. Codes of one airline are shared by its daughters: the first that has such a flight counts.
+pub async fn whole(folder: &Path, number: &str, from: &str, to: &str) -> Result<Vec<&'static str>, String> {
+    let Some((code, digits)) = number.split_at_checked(2) else { return Ok(vec![]) };
+    let short = digits.trim_start_matches('0');
+    if !short.starts_with(|c: char| c.is_ascii_digit()) || !short.bytes().all(|b| b.is_ascii_alphanumeric()) { return Ok(vec![]) }
+    let all = kept(folder, "airlines.csv", LIST.replace("routes/", "airlines/") + "/airlines.csv").await?.unwrap_or_default();
+    for airline in icao(&all, code).into_iter().take(6) {
+        let way: Vec<&'static str> = route(folder, airline, short).await?.iter().map(|a| airport(a).map(|a| a.code)).collect::<Option<_>>().unwrap_or_default();
+        if crate::legs::holds(&way, from, to) { return Ok(way) }
+    }
+    Ok(vec![])
+}
+/// The three letters of the airlines with this code of two.
+fn icao<'a>(all: &'a str, code: &str) -> Vec<&'a str> { all.lines().map(|l| l.split(',').collect::<Vec<_>>()).filter(|f| f.len() > 3 && f[3] == code && f[2].len() == 3).map(|f| f[2]).collect() }
+/// Where the plane with this callsign goes, which left from there and is at this spot now. None: the list does not know it, or it does not agree with the plane.
+pub async fn goal(folder: &Path, callsign: &str, from: &Airport, at: Spot) -> Result<Option<&'static Airport>, String> {
+    let Some((code, number)) = parts(callsign) else { return Ok(None) };
+    let way = route(folder, code, number).await?;
+    Ok(onward(&way.iter().map(String::as_str).collect::<Vec<_>>(), from, at))
 }
 
 #[cfg(test)]

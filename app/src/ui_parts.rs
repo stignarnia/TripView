@@ -223,6 +223,12 @@ impl App_ {
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("delay:").map(String::from)) { return self.play_delay(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("where:").map(String::from)) { return self.play_where(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }
+        // `TRIP_SCRIPT=leg:<flight>`: its page, and after eight seconds the leg that comes after it is pressed: that asks SkyLink. With `TRIP_WAYS=1` its way is looked up. Only on a copy of the data.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("leg:").map(String::from)) {
+            if t < 8. { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) } } else if t < 8.3 && !self.boards_busy() && self.page == Page::Item(one.clone()) { self.open_leg(&one, false, window, cx) }
+            if t > 24. { cx.quit() }
+            return
+        }
         // `TRIP_SCRIPT=way:<first flight>`: the page of connecting ones.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("way:").map(String::from)) {
             if self.page != Page::Way(one.clone()) { self.go(Page::Way(one), window, cx) }
@@ -515,6 +521,10 @@ pub(super) fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
     let town = a.text("to").map(|p| d.town(p)).unwrap_or_default();
     let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
     let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
+    if d.same_flight(a, b) {
+        return card(look).mx_4().border_dashed().child(div().flex().flex_wrap().items_center().gap_x_2().text_sm().child(div().font_weight(FontWeight::BOLD).child(say("{} in {}, same flight", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("Actual time")))))
+            .when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
+    }
     card(look).mx_4().border_dashed().border_color(colour).child(div().flex().flex_wrap().items_center().gap_x_2().gap_y_1().child(div().max_w_full().min_w_0().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).truncate().child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().flex_shrink_0().text_xs().text_color(look.soft).child(tr("Actual time")))))
         .children(d.moved(a, b).map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if w.contains("airport") { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
         .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))

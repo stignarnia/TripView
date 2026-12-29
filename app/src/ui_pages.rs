@@ -189,7 +189,9 @@ impl App_ {
     fn numbers(&mut self, item: &str, whole: bool, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?;
         let legs = if whole { d.way(item) } else { vec![d.get(item)?] };
-        let all: Vec<_> = legs.iter().map(|r| (d.number(r), d.called_by(r))).filter(|n| !n.1.is_empty()).collect();
+        let mut all: Vec<_> = legs.iter().map(|r| (d.number(r), d.called_by(r))).filter(|n| !n.1.is_empty()).collect();
+        // One flight with a stop has one number.
+        all.dedup();
         let mut out = div().flex().flex_wrap().items_center();
         let last = all.len().max(1) - 1;
         for (i, (number, called)) in all.into_iter().enumerate() {
@@ -217,7 +219,9 @@ impl App_ {
             State::Done => (tr("Arrived"), to.late.map_or(look.soft, |m| late_colour(m, look))),
         };
         let chip = div().flex_none().px_2().py(px(2.)).rounded(px(7.)).border_1().border_dashed().border_color(colour).text_color(colour).text_xs().font_weight(FontWeight::BOLD).child(word.to_uppercase());
-        let names = legs.iter().map(|r| d.called_by(r)).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", ");
+        let mut names: Vec<_> = legs.iter().map(|r| d.called_by(r)).filter(|n| !n.is_empty()).collect();
+        names.dedup();
+        let names = names.join(", ");
         // Who flew it, where another one sold it.
         let mut others: Vec<_> = vec![];
         for o in legs.iter().filter_map(|r| d.operated_by(r)) { if !others.contains(&o) { others.push(o) } }
@@ -229,7 +233,8 @@ impl App_ {
             })).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name))
         })));
         let took = if legs.len() > 1 { d.way_minutes(legs) } else { d.minutes(a) };
-        let stops = (legs.len() > 1).then(|| count(legs.len() - 1, if a.kind() == "flight" { "stop" } else { "change" }));
+        let via = legs.iter().map(|r| d.via(r).len()).sum::<usize>() + legs.len() - 1;
+        let stops = (via > 0).then(|| count(via, if a.kind() == "flight" { "stop" } else { "change" }));
         let done = match state { State::Done => 1., State::Moving => 0.5, _ => 0. };
         let ink = mix(BLUE, 0x8db4ffff, look.night);
         // The way between: walked so far in blue, the sign of its kind on it.
@@ -256,9 +261,8 @@ impl App_ {
         let (coach, picture) = (r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
         let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
-        // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
-        let owed = if looked { None } else { owed_card(d, &d.owed(r), false, look, why) };
+        let owed = owed_card(d, &d.owed(r), false, look, why);
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = self.delay_card(d, item, look, info);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
@@ -301,6 +305,12 @@ impl App_ {
         let mut out: Vec<AnyElement> = [sky, picture.map(|p| photo(p, 170.).mb_1()), Some(head)].into_iter().flatten().map(|e| self.come(0, e)).collect();
         out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string())))));
 
+        let legs = self.legs_rows(item, look, cx);
+        if !legs.is_empty() {
+            let n = out.len(); out.push(self.heading(n, tr("The whole flight"), look));
+            out.extend(legs);
+            let n = out.len(); out.push(self.come(n, div().px_1().text_xs().text_color(look.soft).child(tr("The same flight lands on the way and goes on. By the list of Virtual Radar Server."))));
+        }
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
             let leaving = title == tr("Departure");

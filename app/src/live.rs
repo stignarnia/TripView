@@ -115,7 +115,7 @@ async fn hear_at_once(url: String, head: Option<(&'static str, String)>, left: &
 }
 fn plain(s: &str) -> String { s.chars().filter(char::is_ascii_alphanumeric).collect() }
 /// All the legs flown under this number on this day.
-async fn legs(key: &Key, number: &str, flight: &Record, now: Timestamp, left: &mut Option<Value>) -> Result<Value, Trouble> {
+pub async fn legs(key: &Key, number: &str, flight: &Record, now: Timestamp, left: &mut Option<Value>) -> Result<Value, Trouble> {
     let (shop, number) = (key.shop(), plain(number));
     if shop.service == "skylink" { return Ok(hear(format!("{}/flight_status/{number}", shop.at), Some((shop.header, key.key.clone())), left).await?.map_or(json!([]), |r| sky_words(&r, flight, now))) }
     let day = flight.moment("departs").map(|m| m.local.date().to_string()).unwrap_or_default();

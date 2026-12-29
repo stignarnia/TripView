@@ -7,7 +7,13 @@ fn land_name(code: &'static str) -> &'static str { if code == "EU" { tr("Europea
 pub(super) fn owed_card(d: &Data, all: &[Owed], missed: bool, look: Look, why: AnyElement) -> Option<Div> {
     if all.is_empty() { return None }
     let c = late_colour(5, look);
-    let head = tr(if missed { "A connection was missed: you may be owed compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed compensation: ask the airline, unless the cause was out of its control" });
+    // Whose it is: the user's own, that of friends, or of people nobody here knows.
+    let riders: Vec<_> = all.iter().filter_map(|o| d.get(&o.flight)).flat_map(|r| d.riders(r)).collect();
+    let mut friends: Vec<_> = riders.iter().filter(|p| p.id != ME && p.id != tripview_core::kinds::UNNAMED).map(|p| p.name.clone()).collect();
+    friends.sort(); friends.dedup();
+    let head = if riders.iter().any(|p| p.id == ME) { tr(if missed { "A connection was missed: you may be owed compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed compensation: ask the airline, unless the cause was out of its control" }).to_string() }
+        else if friends.is_empty() { tr(if missed { "A connection was missed: whoever was on board may be owed compensation, unless the cause was out of the airline's control" } else { "Whoever was on board may be owed compensation, unless the cause was out of the airline's control" }).into() }
+        else { let names = crate::words::and(&friends); say(if missed { "A connection was missed: {} may be owed compensation, to be asked of the airline, unless the cause was out of its control" } else { "{} may be owed compensation, to be asked of the airline, unless the cause was out of its control" }, &[&names]) };
     let rows = owed::best(d, all).into_iter().map(|o| {
         let said = owed::shown(d, &o);
         let mut notes = vec![];

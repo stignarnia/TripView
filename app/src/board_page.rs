@@ -291,3 +291,5 @@ impl App_ {
 }
 /// The town as the app calls it, with the airport where there are several. Else as the service does.
 pub(super) fn airports_town(d: &Data, r: &Row) -> String { let p = format!("place:{}", r.code); if d.airport(&p).is_some() { d.airport_town(&p) } else { r.town.clone() } }
+/// The moment of an hour that a board says.
+pub(super) fn zoned_of(at: jiff::civil::DateTime, a: &tripview_core::airports::Airport) -> Option<jiff::Timestamp> { jiff::tz::TimeZone::get(a.zone).ok()?.to_timestamp(at).ok() }

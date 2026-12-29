@@ -235,7 +235,7 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
         }
         // It is another flight than the one that was asked about.
         let other = is("number") || is("from") || is("to") || moved != 0;
-        if other { out.extend(live::SERVICES.iter().map(|s| live::answer_id(id, s)).filter(|a| d.get(a).is_some()).map(Step::Delete)) }
+        if other { out.extend(live::SERVICES.iter().map(|s| live::answer_id(id, s)).chain([crate::legs::id(id)]).filter(|a| d.get(a).is_some()).map(Step::Delete)) }
         if other || is("registration") { let track = track::id(id); if d.get(&track).is_some() { out.push(Step::Delete(track)) } }
     }
     if let Some(trip) = own.text("trip") {
