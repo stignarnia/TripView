@@ -1,3 +1,3 @@
 -keep class dev.gpui.mobile.** { *; }
--keep class test.gpui.trips.** { *; }
+-keep class xyz.stignarnia.tripview.** { *; }
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

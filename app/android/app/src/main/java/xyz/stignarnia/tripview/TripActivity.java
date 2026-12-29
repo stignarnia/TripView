@@ -1,4 +1,4 @@
-package test.gpui.trips;
+package xyz.stignarnia.tripview;
 
 import android.content.Intent;
 import android.os.Build;

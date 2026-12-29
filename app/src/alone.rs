@@ -1,4 +1,4 @@
-//! Who is at work on the trips: the app itself, or a short round that looks after them while it is closed (`gpui-trips round`).
+//! Who is at work on the trips: the app itself, or a short round that looks after them while it is closed (`tripview round`).
 //! The app holds a lock on a file as long as it runs, and the system lets go of it however the app ends.
 use std::{fs::File, path::Path, sync::Mutex};
 

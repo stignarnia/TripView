@@ -1,11 +1,11 @@
 # The versions, and where each comes from, are in the Cargo.toml of the folder above.
 [package]
-name = "gpui-trips"
+name = "tripview"
 version = "0.3.0"
 edition = "2024"
 license = "MIT"
 [lib]
-name = "gpui_trips"
+name = "tripview"
 crate-type = ["cdylib", "rlib"]
 [dependencies]
 tripview-core.workspace = true

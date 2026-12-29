@@ -2451,36 +2451,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-trips"
-version = "0.3.0"
-dependencies = [
- "android-activity",
- "android_logger",
- "anyhow",
- "flate2",
- "geo-types",
- "gpui",
- "gpui-maps",
- "gpui-mobile",
- "gpui_platform",
- "image",
- "jiff 1.1.1",
- "jni 0.22.5",
- "log",
- "notify-rust",
- "pdf-extract",
- "reqwest",
- "resvg 0.51.0",
- "roxmltree",
- "rustls-platform-verifier",
- "rxing",
- "serde_json",
- "tokio",
- "tripview-core",
- "unicode-segmentation",
-]
-
-[[package]]
 name = "gpui_derive_refineable"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7090,6 +7060,36 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "tripview"
+version = "0.3.0"
+dependencies = [
+ "android-activity",
+ "android_logger",
+ "anyhow",
+ "flate2",
+ "geo-types",
+ "gpui",
+ "gpui-maps",
+ "gpui-mobile",
+ "gpui_platform",
+ "image",
+ "jiff 1.1.1",
+ "jni 0.22.5",
+ "log",
+ "notify-rust",
+ "pdf-extract",
+ "reqwest",
+ "resvg 0.51.0",
+ "roxmltree",
+ "rustls-platform-verifier",
+ "rxing",
+ "serde_json",
+ "tokio",
+ "tripview-core",
+ "unicode-segmentation",
+]
 
 [[package]]
 name = "tripview-core"

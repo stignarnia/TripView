@@ -77,7 +77,7 @@ mod tests {
         let mut lines = lock.lines();
         let mut locked = BTreeSet::new();
         while let Some(l) = lines.next() { if let Some(n) = l.strip_prefix("name = \"") { locked.insert(format!("{} {}", n.trim_end_matches('"'), lines.next().unwrap().trim_start_matches("version = \"").trim_end_matches('"'))); } }
-        locked.retain(|n| !n.starts_with("gpui-trips ") && !n.starts_with("tripview-core "));
+        locked.retain(|n| !n.starts_with("tripview ") && !n.starts_with("tripview-core "));
         let ours: BTreeSet<String> = libraries().iter().map(|l| format!("{} {}", l.name, l.version)).chain(ALL.left.iter().cloned()).collect();
         assert_eq!(ours.symmetric_difference(&locked).collect::<Vec<_>>(), Vec::<&String>::new(), "Cargo.lock has changed: run `python3 -I app/licences.py`");
         for l in libraries() { assert!(l.texts().next().is_some_and(|t| t.len() > 100) && l.texts().count() == l.texts.len(), "{} has no licence", l.name) }

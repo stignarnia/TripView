@@ -12,5 +12,5 @@ val said = providers.exec { workingDir(rootDir.resolve("../..")); commandLine("c
 gradle.extra["gpuiMobile"] = File(packages["gpui-mobile"]!!["manifest_path"] as String).resolveSibling("src/android/java")
 gradle.extra["rustls"] = "org.rustls:rustls-platform-verifier:" + packages["rustls-platform-verifier-android"]!!["version"]
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven(android["rustls-maven"]!!) { content { includeGroup("org.rustls") } } } }
-rootProject.name = "gpui-trips"
+rootProject.name = "tripview"
 include(":app")

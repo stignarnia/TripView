@@ -1,4 +1,4 @@
-//! `gpui-trips widget`: what comes next, as a small card on the desktop, under the windows. A program of its own, that only reads the trips.
+//! `tripview widget`: what comes next, as a small card on the desktop, under the windows. A program of its own, that only reads the trips.
 //! Made for Wayland desktops that let programs lie on them (KDE, Sway, Hyprland, COSMIC; not GNOME).
 use super::*;
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
@@ -63,7 +63,7 @@ impl Widget {
     }
 }
 
-/// `gpui-trips round`: what the app does by itself, once, without a window to be seen: meets the server, asks the services whose turn it is, and tells what is due.
+/// `tripview round`: what the app does by itself, once, without a window to be seen: meets the server, asks the services whose turn it is, and tells what is due.
 pub fn round(folder: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
     if crate::alone::is_open(&folder) { return cx.quit() }
     let runtime = crate::runtime();

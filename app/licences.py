@@ -5,7 +5,7 @@ R=pathlib.Path(__file__).resolve().parent.parent; TARGETS=('x86_64-unknown-linux
 for t in TARGETS:
     m=json.loads(subprocess.run(['cargo','metadata','--locked','--format-version','1','--filter-platform',t],cwd=R,check=True,capture_output=True).stdout)
     P.update({p['id']:p for p in m['packages']}); N={n['id']:n for n in m['resolve']['nodes']}
-    todo=[i for i,p in P.items() if p['name']=='gpui-trips']; seen=set()
+    todo=[i for i,p in P.items() if p['name']=='tripview']; seen=set()
     while todo:
         i=todo.pop()
         if i in seen: continue
@@ -43,7 +43,7 @@ def standard(n):
 L=[]; without=[]
 for i in sorted(USED,key=lambda i:(P[i]['name'].lower(),P[i]['version'])):
     p=P[i]
-    if p['name'] in ('gpui-trips','tripview-core'): continue
+    if p['name'] in ('tripview','tripview-core'): continue
     x=[text(f.read_text(errors='replace')) for f in files(p)]; lic=p['license'] or 'see its text'
     if not x:
         who=', '.join(re.sub(r'\s*<[^>]*>','',a) for a in p['authors']) or f"the authors of {p['name']}"
@@ -54,6 +54,6 @@ for i in sorted(USED,key=lambda i:(P[i]['name'].lower(),P[i]['version'])):
             if not x: without.append((p['name'],lic))
     L.append([p['name'],p['version'],lic,p['repository'] or p['homepage'] or f"https://crates.io/crates/{p['name']}",sorted(set(x))])
 have={(l[0],l[1]) for l in L}; lock=re.findall(r'\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"',(R/'Cargo.lock').read_text())
-left=sorted(f'{n} {v}' for n,v in lock if (n,v) not in have and n not in('gpui-trips','tripview-core'))
+left=sorted(f'{n} {v}' for n,v in lock if (n,v) not in have and n not in('tripview','tripview-core'))
 o=json.dumps({'texts':T,'libraries':L,'left':left},ensure_ascii=False,separators=(',',':')).encode(); f=R/'app/src/licences.json.gz'; f.write_bytes(gzip.compress(o,9,mtime=0))
 print(len(L),'libraries',len(T),'texts',len(o),'bytes',f.stat().st_size,'packed; without a text:',without)

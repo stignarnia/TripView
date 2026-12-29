@@ -1,4 +1,4 @@
-package test.gpui.trips;
+package xyz.stignarnia.tripview;
 
 import android.content.ClipData;
 import android.content.ContentResolver;

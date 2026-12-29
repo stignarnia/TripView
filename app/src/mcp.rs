@@ -1,4 +1,4 @@
-//! Lets an assistant on this computer read the trips: `gpui-trips mcp`, spoken to by its standard input and output (Model Context Protocol).
+//! Lets an assistant on this computer read the trips: `tripview mcp`, spoken to by its standard input and output (Model Context Protocol).
 //! It opens no port, asks nobody anything, and cannot write: the database is opened to be read only.
 //! Booking codes, tickets, loyalty numbers, door codes and notes are told only if they are asked for. Keys and passwords never: they are of no trip.
 use crate::{data::{Data, Trip}, words::{by_code, of_system, speak, use_miles, far, miles}};

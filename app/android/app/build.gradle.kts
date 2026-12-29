@@ -1,10 +1,10 @@
 plugins { id("com.android.application") }
 android {
-    namespace = "test.gpui.trips"
+    namespace = "xyz.stignarnia.tripview"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "test.gpui.trips"
+        applicationId = "xyz.stignarnia.tripview"
         minSdk = 26
         targetSdk = 34
         versionCode = 5

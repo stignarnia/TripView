@@ -7,7 +7,7 @@
         <activity android:name=".TripActivity" android:exported="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|locale|layoutDirection|fontScale|fontWeightAdjustment|colorMode|touchscreen|mcc|mnc">
-            <meta-data android:name="android.app.lib_name" android:value="gpui_trips" />
+            <meta-data android:name="android.app.lib_name" android:value="tripview" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
