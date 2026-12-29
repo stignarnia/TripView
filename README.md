@@ -9,7 +9,7 @@
 > server.
 > **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
-> the map, and comparing yourself with friends.
+> the map, wind and turbulence, the weather reports of airports, and comparing yourself with friends.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
@@ -52,12 +52,13 @@ Delays, gates, terminals, baggage belts and actual times, with an alert when som
 - **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of the countries it links and the day each was read.
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
 - **Another way there.** When a flight is cancelled or very late: the other flights to the same place, those with a stop on the way too.
+- **Wind and turbulence.** How much the wind up there shortens or lengthens your flight, and warnings of turbulence on the way.
 - **Public holidays.** A word when you leave on one, for queues and transport.
 - **Any flight.** Type a number in the search, or press a line on the board of an airport. One that lands on the way and goes on, such as Dubai, Athens, Newark, shows all its legs.
 
 ### Airports
 
-A page for each airport in the world: its departures and arrivals, how late things run now, its weather, runways and money. Come close to it on the map to see its gates, shops and stairs, floor by floor, and let your phone take you there.
+A page for each airport in the world: its departures and arrivals, how late things run now, its weather, runways and money. The reports pilots read, METAR and TAF, are there in plain words. Come close to it on the map to see its gates, shops and stairs, floor by floor, and let your phone take you there.
 
 ### Friends and family
 
