@@ -61,9 +61,9 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 19. [ ] **Crew mode**, later, maybe. For those who fly as crew: such a flight does not tell of check-in, belt and the like.
 20. [ ] **Federation**, later. Friends who use TripView too, each with their own data and server. First: comparing oneself with a friend (countries, distance, hours in the air), side by side.
 
-To decide by the user, not to be built before: the steps of a change of planes.
-
 Not wanted: a map of delays at the airports of the world, the route filed for a flight, planes around you, when to leave home, any AI in the search, tips from travellers, calendars in or out, messages to family by WhatsApp or Telegram, friends' flights arriving by themselves, a choice of app icons, anything sold.
+
+Not wanted either: **the steps of a change of planes** (passport control, bags, security, the walk). No free source for the whole world says which checks lie between two gates: it depends on the building, and in Paris on the pair of terminals, sometimes twice. OpenStreetMap has one security check and one border control for all of Paris CDG (looked at on 29 December 2026). The rules of the EU, Schengen and the US would only give a "may", just where it matters most, tables kept by hand for each airport are not wanted, and nobody publishes how long the queues are everywhere. The warning of another terminal or airport stays, and so does item 17.
 
 The licences of everything built in are in the app (`licences_page.rs`, from the settings). `python3 -I app/licences.py` gathers them, for Linux and Android, and must be run again whenever `Cargo.lock` changes: a test tells.
 
