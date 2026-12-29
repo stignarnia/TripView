@@ -3,18 +3,25 @@ python3 -I tools/seats/crawl.py work/seatguru: all is kept in that folder, and s
 import sys,gzip,json,os,re,time,urllib.request,urllib.parse,urllib.error
 H={'User-Agent':'Mozilla/5.0'}; os.chdir(sys.argv[1]); os.makedirs('cap2',exist_ok=True); os.makedirs('dump',exist_ok=True)
 def say(*a): print(time.strftime('%H:%M:%S'),*a,flush=True)
+slower=0
 def get(u,wait=60,gap=3.2,tries=6):
-    for i in range(tries):
+    """What lies there, or nothing. Being refused for asking too much (429) is no answer: the same is asked again after a rest, for as long as it takes, and from then on more slowly."""
+    global slower
+    i=0
+    while i<tries:
         try:
             with urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=wait) as r: b=r.read(); at=r.geturl()
             if b[:2]==b'\x1f\x8b': b=gzip.decompress(b)
-            time.sleep(gap); return at,b
+            time.sleep(gap+slower); return at,b
         except urllib.error.HTTPError as e:
             if e.code in(404,403): time.sleep(gap); return None,None
+            if e.code==429:
+                rest=e.headers.get('Retry-After') or ''; rest=min(3600,max(600,int(rest) if rest.isdigit() else 0)); slower=min(5,slower+1)
+                say('  refused, rests',rest,'s'); time.sleep(rest); continue
             if i>1: say('  waits',e.code)
         except Exception as e:
             if i>1: say('  waits',str(e)[:60])
-        time.sleep(15*2**i)
+        time.sleep(15*2**i); i+=1
     return None,None
 CDX='https://web.archive.org/cdx/search/cdx?'
 def lists():
