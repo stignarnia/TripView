@@ -79,7 +79,8 @@ impl App_ {
         let of = |p: &[&str]| why.iter().filter(|w| p.contains(&w.part)).collect::<Vec<_>>();
         let said = d.get(&delays::id(item)).and_then(|a| a.get("answer")).cloned().unwrap_or_default();
         let fresh = |what: &str| Some(&said[what]).filter(|v| v["asked"].as_i64().is_some_and(|t| now.as_second() - t < OLD));
-        let mut out = vec![Self::together(&why, ["plane", "boards", "notices", "held", "forecast", "warnings"].iter().any(|w| fresh(w).is_some()), look)];
+        // Nothing to compare: then it is not there.
+        let mut out: Vec<AnyElement> = (!why.is_empty()).then(|| Self::together(&why, look)).into_iter().collect();
 
         let plane = fresh("plane").filter(|p| p["tail"].as_str() == r.text("registration"));
         out.push(part("flight", tr("The plane"), "adsb.lol", worth(&of(&["plane"]), plane.is_some(), look), self.plane_way(plane, leaves, from, look, cx), look));
@@ -148,7 +149,7 @@ impl App_ {
         Some(out)
     }
     /// All reasons side by side, from the plan on: they are not added up, the longest counts.
-    fn together(why: &[delays::Reason], known: bool, look: Look) -> AnyElement {
+    fn together(why: &[delays::Reason], look: Look) -> AnyElement {
         let most = why.iter().filter_map(|w| w.least).max();
         let whole = most.unwrap_or(30).max(1) as f32 * 1.08;
         let mut first = true;
@@ -157,7 +158,7 @@ impl App_ {
             let ink = if wins { late_colour(w.least.unwrap_or(0), look) } else { look.soft };
             lane(w.sign, &w.text, Some(0.), w.least.map(|m| bar(0., m as f32 / whole, if wins { ink } else { ink.opacity(0.4) })).into_iter().collect(), (w.least.map_or("+?".into(), |m| format!("+{}", length(m as u64))), ink), look)
         }).collect();
-        let sum = match most { Some(m) => div().text_2xl().text_color(late_colour(m, look)).child(format!("≥ {}", length(m as u64))), None if why.is_empty() && !known => div().text_2xl().text_color(look.soft).child("–"), None if why.is_empty() => div().child(icon("check", 26., green(look))), None => div().text_2xl().text_color(amber(look)).child("+?") };
+        let sum = match most { Some(m) => div().text_2xl().text_color(late_colour(m, look)).child(format!("≥ {}", length(m as u64))),  None => div().text_2xl().text_color(amber(look)).child("+?") };
         div().flex().flex_col()
             .child(div().pb_1().flex().items_center().justify_between().font_weight(FontWeight::BOLD).child(tr("The longest counts")).child(sum))
             .children(lanes).child(chips(vec![chip(format!("< {}", length(LEAST as u64)), false, look), chip("A + B".into(), false, look), chip("max(A, B)".into(), true, look)])).into_any_element()

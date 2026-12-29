@@ -4,9 +4,10 @@
 > This project was written with the help of AI.
 
 > **Work in progress.** This README describes the finished app. Working today, on Linux and Android:
-> trips, people, statistics, the map, live flight status, adding and editing, documents, the weather,
-> and sync with a WebDAV server.
-> **Not finished yet:** delay prediction, baggage rules for most airlines, and reminders while the
+> trips, people, statistics, the map, live flight status, what may delay a flight, airports with their
+> departures, arrivals and floors, adding and editing, documents, the weather, and sync with a WebDAV
+> server.
+> **Not finished yet:** baggage rules for most airlines, and reminders while the
 > app is closed on Android.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
@@ -43,7 +44,15 @@ On Android:
 
 ### Live flights
 
-Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service. Without one, everything else still works.
+Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service: SkyLink, aviationstack or AeroDataBox, and their free plans are enough. With several keys they share the work, and where one has nothing left, the next is asked. Without one, everything else still works.
+
+- **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
+- **Where the plane is.** One button opens the flight your plane is on now, with its track.
+- **Any flight.** Type a number in the search, or press a line on the board of an airport.
+
+### Airports
+
+A page for each airport in the world: its departures and arrivals, how late things run now, its weather, runways and money. Come close to it on the map to see its gates, shops and stairs, floor by floor, and let your phone take you there.
 
 ### Friends and family
 
@@ -72,9 +81,9 @@ There is no TripView account and no TripView server. Your devices sync through *
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
 - **Deleted by mistake?** Restore a trip with everything that was in it.
-- **The floors of an airport** are asked once of OpenStreetMap (Overpass), when you press the button that shows its gates. It is told where the airport is, and nothing else.
+- **The floors of an airport** are asked once of OpenStreetMap (Overpass), when the map comes close to it. It is told where the airport is, and nothing else.
 - **New stations and hotels** are looked up once at OpenStreetMap to put them on the map: the name, and for a hotel the address. Never whose trip it is, nor when. You can turn this off in the settings.
-- **Sparing with paid services.** Every answer from a flight data service is shared between your devices, so none of them asks twice. A monthly limit keeps you within your allowance.
+- **Sparing with your keys.** Every answer from a flight data service is shared between your devices, so none of them asks twice. The settings show what each service says is left, and the app stops before it runs out.
 
 > [!IMPORTANT]
 > The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS.
@@ -83,9 +92,9 @@ There is no TripView account and no TripView server. Your devices sync through *
 
 ## Getting started
 
-1. Open TripView and choose **Add**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
+1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
 2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them.
-3. For live flights, open **Settings → Flight data** and enter your key once. Your other devices receive it through sync.
+3. For live flights, open **Settings → Flights to come** and enter your key once. Your other devices receive it through sync.
 
 ### Finding your way on the map
 
@@ -130,6 +139,8 @@ Run the tests with `cargo test`.
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
 - [Inter](https://github.com/rsms/inter), the letters, SIL Open Font License
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
+- [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
+- The [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/), for what money is worth
 - [Aviation Weather Center](https://aviationweather.gov) (public domain) and the [FAA](https://nasstatus.faa.gov), for what may delay a flight
 - [Virtual Radar Server](https://github.com/vradarserver/standing-data)'s list of routes, for where a plane in the air goes. CC0.
 - [OurAirports](https://ourairports.com/data/), for the airports, and [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), for their time zones (from OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/))
