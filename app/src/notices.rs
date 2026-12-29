@@ -41,7 +41,8 @@ pub fn other(n: &Value, b: &str, here: &Airport, icao: &str) -> Option<(&'static
         || any(b, &["LACK OF STAFF", "LACK OF PERSONNEL", "STAFF SHORTAGE", "SHORTAGE OF STAFF", "STAFFING", "FLOW CONTROL", "FLOW RESTRICTION", "REDUCED CAPACITY", "CAPACITY REDUC", "REDUCTION OF CAPACITY", "DELAYS EXP", "DELAYS ARE EXP", "DELAYS MAY BE EXP", "DELAYS TO BE EXP", "DELAYS SHOULD BE EXP", "EXPECT DELAYS"]);
     if named && held { return Some(("atc", String::new())) }
     let closed = ["AF", "AE", "AT", "AC"].contains(&about) && ["LC", "LP"].contains(&state) || any(b, &["AIRSPACE CLSD", "AIRSPACE CLOSED", "AIRSPACE IS CLOSED"]);
-    (closed && !any(b, &["RTE", "ROUTE", "SECTOR"]) && over(n, b, (here.lon, here.lat))).then(|| ("airspace", String::new()))
+    // Nor one for some only, or with exceptions.
+    (closed && !any(b, &["RTE", "ROUTE", "SECTOR", "LIGHT", "MTOM", "EXC", "SCHEDULED", "SKED", "HEL"]) && over(n, b, (here.lon, here.lat))).then(|| ("airspace", String::new()))
 }
 
 /// Whether the closed part of the sky lies over that spot, from the ground to where airliners climb. All of it, if no place is named.
@@ -123,6 +124,7 @@ mod tests {
         assert!(!sky(all, "AIRSPACE CLSD WI CIRCLE RADIUS 5KM CENTRE 570300N0340800E.") && !sky(low, "AIRSPACE CLSD WI CIRCLE RADIUS 10KM CENTRE 555800N0372500E."));
         assert!(sky(all, "AIRSPACE CLSD WI AREA: 550000N0360000E-570000N0360000E-570000N0390000E-550000N0390000E-550000N0360000E."));
         assert!(!sky(all, "AIRSPACE CLSD WI AREA: 500318N0393950E-500245N0394145E- 500232N0394200E-500318N0393950E.") && sky(all, "AIRSPACE CLSD"));
+        assert!(!sky(all, "AIRSPACE CLSD WI AREA: 550000N0360000E-570000N0360000E-570000N0390000E-550000N0390000E-550000N0360000E. LIGHT (WITH MTOM UP TO 5700KG) AND ULTRA LIGHT (WITH MTOM UP TO 495KG) AEROPLANES FLIGHTS PROHIBITED."));
         assert_eq!(spots("5129N00018W 512846N 0001745W").len(), 2);
     }
 }
