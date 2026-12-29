@@ -1,4 +1,4 @@
-//! How the delay of a flight is worked out, in drawings with its own numbers: what is not known is drawn empty, never made up. The sums are in `delays.rs`.
+//! How the delay of a flight is worked out, in drawings with its own numbers: what is not known is drawn empty, never made up. Every reason that is looked at is there, also those that cannot apply to this flight, which say so. The sums are in `delays.rs`.
 use super::*;
 use crate::delays::{self, AHEAD, ANOTHER, LEAST, NEAR, OLD};
 use serde_json::Value;
@@ -62,6 +62,12 @@ fn chip(text: String, counts: bool, look: Look) -> Div {
 }
 fn chips(all: Vec<Div>) -> Div { div().pt_2().flex().flex_wrap().gap_1().children(all) }
 
+/// What it is called, and that it cannot be for this flight.
+fn not_for(name: &str) -> String { format!("{name} · {}", tr("not applicable")) }
+
+/// The weather that counts: its sign, its name, and by which words of `delays.rs` and `weather.rs` it is told.
+const SKY: [(&str, &str, &[&str]); 7] = [("bolt", "Thunderstorm", &["Thunderstorm"]), ("snow", "Freezing rain", &["Freezing rain", "Drizzle"]), ("snow", "Snow", &["Snow", "Snow showers"]), ("cloud", "Fog", &["Fog"]), ("cloud", "Very low clouds", &["Very low clouds"]), ("wind", "Strong wind", &["Strong wind"]), ("drop", "Heavy rain", &["Rain", "Showers"])];
+
 impl App_ {
     pub(super) fn how_late(&self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Vec<AnyElement>> {
         let d = self.data.as_ref().ok()?;
@@ -82,11 +88,15 @@ impl App_ {
         let both = div().flex().gap_4().children([("from", from, "takeoff"), ("to", to, "landing")].map(|(end, port, sign)| Self::queue(boards.map(|b| &b[end]), end == "from", port, sign, look)));
         out.push(part("clock", tr("Queues"), "SkyLink", worth(&of(&["boards"]), boards.is_some_and(|b| b["from"].is_object() || b["to"].is_object()), look), vec![both], look));
 
+        let on = weather::wanted(d);
         let notices = fresh("notices");
-        let ends = [("from", from, leaves, "takeoff"), ("to", to, lands, "landing")].into_iter().filter_map(|(end, port, at, sign)| Some(Self::closures(notices.map(|n| &n[end]), &said, port, at?, sign, look))).flatten().collect();
+        let ends = [("from", from, leaves, "takeoff"), ("to", to, lands, "landing")].into_iter().filter_map(|(end, port, at, sign)| Some(Self::closures(notices.map(|n| &n[end]), &said, port, at?, sign, on, look))).flatten().collect();
         out.push(part("warning", tr("Notices"), "NOTAM · SkyLink", worth(&of(&["notices"]), notices.is_some(), look), ends, look));
 
-        if delays::american(from) || delays::american(to) {
+        if !(delays::american(from) || delays::american(to)) {
+            let none = div().flex_none().text_xs().text_color(look.soft).child(tr("not applicable"));
+            out.push(part("person", tr("Air traffic"), "FAA", none, vec![lane("flight", &not_for(&format!("{} → {}", from.code, to.code)), None, vec![], (String::new(), look.soft), look)], look));
+        } else {
             let held = fresh("held");
             let mut lanes = vec![];
             for h in held.and_then(|h| h["all"].as_array()).into_iter().flatten() {
@@ -101,16 +111,33 @@ impl App_ {
             out.push(part("person", tr("Air traffic"), "FAA", worth(&of(&["held"]), held.is_some(), look), lanes, look));
         }
 
-        let on = weather::wanted(d);
         let known = on && (fresh("forecast").is_some() || fresh("warnings").is_some());
         let sky = of(&["here", "there", "way"]);
-        let signs = |p: &str| { let mut all: Vec<_> = sky.iter().filter(|w| w.part == p).map(|w| w.sign).collect(); all.dedup(); all };
-        let spot = |p: &str| { let all = signs(p); div().flex_none().h(px(28.)).flex().items_center().gap_1().children(all.iter().map(|s| icon(s, 22., amber(look)))).when(all.is_empty(), |e| e.child(if known { icon("check", 20., green(look)) } else { icon("cloud", 20., look.line) })) };
-        let end = |port: &Airport, p: &str, t: Option<i64>| div().flex_none().flex().flex_col().items_center().child(spot(p)).child(div().text_sm().font_weight(FontWeight::BOLD).child(port.code)).child(div().text_xs().text_color(look.soft).child(t.map(|t| clock(t, port.zone)).unwrap_or_default()));
-        let line = || div().flex_1().h(px(2.)).mt(px(13.)).bg(look.line);
-        let way = div().pt_1().flex().items_start().gap_2().child(end(from, "here", leaves)).child(line()).child(spot("way")).child(line()).child(end(to, "there", lands));
+        // Each kind of weather at both ends, and the two that lie on the way. The forecast for airports knows low clouds, the other one heavy rain.
+        let taf = |port: &Airport| fresh("forecast").is_some_and(|f| f["all"][port.code].is_array());
+        let other = |k: &str, when: [&str; 2]| r.text(k).zip(when.iter().find_map(|w| r.moment(w))).is_some_and(|(p, m)| weather::is_told(d, p, &m, now));
+        let ends = [("here", taf(from), other("from", ["departs_expected", "departs"])), ("there", taf(to), other("to", ["arrives_expected", "arrives"]))];
+        let cell = |inside: AnyElement| div().flex_none().w(px(64.)).h(px(26.)).flex().items_center().justify_center().child(inside);
+        let word = |w: &'static str| div().text_xs().text_color(look.soft).child(w).into_any_element();
+        let mark = |bad: bool, known: bool| if bad { icon("warning", 18., amber(look)).into_any_element() } else if known { icon("check", 16., green(look)).into_any_element() } else { word("–") };
+        let line = |sign: &'static str, name: &str, cells: [AnyElement; 3]| div().flex().items_center().border_t_1().border_color(look.line).child(div().flex_none().w(px(LEFT)).child(icon(sign, 16., look.soft))).child(div().flex_1().min_w_0().truncate().text_sm().child(name.to_string())).children(cells.map(cell));
+        let head = |port: &Airport, t: Option<i64>| div().flex_none().w(px(64.)).flex().flex_col().items_center().text_sm().font_weight(FontWeight::BOLD).child(port.code).child(div().text_xs().font_weight(FontWeight::NORMAL).text_color(look.soft).child(t.map(|t| clock(t, port.zone)).unwrap_or_default()));
+        let mut way = vec![div().pb_1().flex().items_center().child(div().flex_1()).child(head(from, leaves)).child(cell(icon("flight", 18., look.soft).into_any_element())).child(head(to, lands))];
+        for (sign, name, words) in SKY {
+            let [a, z] = ends.map(|(p, taf, other)| {
+                let bad = sky.iter().any(|w| w.part == p && words.iter().any(|n| w.text.starts_with(tr(n))) && !(name == "Heavy rain" && w.text.starts_with(tr("Snow showers"))));
+                let silent = taf && name == "Heavy rain" || !taf && other && name == "Very low clouds";
+                if silent && !bad { word("·") } else { mark(bad, on && (taf || other)) }
+            });
+            way.push(line(sign, tr(name), [a, word("·"), z]));
+        }
+        let aloft = fresh("warnings").filter(|_| on);
+        for (name, kind) in [("Volcanic ash", "VA"), ("Tropical cyclone", "TC")] {
+            let bad = aloft.and_then(|w| w["all"].as_array()).is_some_and(|a| a.iter().any(|w| w["kind"] == kind));
+            way.push(line("warning", tr(name), [word("·"), mark(bad, aloft.is_some()), word("·")]));
+        }
         let who = if on { "Aviation Weather Center · Open-Meteo" } else { tr("off") };
-        out.push(part("cloud", tr("Weather"), who, worth(&sky, known, look), vec![way], look));
+        out.push(part("cloud", tr("Weather"), who, worth(&sky, known, look), way, look));
 
         // How late one's own flights left from there, against the quarter of an hour from which on it is said.
         let usual = r.text("from").and_then(|p| d.usually_late(p, true));
@@ -204,7 +231,7 @@ impl App_ {
             .child(chips(if leaving { vec![chip(format!("9/10 ≥ {}", length(LEAST as u64)), true, look)] } else { vec![chip(format!("{} ≥ {}", tr("Average"), length(30)), true, look)] }))
     }
     /// The airport and its long runways around the hour of the plan: open, or closed from when until when.
-    fn closures(all: Option<&Value>, said: &Value, port: &Airport, plan: i64, sign: &'static str, look: Look) -> Vec<Div> {
+    fn closures(all: Option<&Value>, said: &Value, port: &Airport, plan: i64, sign: &'static str, weather: bool, look: Look) -> Vec<Div> {
         let all: Option<Vec<&Value>> = all.map(|a| a.as_array().into_iter().flatten().collect());
         let x = Axis { from: plan - 3 * 3600, to: plan + 3 * 3600 };
         let red = late_colour(15, look);
@@ -221,16 +248,23 @@ impl App_ {
         let mut out = vec![row(sign, port.code.into(), "closed", None)];
         out.extend(airports::about(port.code).into_iter().flat_map(|a| a.runways).filter(|w| w.metres >= 1500).map(|w| row("more", w.name.into(), "runway", Some(w.name))));
         let leaving = sign == "takeoff";
-        if let Some(n) = all.as_ref().and_then(|a| a.iter().find(|n| n["kind"] == "strike")) { let (a, z) = (n["from"].as_i64().unwrap_or(x.from), n["until"].as_i64().unwrap_or(x.to)); out.push(lane("person", "", Some(0.5), vec![x.bar(a, z, amber(look))], ("+?".into(), amber(look)), look)) }
-        // What else is announced: amber where it matters for this flight, pale where the weather or the hour makes it harmless.
-        for (kind, sign, called) in delays::OTHERS {
-            let mut names: Vec<&str> = all.iter().flatten().filter(|n| n["kind"] == kind).map(|n| n["name"].as_str().unwrap_or_default()).collect(); names.sort(); names.dedup();
+        // What else could be announced, each with its line: green where nothing is, amber where it matters for this flight, pale where the weather makes it harmless.
+        let foreseen = said["forecast"]["all"][port.code].is_array();
+        for (kind, sign, called) in [("strike", "person", "Strike")].into_iter().chain(delays::OTHERS) {
+            let called = tr(called);
+            let Some(all) = &all else { out.push(row(sign, called.into(), kind, None)); continue };
+            // One lands by an ILS, and is freed of ice before one leaves.
+            if kind == "ils" && leaving || kind == "deice" && !leaving { out.push(lane(sign, &not_for(called), Some(0.5), vec![], (String::new(), look.soft), look)); continue }
+            let mut names: Vec<&str> = all.iter().filter(|n| n["kind"] == kind).map(|n| n["name"].as_str().unwrap_or_default()).collect(); names.sort(); names.dedup();
+            if names.is_empty() { out.push(lane(sign, called, Some(0.5), vec![bar(0., 1., green(look).opacity(0.35))], ("OK".into(), look.soft), look)) }
             for name in names {
-                let mine: Vec<&Value> = all.iter().flatten().copied().filter(|n| n["kind"] == kind && n["name"] == name).collect();
-                let on = mine.iter().any(|n| n["at_times"] == true || n["from"].as_i64().is_some_and(|a| a <= plan) && n["until"].as_i64().is_some_and(|z| z > plan)) && delays::counts(said, kind, leaving, port.code, plan);
-                let ink = if on { amber(look) } else { look.soft.opacity(0.4) };
+                let mine: Vec<&Value> = all.iter().copied().filter(|n| n["kind"] == kind && n["name"] == name).collect();
+                let then = mine.iter().any(|n| n["at_times"] == true || n["from"].as_i64().is_some_and(|a| a <= plan) && n["until"].as_i64().is_some_and(|z| z > plan));
+                let counts = delays::counts(said, kind, leaving, port.code, plan);
+                let words = format!("{called} {name}").trim().to_string();
+                let (words, right, ink) = if !then { (words, "OK", look.soft.opacity(0.4)) } else if counts { (words, "+?", amber(look)) } else if foreseen { (not_for(&words), "", look.soft.opacity(0.4)) } else if !weather { (format!("{words} · {}: {}", tr("Weather"), tr("off")), "–", look.soft.opacity(0.4)) } else { (words, "–", look.soft.opacity(0.4)) };
                 let bars = mine.iter().map(|n| x.bar(n["from"].as_i64().unwrap_or(x.from), n["until"].as_i64().unwrap_or(x.to), ink)).collect();
-                out.push(lane(sign, format!("{} {name}", tr(called)).trim(), Some(0.5), bars, if on { ("+?".into(), ink) } else { ("–".into(), look.soft) }, look))
+                out.push(lane(sign, &words, Some(0.5), bars, (right.into(), if right == "+?" { ink } else { look.soft }), look))
             }
         }
         out.push(foot(0.5, clock(plan, port.zone), look));
@@ -247,8 +281,8 @@ impl App_ {
         let marks = |all: Vec<Div>| div().h(px(18.)).flex().child(div().flex_none().w(px(LEFT))).child(div().relative().flex_1().children(all)).child(div().flex_none().w(px(RIGHT)));
         let mut all: Vec<Div> = here.map(|h| marks(vec![mark(h.clamp(0.05, 0.95), tr("Now").into())])).into_iter().collect();
         all.push(row("flight", "adsb.lol", ticks(AHEAD, 900), length(15)));
-        if american { all.push(row("person", "FAA", ticks(AHEAD, 1200), length(20))) }
-        if sky { all.push(row("cloud", "Aviation Weather Center", ticks(AHEAD, 3600), length(60))) }
+        all.push(if american { row("person", "FAA", ticks(AHEAD, 1200), length(20)) } else { row("person", &not_for("FAA"), vec![], String::new()) });
+        all.push(if sky { row("cloud", "Aviation Weather Center", ticks(AHEAD, 3600), length(60)) } else { row("cloud", &format!("Aviation Weather Center · {}", tr("off")), vec![], String::new()) });
         all.push(row("warning", "SkyLink · NOTAM", vec![0., f(NEAR)], "2 ×".into()));
         all.push(row("clock", "SkyLink", ticks(NEAR, 3600), length(60)));
         all.push(marks(vec![mark(0.03, "−6 h".into()), mark(f(NEAR), "−2 h".into()), div().absolute().left(at_(1.)).ml(px(-9.)).child(icon("takeoff", 16., look.soft))]));

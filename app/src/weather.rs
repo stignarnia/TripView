@@ -118,6 +118,8 @@ fn at_hour(d: &Data, place: &str, at: &Moment, now: Timestamp) -> Option<(u64, f
 fn rough(code: u64) -> bool { matches!(code, 45 | 48 | 56 | 57 | 65..=67 | 71..=77 | 82 | 85 | 86 | 95..=99) }
 /// Gusts from which on flights are held up, in km/h.
 const STRONG: f64 = 75.;
+/// Whether it is known how the weather will be there at that moment.
+pub fn is_told(d: &Data, place: &str, at: &Moment, now: Timestamp) -> bool { at_hour(d, place, at, now).is_some() }
 /// What the weather and the user's own flights say of a flight to come: at which end (0 where it leaves, 1 where it lands), the sign, what to say, and the words to put in. The rest is in `delays.rs`.
 pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(Option<usize>, &'static str, &'static str, String)> {
     let mut out = vec![];
