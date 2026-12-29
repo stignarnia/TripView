@@ -125,12 +125,11 @@ pub static KINDS: &[Kind] = &[
     Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": "value" "Value" Text; } },
 ];
 
-// `seats`: those of a ticket that does not say who sits where. Shown until each has their own, never typed.
 const GROUND: &[Field] = fields! {
     "Journey": "service" "Service" Text, "number" "Number" Code, "company" "Company" Of("company"), "status" "Status" Text, "cancelled" "Cancelled" Yes;
     "Departure": "from" "From" Of("place"), "from_platform" "Platform" Code, "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment;
     "Arrival": "to" "To" Of("place"), "to_platform" "Platform" Code, "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "arrived" "Actual" Moment;
-    "Travellers": "people" "Travellers" Set("person"), "coach" "Coach" Code, "seats" "Seats" Text;
+    "Travellers": "people" "Travellers" Set("person"), "coach" "Coach" Code;
     "Booking": "booking" "Booking" Of("booking");
     "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
 };

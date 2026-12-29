@@ -1,5 +1,5 @@
 //! Trains and buses: read from the tickets and confirmations of those that sell them, or written by hand.
-use crate::{add::{booking, clock, day, in_trip, set, tidy, without_links, words}, data::Data, edit::Step};
+use crate::{add::{booking, clock, day, in_trip, set, tidy, without_links, words}, data::Data, edit::Step, words::say};
 use anyhow::Result;
 use jiff::{ToSpan, civil::{Date, Time}};
 use serde_json::json;
@@ -200,9 +200,10 @@ pub fn steps(d: &Data, r: &Ready, trip: Option<&str>) -> Result<(Vec<Step>, Stri
         if !seat.is_empty() && !seat.contains(',') { out.push(set(&ride, &format!("people/{p}/seat"), json!(seat))) }
         if p != owner && !on.contains(&p) { out.push(set(&trip, &format!("people/{p}"), json!(true))) }
     }
-    // Whose these are, the ticket does not say.
-    let unsaid = if x.seats.split(", ").all(|s| who.iter().any(|w| w.1 == s)) { String::new() } else { x.seats.clone() };
-    for (f, v) in [("number", &x.number), ("service", &x.service), ("coach", &x.coach), ("seats", &unsaid)] { if !v.trim().is_empty() { out.push(set(&ride, f, json!(v.trim()))) } }
+    // Whose these are, the ticket does not say: a note, which the user can change.
+    let unsaid = x.seats.split(", ").filter(|s| !s.is_empty() && !who.iter().any(|w| w.1 == *s)).collect::<Vec<_>>().join(", ");
+    let unsaid = if unsaid.is_empty() { unsaid } else { say("Seats on the ticket: {}", &[&unsaid]) };
+    for (f, v) in [("number", &x.number), ("service", &x.service), ("coach", &x.coach), ("note", &unsaid)] { if !v.trim().is_empty() { out.push(set(&ride, f, json!(v.trim()))) } }
     if !x.company.is_empty() {
         let id = match d.company_called(&x.company) { Some(c) => c.id.clone(), None => { let id = new_id("company")?; out.extend([Step::Create(id.clone()), set(&id, "name", json!(x.company))]); id } };
         out.push(set(&ride, "company", json!(id)));
@@ -258,7 +259,7 @@ mod tests {
         assert!(twice(&d, &both) && !twice(&d, &hers));
         assert_eq!((r.text(&format!("people/{ME}/seat")), r.text("people/person:ann/seat"), r.moment("departs").unwrap().zone.as_deref(), d.trips[0].people.len()), (Some("5C"), Some("5D"), Some("Europe/Rome"), 2));
         // Each has their own, so nothing is said of all together. Without names it is.
-        assert_eq!(r.text("seats"), None);
+        assert_eq!(r.text("note"), None);
         let nameless = Ride { riders: vec![], seats: "5C, 5D".into(), ..all[0].clone() };
         assert!(steps(&d, &check(&d, &nameless, today()).unwrap(), None).unwrap().0.iter().any(|s| format!("{s:?}").contains("5C, 5D")));
         // The station it arrived at is the one the next leaves from.

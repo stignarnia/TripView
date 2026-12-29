@@ -251,7 +251,7 @@ impl App_ {
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
         let filling = d.is_filling(r, jiff::Timestamp::now());
         let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
-        let (seats, coach, picture) = (r.text("seats").map(String::from), r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
+        let (coach, picture) = (r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
         let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
@@ -286,7 +286,7 @@ impl App_ {
         let mut stub = vec![];
         for (key, name, value) in from.signs.iter().cloned() { stub.push(self.sign(&format!("stub {key}"), name, value, look, cx)) }
         let mine = riders.iter().find(|p| p.id == ME);
-        if let Some(s) = mine.and_then(|m| m.seat.clone()).or(seats) { stub.push(self.sign("seat", tr("Seat").into(), s, look, cx)) }
+        if let Some(s) = mine.and_then(|m| m.seat.clone()) { stub.push(self.sign("seat", tr("Seat").into(), s, look, cx)) }
         if let Some(c) = coach.or(mine.and_then(|m| m.facts.iter().find(|l| l.of[0].1.ends_with("/coach")).map(|l| l.value.clone()))) { stub.push(self.sign("coach", tr("Coach").into(), c, look, cx)) }
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
