@@ -81,7 +81,7 @@ impl App_ {
         }
         let (picture, dates, start, ways) = (t.picture.clone(), span(t.start, t.end), t.start, t.ways.clone());
         let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, tr(&cap(p)).to_string()));
-        let papers = d.get(trip).map(|r| d.papers(r)).unwrap_or_default();
+        let (rest, papers) = d.get(trip).map(|r| (d.rest(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
             .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
             .children(purpose.map(|(i, w)| div().flex().items_center().gap_1().child(icon(i, 14., look.soft)).child(w)))))];
@@ -123,6 +123,7 @@ impl App_ {
             }
         }
         self.papers(trip, papers, &mut out, look, cx);
+        self.all(rest, &mut out, look, cx);
         out
     }
 
@@ -256,7 +257,7 @@ impl App_ {
         let Some(r) = d.get(item) else { return vec![] };
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
         let filling = d.is_filling(r, jiff::Timestamp::now());
-        let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), if r.kind() == "car" { d.rest(r) } else { vec![] }, d.papers(r), d.clock_change(r));
+        let (mut from, mut to, riders, rest, papers, clock) = (d.end(r, true), d.end(r, false), d.riders(r), d.rest(r), d.papers(r), d.clock_change(r));
         let (coach, picture) = (r.text("coach").map(String::from), r.text("picture").and_then(|p| d.path(p)));
         let (flight, soon) = (r.kind() == "flight", d.is_soon(r, jiff::Timestamp::now()));
         let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
@@ -353,7 +354,6 @@ impl App_ {
             let page = b.page; out.push(self.press_row(n + 1, id_of(&Button::Link(page.clone())), look, inside, move |_, _, cx| cx.open_url(&page), cx));
         }
         self.papers(item, papers, &mut out, look, cx);
-        // All of a flight, a train or a bus is on its cards, or behind the buttons that correct it and its booking.
         self.all(rest, &mut out, look, cx);
         out
     }

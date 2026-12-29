@@ -464,3 +464,19 @@ fn which_flights_have_a_seat_map() {
     }
     for ((a, k), n) in all { println!("{n:3} {a} {k}") }
 }
+#[test]
+fn after_the_documents_nothing_is_twice_and_nothing_missing() {
+    let mut s = Store::in_memory().unwrap();
+    s.edit(|e| {
+        for (r, k, v) in [("trip:1", "name", "Palermo"), ("trip:1", "destination", "place:PMO"), ("trip:1", "start", "2030-01-01"), ("trip:1", "note", "sun"), ("flight:1", "trip", "trip:1"), ("flight:1", "airline", "company:AZ"), ("flight:1", "number", "AZ1"), ("flight:1", "note", "n"), ("flight:1", "booking", "booking:1"), ("flight:1", "from", "place:LIN"), ("flight:1", "to", "place:PMO"),
+            ("place:PMO", "name", "Falcone Borsellino"), ("place:PMO", "city", "Palermo"), ("place:PMO", "code", "PMO"), ("place:PMO", "type", "airport"), ("place:PMO", "country", "IT"), ("booking:1", "code", "ABC123"), ("booking:1", "reference", "777"), ("booking:1", "phone", "1"),
+            ("company:AZ", "name", "ITA Airways"), ("company:AZ", "code", "AZ"), ("company:AZ", "phone", "+39 1"), ("company:AZ", "website", "https://a.example")] { e.set(r, k, v)? }
+        e.set("booking:1", "price", json!({ "amount": 90, "currency": "EUR" }))?; e.set("booking:1", "people/person:me", true)
+    }).unwrap();
+    let left = |s: &Store, id: &str| { let d = Data::from(s, std::env::temp_dir()).unwrap(); let mut v: Vec<String> = d.rest(d.get(id).unwrap()).into_iter().flat_map(|s| s.lines).flat_map(|l| l.of).map(|(id, k)| format!("{} {k}", id.split(':').next().unwrap())).collect(); v.sort(); v };
+    assert_eq!(left(&s, "flight:1"), ["booking phone", "booking price", "booking reference", "company phone", "company website", "flight note", "place country"]);
+    assert_eq!(left(&s, "trip:1"), ["place country", "trip note"]);
+    // Without a code of the airline the other one is above.
+    s.edit(|e| e.set("booking:1", "code", Value::Null)).unwrap();
+    assert!(!left(&s, "flight:1").contains(&"booking reference".to_string()));
+}

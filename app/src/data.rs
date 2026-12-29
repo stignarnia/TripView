@@ -756,10 +756,34 @@ impl Data {
         };
         [Some(number).filter(|n| !n.is_empty()), name].into_iter().flatten().collect::<Vec<_>>().join(" · ")
     }
-    /// All that the cards of a journey leave out.
+    /// All that is known of a journey or a trip and is nowhere above on its page: notes, prices, phones, the country. Nothing twice.
     pub fn rest(&self, r: &Record) -> Vec<Section> {
         let mut out = self.about(r);
-        for s in &mut out { s.lines.retain(|l| !l.of.iter().any(|(id, k)| *id == r.id && (ON_CARDS.contains(&k.as_str()) && !(k == "airline" && self.airline(r).is_some_and(|f| f.name != f.brand.name && self.operated_by(r).is_none_or(|o| o.0 != f.name))) || k.starts_with("people/")))) }
+        let booking = r.text("booking").and_then(|b| self.get(b));
+        // The towns and names that the page has at its top.
+        let mut above: Vec<String> = ["from", "to"].iter().filter_map(|k| r.text(k)).map(|p| self.town(p)).collect();
+        if let Some(t) = self.trip(&r.id) { above.push(t.name.clone()); above.extend(t.items.iter().filter_map(|i| self.get(i)).flat_map(|i| ["from", "to", "place"].map(|k| i.text(k).map(|p| self.town(p)))).flatten()) }
+        let above: Vec<String> = above.into_iter().map(|t| t.to_lowercase()).collect();
+        let twice = |title: &str, l: &Line| l.of.iter().any(|(id, k)| {
+            let (said, kind) = (l.value.to_lowercase(), id.split(':').next().unwrap_or_default());
+            let seen = || title.to_lowercase().contains(&said) || above.iter().any(|t| t.contains(&said));
+            match (kind, k.as_str()) {
+                _ if *id == r.id && kind == "trip" => ["name", "start", "end", "owner", "purpose"].contains(&k.as_str()) || k.starts_with("people/") || k == "destination" && r.text(k).is_some_and(|p| { let town = self.town(p).to_lowercase(); above.iter().any(|t| t.contains(&town)) }),
+                // The brand is above, and the airline itself only where it has another name.
+                _ if *id == r.id => k.starts_with("people/") || k == "coach" || ON_CARDS.contains(&k.as_str()) && !(k == "airline" && self.airline(r).is_some_and(|f| f.name != f.brand.name && self.operated_by(r).is_none_or(|o| o.0 != f.name))),
+                ("booking", "code") => true,
+                // It stands above where there is no other code.
+                ("booking", "reference") => booking.is_some_and(|b| b.text("code").is_none()),
+                ("booking", k) => k.starts_with("people/"),
+                ("company", "code") | ("place", "code" | "type") => true,
+                // An airport goes by its town and its code.
+                // A station has a line of its own only where its name tells more, such as the street. Its country has one already.
+                ("place", "name" | "city") => self.code(id).is_some() || seen() || { let town = self.town(id).to_lowercase(); said.rsplit_once(", ").map_or(said.as_str(), |x| x.0).split([',', ' ']).all(|w| town.contains(w)) },
+                ("company", "name") => seen(),
+                _ => false,
+            }
+        });
+        for s in &mut out { let title = s.name.clone(); s.lines.retain(|l| !twice(&title, l)) }
         out.retain(|s| !s.lines.is_empty());
         out
     }
