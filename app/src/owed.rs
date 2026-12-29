@@ -10,17 +10,13 @@ const EUROPE: &[&str] = &["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", 
 const TURKISH: &[&str] = &["TK", "PC", "VF", "XQ"];
 /// Badan Usaha Angkutan Udara: the rule binds Indonesian airlines alone.
 const INDONESIAN: &[&str] = &["GA", "QG", "JT", "ID", "IW", "SJ", "QZ", "IP", "IU"];
-/// Those the Canadian Transportation Agency names as large, and as small (rppa-appr.ca, 14 January 2026). Of foreign ones it says only the rule: large is who carried two million passengers in each of the last two years.
-const LARGE: &[&str] = &["AC", "RV", "QK", "WS", "WG", "TS", "PD", "F8"];
-const SMALL: &[&str] = &["5T", "AU"];
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sum { Of(f64, &'static str), /** Percent of the price of the flight. */ Part(f64) }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Owed {
     /// Two letters, or "EU".
     pub land: &'static str, pub law: &'static str, pub sum: Sum,
-    /// What a small airline owes, where nobody says how large this one is.
+    /// What a small airline owes, where the law tells them apart.
     pub small: Option<f64>,
     /// The year whose sums these are, where they change every year and the flight was later.
     pub year: Option<i16>,
@@ -29,7 +25,7 @@ pub struct Owed {
 }
 
 /// A journey as the laws look at it.
-struct Case<'a> { from: &'static Airport, to: &'static Airport, day: Date, km: f64, cancelled: bool, /** Minutes. */ left: Option<i64>, came: Option<i64>, sold: Option<&'a str>, flew: Option<&'a str>, legs: &'a [&'a Record] }
+struct Case<'a> { from: &'static Airport, to: &'static Airport, day: Date, km: f64, cancelled: bool, /** Minutes. */ left: Option<i64>, came: Option<i64>, /** Who flew it, else who sold it. */ by: Option<&'a str>, legs: &'a [&'a Record] }
 
 impl Data {
     pub fn owed(&self, r: &Record) -> Vec<Owed> {
@@ -69,7 +65,7 @@ impl Data {
             let one = legs.len() == 1;
             let code = |k: &str| first.text(k)?.strip_prefix("company:");
             Some(Case { from, to, day: self.begins(first)?.local.date(), km: distance([from.lon, from.lat], [to.lon, to.lat]), cancelled: legs.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true))),
-                left: self.end(first, true).late.filter(|_| one && first.moment("departed").is_some()), came, sold: code("airline"), flew: self.flew(first).map(|f| f.code).or(code("operator")), legs })
+                left: self.end(first, true).late.filter(|_| one && first.moment("departed").is_some()), came, by: self.flew(first).map(|f| f.code).or(code("operator")).or(code("airline")), legs })
         };
         let Some(c) = case().filter(|c| c.cancelled || c.left.max(c.came).is_some_and(|m| m >= 120)) else { return vec![] };
         [self.european(&c), turkish(&c), canadian(&c), israeli(&c), thai(&c), vietnamese(&c), indonesian(&c), mexican(&c), colombian(&c), andean(&c), nigerian(&c)].into_iter().flatten().collect()
@@ -115,7 +111,7 @@ impl Case<'_> {
     fn is(&self, land: &'static str, law: &'static str, sum: Sum) -> Owed { Owed { land, law, sum, small: None, year: None, flight: self.legs[0].id.clone() } }
     fn from(&self, land: &str) -> bool { self.from.country == land }
     fn to(&self, land: &str) -> bool { self.to.country == land }
-    fn by(&self, all: &[&str]) -> bool { self.flew.or(self.sold).is_some_and(|c| all.contains(&c)) }
+    fn by(&self, all: &[&str]) -> bool { self.by.is_some_and(|c| all.contains(&c)) }
     fn step(&self, ends: [f64; 2]) -> usize { ends.iter().filter(|e| self.km > **e).count() }
     /// It left more than so many minutes late, or not at all.
     fn left_after(&self, minutes: i64) -> bool { self.cancelled || self.left.is_some_and(|m| m > minutes) }
@@ -132,10 +128,8 @@ fn canadian(c: &Case) -> Option<Owed> {
     if c.day < date(2019, 12, 15) || late < 180 || !(c.from("CA") || c.to("CA")) { return None }
     let step = if c.cancelled && c.came.is_none() { 0 } else { ((late - 180) / 180).min(2) as usize };
     let (large, small) = ([400., 700., 1000.][step], [125., 250., 500.][step]);
-    // Who flies for a large one owes what that one would.
-    let one_of = |all: &[&str]| [c.sold, c.flew].into_iter().flatten().any(|a| all.contains(&a));
-    let (is_large, is_small) = (one_of(LARGE), one_of(SMALL));
-    Some(Owed { small: (!is_large && !is_small).then_some(small), ..c.is("CA", "APPR, SOR/2019-150", Sum::Of(if is_small && !is_large { small } else { large }, "CAD")) })
+    // Large is who carried two million passengers in each of the last two years. No open source says it of every airline, so both sums are told.
+    Some(Owed { small: Some(small), ..c.is("CA", "APPR, SOR/2019-150", Sum::Of(large, "CAD")) })
 }
 /// Eight hours late is as good as cancelled. The sums are those of 2026: they change every January, and earlier ones were not read.
 fn israeli(c: &Case) -> Option<Owed> {

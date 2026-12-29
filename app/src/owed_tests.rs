@@ -7,7 +7,7 @@ const CASES: &[(&str, &str, &str, &str, i64, i64, &[(&str, f64)])] = &[
     ("LIN", "FCO", "AZ", "2026-03-01", 200, 180, &[("EU", 250.)]), ("LIN", "FCO", "AZ", "2026-03-01", 200, 179, &[]), ("LHR", "FCO", "BA", "2026-03-01", 200, 190, &[("GB", 220.)]),
     ("IST", "ESB", "TK", "2026-03-01", 190, 190, &[("TR", 100.)]), ("IST", "FCO", "TK", "2026-03-01", 190, 190, &[("TR", 250.)]), ("FCO", "IST", "TK", "2026-03-01", 190, 190, &[("EU", 250.), ("TR", 250.)]), ("DXB", "IST", "EK", "2026-03-01", 190, 190, &[]), ("IST", "ESB", "TK", "2024-03-01", 190, 190, &[]), ("IST", "ESB", "TK", "2024-03-01", 999, 0, &[("TR", 100.)]),
     ("YYZ", "YVR", "AC", "2026-03-01", 190, 190, &[("CA", 400.)]), ("YYZ", "YVR", "AC", "2026-03-01", 400, 360, &[("CA", 700.)]), ("YYZ", "YVR", "AC", "2026-03-01", 600, 540, &[("CA", 1000.)]), ("YYZ", "FCO", "AC", "2026-03-01", 200, 200, &[("CA", 400.)]),
-    ("YEG", "YZF", "5T", "2026-03-01", 200, 200, &[("CA", 125.)]), ("YYZ", "DXB", "EK", "2026-03-01", 200, 200, &[("CA", 400.)]),
+    ("YYZ", "DXB", "EK", "2026-03-01", 200, 200, &[("CA", 400.)]),
     ("TLV", "DXB", "EK", "2026-03-01", 480, 100, &[("IL", 2450.)]), ("TLV", "DXB", "EK", "2026-03-01", 479, 479, &[]), ("TLV", "DXB", "EK", "2025-03-01", 480, 480, &[]),
     ("BKK", "HKT", "TG", "2026-03-01", 301, 200, &[("TH", 1200.)]), ("BKK", "SIN", "SQ", "2026-03-01", 301, 200, &[("TH", 1500.)]), ("BKK", "SIN", "SQ", "2026-03-01", 601, 600, &[("TH", 2000.)]), ("BKK", "HKT", "TG", "2026-03-01", 300, 300, &[]), ("SIN", "BKK", "SQ", "2026-03-01", 601, 600, &[]),
     ("HAN", "SGN", "VN", "2026-08-01", 240, 200, &[("VN", 440_000.)]), ("HAN", "BKK", "VN", "2026-08-01", 240, 200, &[("VN", 28.)]), ("HAN", "SGN", "VN", "2026-06-30", 240, 240, &[]),
@@ -56,7 +56,7 @@ fn a_part_of_the_price_is_worked_out_and_in_the_users_money() {
     assert_eq!(money::long_ago(&d, today), [date(2026, 3, 1)]);
     s.edit(|e| e.set("answer:rates-2026-03-01", "answer", json!({ "by": money::CREDIT, "day": "2026-02-27", "rates": { "COP": 4000., "CAD": 1.25 } }))).unwrap();
     let d = open(&s);
-    // 200 000 pesos for each of two, each way: 50 €, and 30% of it. Nobody said who flew the last one, so it may be a small one.
+    // 200 000 pesos for each of two, each way: 50 €, and 30% of it. The Canadian law has two sums, for large airlines and for small ones.
     assert_eq!((show(&d, 1), show(&d, 4)), (Some(("15 €".into(), None)), Some(("320 €".into(), Some("100 €".into())))));
     assert!(money::long_ago(&d, today).is_empty());
     s.edit(|e| e.set(money::HOME, "value", "CAD")).unwrap();
