@@ -48,6 +48,10 @@ mod smooth;
 mod plane_page;
 #[path = "delay_page.rs"]
 mod delay_page;
+#[path = "delay_how.rs"]
+mod delay_how;
+#[path = "modal.rs"]
+mod modal;
 #[cfg(target_os = "linux")]
 #[path = "widget.rs"]
 pub mod widget;
@@ -211,7 +215,7 @@ pub struct App_ {
     round: Option<Round>,
     /// How high the cards are that grow.
     tall: std::collections::HashMap<usize, f32>,
-    smooth: smooth::Smooth,
+    smooth: smooth::Smooth, modals: modal::Modals,
     grip: Option<Grip>,
     pins: Vec<Pin>,
     routes: Vec<Route>, /** How far they are lifted now. */ bulge: f32,
@@ -342,7 +346,7 @@ impl App_ {
         // `TRIP_PAGE=flight:…`: begins there.
         let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, delays: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, delays: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -522,6 +526,7 @@ impl Render for App_ {
                 .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
         };
         let mut asked = self.asked(look, window, cx);
+        let modal = self.modal(look, window, cx);
         let toast = self.toast.as_ref().map(|t| (t.text.clone(), !t.undo.is_empty(), t.since));
         let toast = toast.map(|(text, can, since)| {
             let undo = can.then(|| self.pill(Button::Undo, tr("Undo"), true, look, |a, w, cx| a.undo(w, cx), cx));
@@ -702,7 +707,7 @@ impl Render for App_ {
             .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
                 // Also the back button of Android, which closes the app unless told that something came of it.
                 "escape" => {
-                    let open = a.ask.take().is_some() || std::mem::take(&mut a.splitting) || a.shown.at.take().is_some();
+                    let open = a.close_modal(cx) || a.ask.take().is_some() || std::mem::take(&mut a.splitting) || a.shown.at.take().is_some();
                     if open { cx.notify() } else if a.past.is_empty() { return } else { a.back(w, cx) }
                     cx.stop_propagation();
                 }
@@ -714,6 +719,8 @@ impl Render for App_ {
             .when(ours, |e| e.child(frame::outside(margins)))
             .child(div().absolute().top(margins.top).left(margins.left).w(inside.width).h(inside.height).occlude().when(!whole, |e| e.child(frame::around(margins, hole, look.back))).child(div().size_full().flex().flex_col().pb(px(keys)).children(bar).child(body)))
             .children(asked.map(|a| div().absolute().top_0().left_0().right_0().bottom(px(keys)).child(a)))
+            // Over everything, but not over the shadow of the window.
+            .children(modal.map(|m| div().absolute().top(margins.top).left(margins.left).w(inside.width).h(inside.height).rounded(px(if ours { 12. } else { 0. })).overflow_hidden().child(m)))
     }
 }
 

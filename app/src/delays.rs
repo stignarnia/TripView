@@ -11,23 +11,23 @@ use tripview_core::{Record, airports::{self, Airport, distance}};
 /// Seconds before leaving that it begins.
 pub const AHEAD: i64 = 6 * 3600;
 /// The boards say how it goes now: they are asked for in the last two hours.
-const NEAR: i64 = 2 * 3600;
+pub const NEAR: i64 = 2 * 3600;
 const PRESSED: i64 = 120;
 /// What was said is of no use after so many seconds.
-const OLD: i64 = 3 * 3600;
+pub const OLD: i64 = 3 * 3600;
 /// Less than this many minutes is not worth a word.
-const LEAST: i64 = 5;
+pub const LEAST: i64 = 5;
 /// A plane that far away will not be the one: it was changed, and nobody has said so yet.
-const ANOTHER: i64 = 240;
+pub const ANOTHER: i64 = 240;
 /// Between the gate and the runway, in minutes.
-const TAXI: i64 = 15;
+pub const TAXI: i64 = 15;
 /// No airliner flies faster over the ground, but with a strong wind behind it: that is seen then.
 const KM_H: f64 = 900.;
 
 pub fn id(flight: &str) -> String { format!("answer:delay-{}", flight.trim_start_matches("flight:")) }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Reason { pub sign: &'static str, pub text: String, /// Minutes after the plan, at least.
+pub struct Reason { /** Which source, and for the weather at which end: for the drawings in `delay_how.rs`. */ pub part: &'static str, pub sign: &'static str, pub text: String, /// Minutes after the plan, at least.
     pub least: Option<i64> }
 
 /// From landing to taking off again, in minutes, runway to runway: 19 of 20 planes of that type take longer. Measured on 17 602 turnarounds of 19, 25 and 26 December 2026.
@@ -39,6 +39,9 @@ fn turn(kind: &str) -> i64 {
         _ => 35,
     }
 }
+
+/// Whether the FAA speaks of that airport.
+pub fn american(a: &Airport) -> bool { airports::about(a.code).is_some_and(|b| b.icao.starts_with(['K', 'P']) && ["US", "PR", "GU", "VI"].contains(&a.country)) }
 
 /// What to ask about a flight now.
 pub struct Ask { pub flight: String, plane: Option<(String, Option<String>)>, notices: bool, boards: bool, held: bool, forecast: bool, warnings: bool, from: &'static Airport, to: &'static Airport, leaves: Timestamp, lands: Timestamp, now: Timestamp }
@@ -65,13 +68,12 @@ pub fn due(d: &Data, r: &Record, sky: bool, pressed: bool, now: Timestamp) -> Op
     let age = |what: &str| said.and_then(|s| s[what]["asked"].as_i64()).map_or(i64::MAX, |t| now.as_second() - t);
     let old = |what: &str, minutes: i64| age(what) > if pressed { PRESSED } else { minutes * 60 };
     let hex = || live::SERVICES.iter().find_map(|s| d.get(&live::answer_id(&r.id, s))?.get("answer")?["hex"].as_str().map(str::to_lowercase)).filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
-    let us = |a: &Airport| airports::about(a.code).is_some_and(|b| b.icao.starts_with(['K', 'P']) && ["US", "PR", "GU", "VI"].contains(&a.country));
     let sure = weather::wanted(d);
     // The notices twice: at the beginning, and once more in the last two hours.
     let notices = age("notices") == i64::MAX || pressed && age("notices") > PRESSED || left <= NEAR && age("notices") > NEAR - left.min(NEAR);
     let ask = Ask {
         flight: r.id.clone(), plane: r.text("registration").filter(|t| old("plane", 15) || said.is_some_and(|s| s["plane"]["tail"] != **t)).map(|t| (t.to_string(), hex())),
-        notices: sky && notices, boards: sky && left <= NEAR && old("boards", 60), held: (us(from) || us(to)) && old("held", 20), forecast: sure && old("forecast", 60), warnings: sure && old("warnings", 60), from, to, leaves, lands, now,
+        notices: sky && notices, boards: sky && left <= NEAR && old("boards", 60), held: (american(from) || american(to)) && old("held", 20), forecast: sure && old("forecast", 60), warnings: sure && old("warnings", 60), from, to, leaves, lands, now,
     };
     ask.any().then_some(ask)
 }
@@ -135,20 +137,31 @@ async fn plane(tail: &str, hex: Option<String>, lists: Option<PathBuf>, home: &'
     let mut goal = f.to;
     if let (None, None, Some(l), Some(c)) = (goal, down, &lists, &f.callsign) { goal = routes::goal(l, c, f.from, (last.lon, last.lat)).await.unwrap_or(None) }
     let speed = last.knots.unwrap_or(0.) * 1.852;
-    let ready = ready(home, goal, down, (last.lon, last.lat), last.at, speed, turn(&f.kind), now.as_second() as f64);
-    Ok(json!({ "tail": tail, "ready": ready as i64, "from": f.from.code, "goal": goal.map(|g| g.code), "down": down.is_some() }))
+    let way = way(home, f.from.code, goal, down, (last.lon, last.lat), last.at, speed, turn(&f.kind), now.as_second() as f64);
+    Ok(json!({ "tail": tail, "ready": ready(&way) as i64, "from": f.from.code, "goal": goal.map(|g| g.code), "down": down.is_some(), "way": way.iter().map(|s| json!([s.0, s.1, s.2, s.3 as i64, s.4 as i64])).collect::<Vec<_>>() }))
 }
+/// What the plane still has to do, one after the other: "fly" from one airport to another, "turn" around at one, and the last of that, "taxi", which is after it left the gate. From when until when.
+type Step = (&'static str, &'static str, &'static str, f64, f64);
 /// By the straight way and without a pause: it cannot be sooner. Where it goes may be unknown, then as if it came at once.
 #[allow(clippy::too_many_arguments)]
-fn ready(home: &Airport, goal: Option<&Airport>, down: Option<f64>, at: Spot, heard: f64, km_h: f64, turn: i64, now: f64) -> f64 {
+fn way(home: &Airport, from: &'static str, goal: Option<&Airport>, down: Option<f64>, at: Spot, heard: f64, km_h: f64, turn: i64, now: f64) -> Vec<Step> {
     let spot = |a: &Airport| [a.lon, a.lat];
     let (turn, taxi) = (turn as f64 * 60., TAXI as f64 * 60.);
     let (goal, here) = (goal.unwrap_or(home), [at.0, at.1]);
-    let landed = down.unwrap_or_else(|| heard + distance(here, spot(goal)) / km_h.max(KM_H) * 3600.);
-    if goal.code == home.code { return landed + turn - taxi }
-    // Elsewhere: it has to turn around there first, and has not left yet.
-    (landed + turn).max(now) + distance(spot(goal), spot(home)) / KM_H * 3600. + turn - taxi
+    let mut landed = down.unwrap_or_else(|| heard + distance(here, spot(goal)) / km_h.max(KM_H) * 3600.);
+    let mut out = if down.is_none() { vec![("fly", from, goal.code, heard, landed)] } else { vec![] };
+    if goal.code != home.code {
+        // Elsewhere: it has to turn around there first, and has not left yet.
+        let leaves = (landed + turn).max(now);
+        out.push(("turn", goal.code, "", landed, leaves));
+        landed = leaves + distance(spot(goal), spot(home)) / KM_H * 3600.;
+        out.push(("fly", goal.code, home.code, leaves, landed));
+    }
+    out.extend([("turn", home.code, "", landed, landed + turn), ("taxi", home.code, "", landed + turn - taxi, landed + turn)]);
+    out
 }
+/// When it can leave the gate.
+fn ready(way: &[Step]) -> f64 { way.last().map_or(0., |s| s.3) }
 
 /// How late things run there now: 9 of 10 at least so much, and on average. None: too few to say.
 fn queue(rows: &[Row], there: DateTime) -> Option<Value> {
@@ -161,7 +174,9 @@ fn queue(rows: &[Row], there: DateTime) -> Option<Value> {
     }).map(|m| m.max(0)).collect();
     if late.len() < 10 { return None }
     late.sort();
-    Some(json!({ "flights": late.len(), "least": late[late.len() / 10], "average": late.iter().map(|m| m.min(&240)).sum::<i64>() / late.len() as i64 }))
+    // Each tenth of them, from the least late on: how the queue is spread.
+    let tenths: Vec<i64> = (0..10).map(|n| late[n * late.len() / 10]).collect();
+    Some(json!({ "tenths": tenths, "flights": late.len(), "least": late[late.len() / 10], "average": late.iter().map(|m| m.min(&240)).sum::<i64>() / late.len() as i64 }))
 }
 
 fn utc(t: &str) -> Option<Timestamp> { TimeZone::UTC.to_timestamp(DateTime::strptime("%Y%m%d%H%M", t.get(..12)?).ok()?).ok() }
@@ -337,7 +352,7 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 (_, Some(b)) if b != from.code => say("Your plane is still on its way from {} to {}, and comes here only after that", &[&name(a), &name(b)]),
                 _ => say("Your plane is still on its way from {}", &[&name(a)]),
             };
-            out.push(Reason { sign: "flight", text, least: Some(m) })
+            out.push(Reason { part: "plane", sign: "flight", text, least: Some(m) })
         }
         if let Some(n) = fresh("notices") {
             for (end, port, plan) in [("from", from, leaves), ("to", to, lands)] {
@@ -346,27 +361,27 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 let now_on = |k: &str| all.iter().copied().filter(|x| x["kind"] == k && x["from"].as_i64().is_some_and(|a| a <= at) && x["until"].as_i64().is_some_and(|z| z > at)).collect::<Vec<_>>();
                 let till = |all: &[&Value], last: bool| { let mut z: Vec<i64> = all.iter().filter_map(|x| if x["sure"] == true { x["until"].as_i64() } else { Some(i64::MAX) }).collect(); z.sort(); (if last { z.last() } else { z.first() }).copied().filter(|t| *t < i64::MAX).and_then(|t| after(t, plan)) };
                 let shut = now_on("closed");
-                if !shut.is_empty() { out.push(Reason { sign: "warning", text: say("{} is closed at that hour", &[&name(port.code)]), least: till(&shut, true) }) }
-                else if all.iter().any(|x| x["kind"] == "closed" && x["at_times"] == true) { out.push(Reason { sign: "warning", text: say("{} is closed at certain hours", &[&name(port.code)]), least: None }) }
+                if !shut.is_empty() { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at that hour", &[&name(port.code)]), least: till(&shut, true) }) }
+                else if all.iter().any(|x| x["kind"] == "closed" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at certain hours", &[&name(port.code)]), least: None }) }
                 let off = now_on("runway");
                 let long: Vec<&str> = airports::about(port.code).map(|a| a.runways.iter().filter(|w| w.metres >= 1500).map(|w| w.name).collect()).unwrap_or_default();
                 let off: Vec<&Value> = off.into_iter().filter(|x| long.iter().any(|w| x["name"] == *w)).collect();
                 if shut.is_empty() && !off.is_empty() {
                     let mut names: Vec<&str> = off.iter().filter_map(|x| x["name"].as_str()).collect(); names.sort(); names.dedup();
                     // With no runway left nobody leaves, until the first is open again.
-                    if names.len() == long.len() { out.push(Reason { sign: "warning", text: say("Every runway of {} is closed at that hour", &[&name(port.code)]), least: till(&off, false) }) }
-                    else { out.push(Reason { sign: "warning", text: say("A runway of {} is closed at that hour: {}", &[&name(port.code), &names.join(", ")]), least: None }) }
+                    if names.len() == long.len() { out.push(Reason { part: "notices", sign: "warning", text: say("Every runway of {} is closed at that hour", &[&name(port.code)]), least: till(&off, false) }) }
+                    else { out.push(Reason { part: "notices", sign: "warning", text: say("A runway of {} is closed at that hour: {}", &[&name(port.code), &names.join(", ")]), least: None }) }
                 }
-                if !now_on("strike").is_empty() || all.iter().any(|x| x["kind"] == "strike" && x["at_times"] == true) { out.push(Reason { sign: "person", text: say("A strike is announced for {} or the sky around it", &[&name(port.code)]), least: None }) }
+                if !now_on("strike").is_empty() || all.iter().any(|x| x["kind"] == "strike" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "person", text: say("A strike is announced for {} or the sky around it", &[&name(port.code)]), least: None }) }
             }
         }
         if let Some(b) = fresh("boards") {
             let of = |end: &str| Some((b[end]["least"].as_i64()?, b[end]["average"].as_i64()?));
             if let Some((least, average)) = of("from") {
-                if least >= LEAST { out.push(Reason { sign: "clock", text: say("Queues in {}: 9 flights of 10 leave at least so late now", &[&name(from.code)]), least: Some(least) }) }
-                else if average >= 30 { out.push(Reason { sign: "clock", text: say("Queues in {}: flights leave {} late now, on average", &[&name(from.code), &length(average as u64)]), least: None }) }
+                if least >= LEAST { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: 9 flights of 10 leave at least so late now", &[&name(from.code)]), least: Some(least) }) }
+                else if average >= 30 { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: flights leave {} late now, on average", &[&name(from.code), &length(average as u64)]), least: None }) }
             }
-            if let Some((_, average)) = of("to").filter(|q| q.1 >= 30) { out.push(Reason { sign: "clock", text: say("Queues in {}: flights land {} late now, on average", &[&name(to.code), &length(average as u64)]), least: None }) }
+            if let Some((_, average)) = of("to").filter(|q| q.1 >= 30) { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: flights land {} late now, on average", &[&name(to.code), &length(average as u64)]), least: None }) }
         }
         for h in fresh("held").and_then(|h| h["all"].as_array()).into_iter().flatten() {
             let (at, goes) = (h["at"].as_str().unwrap_or_default(), h["at"] == to.code);
@@ -378,7 +393,7 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 ("landing", true) => (say("Air traffic control holds back flights to {}", &[&name(at)]), None),
                 _ => continue,
             };
-            out.push(Reason { sign: "warning", text, least })
+            out.push(Reason { part: "held", sign: "warning", text, least })
         }
         if weather::wanted(d) {
             for (n, (port, plan)) in [(from, leaves), (to, lands)].into_iter().enumerate() {
@@ -392,16 +407,16 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 for (w, maybe) in words {
                     let (what, sign) = match w { "thunder" => (t("Thunderstorm"), "bolt"), "ice" => (t("Freezing rain"), "snow"), "snow" => (t("Snow"), "snow"), "fog" => (t("Fog"), "cloud"), "low" => (t("Very low clouds"), "cloud"), _ => (t("Strong wind"), "wind") };
                     let text = match (n, maybe) { (0, false) => say("{} where you leave from, at that hour", &[what]), (0, true) => say("{} at times where you leave from, at that hour", &[what]), (_, false) => say("{} where you land, at that hour", &[what]), _ => say("{} at times where you land, at that hour", &[what]) };
-                    out.push(Reason { sign, text, least: None })
+                    out.push(Reason { part: ["here", "there"][n], sign, text, least: None })
                 }
             }
             for w in fresh("warnings").and_then(|w| w["all"].as_array()).into_iter().flatten() {
                 let named = w["name"].as_str().unwrap_or_default();
-                out.push(Reason { sign: "warning", text: if w["kind"] == "VA" { say("Volcanic ash on the way: {}", &[named]) } else { say("A tropical cyclone on the way: {}", &[named]) }, least: None })
+                out.push(Reason { part: "way", sign: "warning", text: if w["kind"] == "VA" { say("Volcanic ash on the way: {}", &[named]) } else { say("A tropical cyclone on the way: {}", &[named]) }, least: None })
             }
         }
     }
-    for (_, sign, text, word) in weather::hindrances(d, r, now).into_iter().filter(|h| h.0.is_none_or(|n| !told[n])) { out.push(Reason { sign, text: say(text, &[&word]), least: None }) }
+    for (end, sign, text, word) in weather::hindrances(d, r, now).into_iter().filter(|h| h.0.is_none_or(|n| !told[n])) { out.push(Reason { part: end.map_or("own", |n| ["here", "there"][n]), sign, text: say(text, &[&word]), least: None }) }
     out.sort_by_key(|r| std::cmp::Reverse(r.least));
     out
 }
@@ -426,7 +441,7 @@ mod tests {
     fn a_plane_is_ready_no_sooner_than_it_can_be() {
         let (lin, fco, pmo) = (port("LIN"), port("FCO"), port("PMO"));
         let spot = |a: &Airport| (a.lon, a.lat);
-        let r = |goal, down, at: &Airport, now: f64| ready(lin, goal, down, spot(at), 1000., 700., 52, now) as i64;
+        let r = |goal, down, at: &Airport, now: f64| ready(&way(lin, "XXX", goal, down, spot(at), 1000., 700., 52, now)) as i64;
         // Landed here a while ago: 52 minutes, less the way to the runway.
         assert_eq!(r(Some(lin), Some(1000.), lin, 5000.), 1000 + 37 * 60);
         // Over Rome, coming here: some 470 km, half an hour. As much when it is not known where it goes.

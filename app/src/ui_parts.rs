@@ -215,6 +215,7 @@ impl App_ {
             return
         }
         // Presses the button that leads to where the plane is: it asks adsb.lol.
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("how:").map(String::from)) { return self.play_how(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("delay:").map(String::from)) { return self.play_delay(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("where:").map(String::from)) { return self.play_where(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }

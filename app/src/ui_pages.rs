@@ -245,6 +245,7 @@ impl App_ {
     /// The page of a flight, a train, a bus or a car.
     pub(super) fn journey_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let numbers = self.numbers(item, false, look, cx);
+        let info = self.info(modal::About::Delay(item.into()), look, cx);
         let Ok(d) = &self.data else { return vec![] };
         let Some(r) = d.get(item) else { return vec![] };
         let code = r.text("booking").and_then(|b| d.get(b)).and_then(|b| b.text("code").or(b.text("reference"))).map(String::from);
@@ -257,7 +258,7 @@ impl App_ {
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
         let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
-        let hindered = self.delay_card(d, item, look);
+        let hindered = self.delay_card(d, item, look, info);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
         let left = matches!(d.state(&[r], jiff::Timestamp::now()), State::Moving | State::Done);

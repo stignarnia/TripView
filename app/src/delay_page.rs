@@ -40,8 +40,8 @@ impl App_ {
             });
         }).detach();
     }
-    /// The heading, the least it will be late, each reason, and what was not looked at.
-    pub(super) fn delay_card(&self, d: &Data, item: &str, look: Look) -> Option<Div> {
+    /// The least it will be late, each reason, and what was not looked at. `info`: the (i) beside it.
+    pub(super) fn delay_card(&self, d: &Data, item: &str, look: Look, info: AnyElement) -> Option<Div> {
         let (r, now) = (d.get(item)?, jiff::Timestamp::now());
         let why = delays::reasons(d, r, now);
         let left = delays::left(r, now).filter(|_| d.is_soon(r, now));
@@ -51,7 +51,7 @@ impl App_ {
         let coming = self.delays.busy || self.asking_more(item) || self.sync.busy || self.may_ask() && self.delays.rest.get(item).is_none_or(|t| *t < Instant::now()) && delays::due(d, r, self.sky_key().is_some(), false, now).is_some();
         let c = late_colour(5, look);
         let small = |t: String| div().text_xs().text_color(look.soft).child(t);
-        let mut all = card(look).flex().flex_col().gap_2();
+        let mut all = div().flex().flex_col().gap_2();
         if let Some(m) = why.iter().filter_map(|w| w.least).max() { all = all.child(div().text_lg().font_weight(FontWeight::BOLD).text_color(late_colour(m, look)).child(say("At least {} late", &[&length(m as u64)]))) }
         let line = |w: &Reason| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(w.sign, 16., c))).child(div().flex_1().min_w_0().child(w.text.clone())).children(w.least.map(|m| div().flex_none().font_weight(FontWeight::BOLD).text_color(late_colour(m, look)).child(format!("+{}", length(m as u64)))));
         all = all.children(why.iter().map(line));
@@ -70,7 +70,14 @@ impl App_ {
             else if coming { all = all.child(small(tr("Looking…").into())) }
             else { all = all.child(small(if hours { crate::lacking::Why::Again } else { crate::lacking::Why::NoHour }.words().into())) }
         }
-        Some(all)
+        Some(card(look).flex().items_start().gap_2().child(all.flex_1().min_w_0()).child(info))
+    }
+    /// `TRIP_SCRIPT=how:<flight>`: how it is worked out, in drawings, down to the last one. It asks nothing.
+    pub(super) fn play_how(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page != Page::Item(one.into()) { self.go(Page::Item(one.into()), window, cx) }
+        if t > 2. && t < 9. && self.modals.open.is_none() { self.open_modal(modal::About::Delay(one.into()), cx) }
+        if t > 5. { self.modals.scroll.set_offset(point(px(0.), -self.modals.scroll.max_offset().y)) }
+        if t > 12. { cx.quit() }
     }
     /// `TRIP_SCRIPT=delay:<flight>`: its page, with what may delay it. It asks: only on a copy of the data.
     pub(super) fn play_delay(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
