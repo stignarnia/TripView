@@ -1,0 +1,18 @@
+# Airbus A330-200: 279 seats
+airline VA
+type A332
+from 2013-12-07
+until 2016-05-25
+source seatguru.com/airlines/Virgin_Australia/Virgin_Australia_Airbus_A330_200.php, as Common Crawl kept it
+
+class business
+1-4 AC DG HK
+class economy
+10 AC DEFG HK more:ACHK
+11-27 AC DEFG HK
+28 AC DEFG HK more exit
+29-37 AC DEFG HK
+38 AC DE-G HK
+39 AC DE-G HK dark:A
+40-41 AC DE-G HK
+42 - DE-G -

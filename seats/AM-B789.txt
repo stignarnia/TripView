@@ -1,0 +1,37 @@
+# Boeing 787-9: 274 seats
+airline AM
+type B789
+from 2019-04-05
+until 2025-10-17
+wing 8-21
+source seatguru.com/airlines/AeroMexico/AeroMexico_Boeing_787-9.php, as the Internet Archive kept it
+
+wc - galley
+exit
+galley galley galley
+class business
+1-7 A DF J
+8 A - J
+- galley -
+exit
+9 wc DF -
+10 A DF J
+class economy
+12 ABC DEF GHJ more
+14-15 ABC DEF GHJ more
+16-24 ABC DEF GHJ
+25 ABC wc GHJ
+wc - wc
+exit
+- galley -
+26 ABC - GHJ more exit
+27 ABC DEF GHJ more:DEF
+28-36 ABC DEF GHJ
+37 ABC DEF GHJ dark:AJ
+38 ABC DEF GHJ
+39 ABC DEF --J
+40 wc DEF wc
+- galley -
+exit
+wc - -
+- galley -

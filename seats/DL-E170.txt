@@ -1,0 +1,18 @@
+# Embraer E-170: 69 seats
+airline DL
+type E170
+from 2013-01-23
+until 2025-10-20
+wing 8-13
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Embraer_ERJ-170.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1 A CD more exit
+2-3 A CD
+class economy
+4 AB CD more
+5-18 AB CD
+exit
+wc galley

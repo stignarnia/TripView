@@ -1,0 +1,17 @@
+# Boeing 737-800: 162 seats
+airline GA
+type B738
+from 2017-12-12
+until 2025-08-09
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Boeing_737-800NG.php, as Common Crawl kept it
+
+class business
+6-8 AC HK
+class economy
+21 ABC HJK more
+22-23 ABC HJK
+25 ABC HJK
+26-27 ABC HJK dark:AK
+28-29 ABC HJK
+30-31 ABC HJK more exit
+32-46 ABC HJK

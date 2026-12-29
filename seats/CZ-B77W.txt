@@ -1,0 +1,50 @@
+# Boeing 777-300ER: 309 seats
+airline CZ
+type B77W
+from 2015-03-07
+until 2025-10-11
+wing 35-48
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_777-300ER.php, as the Internet Archive kept it
+
+- - galley
+galley galley galley
+exit
+wc galley wc
+class first
+1 A DG K
+class business
+11 A EF K
+12 C DG H
+13 A galley K
+- galley -
+wc galley wc
+exit
+14 A EF K more exit
+15 C DG H
+16 A EF K
+17 C DG H
+18 A EF K
+19 A DG H
+class premium
+31-32 AC DEFG HK
+33 AC DEFG HK dark:AK
+34-35 AC DEFG HK
+36 AC galley HK
+- wc -
+exit
+- wc -
+class economy
+37 ABC - HJK more exit
+38-48 ABC DEG HJK
+49 ABC - HJK
+50 ABC galley galley
+exit
+- galley -
+51 ABC DEG HJK more:ABCHJK exit:ABCHJK
+52-61 ABC DEG HJK
+62 AB- DEG -JK
+63 AB- - -JK
+64 - DEG galley
+exit
+galley - galley
+- galley -

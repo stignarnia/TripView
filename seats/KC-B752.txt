@@ -1,0 +1,27 @@
+# Boeing 757-200: 166 seats
+airline KC
+type B752
+from 2019-08-17
+until 2025-08-19
+wing 14-35
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Boeing_757-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-4 AC HK
+exit
+class economy
+11 ABC HJK more exit
+12-17 ABC HJK
+31-39 ABC HJK
+40 wc HJK
+wc -
+exit
+41 ABC HJK more exit
+42-48 ABC HJK
+49 ABC galley
+galley galley
+exit
+galley galley

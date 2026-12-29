@@ -1,0 +1,19 @@
+# Airbus A320: 150 seats
+airline B6
+type A320
+from 2013-03-10
+until 2025-09-02
+wing 8-15
+source seatguru.com/airlines/JetBlue_Airways/JetBlue_Airways_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-9 ABC DEF
+exit
+10 ABC DEF more exit
+exit
+11 ABC DEF exit
+12-25 ABC DEF
+wc wc
+exit
+galley galley

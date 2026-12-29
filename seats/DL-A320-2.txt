@@ -1,0 +1,24 @@
+# Airbus A320: 157 seats
+airline DL
+type A320
+from 2019-08-18
+until 2025-10-19
+wing 12-20
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A320_C.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-4 AB CD
+class economy
+10 ABC DEF more
+11-14 ABC DEF
+exit
+15 ABC DEF more exit
+exit
+16 ABC DEF more exit
+17-31 ABC DEF
+32 ABC DEF dark:ABC
+33 - DEF dark
+exit
+galley wc

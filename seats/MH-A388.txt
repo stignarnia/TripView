@@ -1,0 +1,57 @@
+# Airbus A380-800: 494 seats
+airline MH
+type A388
+from 2014-03-11
+until 2025-09-11
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_Airbus_A380_new.php, as Common Crawl kept it
+
+deck main
+class first
+1-2 A DG K
+class business
+6-10 ACD - GHK
+11 - ACDG -HK
+12 ACD GH --K
+14 AC- --DG -HK
+15 A-- CDGH --K
+16 ACD - GHK
+17 - ACDG -HK
+class economy
+32 ---DEF GH ----K more dark:K exit
+33 A-CD-- -EF- -GH-K more:AC
+34 A-C--- DEFG --H-K
+35 A----- CDEF -GH-K
+36 A-CD-- EFGH ----K
+37-38 A-CD-- -EF- -GH-K
+39 A-C--- DEFG --H-K
+40 A----- CDEF -GH-K
+42 ABC--- HJ ----K more exit
+43 AB---- CH ---JK
+44 A----- BCHJ ----K
+45 ABC--- - --HJK
+46 ABCDE- - FGHJK
+47 ABCD-- EFGH ---JK
+48-53 ABC--- DEFG --HJK
+54 A----- BCDE FGHJK
+55 ABCDEF - -GHJK
+56-57 ABCDE- - FGHJK
+58 ABC--- DEFG --HJK
+59 ABC--- - --HJK
+60 AB---- CHJK - more exit
+61-62 ABC--- DEFG --HJK
+63-64 AB---- CDEF -GHJK
+65 ABC--- DEFG --H--
+deck upper
+65 - - JK
+66 ABCD EFGH JK
+67 AB CDEF GHJK
+68 ABCD EFGH JK
+69-72 AB CH JK
+73 BC - HJ more exit
+74 AB CH JK more:AK
+75 - ABCDEF GHJK
+76 AB-- CDEFGH --JK
+77 ABCD --EFGH --JK
+78 AB-- CDEF-- GHJK
+79-80 AB-- CDEFGH --JK
+81 ABCD --EFGH --JK

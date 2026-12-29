@@ -1,0 +1,32 @@
+# Boeing 777-200LR: 272 seats
+airline QR
+type B77L
+from 2019-04-22
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Boeing_777-200LR_Qsuite.php, as Common Crawl kept it
+
+class business
+1 A EF K
+2 B DG J
+3 A EF K
+4 B DG J
+5 A EF K
+6 B DG J
+7 - EF -
+8 A DG K
+9 B EF J
+10 A DG K
+11 B EF J
+class economy
+16 ABC - HJK
+17 ABC DEF- HJK more:DEF
+18 ABC DEF- HJK
+19 ABC DEFG HJK more:D
+20-25 ABC DEFG HJK
+26 - DEFG -
+27 ABC DEF- HJK more exit
+28 ABC DEF- HJK
+29 ABC DEFG HJK more:D
+30-36 ABC DEFG HJK
+37-39 ABC DEF- HJK
+40 AB- DEF- -JK

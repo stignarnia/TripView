@@ -1,0 +1,30 @@
+# Airbus A321: 181 seats
+airline AA
+type A321
+from 2015-11-12
+until 2025-10-31
+wing 14-21
+source seatguru.com/airlines/American_Airlines/American_Airlines_Airbus_A321_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-4 AC DF
+class economy
+8 ABC DEF
+9 ABC DEF more
+exit
+10 ABC DEF more
+11 ABC DE- more exit
+12 ABC DEF more
+13 ABC DEF more:ABC
+14-21 ABC DEF
+wc -
+exit
+22-23 - DEF
+24 -BC DE- more exit
+25 ABC DEF more:AF
+26-34 ABC DEF
+wc wc
+35-36 ABC DEF
+galley galley

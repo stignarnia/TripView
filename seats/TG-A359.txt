@@ -1,0 +1,23 @@
+# Airbus A350-900: 321 seats
+airline TG
+type A359
+from 2017-12-11
+until 2025-08-09
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Airbus_A350-900.php, as Common Crawl kept it
+
+class business
+11 B EF J
+12 A DG K
+14 B EF J
+15 A DG K
+16 B EF J
+17 A DG K
+18 B EF J
+19 A DG K
+class economy
+31 ABC DEF HJK more
+32-48 ABC DEF HJK
+49 -BC - HJ- more
+50 ABC DEF HJK more:AK
+51-62 ABC DEF HJK
+63 - DEF HJK

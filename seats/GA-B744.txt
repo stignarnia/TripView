@@ -1,0 +1,38 @@
+# Boeing 747-400: 428 seats
+airline GA
+type B744
+from 2015-01-30
+until 2017-02-08
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Boeing_747-400.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- BJ -K
+2 AB J -K
+3-4 AB - JK
+5 AB DE JK
+10 AB - - more
+11-12 AB DE -
+14-15 AB DE -
+16 AB - -
+class economy
+36 ABC - - more
+37-38 ABC - -
+39 ABC - HJK more:HJK
+40 ABC DEFG HJK more:DEFG
+41-47 ABC DEFG HJK
+50 ABC - HJK more
+51 ABC - HJK
+52-59 ABC DEFG HJK
+60 ABC - HJK more
+61-63 ABC - HJK
+64 ABC DEFG HJK more:DEFG
+65-71 ABC DEFG HJK
+72-74 -BC DEFG HJ-
+75-76 - DEFG -
+deck upper
+21-23 ABC - HJK
+25-26 ABC - HJK
+27 ABC - HJK more
+28-31 ABC - HJK
+32 - - HJK

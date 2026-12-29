@@ -1,0 +1,35 @@
+# Airbus A340-500: 237 seats
+airline J2
+type A345
+from 2019-04-05
+until 2025-09-08
+wing 6-20
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Airbus_A340-542.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class business
+1-4 AB DG HK
+- wc -
+- galley -
+wc - wc
+- galley wc
+5-6 AB DG HK
+class economy
+11-12 AB DEFG HK
+14 AB DEFG HK
+15 AB DEFG HK dark:AK
+16-21 AB DEFG HK
+- - wc
+wc galley wc
+- galley -
+22 AB - HK more
+23 AB DEFG HK more:DEFG
+24 AB DEFG HK
+25 AB DEFG HK dark:AK
+26-34 AB DEFG HK
+35-37 AB DEF- HK
+wc - wc
+- galley -
+exit
+galley galley -

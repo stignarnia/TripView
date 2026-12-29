@@ -1,0 +1,23 @@
+# Airbus A319: 122 seats
+airline IB
+type A319
+from 2013-10-14
+until 2025-09-09
+wing 10-18
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A319_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC galley
+2 AC DF more:DF
+3-4 AC DF
+class economy
+7-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-25 ABC DEF
+wc wc
+exit
+galley galley

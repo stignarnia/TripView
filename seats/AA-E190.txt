@@ -1,0 +1,21 @@
+# Embraer ERJ-190: 99 seats
+airline AA
+type E190
+from 2015-11-01
+until 2020-03-31
+wing 8-14
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_EMB-190.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1 - DF more
+2 A DF more:A
+3-4 A DF
+class economy
+5 AC DF more
+6-11 AC DF
+12 AC DF more exit
+13-26 AC DF
+exit
+wc galley

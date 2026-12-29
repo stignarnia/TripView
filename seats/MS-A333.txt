@@ -1,0 +1,27 @@
+# Airbus A330-300: 301 seats
+airline MS
+type A333
+from 2019-03-21
+until 2025-05-21
+wing 23-37
+source seatguru.com/airlines/Egyptair/Egyptair_Airbus_A330-300A.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+8-12 AC DG HK
+14 AC DG HK
+- galley -
+class economy
+20 AC DEFG HK more
+21-35 AC DEFG HK
+36 - DEFG HK
+37 wc DEFG -
+- wc wc
+38 AC DEFG HK more exit:ACHK
+39-49 AC DEFG HK
+50-53 AC DE-G HK
+54 - DE-G -
+exit
+- galley -

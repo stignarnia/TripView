@@ -1,0 +1,45 @@
+# Boeing 777-200: 308 seats
+airline OS
+type B772
+from 2019-08-18
+until 2025-10-16
+wing 10-26
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Boeing_777-200_V2.php, as the Internet Archive kept it
+
+galley galley -
+wc galley galley
+exit
+wc - wc
+class business
+1 A- DG -K
+2 AC DG HK
+3 A- DG -K
+4 AC DG HK
+5 A- DG -K
+6 AC DG HK
+7 A- DG -K
+- galley -
+exit
+wc galley wc
+galley galley galley
+8 AC DG HK
+class premium
+10-11 AB DEFG JK
+12 AB DEFH JK
+class economy
+14 - DFGH -
+15-18 ABC DEFG HJK
+19 ABC DEFG HJK dark:AK
+20-26 ABC DEFG HJK
+wc wc wc
+- galley -
+exit
+27 ABC galley HJK more exit
+28 ABC - HJK
+29-35 ABC DEFG HJK
+36-39 A-C DEFG H-K
+40 - DEFG H-K
+- galley -
+exit
+- - wc
+galley - -

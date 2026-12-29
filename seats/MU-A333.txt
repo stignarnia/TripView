@@ -1,0 +1,30 @@
+# Airbus A330-300: 300 seats
+airline MU
+type A333
+from 2017-02-08
+until 2025-08-27
+wing 39-48
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A330-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley wc
+class business
+6-11 AC DH JL
+12 - DH -
+exit
+class economy
+31 AC - JL exit
+32 AC galley JL
+33 AC - JL
+34 AC DFGH JL more:DFGH
+35-48 AC DFGH JL
+wc wc wc
+exit
+61 AC DFGH JL more exit
+62-72 AC DFGH JL
+73-76 AC DF-H JL
+77 - DF-H -
+78 wc DF-H wc
+exit
+- galley -

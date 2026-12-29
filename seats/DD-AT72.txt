@@ -1,0 +1,10 @@
+# ATR 72-200: 66 seats
+airline DD
+type AT72
+from 2014-07-23
+until 2025-08-05
+source seatguru.com/airlines/Nok_Air/Nok_Air_ATR_72-200.php, as Common Crawl kept it
+
+1-3 AB -
+4-12 AB DE
+14-19 AB DE

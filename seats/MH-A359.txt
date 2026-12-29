@@ -1,0 +1,29 @@
+# Airbus A350-900: 286 seats
+airline MH
+type A359
+from 2018-11-13
+until 2025-05-20
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_MH_Airbus_A350-900.php, as Common Crawl kept it
+
+class first
+1 A DG K
+class business
+2 A DG -K
+3 A DG HK
+5 A DG -K
+6 A DG HK
+7 A DG -
+8 A - -
+9 A DG -K
+10 A DG HK
+11 A DG -K
+class premium
+12 ABC DFG HJK
+14-15 ABC DFG HJK
+class economy
+16 - DFG -
+17-25 ABC DFG HJK
+26 A-C DFG H-K exit
+27 ABC DFG HJK more:AK
+28-40 ABC DFG HJK
+41 - DFG -

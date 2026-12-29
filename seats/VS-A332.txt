@@ -1,0 +1,26 @@
+# Airbus A330-200: 267 seats
+airline VS
+type A332
+from 2019-01-20
+until 2025-06-17
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airbus_A330_200_V2.php, as Common Crawl kept it
+
+class business
+1 E F -
+2 CD G H
+3 AE F K
+4 CD G H
+5 AE F K
+6 C- - -
+class premium
+14 AC - HK exit
+15 AC - HK
+16-19 AC DEG HK
+class economy
+22 AC DEFG HK more
+23-33 AC DEFG HK
+36 AC DEFG HK more exit
+37-46 AC DEFG HK
+47-49 AC D-FG HK
+50 AC - HK
+51 - D-FG -

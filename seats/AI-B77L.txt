@@ -1,0 +1,32 @@
+# Boeing 777-200LR: 241 seats
+airline AI
+type B77L
+from 2015-03-08
+until 2025-09-08
+wing 12-27
+source seatguru.com/airlines/Air_India/Air_India_Boeing_777-200LR.php, as the Internet Archive kept it
+
+- wc galley
+galley - -
+exit
+- galley -
+class first
+1-2 A DF K
+class business
+8-9 AC DEF HK
+galley galley galley
+galley - galley
+11-12 AC DEF HK
+14 AC DEF HK
+class economy
+17 ABC DEF HJK more
+18-26 ABC DEF HJK
+27 galley DEF galley
+- wc -
+- galley -
+30 ABC galley HJK more
+31 ABC - HJK
+32-41 ABC DEF HJK
+42 wc DEF wc
+exit
+galley galley galley

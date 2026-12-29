@@ -1,0 +1,17 @@
+# Airbus A330-300: 396 seats
+airline DK
+type A333
+from 2020-02-21
+until 2025-09-08
+source seatguru.com/airlines/Sunclass_Airlines/Sunclass_Airlines_DK_Airbus_A330-300_A.php, as Common Crawl kept it
+
+1 - -EF- - more
+2 AC DEFG HK more:ACDGHK
+3-12 AC DEFG HK
+13 - DEFG -
+14 AC DEFG HK more exit
+15-34 AC DEFG HK
+35 AC DEFG HK more exit:ACHK
+36-46 AC DEFG HK
+47-51 AC D-FG HK
+52 - D-FG -

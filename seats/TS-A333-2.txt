@@ -1,0 +1,33 @@
+# Airbus A330-300: 346 seats
+airline TS
+type A333
+from 2019-08-20
+until 2025-07-17
+wing 22-33
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A330-300_V3.php, as the Internet Archive kept it
+
+exit
+wc - wc
+class business
+1-2 AC DG HK
+- galley -
+exit
+class economy
+4 AC - HK more
+5 AC DEFG HK more:DEFG
+6-10 AC DEFG HK
+- galley -
+exit
+- galley -
+14 AC - HK more exit
+15 AC DEFG HK more:DEFG
+16-33 AC DEFG HK
+- wc -
+exit
+36 - DEFG - more
+37 AC DEFG HK more:ACHK exit:ACHK
+38-47 AC DEFG HK
+48-51 AC DEF- HK
+52 - DEF- -
+53 - DE-G -
+exit

@@ -1,0 +1,17 @@
+# Boeing 787-8: 206 seats
+airline JL
+type B788
+from 2018-12-11
+until 2025-08-06
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_787-8-V3.php, as Common Crawl kept it
+
+class business
+1-3 AC DG HK
+7-8 AC DG HK
+class economy
+18 AC - HK
+19-29 AC DEFG HK
+45 AC - HK more exit
+46-51 AC DEFG HK
+52 AC DEFG HK dark:AK
+53-55 AC DEFG HK

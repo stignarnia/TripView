@@ -1,0 +1,19 @@
+# Embraer ERJ-170: 69 seats
+airline AA
+type E170
+from 2015-11-01
+until 2017-11-02
+wing 7-12
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_EMB-170.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 A DF more exit
+class first
+2-3 A DF
+class economy
+4 AC DF more
+5-18 AC DF
+exit
+wc galley

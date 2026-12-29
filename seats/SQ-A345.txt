@@ -1,0 +1,16 @@
+# Airbus A340-500: 100 seats
+airline SQ
+type A345
+from 2013-05-23
+until 2013-12-11
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Airbus_A345_B.php, as Common Crawl kept it
+
+11 A - K
+12 A DF K
+14-16 A DF K
+17 A DF K dark:FK
+18 - DF -
+19-28 A DF K
+29 - DF -
+30-36 A DF K
+37-38 A -F K

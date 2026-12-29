@@ -1,0 +1,44 @@
+# Boeing 787-10: 294 seats
+airline NH
+type B78X
+from 2019-08-22
+until 2025-06-13
+wing 15-29
+source seatguru.com/airlines/ANA/ANA_NH_Boeing_787-10.php, as the Internet Archive kept it
+
+wc - galley
+exit
+class business
+1 A galley H
+2 C EG K
+3 A DF H
+4 C EG K
+5 A DF H
+6 C EG K
+7 A DF H
+8 C EG K
+9 A DF H
+10 C EG K
+- wc -
+exit
+- galley -
+wc - wc
+class premium
+15-17 AC DFG HK
+class economy
+20 - DFG - more
+21 ABC DFG HJK more:ABCHJK
+22-30 ABC DFG HJK
+31 ABC - HJK
+galley wc galley
+- galley -
+exit
+32 ABC galley HJK more exit
+33 ABC - HJK
+34-46 ABC DFG HJK
+47 A-C DFG H-K
+wc - wc
+- galley -
+exit
+galley - galley
+- galley -

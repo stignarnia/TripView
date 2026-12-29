@@ -1,0 +1,14 @@
+# Airbus A220-100: 125 seats
+airline LX
+type BCS1
+from 2020-04-03
+until 2025-05-24
+source seatguru.com/airlines/Swiss_Airlines/SWISS_LX_Airbus_A220-100_A.php, as Common Crawl kept it
+
+class business
+1-4 AC DEF
+class economy
+5-9 AC DEF
+10 AC DEF more exit
+11-12 AC DEF
+14-26 AC DEF

@@ -1,0 +1,26 @@
+# Boeing 737 MAX 8: 172 seats
+airline AA
+type B38M
+from 2018-01-25
+until 2025-09-02
+wing 13-21
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_737_Max_8.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class first
+1-4 AB EF
+class economy
+8-10 ABC DEF more
+11-15 ABC DEF
+exit
+16 ABC DEF more exit
+exit
+17 ABC DEF more exit
+18-33 ABC DEF
+- wc
+galley galley
+exit
+galley galley
+- galley

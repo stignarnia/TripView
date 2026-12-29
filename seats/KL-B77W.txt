@@ -1,0 +1,39 @@
+# Boeing 777-300ER: 408 seats
+airline KL
+type B77W
+from 2015-06-30
+until 2025-09-19
+wing 16-37
+source seatguru.com/airlines/KLM/KLM_Boeing_777-300ER_A.php, as the Internet Archive kept it
+
+galley - galley
+exit
+- galley -
+- galley wc
+class business
+1-4 AC DG HK
+5 AC DG -
+- galley -
+exit
+wc galley galley
+6 AC DG HK
+class economy
+10-12 ABC DEFG HJK
+14-17 ABC DEFG HJK
+18 ABC DEFG HJK dark:AK
+19-20 ABC DEFG HJK
+21 ABC DEFG wc
+22 ABC wc -
+exit
+30 ABC DEFG HJK more:BCHJ exit:ABCHJK
+31-43 ABC DEFG HJK
+wc galley wc
+exit
+50 ABC galley HJK more:BCHJ exit
+51 ABC - HJK
+52-59 ABC DEFG HJK
+60-62 ABC -EFG HJK
+63 - -EFG -JK
+wc - -
+exit
+- galley -

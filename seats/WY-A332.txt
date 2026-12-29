@@ -1,0 +1,16 @@
+# Airbus A330-200: 216 seats
+airline WY
+type A332
+from 2017-12-18
+until 2025-09-09
+source seatguru.com/airlines/Oman_Air/Oman_Air_Airbus_330-200_new.php, as Common Crawl kept it
+
+class business
+10-12 A EF K
+14-15 A EF K
+class economy
+20 AB DEFG JK more
+21-31 AB DEFG JK
+32 AB DEFG JK more exit
+33-40 AB DEFG JK
+41-44 AB DEF- JK

@@ -1,0 +1,18 @@
+# Airbus A340-200: 250 seats
+airline SA
+type A342
+from 2014-03-12
+until 2020-01-19
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A340-200.php, as Common Crawl kept it
+
+class business
+1-4 AC DG HK
+class economy
+45 AC DE-G HK
+46 AC DEFG HK dark:AK
+47-58 AC DEFG HK
+59 AC - HK
+61 - DEFG - exit
+62 AC DEFG HK more:CH exit:ACHK
+63-70 AC DEFG HK
+71-75 AC DE-G HK

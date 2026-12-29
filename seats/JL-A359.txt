@@ -1,0 +1,26 @@
+# Airbus A350-900: 369 seats
+airline JL
+type A359
+from 2019-08-17
+until 2025-06-22
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Airbus_A350-900.php, as Common Crawl kept it
+
+class first
+1-2 AC DG HK
+class business
+5 AC - HK more
+6 AC DEFG HK more:DEFG
+7-11 AC DEFG HK
+12 - DEFG -
+15 - DEFG HK more
+16 AC DEFG HK more:AC
+17-19 AC DEFG HK
+class economy
+27 ABC DEG HJK more
+28-38 ABC DEG HJK
+39 ABC DEG HJK dark:AK
+40 - DEG -
+45 ABC DEG HJK more exit:ABCHJK
+46-59 ABC DEG HJK
+60 A-C DEG -
+61 - DEG -

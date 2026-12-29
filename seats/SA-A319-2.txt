@@ -1,0 +1,15 @@
+# Airbus A319: 120 seats
+airline SA
+type A319
+from 2013-12-05
+until 2020-01-18
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1-5 AC DEF
+class economy
+11 A-C DEF
+12 ABC DEF more:C
+16 ABC DEF
+17 ABC DEF more exit
+18-29 ABC DEF

@@ -1,0 +1,27 @@
+# Boeing 787-8: 270 seats
+airline HY
+type B788
+from 2019-07-21
+until 2025-08-16
+wing 11-26
+source seatguru.com/airlines/Uzbekistan_Airlines/Uzbekistan_Airways_Boeing_787-8_V3.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-4 AB CG HJ
+exit
+wc galley wc
+class economy
+11-26 ABC DEF GHJ
+wc - wc
+exit
+31 ABC galley GHJ more exit
+32-40 ABC DEF GHJ
+41 -BC DEF GH-
+42 -BC DEF wc
+43 - DEF -
+exit
+galley - galley
+- galley -

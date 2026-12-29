@@ -1,0 +1,16 @@
+# Bombardier CRJ-1000 Garuda Indonesia: 96 seats
+airline GA
+type CRJ2
+from 2017-12-14
+until 2025-09-08
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Bombardier_CRJ1000.php, as Common Crawl kept it
+
+class business
+6-8 AC HK
+class economy
+21-23 AC HK
+25-32 AC HK
+33-34 AC HK more exit
+35-37 AC HK
+38 AC HK dark:AK
+39-42 AC HK

@@ -1,0 +1,17 @@
+# Boeing 777-200ER: 261 seats
+airline KE
+type B772
+from 2013-12-05
+until 2025-06-18
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_777-200ER_A.php, as Common Crawl kept it
+
+class first
+1-2 A DE J
+class business
+7-10 AB DEF HJ
+class economy
+28-40 ABC DEF GHJ
+41 AB- DEF -
+42 ABC - GHJ more exit
+43-52 ABC DEF GHJ
+53 AB- DEF -HJ

@@ -1,0 +1,20 @@
+# Airbus A330-300: 378 seats
+airline BF
+type A333
+from 2018-12-09
+until 2025-09-08
+source seatguru.com/airlines/French_bee_Airlines/French_bee_BF_Airbus_A330-300.php, as Common Crawl kept it
+
+class premium
+1-4 AB DEF JK
+class economy
+5-8 ABC DEF HJK
+9 AB- DEF -JK
+10 ABC - HJK more exit
+11-12 ABC DEF HJK
+14-29 ABC DEF HJK
+30 - DEF -
+31 ABC DEF HJK more:ABCHJK exit:ABCHJK
+32-40 ABC DEF HJK
+41-46 AB- DEF -JK
+47 AB- - -JK

@@ -1,0 +1,20 @@
+# Boeing 737-800: 155 seats
+airline UA
+type B738
+from 2013-05-19
+until 2017-05-23
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737-800_E.php, as Common Crawl kept it
+
+class business
+1 - EF
+2 AB EF more:AB
+class first
+3-4 AB EF
+class economy
+7-8 ABC DEF
+10-12 ABC DEF
+14-15 ABC DEF
+20-21 ABC DEF more
+22-32 ABC DEF
+34-36 ABC DEF
+37 - DEF

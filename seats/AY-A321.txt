@@ -1,0 +1,27 @@
+# Airbus A321: 201 seats
+airline AY
+type A321
+from 2015-03-08
+until 2025-05-22
+wing 14-23
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A321_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1-4 AC DF
+class economy
+5-8 ABC DEF
+9 -BC DE-
+exit
+10 ABC DEF more exit
+11-22 ABC DEF
+23 -BC DE-
+exit
+24 ABC DEF more dark:AF exit
+25-35 ABC DEF
+36 ABC wc
+wc wc
+exit
+galley galley

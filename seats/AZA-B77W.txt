@@ -1,0 +1,31 @@
+# Boeing 777-300ER: 382 seats
+airline AZA
+type B77W
+from 2020-02-24
+until 2020-02-24
+source seatguru.com/airlines/Alitalia_Airlines/Alitalia_Airlines_Boeing_777-300ER.php, as Common Crawl kept it
+
+class business
+1 A EG L
+2 C DH J
+3 A EG L
+4 C DH J
+5 A EG L
+6 C - J
+9 C EG L
+10 A DH J
+class premium
+14 AB DEGH KL more
+15-16 AB DEGH KL
+class economy
+18 ABC DEGH JKL more
+19-23 ABC DEGH JKL
+24 - DEGH -
+25 ABC DEGH JKL more exit
+26-37 ABC DEGH JKL
+38-39 ABC - JKL
+40 ABC - JKL more exit
+41 ABC DEGH JKL more:DEGH
+42-48 ABC DEGH JKL
+49-52 AB- DEGH -KL
+53 - DEGH -

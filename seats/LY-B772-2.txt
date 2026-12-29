@@ -1,0 +1,33 @@
+# Boeing 777-200ER: 279 seats
+airline LY
+type B772
+from 2014-03-13
+until 2017-02-08
+wing 21-33
+source seatguru.com/airlines/El_Al/El_Al_Boeing_777-200.php, as the Internet Archive kept it
+
+exit
+class first
+2-3 AC DG HK
+class business
+10-11 AC DFG HK
+exit
+12 AC DFG HK more:ACHK exit:ACHK
+13-14 AC DFG HK
+class economy
+21 A-C - H-K
+22 ABC DFG HJK more:CDFGH
+23 ABC DFG HJK
+24 ABC DFG HJK dark:AK
+25-26 ABC DFG HJK
+27 ABC DFG HJK dark:AK
+28-33 ABC DFG HJK
+34 A-C DFG -
+wc wc wc
+exit
+45 ABC - HJK more exit
+46-56 ABC DFG HJK
+57 ABC DFG H-K
+58 A-C - wc
+exit
+wc galley wc

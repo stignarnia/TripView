@@ -1,0 +1,17 @@
+# Boeing 767-200: 174 seats
+airline AM
+type B762
+from 2013-05-27
+until 2015-10-08
+source seatguru.com/airlines/AeroMexico/AeroMexico_Boeing_767-200.php, as the Internet Archive kept it
+
+class business
+1 AC DF HJ more
+2-5 AC DF HJ
+class economy
+6 AC DEF HJ more
+7-8 AC DEF HJ
+9 AC DEF HJ more exit
+10-12 AC DEF HJ
+14-26 AC DEF HJ
+27 AC - HJ

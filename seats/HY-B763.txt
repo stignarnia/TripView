@@ -1,0 +1,23 @@
+# Boeing 767-300ER: 264 seats
+airline HY
+type B763
+from 2019-07-21
+until 2025-09-17
+wing 23-30
+source seatguru.com/airlines/Uzbekistan_Airlines/Uzbekistan_Airways_Boeing_767-300ER.php, as the Internet Archive kept it
+
+wc - -
+exit
+class business
+1-3 AB CG HJ
+class economy
+11-23 AB CEG HJ
+24 AB - HJ
+wc - -
+exit
+25 AB - HJ more exit
+exit
+26 AB CEG HJ more exit
+27-46 AB CEG HJ
+wc wc wc
+exit

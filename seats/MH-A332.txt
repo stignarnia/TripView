@@ -1,0 +1,22 @@
+# Airbus A330-200: 288 seats
+airline MH
+type A332
+from 2019-08-22
+until 2025-05-18
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_Airbus_A330-200_V2.php, as Common Crawl kept it
+
+class business
+1 C EF H
+2 A DG K
+3 C EF H
+4 A DG K
+5 C EF H
+6 A - -
+class economy
+14 AC - HK exit
+15 AC - HK
+16-33 AC DEFG HK
+36 - DEFG - exit
+37-45 AC DEFG HK
+46-50 AC DE-G HK
+51 AC - HK

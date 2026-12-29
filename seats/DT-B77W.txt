@@ -1,0 +1,19 @@
+# Boeing 777-300ER: 292 seats
+airline DT
+type B77W
+from 2019-01-20
+until 2025-07-14
+source seatguru.com/airlines/TAAG_Angola_Airlines/TAAG_Angolan_DT_Boeing_777-300ER.php, as Common Crawl kept it
+
+class first
+1-3 A EF J
+class business
+6-12 AB DEF JK
+14 AB DEF JK
+class economy
+15 ABC DEF HIJ more:ABCHIJ exit:ABCHIJ
+16-26 ABC DEF HIJ
+27 AB- - -IJ
+31 ABC DEF HIJ more:ABCHIJ exit:ABCHIJ
+32-42 ABC DEF HIJ
+43 AB- - -IJ

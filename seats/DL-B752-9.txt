@@ -1,0 +1,22 @@
+# Boeing 757-200: 174 seats
+airline DL
+type B752
+from 2013-01-23
+until 2017-02-08
+wing 17-26
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_757-200ER_75A.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class first
+1-6 AB CD
+exit
+wc galley
+class economy
+16-20 ABC DEF
+21-22 ABC DEF more
+23-40 ABC DEF
+wc wc
+exit
+galley galley

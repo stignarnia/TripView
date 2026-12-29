@@ -1,0 +1,20 @@
+# Boeing 777-300ER: 312 seats
+airline TK
+type B77W
+from 2013-05-20
+until 2014-12-22
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Boeing_777-300ER.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+8 - DG -
+9-12 A DG K
+14-16 A DG K
+class economy
+26-29 ABC DEG HJK
+30 ABC DEG HJK more
+31-44 ABC DEG HJK
+50 ABC - HJK
+51-60 ABC DEG HJK
+61 A-C DEG H-K

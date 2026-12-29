@@ -1,0 +1,18 @@
+# Airbus A321-111: 201 seats
+airline LX
+type A321
+from 2019-08-17
+until 2025-08-05
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_Airbus_A321_V3.php, as Common Crawl kept it
+
+class business
+1-9 AC DF
+class economy
+10 -BC DE- more exit
+11 ABC DE- more:A
+12 ABC DEF more:F
+14-23 ABC DEF
+24 ABC -
+25 ABC DEF more exit
+26-38 ABC DEF
+39 - DEF

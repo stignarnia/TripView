@@ -1,0 +1,23 @@
+# Airbus A330-300: 414 seats
+airline PR
+type A333
+from 2014-03-10
+until 2018-09-25
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Airbus_A330-300_V2.php, as Common Crawl kept it
+
+class premium
+21 - DEG - more
+22 ABC DEG HJK more:ABCHJK
+23-25 ABC DEG HJK
+31-35 ABC DEG HJK
+36 ABC DEG -
+class economy
+37 ABC DEG -
+38 - DEG -
+41 ABC DEG HJK more exit
+42-59 ABC DEG HJK
+60 A-C - H-K
+61 - DEG - more exit
+62 ABC DEG HJK more:ABCHJK exit:ABCHJK
+63-70 ABC DEG HJK
+71-78 A-C DEG H-K

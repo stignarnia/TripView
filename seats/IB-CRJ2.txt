@@ -1,0 +1,19 @@
+# Bombardier CRJ-1000 Iberia: 100 seats
+airline IB
+type CRJ2
+from 2013-10-17
+until 2025-10-16
+wing 16-20
+source seatguru.com/airlines/Iberia/Iberia_Canadair_CRJ1000.php, as the Internet Archive kept it
+
+- galley
+exit
+galley wc
+1 - DF more
+2-12 AC DF
+14-16 AC DF
+17-18 AC DF more exit
+19-21 AC DF
+22 AC DF dark:AF
+23-26 AC DF
+27 AC wc

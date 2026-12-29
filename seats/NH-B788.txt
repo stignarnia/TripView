@@ -1,0 +1,28 @@
+# Boeing 787-8: 335 seats
+airline NH
+type B788
+from 2019-08-22
+until 2025-10-16
+wing 14-28
+source seatguru.com/airlines/ANA/ANA_NH_Boeing_787-8_E_Domestic.php, as the Internet Archive kept it
+
+wc - galley
+exit
+class business
+1-2 AC DG HK
+class economy
+5 ABC DFG HJK more:ABCHJK
+6-8 ABC DFG HJK
+9 - DFG -
+exit
+10 ABC DFG HJK more exit
+11-28 ABC DFG HJK
+29 ABC wc HJK
+exit
+30 ABC DFG HJK more:ABCHJK exit:ABCHJK
+31-39 ABC DFG HJK
+40-41 -BC DFG HJ-
+42 - DFG -
+exit
+wc - galley
+- galley -

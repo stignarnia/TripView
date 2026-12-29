@@ -1,0 +1,18 @@
+# Boeing 737-900: 206 seats
+airline JT
+type B739
+from 2017-12-13
+until 2025-08-10
+source seatguru.com/airlines/Lion_Air/Lion_Air_Boeing_737-900ER_V2.php, as Common Crawl kept it
+
+class business
+1 - DF
+2-3 AC DF
+class economy
+4-12 ABC DEF
+14-17 ABC DEF
+18-19 ABC DEF more exit
+20-28 ABC DEF
+29 -BC DE- more exit
+30 ABC DEF more:AF exit:AF
+31-37 ABC DEF

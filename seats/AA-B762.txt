@@ -1,0 +1,21 @@
+# Boeing 767-200: 168 seats
+airline AA
+type B762
+from 2013-02-18
+until 2014-10-03
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_767-200.php, as the Internet Archive kept it
+
+class business
+2 AB D- HJ more:D
+class first
+3 AB D HJ
+class business
+7-10 AB DG HJ
+11 AB DG HJ dark:AJ
+class economy
+17 AB - HJ
+19 AB - HJ
+20 AB - HJ more
+22-24 AB - HJ
+25-38 AB CEG HJ
+39-40 - CEG -

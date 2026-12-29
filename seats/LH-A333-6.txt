@@ -1,0 +1,22 @@
+# Airbus A330-300 V2 Lufthansa: 221 seats
+airline LH
+type A333
+from 2013-01-24
+until 2013-04-10
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A330-300.php, as the Internet Archive kept it
+
+class first
+1-2 A EF K
+class business
+3-4 AB EF JK
+10 AB EF JK more
+11-12 AB EF JK
+14-16 AB EF JK
+class economy
+24 AC DE-G HK more
+25 AC DEFG HK more:DG
+26-27 AC DEFG HK
+29 - DEFG - more
+30 AC DEFG HK more:CH
+31-40 AC DEFG HK
+41-46 AC DE-G HK

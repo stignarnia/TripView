@@ -1,0 +1,23 @@
+# Airbus A321neo: 175 seats
+airline KC
+type A21N
+from 2019-08-17
+until 2025-08-18
+wing 12-33
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Airbus_A321neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-7 AC HK
+exit
+- wc
+class economy
+11-17 ABC HJK
+31-34 ABC HJK
+exit
+35 ABC -JK more exit
+36-47 ABC HJK
+48 A-C H-K
+exit
+galley galley

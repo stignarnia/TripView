@@ -1,0 +1,20 @@
+# Airbus A330-300: 298 seats
+airline DL
+type A333
+from 2013-01-23
+until 2014-04-27
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A330_Version_2.php, as the Internet Archive kept it
+
+class business
+1-5 AB CG HJ
+6 AB CG -
+class economy
+10 AB - HJ more
+11 AB - HJ
+12-14 AB CDFG HJ
+15 AB CDFG HJ dark:AJ
+16-27 AB CDFG HJ
+28 AB - HJ
+29 AB CDFG HJ more:ABHJ dark:AJ
+30-40 AB CDFG HJ
+41-44 AB CD-G HJ

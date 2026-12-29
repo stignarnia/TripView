@@ -1,0 +1,15 @@
+# Embraer EMB-120 Delta: 28 seats
+airline DL
+type E120
+from 2013-03-23
+until 2016-07-24
+wing 4-6
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Embraer_EMB-120.php, as the Internet Archive kept it
+
+1 - BC
+2-8 A BC
+9 A -
+10 A BC more:BC
+11 A -
+wc wc
+exit

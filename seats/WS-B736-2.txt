@@ -1,0 +1,16 @@
+# Boeing 737-600: 113 seats
+airline WS
+type B736
+from 2016-02-14
+until 2019-04-21
+source seatguru.com/airlines/Westjet/Westjet_Boeing_737-600.php, as Common Crawl kept it
+
+1 - D-F
+2-3 A-C D-F
+4 A-C DEF
+5 ABC DEF
+6 ABC DEF dark:AF
+7-9 ABC DEF
+10 ABC DEF more exit
+11-20 ABC DEF
+21 - DE-

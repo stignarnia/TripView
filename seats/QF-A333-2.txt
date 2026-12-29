@@ -1,0 +1,17 @@
+# Airbus A330-300: 301 seats
+airline QF
+type A333
+from 2013-05-25
+until 2016-07-27
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1 AB EF JK more
+2-5 AB EF JK
+class economy
+23-27 AB DEFG JK
+28 AB DEFG JK dark:AK
+29-41 AB DEFG JK
+45 AB - JK more:BJ
+46-55 AB DEFG JK
+56-60 AB DEF- JK

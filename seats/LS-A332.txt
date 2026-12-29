@@ -1,0 +1,22 @@
+# Airbus A330-200 Jet2: 327 seats
+airline LS
+type A332
+from 2018-12-13
+until 2025-08-06
+source seatguru.com/airlines/Jet2com/Jet2_Airbus_A330_200.php, as Common Crawl kept it
+
+1 AC DEFG HK more
+2-6 AC DEFG HK
+7-8 - DEFG -
+9 - DEFG - exit
+10 AC DEFG HK more exit:ACHK
+11-27 AC DEFG HK
+28 AC DEF- HK
+29 AC - HK
+30 - DEFG - more exit
+31 AC DEFG HK more:ACHK exit:ACHK
+32-38 AC DEFG HK
+39-42 AC DEF- HK
+43 AC D--G HK more:DG
+44 AC D--G HK
+45 AC - HK

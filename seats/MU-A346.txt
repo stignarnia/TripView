@@ -1,0 +1,33 @@
+# Airbus A340-600: 322 seats
+airline MU
+type A346
+from 2014-08-20
+until 2016-07-22
+wing 23-32
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A340-600.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley galley
+class first
+1-2 A DG J
+galley galley galley
+class business
+6-12 AC DG HJ
+exit
+- galley -
+galley galley galley
+class economy
+21 AC - HJ
+22-26 AC DEFG HJ
+27 AC DEFG HJ more
+28 AC DEFG HJ more:DEFG
+29-40 AC DEFG HJ
+41 - DEFG -
+wc - wc
+exit
+42 - DEFG -
+43 AC DEFG HJ more:ACHJ
+44-52 AC DEFG HJ
+53-56 AC DE-G HJ
+- galley -

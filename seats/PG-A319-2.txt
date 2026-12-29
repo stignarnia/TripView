@@ -1,0 +1,21 @@
+# Airbus A319: 120 seats
+airline PG
+type A319
+from 2014-06-29
+until 2025-08-17
+wing 4-11
+source seatguru.com/airlines/Bangkok_Airways/Bangkok_Airways_Airbus_A319.php, as the Internet Archive kept it
+
+wc -
+exit
+class business
+1 AC DF exit
+2-3 AC DF
+class economy
+4-7 ABC DEF
+8 ABC DEF more exit
+9-12 ABC DEF
+14-22 ABC DEF
+wc wc
+exit
+galley galley

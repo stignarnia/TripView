@@ -1,0 +1,22 @@
+# Airbus A330-300: 314 seats
+airline VS
+type A333
+from 2013-05-19
+until 2014-09-30
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class premium
+18 AC DFG HK more
+19-25 AC DFG HK
+26 - DFG -
+class economy
+30 AC - - more
+31 AC - HK more:HK
+32-45 AC DEFG HK
+46 - DEFG HK
+47-48 - DEFG -
+49 - DEFG - more
+50 AC DEFG HK more:ACHK
+51-60 AC DEFG HK
+61-64 AC D-FG HK
+65 - D-FG -

@@ -1,0 +1,14 @@
+# Airbus A319-133LR: 110 seats
+airline QR
+type A319
+from 2013-12-12
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+8 ABC DEF more
+9-11 ABC DEF
+12 ABC DEF more exit
+14-25 ABC DEF

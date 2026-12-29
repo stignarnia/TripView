@@ -1,0 +1,14 @@
+# Airbus A320-200: 140 seats
+airline UL
+type A320
+from 2017-12-18
+until 2019-06-25
+source seatguru.com/airlines/SriLankan_Airlines/SriLankan_Airlines_Airbus_320-200_v1.php, as Common Crawl kept it
+
+class business
+1-5 AC DF
+class economy
+6-8 ABC DEF
+9-10 ABC DEF more exit
+11-12 ABC DEF
+14-26 ABC DEF

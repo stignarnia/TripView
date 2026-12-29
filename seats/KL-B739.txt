@@ -1,0 +1,26 @@
+# Boeing 737-900: 192 seats
+airline KL
+type B739
+from 2013-04-26
+until 2025-09-13
+wing 12-19
+source seatguru.com/airlines/KLM/KLM_Boeing_737-900.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1-7 ABC DEF
+class economy
+8-9 ABC DEF
+10 ABC DEF dark:A
+11-12 ABC DEF
+14 ABC DEF
+exit
+15 ABC DEF more exit
+exit
+16 ABC DEF more exit
+17-33 ABC DEF
+wc wc
+exit
+galley galley

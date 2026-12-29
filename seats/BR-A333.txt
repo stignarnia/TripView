@@ -1,0 +1,19 @@
+# Airbus A330-300: 309 seats
+airline BR
+type A333
+from 2013-06-19
+until 2025-08-07
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+6-10 AC DG HK
+class economy
+20 AC - HK exit
+21-24 AC DEFG HK
+25 AC DEFG HK dark:AK
+26-38 AC DEFG HK
+40 - DEFG -
+41 AC DEFG HK exit:ACHK
+42-52 AC DEFG HK
+53-56 AC DE-G HK
+57 - DE-G -

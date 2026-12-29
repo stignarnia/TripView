@@ -1,0 +1,24 @@
+# Bombardier CRJ-900: 76 seats
+airline DL
+type CRJ9
+from 2015-12-14
+until 2025-10-22
+wing 9-14
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Canadair_CRJ900_C.php, as the Internet Archive kept it
+
+- galley
+exit
+galley wc
+class first
+1-4 A CD
+class economy
+5 AB CD more
+6-9 AB CD
+10-11 AB CD dark:AD
+exit
+12 AB CD more exit
+exit
+13 AB CD more exit
+14-19 AB CD
+20 AB CD dark:AD
+- wc

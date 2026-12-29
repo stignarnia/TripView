@@ -1,0 +1,21 @@
+# Boeing 777-200: 282 seats
+airline MH
+type B772
+from 2013-12-22
+until 2017-01-20
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_Boeing_777-200.php, as Common Crawl kept it
+
+class business
+1-5 AC DFG JK
+class economy
+11 AC DEFGH JK more
+12 AC DEFGH JK
+14-19 AC DEFGH JK
+20 AC DEFGH JK dark:AK
+21-26 AC DEFGH JK
+27 - DEFGH -
+29 AC - JK more exit
+30 AC DEFGH JK more:DEFGH
+31-38 AC DEFGH JK
+39-40 AC DEFG- JK
+41 AC DEFG- -

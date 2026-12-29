@@ -1,0 +1,12 @@
+# Embraer ERJ-145: 50 seats
+airline AA
+type E145
+from 2013-12-19
+until 2014-02-18
+source seatguru.com/airlines/America_Airlines/American_Airlines_Embraer_ERJ-145.php, as the Internet Archive kept it
+
+1 A - more exit
+2 A -
+3-11 A BC
+12 A BC more exit:B
+13-18 A BC

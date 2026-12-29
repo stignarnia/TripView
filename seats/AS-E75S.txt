@@ -1,0 +1,18 @@
+# Embraer 175: 76 seats
+airline AS
+type E75S
+from 2016-02-23
+until 2025-09-06
+wing 7-12
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Embraer_E175.php, as the Internet Archive kept it
+
+wc galley
+class first
+1-4 A CD
+class economy
+6 AB CD more
+7-14 AB CD
+15 AB CD dark:AD
+16-21 AB CD
+exit
+wc galley

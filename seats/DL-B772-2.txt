@@ -1,0 +1,35 @@
+# Boeing 777-200ER/LR: 288 seats
+airline DL
+type B772
+from 2019-07-19
+until 2025-10-21
+wing 23-40
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_777-200ER_V3.php, as the Internet Archive kept it
+
+wc wc galley
+galley galley galley
+exit
+- galley wc
+class business
+1 A - D
+2-7 A BC D
+exit
+8 - BC -
+- galley wc
+class premium
+20-25 AB CDEF GH
+class economy
+30 AB- - -HJ more
+31 ABC DEF GHJ more:CDEFG
+32 ABC DEF GHJ
+33 ABC DEF GHJ dark:AJ
+34-39 ABC DEF GHJ
+40 AB- DEF wc
+- wc -
+exit
+44 ABC DEF GHJ more exit
+45-56 ABC DEF GHJ
+57 -BC DEF galley
+- galley -
+exit
+wc galley -

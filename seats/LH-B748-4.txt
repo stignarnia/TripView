@@ -1,0 +1,45 @@
+# Boeing 747-8: 362 seats
+airline LH
+type B748
+from 2013-04-16
+until 2017-02-08
+wing 10-24
+source seatguru.com/airlines/Lufthansa/Lufthansa_Boeing_747_8_new.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2 A - K
+3 A DG K
+- galley -
+exit
+wc galley wc
+class business
+4-9 AC DG HK
+- wc -
+- galley galley
+galley - -
+10-12 AC DG HK
+14 AC DG HK
+- wc -
+class economy
+21 -BC - HJ- more
+22 ABC DEFG HJK more:AK
+23-32 ABC DEFG HJK
+33 ABC galley HJK
+galley galley galley
+34-44 ABC DEFG HJK
+45-46 -BC DEFG HJ- dark:BJ
+47 -BC DEFG HJ- dark:BCHJ
+48 - DEFG -
+exit
+49 - DEFG -
+- wc -
+- wc -
+deck upper
+exit
+- - wc
+- - wc
+81-88 AC - HK
+- - wc
+galley - -

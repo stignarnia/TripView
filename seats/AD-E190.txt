@@ -1,0 +1,17 @@
+# Embraer E-190: 106 seats
+airline AD
+type E190
+from 2016-05-30
+until 2025-08-07
+wing 10-17
+source seatguru.com/airlines/Azul_Airlines/Azul_Airlines_Embraer_190.php, as the Internet Archive kept it
+
+wc galley
+1 - CD more
+2-5 AB CD more
+6-12 AB CD
+exit
+13 AB CD more exit
+14-27 AB CD
+exit
+wc -

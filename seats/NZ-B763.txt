@@ -1,0 +1,22 @@
+# Boeing 767-300: 230 seats
+airline NZ
+type B763
+from 2013-07-03
+until 2017-02-08
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_767-300.php, as the Internet Archive kept it
+
+class business
+1-4 AB EF JK
+class economy
+7 - DEF JK more:JK
+8 - DEF -
+9 - DEF JK dark:K
+10 AB DEF JK more:AB
+11-13 AB DEF JK
+14 AB DEF -
+15 AB DEF - dark:A
+16 AB - -
+18 AB DEF JK more exit
+19 AB DEF JK more:ABJK
+20-38 AB DEF JK
+39-40 - DEF -

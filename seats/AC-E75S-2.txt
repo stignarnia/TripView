@@ -1,0 +1,16 @@
+# Embraer E-175 Air Canada: 73 seats
+airline AC
+type E75S
+from 2013-01-23
+until 2019-08-19
+wing 14-19
+source seatguru.com/airlines/Air_Canada/Air_Canada_Embraer_175.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 A DF
+class economy
+12-27 AC DF
+exit
+wc galley

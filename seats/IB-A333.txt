@@ -1,0 +1,39 @@
+# Airbus A330-300: 292 seats
+airline IB
+type A333
+from 2018-09-14
+until 2025-06-07
+wing 21-32
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A330-300_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley galley
+class business
+1 C EG J
+2 A DH L
+3 C EG J
+4 A DH L
+5 C EG J
+6 A DH L
+7 C EG J
+8 wc galley L
+exit
+- - galley
+class premium
+11 AC DEH JL more exit:AC
+12 AC DEH JL
+14 AC DEH JL
+class economy
+21 AC DEGH JL more:DEGH
+22-34 AC DEGH JL
+35 AC - -
+wc wc wc
+exit
+36 - DEGH - more exit
+37 AC DEGH JL more:ACJL exit:ACJL
+38-48 AC DEGH JL
+49-52 AC DE-H JL
+- galley wc
+exit
+- galley -

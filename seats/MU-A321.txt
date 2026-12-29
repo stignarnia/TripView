@@ -1,0 +1,27 @@
+# Airbus A321-200: 177 seats
+airline MU
+type A321
+from 2014-09-20
+until 2025-08-21
+wing 36-48
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+6-10 AC JL
+class economy
+31-32 ABC JKL
+33 ABC -KL
+34 ABC JKL more:J
+35-44 ABC JKL
+45 ABC -KL
+46 ABC JKL more:L
+47-51 ABC JKL
+52 ABC JKL more exit
+53-56 ABC JKL
+57 wc JKL
+wc wc
+exit
+galley galley

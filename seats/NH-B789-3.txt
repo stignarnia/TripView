@@ -1,0 +1,42 @@
+# Boeing 787-9: 215 seats
+airline NH
+type B789
+from 2016-02-24
+until 2025-07-20
+wing 10-22
+source seatguru.com/airlines/ANA/ANA_Boeing_787-9_V2.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley -
+class business
+1 A - H
+2 C EG K
+3 A DF H
+4 C EG K
+5 A DF H dark:AH
+6 C EG K
+7 A DF H
+wc galley wc
+exit
+8 A galley H
+9 C EG K
+10 A DF H
+11 C EG K
+12 A DF H
+13 C EG K
+class premium
+15 AC DFG HK more
+16-17 AC DFG HK
+class economy
+20-22 ABC DFG HJK
+wc wc galley
+exit
+23 ABC galley HJK more dark:AK exit
+24 ABC DFG HJK more:DFG
+25-35 ABC DFG HJK
+36 A-C DFG wc
+- galley -
+exit
+galley - galley
+- galley -

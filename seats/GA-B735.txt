@@ -1,0 +1,13 @@
+# Boeing 737-500: 96 seats
+airline GA
+type B735
+from 2015-02-02
+until 2016-08-15
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Boeing_737-500.php, as the Internet Archive kept it
+
+class business
+6-8 AC HK
+class economy
+21-23 ABC HJK
+25 ABC HJK more
+26-35 ABC HJK

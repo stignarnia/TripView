@@ -1,0 +1,27 @@
+# Boeing 757-200: 201 seats
+airline CZ
+type B752
+from 2014-12-03
+until 2017-02-21
+wing 39-49
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_757-D.php, as the Internet Archive kept it
+
+wc galley
+exit
+wc galley
+class business
+1-2 AC HK
+class premium
+31-34 ABC HJK
+35 wc HJK
+exit
+class economy
+36 ABC HJK more
+37-52 ABC HJK
+wc wc
+exit
+53 -BC HJ- more
+54 ABC HJK more:AK
+55-63 ABC HJK
+exit
+galley galley

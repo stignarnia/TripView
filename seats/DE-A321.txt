@@ -1,0 +1,26 @@
+# Airbus A321-200: 220 seats
+airline DE
+type A321
+from 2017-02-08
+until 2025-05-15
+wing 13-22
+source seatguru.com/airlines/Condor_Flugdienst/Condor_Flugdienst_Airbus_A321-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class premium
+1-6 ABC DEF
+class economy
+7-9 ABC DEF
+10 ABC DEF exit:AF
+11 -BC DE- more exit
+12 ABC DEF more:AF exit:AF
+13-24 ABC DEF
+25 -BC DE-
+26 ABC DEF more exit
+27-37 ABC DEF
+wc -
+38 wc -EF
+wc wc
+exit
+galley galley

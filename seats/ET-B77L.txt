@@ -1,0 +1,24 @@
+# Boeing 777-200LR: 315 seats
+airline ET
+type B77L
+from 2019-04-05
+until 2025-08-12
+wing 19-32
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Boeing_777-200LR.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class business
+1-4 AC DFH JL
+- galley galley
+class economy
+11 ABC DFH JKL more
+12-28 ABC DFH JKL
+29 - DFH -
+30 ABC DFH JKL more exit:ABCJKL
+31-41 ABC DFH JKL
+42-43 A-C DFH J-L
+exit
+- - wc
+- galley -

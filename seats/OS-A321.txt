@@ -1,0 +1,26 @@
+# Airbus A321: 184 seats
+airline OS
+type A321
+from 2019-07-18
+until 2025-09-09
+wing 12-22
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-8 A-C D-F
+9 ABC DEF dark:AF
+exit
+10 ABC -EF more exit
+11 ABC DEF more:D
+12 ABC DEF
+14-22 ABC DEF
+23 ABC DE-
+exit
+24 -BC DE- more exit
+25 ABC DEF more:AF
+26-35 ABC DEF
+wc wc
+wc galley
+exit
+galley galley

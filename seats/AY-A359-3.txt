@@ -1,0 +1,19 @@
+# Airbus A350-900: 297 seats
+airline AY
+type A359
+from 2015-07-28
+until 2016-01-11
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A350-900.php, as the Internet Archive kept it
+
+class business
+1-8 A DG H
+9 - DG -
+10-12 A DG H
+class economy
+21 A-C DEH J-L
+22 ABC DEH JKL more:CJ
+23-33 ABC DEH JKL
+41 A-C DEH J-L more
+42 ABC DEH JKL more:AL
+43-55 ABC DEH JKL
+56 - DEH -

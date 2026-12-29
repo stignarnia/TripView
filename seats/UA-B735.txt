@@ -1,0 +1,21 @@
+# Boeing 737-500 V2 United: 114 seats
+airline UA
+type B735
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737-500_B.php, as the Internet Archive kept it
+
+class business
+1 AB EF more:AB
+class first
+2 AB EF
+class premium
+7 ABC DEF
+class economy
+8 ABC DEF
+10 ABC DEF
+11 ABC DEF dark:AF
+12 ABC DEF
+14 ABC DEF
+20 -BC DE- exit
+21-31 ABC DEF

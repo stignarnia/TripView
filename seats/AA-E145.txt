@@ -1,0 +1,15 @@
+# Embraer ERJ-145: 50 seats
+airline AA
+type E145
+from 2013-04-26
+until 2025-09-03
+wing 10-15
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_ERJ-145.php, as the Internet Archive kept it
+
+- wc
+1-2 A -
+3 A BC more:BC
+4-11 A BC
+exit
+12 A BC more exit
+13-18 A BC

@@ -1,0 +1,21 @@
+# Airbus A320: 152 seats
+airline CZ
+type A320
+from 2014-11-26
+until 2025-07-19
+wing 35-43
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC HK
+class premium
+31-34 ABC HJK
+class economy
+35-36 ABC HJK
+37-38 ABC HJK exit
+39-54 ABC HJK
+wc wc
+exit
+galley galley

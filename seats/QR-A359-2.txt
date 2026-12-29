@@ -1,0 +1,25 @@
+# Airbus A350-900: 283 seats
+airline QR
+type A359
+from 2019-04-22
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A350-900-Qsuites.php, as Common Crawl kept it
+
+class business
+1 A EF K
+2 B DG J
+3 A EF K
+4 B DG J
+5 A EF K
+6 B DG J
+7 A EF K
+8 B DG J
+9 A EF K
+class economy
+16 A-C DEF H-K
+17 ABC DEF HJK more:CH
+18-28 ABC DEF HJK
+29 ABC - HJK
+30 ABC - HJK more exit
+31-43 ABC DEF HJK
+44 - DEF -

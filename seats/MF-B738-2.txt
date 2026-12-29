@@ -1,0 +1,14 @@
+# Boeing 737-800: 170 seats
+airline MF
+type B738
+from 2017-12-17
+until 2025-08-15
+source seatguru.com/airlines/Xiamen_Airlines/Xiamen_Airlines_Boeing_737-800_V2.php, as Common Crawl kept it
+
+class business
+11-12 AC JL
+class economy
+41 ABC JKL more
+42-50 ABC JKL
+51-52 ABC JKL more exit
+53-67 ABC JKL

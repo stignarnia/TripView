@@ -1,0 +1,22 @@
+# Airbus A330-200: 243 seats
+airline DL
+type A332
+from 2013-10-15
+until 2014-04-17
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A332_Version_2.php, as the Internet Archive kept it
+
+class business
+1 AB CG HJ more:CGHJ
+2-3 AB CG HJ
+4 AB - -
+5 AB CG HJ more:ABHJ
+6 AB CG HJ
+class economy
+10 AB C--G HJ more dark:AJ
+11 AB CDFG HJ more:CG
+12-22 AB CDFG HJ
+23 AB - HJ
+29 AB CDFG HJ more
+30-37 AB CDFG HJ
+38-41 AB CD-G HJ
+42 AB CD-G -

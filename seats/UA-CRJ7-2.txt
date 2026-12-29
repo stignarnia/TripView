@@ -1,0 +1,15 @@
+# Bombardier CRJ-550: 50 seats
+airline UA
+type CRJ7
+from 2019-10-15
+until 2025-06-23
+source seatguru.com/airlines/United_Airlines/United_Airlines_UA_Bombardier_CRJ-550_A.php, as Common Crawl kept it
+
+class first
+1-3 A CD
+4 A -
+class economy
+7-10 AB CD more
+11 AB CD more exit
+12 AB CD
+14-17 AB CD

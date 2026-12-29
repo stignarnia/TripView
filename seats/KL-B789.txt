@@ -1,0 +1,34 @@
+# Boeing 787-9: 294 seats
+airline KL
+type B789
+from 2015-10-10
+until 2025-10-16
+wing 10-25
+source seatguru.com/airlines/KLM/KLM_Boeing_787-900.php, as the Internet Archive kept it
+
+- galley -
+exit
+galley galley -
+class business
+1 A - K
+2-4 A DG K
+5 A DG K dark:AK
+6-8 A DG K
+- galley -
+exit
+galley galley galley
+class economy
+10 ABC DEG HJK more
+11-12 ABC DEG HJK
+14-25 ABC DEG HJK
+wc wc wc
+exit
+- wc -
+30 ABC DEG HJK more:ABCHJK dark:AK exit:ABCHJK
+31-40 ABC DEG HJK
+41 ABC DEG HJK dark:AK
+42-43 ABC DEG HJK
+44 galley DEG galley
+- galley -
+exit
+galley - -

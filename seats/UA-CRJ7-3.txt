@@ -1,0 +1,16 @@
+# Bombardier CRJ-700 V3 United: 66 seats
+airline UA
+type CRJ7
+from 2014-03-12
+until 2019-01-16
+source seatguru.com/airlines/United_Airlines/United_Airlines_Canadair_CRJ700_E.php, as Common Crawl kept it
+
+class business
+1 A CD
+class first
+2 A CD
+class economy
+7-12 AB CD
+15-17 AB CD
+18 AB CD more exit
+19-23 AB CD

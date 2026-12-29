@@ -1,0 +1,14 @@
+# Bombardier CRJ-100/200 Air Canada: 50 seats
+airline AC
+type CRJ2
+from 2013-01-23
+until 2025-07-18
+wing 6-9
+source seatguru.com/airlines/Air_Canada/Air_Canada_Canadair_CRJ.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-7 AC DF
+8 AC DF more exit
+9-12 AC DF
+13 AC wc

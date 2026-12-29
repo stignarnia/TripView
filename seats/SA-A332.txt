@@ -1,0 +1,18 @@
+# Airbus A330-200: 222 seats
+airline SA
+type A332
+from 2013-12-10
+until 2025-07-17
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1-5 AC DG HK
+6 AC DG HK dark:AK
+class economy
+45 AC DEFG HK
+46 AC DEFG HK dark:AK
+47-54 AC DEFG HK
+55 AC DEFG HK more exit
+56-64 AC DEFG HK
+65-67 AC DE-G HK
+68 - DE-G HK

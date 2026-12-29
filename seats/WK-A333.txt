@@ -1,0 +1,32 @@
+# Airbus A330-300: 315 seats
+airline WK
+type A333
+from 2017-02-08
+until 2025-10-07
+wing 15-27
+source seatguru.com/airlines/Edelweiss/Edelweiss_Air_A330-300.php, as the Internet Archive kept it
+
+- galley -
+exit
+class business
+1 A- DG K
+2 AB DG K
+3 A- DG K
+4 AB DG K
+5 A- DG K
+6 AB DG K
+wc galley -
+exit
+class economy
+7-11 AB DEFG JK more
+12 AB DEFG JK more dark:AK
+14 AB DEFG JK more
+15-26 AB DEFG JK
+wc wc wc
+exit
+27 - DEFG - more exit
+28 AB DEFG JK more:ABJK exit:ABJK
+29-40 AB DEFG JK
+41-44 AB DE-G JK
+exit
+galley galley galley

@@ -1,0 +1,19 @@
+# Airbus A330-300: 249 seats
+airline SA
+type A333
+from 2017-12-16
+until 2025-07-16
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1-7 A DG K
+8 A - K
+9-12 A DG K
+class economy
+45 AC DEFG HK more
+46-53 AC DEFG HK
+54 AC - HK
+55 - DEFG - more exit
+56 AC DEFG HK more:ACHK exit:ACHK
+57-66 AC DEFG HK
+67-71 AC DE-G HK

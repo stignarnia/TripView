@@ -1,0 +1,42 @@
+# Boeing 747-400: 452 seats
+airline FJ
+type B744
+from 2013-12-01
+until 2013-12-01
+source seatguru.com/airlines/Fiji_Airways/Fiji_Airways_Boeing_747-400.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- BJ -K
+2-4 AB - JK
+5 - DE -
+6 AB DE JK more:ABJK exit
+7-8 - - JK
+class economy
+27 ABC DEFG HJK more
+28-29 ABC DEFG HJK
+30 ABC DEFG -
+31 ABC - HJK more
+32 ABC DEFG HJK more:DEFG
+33-36 ABC DEFG HJK
+37 ABC DEFG HJK dark:AK
+38-40 ABC DEFG HJK
+41 - DEFG - more exit
+42 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+43-49 ABC DEFG HJK
+50 - DEFG -
+52 ABC - - more exit
+53 ABC - -
+54-56 ABC - HJK
+57 ABC DEFG HJK more:DEFG
+58-63 ABC DEFG HJK
+64-67 A-C DEFG H-K
+68-69 - DEFG -
+deck upper
+class economy
+15-20 ABC - HJK
+class business
+21 ABC - HJK more exit
+class economy
+22-25 ABC - HJK
+26 - - HJK

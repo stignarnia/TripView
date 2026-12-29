@@ -1,0 +1,22 @@
+# Airbus A320: 146 seats
+airline NH
+type A320
+from 2018-06-25
+until 2025-09-11
+wing 9-16
+source seatguru.com/airlines/ANA/ANA_Airbus_A320neo.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1-2 AC HK
+class economy
+5-10 ABC HJK
+exit
+11 ABC HJK more exit
+exit
+12 ABC HJK more exit
+13-27 ABC HJK
+wc galley
+exit
+- galley

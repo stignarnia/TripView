@@ -1,0 +1,19 @@
+# Boeing 787-8: 254 seats
+airline BI
+type B788
+from 2014-04-20
+until 2025-06-21
+source seatguru.com/airlines/Royal_Brunei/Royal_Brunei_Airlines_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+9-10 AC DG HK
+11 AC DG HK dark:AK
+class economy
+26-40 ABC DEG HJK
+41 - DEG -
+42 - DEG - more exit
+43 ABC DEG HJK more:ABCHJK dark:AK exit:ABCHJK
+44-49 ABC DEG HJK
+50 ABC DEG HJK dark:AK
+51 ABC DEG HJK
+52-53 -BC DEG HJ-

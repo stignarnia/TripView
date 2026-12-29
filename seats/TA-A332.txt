@@ -1,0 +1,20 @@
+# Airbus A330-200: 252 seats
+airline TA
+type A332
+from 2013-12-05
+until 2025-10-13
+source seatguru.com/airlines/Taca_International_Airlines/TACA_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1-3 AC DG JK
+4 AC DG JK more exit
+5 AC DG JK
+class economy
+7-12 AC DEFG JK
+14-20 AC DEFG JK
+21 AC - JK
+22 - DEFG - more exit
+23 AC DEFG JK more:ACJK
+24-31 AC DEFG JK
+32-36 AC DEF- JK
+37 - DEF- -

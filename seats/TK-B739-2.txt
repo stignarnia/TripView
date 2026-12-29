@@ -1,0 +1,16 @@
+# Boeing 737-900ER: 151 seats
+airline TK
+type B739
+from 2013-05-20
+until 2025-09-08
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Boeing_737-900ER.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-8 ABC DEF
+9 ABC DEF dark:A
+10 ABC DEF
+11-12 ABC DEF more exit
+14-27 ABC DEF
+28 - DEF

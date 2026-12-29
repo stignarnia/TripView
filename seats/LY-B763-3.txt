@@ -1,0 +1,18 @@
+# Boeing 767-300: 215 seats
+airline LY
+type B763
+from 2015-11-16
+until 2017-02-08
+source seatguru.com/airlines/El_Al/El_Al_Boeing_767-300_B.php, as the Internet Archive kept it
+
+class business
+10-14 AC DG HK
+class economy
+21 AC DFG HK more
+22-34 AC DFG HK
+45 AC - HK more
+46 AC DFG HK more:DFG
+47-55 AC DFG HK
+57 - DFG -
+56 AC DFG HK
+58 - DFG -

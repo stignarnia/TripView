@@ -1,0 +1,21 @@
+# Airbus A319-100: 112 seats
+airline NX
+type A319
+from 2020-09-30
+until 2025-08-21
+wing 8-14
+source seatguru.com/airlines/Air_Macau/Air_Macau_NX_Airbus_A319-100_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-4 AC DF
+class economy
+8-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-23 ABC DEF
+wc wc
+exit
+galley galley

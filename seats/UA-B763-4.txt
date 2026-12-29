@@ -1,0 +1,20 @@
+# Boeing 767-300ER: 183 seats
+airline UA
+type B763
+from 2015-03-31
+until 2019-08-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_767-300_B.php, as Common Crawl kept it
+
+class first
+1-2 A C K
+class business
+6-9 AB CH JK
+class economy
+13 AB - -
+class business
+10 - - JK
+class economy
+14 AB - -
+19 AB CEH JK exit
+20 AB CEH JK more:ABJK exit
+21-39 AB CEH JK

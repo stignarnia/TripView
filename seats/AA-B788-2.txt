@@ -1,0 +1,31 @@
+# Boeing 787-8: 226 seats
+airline AA
+type B788
+from 2016-02-23
+until 2019-08-18
+wing 6-18
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_787-8.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- - galley
+class business
+1-5 A DH L
+exit
+wc galley wc
+6-7 A DH L
+class economy
+8-11 ABC DEH JKL more
+12-13 ABC DEH JKL more:ABCJKL
+14-17 ABC DEH JKL
+18 AB- DEH -KL
+- wc wc
+exit
+- galley -
+19 ABC - JKL more:BCJK dark:AL exit
+20 ABC DEH JKL more:DEH
+21-28 ABC DEH JKL
+29-30 A-C DEH J-L
+- galley -
+exit
+galley galley galley

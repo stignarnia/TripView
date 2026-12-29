@@ -1,0 +1,17 @@
+# Airbus A330-200: 228 seats
+airline QR
+type A332
+from 2016-12-11
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A330-200_F.php, as Common Crawl kept it
+
+class first
+1-3 A EF K
+class business
+4-7 AB EF JK
+class economy
+8-18 AB DEFG JK
+19 - DEFG - more exit
+20 AB DEFG JK more:ABJK
+21-28 AB DEFG JK
+29-32 AB DEF- JK

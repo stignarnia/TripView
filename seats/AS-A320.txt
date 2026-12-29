@@ -1,0 +1,24 @@
+# Airbus A320 Layout 3 Alaska Airlines: 150 seats
+airline AS
+type A320
+from 2019-07-19
+until 2025-06-17
+wing 10-21
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Airbus_A320_V3.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-3 AC DF
+class economy
+6-9 ABC DEF more
+10 ABC DEF
+15 ABC DEF
+exit
+16 ABC DEF more exit
+exit
+17 ABC DEF more exit
+18-32 ABC DEF
+wc wc
+exit
+galley galley

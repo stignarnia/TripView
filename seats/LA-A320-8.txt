@@ -1,0 +1,10 @@
+# Airbus A320: 174 seats
+airline LA
+type A320
+from 2015-08-20
+until 2016-06-24
+source seatguru.com/airlines/LAN_Airlines/LAN_Airlines_Airbus_A320_V3.php, as the Internet Archive kept it
+
+1-10 ABC JKL
+11-12 ABC JKL more
+13-29 ABC JKL

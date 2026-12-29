@@ -1,0 +1,15 @@
+# Boeing 737-700: 134 seats
+airline 9W
+type B737
+from 2014-10-22
+until 2019-04-18
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Boeing_737-700.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+10 ABC DEF more
+11-12 ABC DEF
+14-18 ABC DEF
+19 ABC DEF more exit
+20-31 ABC DEF

@@ -1,0 +1,16 @@
+# Boeing 737-400: 145 seats
+airline JL
+type B734
+from 2013-12-11
+until 2025-07-17
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_737-400_V1.php, as Common Crawl kept it
+
+class business
+1-4 AC HJK
+class economy
+7 AB- HJK
+8 ABC HJK
+9 ABC HJK dark:AK
+10-12 ABC HJK
+13-14 ABC HJK more exit
+15-27 ABC HJK

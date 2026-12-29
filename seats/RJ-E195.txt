@@ -1,0 +1,14 @@
+# Embraer ERJ-195: 100 seats
+airline RJ
+type E195
+from 2015-03-29
+until 2025-08-06
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Embraer_195.php, as Common Crawl kept it
+
+class business
+1-4 A HJ
+class economy
+7 AB HJ more:B
+8-12 AB HJ
+13 AB HJ more exit
+14-28 AB HJ

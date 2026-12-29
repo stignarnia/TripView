@@ -1,0 +1,27 @@
+# Airbus A330-300: 236 seats
+airline LX
+type A333
+from 2016-02-11
+until 2025-09-11
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_A330.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+4 A- DG K
+5 AB DG K
+6 A- DG K
+7 AB DG K
+8 A- DG K
+9 AB DG K
+10 A- DG K
+11 AB DG K
+12 A- DG K
+14 AB DG K
+class economy
+22 - DE-G -
+23 AB DEFG JK more:ABDJK
+24-28 AB DEFG JK
+29 AB DEFG JK more exit
+30-41 AB DEFG JK
+42-45 AB DE-G JK

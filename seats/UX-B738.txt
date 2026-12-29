@@ -1,0 +1,23 @@
+# Boeing 737-800: 180 seats
+airline UX
+type B738
+from 2014-08-22
+until 2025-08-09
+wing 10-20
+source seatguru.com/airlines/Air_Europa/Air_Europa_Boeing_737-800.php, as the Internet Archive kept it
+
+wc -
+exit
+- galley
+class business
+1 ACD F more:AC exit:AC
+2-3 ACD F
+class economy
+4 ABC DEF more
+5-9 ABC DEF
+10 ABC DEF dark:A
+11-14 ABC DEF
+15 ABC DEF more exit
+16-31 ABC DEF
+wc galley
+exit

@@ -1,0 +1,17 @@
+# Bombardier Q400: 78 seats
+airline A3
+type DH8D
+from 2019-08-22
+until 2025-07-17
+wing 10-15
+source seatguru.com/airlines/Aegean_Airlines/Aegean_Airlines_Bombardier_Dash_8_Q400.php, as the Internet Archive kept it
+
+- wc
+exit
+1 AB - more exit
+2 AB CD more:CD exit:CD
+3-10 AB CD
+11 AB CD dark:AD
+12 AB CD
+14-21 AB CD
+exit

@@ -1,0 +1,28 @@
+# Airbus A350-900: 343 seats
+airline ET
+type A359
+from 2019-04-05
+until 2025-07-10
+wing 16-27
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Airbus_A350-900.php, as the Internet Archive kept it
+
+galley - galley
+wc galley wc
+class business
+1-5 AC DG JK
+wc galley wc
+- galley -
+class economy
+11 A-C - J-L more
+12 ABC DFH JKL more:CDFHJ
+13-30 ABC DFH JKL
+31 ABC wc JKL
+- wc -
+32 - DFH - more
+33 ABC DFH JKL more:ABCJKL exit:ABCJKL
+34-46 ABC DFH JKL
+47 wc DFH wc
+- galley -
+exit
+galley - galley
+- galley -

@@ -1,0 +1,19 @@
+# Embraer E-195: 124 seats
+airline EN
+type E195
+from 2019-11-12
+until 2025-09-08
+wing 11-19
+source seatguru.com/airlines/Air_Dolomiti/Air_Dolomiti_EN_Embraer_E-195_A.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-4 AC DF
+class economy
+5-12 AC DF
+exit
+14 AC DF more exit
+15-32 AC DF
+exit
+wc galley

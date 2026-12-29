@@ -1,0 +1,17 @@
+# Airbus A340-300: 260 seats
+airline LA
+type A343
+from 2014-07-26
+until 2016-07-12
+source seatguru.com/airlines/LAN_Airlines/LAN_Airlines_Airbus_A340.php, as Common Crawl kept it
+
+class business
+1-7 AC DH JL
+class economy
+12 AC DEFH JL more
+13-23 AC DEFH JL
+24 - - JL
+25 AC DEFH JL more exit
+26-36 AC DEFH JL
+37-39 AC D-FH JL
+40 - D-FH -

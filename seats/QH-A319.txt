@@ -1,0 +1,21 @@
+# Airbus A319-100: 128 seats
+airline QH
+type A319
+from 2019-09-18
+until 2025-09-08
+wing 7-14
+source seatguru.com/airlines/Bamboo_Airways/Bamboo_Airways_QH_Airbus_A319-100.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1-2 AC DF
+class economy
+3-8 ABC DEF
+exit
+9 ABC DEF more exit
+10-22 ABC DEF
+wc wc
+exit
+galley galley

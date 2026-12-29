@@ -1,0 +1,13 @@
+# Hawker Siddeley HS 748 Layout 2 Air North: 20 seats
+airline 4N
+type A748
+from 2020-09-26
+until 2025-10-18
+source seatguru.com/airlines/Air_North/Air_North_Hawker_Siddeley-748_V2.php, as the Internet Archive kept it
+
+5 AB CD more
+4 AB CD
+3 AB CD
+2 AB CD
+1 AB CD
+- wc

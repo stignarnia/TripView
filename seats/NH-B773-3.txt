@@ -1,0 +1,21 @@
+# Boeing 777-300: 215 seats
+airline NH
+type B773
+from 2013-01-23
+until 2015-10-21
+source seatguru.com/airlines/ANA/ANA_Boeing_777-300ER_B.php, as the Internet Archive kept it
+
+class first
+1-2 A DG K
+class business
+5 A DF H
+6 C EG K
+7-17 A DF H
+18 A DF H more
+19-21 A DF H
+class economy
+25-27 AC DEFG HJK
+30 AC DEFG HJK more:ACDHJK
+31-40 AC DEFG HJK
+41 AC DEF- HJK
+42 AC DEF- -

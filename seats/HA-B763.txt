@@ -1,0 +1,19 @@
+# Boeing 767-300ER: 259 seats
+airline HA
+type B763
+from 2017-12-12
+until 2018-12-16
+source seatguru.com/airlines/Hawaiian_Airlines/Hawaiian_Airlines_Boeing_767-300_C.php, as Common Crawl kept it
+
+class first
+1 AB CG HJ more
+2-3 AB CG HJ
+class economy
+11-20 AB CEG HJ
+21 AB CEG HJ dark:AJ
+22-23 AB CEG HJ
+26 AB CEG HJ more
+27-31 AB CEG HJ
+32 AB CEG HJ more
+33-46 AB CEG HJ
+47 - CEG -

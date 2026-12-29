@@ -1,0 +1,22 @@
+# Airbus A340-600: 288 seats
+airline HU
+type A346
+from 2014-03-09
+until 2016-08-27
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Airbus_A340-600.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+11-12 AB DG HK
+14-17 AB DG HK
+18-21 AC DG HK
+class economy
+30 AC DEFG HK more
+31-43 AC DEFG HK
+44 AC - HK
+54 AC - HK more
+55-61 AC DEFG HK
+62 AC DEFG HK more:ACHK
+63 AC DEFG HK
+64-67 AC DE-G HK

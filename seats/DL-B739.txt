@@ -1,0 +1,29 @@
+# Boeing 737-900ER: 180 seats
+airline DL
+type B739
+from 2015-02-28
+until 2025-10-22
+wing 18-25
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_737-900ER.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class first
+1-5 AB CD
+class economy
+10 ABC - more
+11 ABC DEF more:D
+12-14 ABC DEF
+15 ABC DEF dark:A
+16-18 ABC DEF
+exit
+19 ABC DEF more exit
+exit
+20 -BC DE- exit
+21 ABC DEF more:AF
+22-36 ABC DEF
+37 wc DEF
+wc wc
+exit
+galley galley

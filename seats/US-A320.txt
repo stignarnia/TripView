@@ -1,0 +1,15 @@
+# Airbus A320: 150 seats
+airline US
+type A320
+from 2013-05-19
+until 2015-10-05
+source seatguru.com/airlines/US_Airways/US_Airways_Airbus_A320.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2-3 AC DF
+class economy
+4-9 ABC DEF
+10-11 ABC DEF more
+12-26 ABC DEF

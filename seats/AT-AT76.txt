@@ -1,0 +1,15 @@
+# ATR 72-600: 70 seats
+airline AT
+type AT76
+from 2017-04-23
+until 2025-08-15
+source seatguru.com/airlines/Royal_Air_Maroc/Royal_Air_Maroc_ATR_72-600.php, as Common Crawl kept it
+
+class business
+1 AC DF more exit
+2-3 AC DF
+class economy
+4 AC DF more
+5-12 AC DF
+14-18 AC DF
+19 AC -

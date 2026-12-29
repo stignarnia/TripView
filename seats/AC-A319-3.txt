@@ -1,0 +1,17 @@
+# Airbus A319: 142 seats
+airline AC
+type A319
+from 2013-08-08
+until 2015-06-23
+wing 14-22
+source seatguru.com/airlines/Air_Canada/Air_Canada_Rouge_A319_new.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-4 ABC DEF
+12-16 ABC DEF
+17 -BC DE-
+18 ABC DEF more
+19-31 ABC DEF
+wc wc
+exit

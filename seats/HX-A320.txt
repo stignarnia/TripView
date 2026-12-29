@@ -1,0 +1,11 @@
+# Airbus A320-200: 174 seats
+airline HX
+type A320
+from 2018-12-10
+until 2025-09-12
+source seatguru.com/airlines/Hong_Kong_Airlines/Hong_Kong_Airlines_Airbus_A320-200_V1.php, as Common Crawl kept it
+
+31 ABC HJK more
+32-41 ABC HJK
+42-43 ABC HJK more exit
+44-59 ABC HJK

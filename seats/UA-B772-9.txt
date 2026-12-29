@@ -1,0 +1,19 @@
+# Boeing 777-200: 344 seats
+airline UA
+type B772
+from 2015-03-29
+until 2017-05-26
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_777-200_8.php, as Common Crawl kept it
+
+class first
+1-4 AB DEF HJ
+5 AB - HJ
+class economy
+16 AB CDEFG HJ more exit
+17-36 AB CDEFG HJ
+37 - CDEFG -
+39 AB - HJ more dark:AJ exit
+40 AB CDEFG HJ more:CDEFG
+41-49 AB CDEFG HJ
+50-51 AB -DEFG HJ
+52-53 - -DEFG -

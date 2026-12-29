@@ -1,0 +1,16 @@
+# ATR 72-500: 70 seats
+airline PG
+type AT75
+from 2014-06-27
+until 2025-08-17
+wing 6-11
+source seatguru.com/airlines/Bangkok_Airways/Bangkok_Airways_ATR_72-500.php, as the Internet Archive kept it
+
+exit
+exit
+exit
+1 AB CE more exit
+2-12 AB CE
+14-18 AB CE
+19 AB -
+exit

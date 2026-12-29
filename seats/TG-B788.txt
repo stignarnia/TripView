@@ -1,0 +1,19 @@
+# Boeing 787-8: 264 seats
+airline TG
+type B788
+from 2017-12-18
+until 2025-10-16
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+11-12 AB EF JK
+14 AB EF JK
+15 AB EF JK dark:AK
+class economy
+31-46 ABC DEF HJK
+47 - DEF - more exit
+48 ABC DEF HJK more:ABCHJK exit:ABCHJK
+49-54 ABC DEF HJK
+55 ABC DEF HJK dark:AK
+56-57 ABC DEF HJK
+58 - DEF -

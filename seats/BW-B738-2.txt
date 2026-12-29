@@ -1,0 +1,15 @@
+# Boeing 737-800: 154 seats
+airline BW
+type B738
+from 2019-08-17
+until 2019-12-14
+source seatguru.com/airlines/Caribbean_Airlines/Caribbean_Airlines_Boeing_737-800.php, as the Internet Archive kept it
+
+class business
+1 AC DF more
+2-4 AC DF
+class economy
+5 ABC DEF more
+6-11 ABC DEF
+12-13 ABC DEF more exit
+14-27 ABC DEF

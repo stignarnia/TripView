@@ -1,0 +1,17 @@
+# Boeing 737-700: 130 seats
+airline WS
+type B737
+from 2016-02-11
+until 2019-04-21
+source seatguru.com/airlines/Westjet/Westjet_Boeing_737-700.php, as Common Crawl kept it
+
+1 - D-F
+2-3 A-C D-F
+4 A-C DEF
+5-7 ABC DEF
+8 ABC DEF dark:AF
+9-10 ABC DEF
+11 ABC DE- exit:DE
+12 ABC DEF more:ABCF exit:ABC
+13-23 ABC DEF
+24 - DE-

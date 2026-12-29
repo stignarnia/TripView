@@ -1,0 +1,24 @@
+# Boeing 787-9: 300 seats
+airline TK
+type B789
+from 2019-10-15
+until 2025-09-09
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1 A EF K
+2 A DG K
+3 A EF K
+4 A DG K
+5 A EF K
+6 A DG K
+7 A EF K
+8 A - K
+class economy
+9 ABC DEG HJK more
+10-24 ABC DEG HJK
+25 ABC - HJK more exit
+26 ABC - HJK
+27 ABC DEG HJK more:DEG
+28-38 ABC DEG HJK
+39-40 - DEG -

@@ -1,0 +1,27 @@
+# Boeing 767-300: 270 seats
+airline NH
+type B763
+from 2015-07-30
+until 2025-08-12
+wing 16-29
+source seatguru.com/airlines/ANA/ANA_Boeing_767-300.php, as the Internet Archive kept it
+
+- wc galley
+exit
+class business
+1-2 AC D HK
+class economy
+5-15 AC DFG HK
+16-17 AC DFG HK dark:AK
+18 AC DFG HK
+19 AC DFG -
+20 AC galley wc
+exit
+exit
+21 AC DFG HK more:ACHK exit:ACHK
+22-41 AC DFG HK
+42 AC DFG -
+43 - DFG -
+exit
+wc - wc
+- galley -

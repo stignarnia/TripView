@@ -1,0 +1,27 @@
+# Boeing 747-400 V2 Lufthansa: 344 seats
+airline LH
+type B744
+from 2013-01-23
+until 2013-04-02
+source seatguru.com/airlines/Lufthansa/Lufthansa_Boeing_747_400_B.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- CH -K more
+2 A- CH -K
+3 A- C HK
+4 AC D-- HK more:D
+9 AC - HK more
+10-12 AC DEG HK
+14 AC DEG HK
+15 - DEG -
+24-25 AC DEG HK
+class economy
+28-30 ABC DEFG HJK
+31 ABC - HJK
+32 -BC - HJ- more
+33 ABC - HJK more:AK
+34-53 ABC DEFG HJK
+54-56 -BC DEFG HJ-
+deck upper
+81-84 C - H

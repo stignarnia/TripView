@@ -1,0 +1,16 @@
+# Airbus A330-300: 250 seats
+airline GA
+type A333
+from 2017-12-17
+until 2019-12-16
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+6-12 AB EF HJ
+class economy
+21-33 AB DEFG HJ
+34 AB - HJ
+36 AB - HJ more exit
+37 AB - HJ
+38-45 AB DEFG HJ
+47-50 AB DE-G HJ

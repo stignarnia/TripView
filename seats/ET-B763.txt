@@ -1,0 +1,23 @@
+# Boeing 767-300ER: 223 seats
+airline ET
+type B763
+from 2019-04-05
+until 2025-07-16
+wing 15-27
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Boeing_767-300ER.php, as the Internet Archive kept it
+
+wc galley galley
+- galley -
+exit
+- - galley
+class business
+1-4 AC DH JL
+wc galley -
+class economy
+11 AC DFH JL more
+12-18 AC DFH JL
+19 AC DFH JL more exit
+20-38 AC DFH JL
+39 wc DFH wc
+- galley -
+exit

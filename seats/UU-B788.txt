@@ -1,0 +1,29 @@
+# Boeing 787-8: 262 seats
+airline UU
+type B788
+from 2019-08-23
+until 2025-10-16
+wing 20-28
+source seatguru.com/airlines/Air_Austral/Air_Austral_Boeing_787-8.php, as the Internet Archive kept it
+
+wc galley -
+exit
+galley - galley
+class business
+1-3 AC DH JL
+wc - wc
+exit
+class economy
+11 ABC DFH JKL more
+12 ABC DFH JKL
+14-27 ABC DFH JKL
+28 - - JKL
+- galley wc
+exit
+29 ABC DFH JKL more
+30-38 ABC DFH JKL
+39 A-C DFH J-L
+- galley -
+exit
+wc - galley
+- galley -

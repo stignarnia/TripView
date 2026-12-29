@@ -1,0 +1,19 @@
+# Airbus A330-200: 252 seats
+airline BR
+type A332
+from 2013-05-25
+until 2025-07-12
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+6 AC DG HK more
+7-9 AC DG HK
+class economy
+20-22 AC DEFG HK
+23 AC DEFG HK dark:AK
+24-35 AC DEFG HK
+36 - DEFG -
+40 AC DEFG HK more:DEFG dark:AK exit:ACHK
+41-48 AC DEFG HK
+49-51 AC DE-G HK
+52 - DE-G -

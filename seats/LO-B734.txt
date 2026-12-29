@@ -1,0 +1,16 @@
+# Boeing 737-400: 144 seats
+airline LO
+type B734
+from 2014-10-23
+until 2025-05-15
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Boeing_737-400.php, as Common Crawl kept it
+
+class business
+1 AC -
+2-5 AC DF
+class economy
+6-7 ABC DEF
+8 ABC DEF dark:AF
+9-10 ABC DEF
+11-12 ABC DEF more exit
+13-26 ABC DEF

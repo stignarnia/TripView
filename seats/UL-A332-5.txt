@@ -1,0 +1,16 @@
+# Airbus A330-200: 254 seats
+airline UL
+type A332
+from 2017-12-18
+until 2019-06-27
+source seatguru.com/airlines/SriLankan_Airlines/SriLankan_Airlines_Airbus_330-200_v2.php, as Common Crawl kept it
+
+class business
+1-3 AC DG HK
+class economy
+20-34 AC DEFG HK
+35 AC DEFG -
+50 AC DEFG HK more:ACHK exit:ACHK
+51-58 AC DEFG HK
+59-63 AC DE-G HK
+64 - DE-G -

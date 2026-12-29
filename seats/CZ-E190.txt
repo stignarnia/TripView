@@ -1,0 +1,21 @@
+# Embraer ERJ-190 China Southern: 98 seats
+airline CZ
+type E190
+from 2015-03-10
+until 2025-05-20
+wing 38-42
+source seatguru.com/airlines/China_Southern/China_Southern_Embraer_ERJ-190.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-2 A HK
+class premium
+31-34 AC HK
+class economy
+35-38 AC HK
+exit
+39 AC HK more exit
+40-53 AC HK
+exit
+wc galley

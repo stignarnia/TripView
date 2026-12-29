@@ -1,0 +1,30 @@
+# Airbus A330-300: 307 seats
+airline CI
+type A333
+from 2013-01-27
+until 2025-07-13
+wing 11-26
+source seatguru.com/airlines/China_Airlines/China_Airlines_Airbus_A330-300_V2.php, as the Internet Archive kept it
+
+wc galley -
+exit
+galley galley wc
+class business
+1 AB DG JK more:ABJK
+2-5 AB DG JK
+- galley -
+- galley -
+class economy
+7 AB - JK more exit
+8 AB DEFG JK more:DEFG
+9-12 AB DEFG JK
+14-25 AB DEFG JK
+26 - DEFG JK
+- galley -
+27 AB DEFG JK more exit:ABJK
+28-39 AB DEFG JK
+40-41 AB DE-G JK
+42-43 - DE-G JK
+44 - DE-G -
+exit
+- galley -

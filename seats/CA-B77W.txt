@@ -1,0 +1,30 @@
+# Boeing 777-300ER: 311 seats
+airline CA
+type B77W
+from 2013-11-01
+until 2025-10-06
+wing 17-41
+source seatguru.com/airlines/Air_China/Air_China_Boeing_777-300ER.php, as the Internet Archive kept it
+
+galley - -
+exit
+galley - galley
+class first
+1-2 A DH L
+- galley -
+class business
+11 AC DH JL more exit
+12-17 AC DH JL
+class economy
+31-32 ABC DEH JKL
+33 A-C DEH J-L
+34 ABC DEH JKL more exit
+35-46 ABC DEH JKL
+- galley -
+- galley -
+47 ABC - JKL more exit
+48 ABC DEH JKL more:DEH exit:DEH
+49-58 ABC DEH JKL
+59-60 A-C DEH J-L
+exit
+galley - galley

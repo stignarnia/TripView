@@ -1,0 +1,36 @@
+# Boeing 787-9: 285 seats
+airline AA
+type B789
+from 2017-06-25
+until 2025-10-01
+wing 10-23
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_787-9.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley galley
+class business
+1-4 A DH L
+5 A DH L dark:AL
+6-7 A DH L
+8 A galley L
+- galley -
+exit
+wc galley -
+class premium
+9-11 AC DEH JL
+class economy
+12-14 ABC DEH JKL more
+15-22 ABC DEH JKL
+23 - DEH -
+wc wc wc
+exit
+24 ABC DEH JKL more exit
+25-34 ABC DEH JKL
+35 ABC DEH JKL dark:AL
+36-37 ABC DEH JKL
+38 galley DEH -
+39 galley DEH galley
+- galley -
+exit
+- galley -

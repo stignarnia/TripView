@@ -1,0 +1,21 @@
+# Boeing 757-300: 213 seats
+airline UA
+type B753
+from 2013-05-23
+until 2019-04-23
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_757-300_New.php, as Common Crawl kept it
+
+class first
+1-6 AB EF
+class economy
+7 ABC - more exit
+8-12 ABC DEF
+15 ABC DEF
+16 ABC DEF dark:AF
+17-19 ABC DEF
+20-21 ABC DEF more exit
+22-31 ABC DEF
+32 - DEF
+33 ABC DEF exit
+34-40 ABC DEF
+41 ABC -

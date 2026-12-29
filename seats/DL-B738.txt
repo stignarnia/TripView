@@ -1,0 +1,28 @@
+# Boeing 737-800: 160 seats
+airline DL
+type B738
+from 2015-04-01
+until 2025-10-19
+wing 14-21
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_737-800_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class first
+1-4 AB CD
+class economy
+10 ABC DEF more:D
+11-12 ABC DEF
+13 ABC DEF dark:A
+14 ABC DEF
+15 ABC DEF dark:A
+16 ABC DEF
+exit
+17 ABC DEF more exit
+exit
+18 ABC DEF more exit:BCDE
+19-33 ABC DEF
+wc wc
+exit
+galley galley

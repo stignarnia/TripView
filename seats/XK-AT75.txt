@@ -1,0 +1,15 @@
+# ATR 72-500: 70 seats
+airline XK
+type AT75
+from 2019-11-12
+until 2025-08-12
+wing 6-11
+source seatguru.com/airlines/Air_Corsica/Air_Corsica_XK_ATR_72-500_A.php, as the Internet Archive kept it
+
+exit
+1 AB CD more exit
+2-12 AB CD
+14-18 AB CD
+19 AB -
+exit
+- galley

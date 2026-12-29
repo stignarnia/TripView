@@ -1,0 +1,22 @@
+# Embraer E-190: 94 seats
+airline CM
+type E190
+from 2019-07-18
+until 2025-09-06
+wing 10-19
+source seatguru.com/airlines/Copa_Airlines/Copa_Airlines_Embraer_190_AR_A.php, as the Internet Archive kept it
+
+wc galley
+class business
+1 A -
+2 A EF more:EF
+3-4 A EF
+class economy
+5 AC DF more:ACF
+6-9 AC DF more
+10 AC DF
+exit
+17 AC DF more exit
+18-31 AC DF
+wc -
+galley galley

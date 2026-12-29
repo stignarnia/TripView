@@ -1,0 +1,16 @@
+# Airbus A330-200: 214 seats
+airline GF
+type A332
+from 2017-12-12
+until 2020-01-22
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Airbus_A330-200_F.php, as Common Crawl kept it
+
+class business
+1-5 AC DG HK
+class economy
+20 AC DEFG HK more
+21-29 AC DEFG HK
+40 AC DEFG HK more exit:ACHK
+41-48 AC DEFG HK
+49-52 AC DE-G HK
+53 AC - HK

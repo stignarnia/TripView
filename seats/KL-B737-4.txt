@@ -1,0 +1,16 @@
+# Boeing 737-700: 129 seats
+airline KL
+type B737
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/KLM/KLM_Boeing_737-700.php, as the Internet Archive kept it
+
+class business
+1 - DEF
+2-5 ABC DEF
+class economy
+6 ABC DEF dark:AF
+7-9 ABC DEF
+10 ABC DEF more
+11-12 ABC DEF
+14-23 ABC DEF

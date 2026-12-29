@@ -1,0 +1,21 @@
+# Airbus A340-300: 294 seats
+airline PR
+type A343
+from 2014-03-09
+until 2019-02-22
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Airbus_A340-300_V3.php, as Common Crawl kept it
+
+class business
+1-2 AC DG HK
+class economy
+31 AC DE-G HK
+32 AC DEFG HK
+33-34 - DEFG HK
+41 AC DE-G - more exit:AC
+42 AC DEFG HK more:HK
+43-57 AC DEFG HK
+58 AC - -
+61 - DEFG - more exit
+62 AC DEFG HK more:ACHK exit:ACHK
+63-72 AC DEFG HK
+73-76 AC DE-G HK

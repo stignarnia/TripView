@@ -1,0 +1,15 @@
+# Airbus A330-300: 342 seats
+airline WW
+type A333
+from 2017-03-25
+until 2019-02-18
+source seatguru.com/airlines/WOW_air/WOW_Air_Airbus_A330.php, as Common Crawl kept it
+
+1 AC DEF- HK
+3-11 AC DEFG HK
+15-19 AC DEFG HK
+20 AC DEFG HK dark:AK
+21-32 AC DEFG HK
+36-46 AC DEFG HK
+47-50 AC DEF- HK
+51 - DEF- -

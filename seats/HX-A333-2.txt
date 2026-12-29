@@ -1,0 +1,17 @@
+# Airbus A330-300: 285 seats
+airline HX
+type A333
+from 2018-12-11
+until 2025-09-07
+source seatguru.com/airlines/Hong_Kong_Airlines/Hong_Kong_Airlines_A330-300_V1.php, as Common Crawl kept it
+
+class business
+11-12 AC DF HK
+14-16 AC DF HK
+class economy
+31 AB DEFG HK more
+32-47 AB DEFG HK
+48 AB DEFG HK more exit:ABHK
+49-58 AB DEFG HK
+59-62 AB DE-G HK
+63 - DE-G -

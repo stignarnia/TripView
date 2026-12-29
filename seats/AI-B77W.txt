@@ -1,0 +1,36 @@
+# Boeing 777-300ER: 342 seats
+airline AI
+type B77W
+from 2015-03-12
+until 2025-10-13
+wing 21-33
+source seatguru.com/airlines/Air_India/Air_India_Boeing_777-300ER.php, as the Internet Archive kept it
+
+galley wc galley
+exit
+- galley -
+class first
+1 A DF K
+class business
+8-10 AC DEF HK
+galley galley galley
+- galley wc
+12 AC DEF HK
+14 AC DEF HK
+class economy
+17-25 ABC DEF HJK
+26 wc DEF -
+- wc -
+27 ABC DEF HJK more:ABCHJK exit:ABCHJK
+28-38 ABC DEF HJK
+39 AB- DEF -JK
+40 - DEF -
+wc galley wc
+41 A-C - H-K more exit
+42 A-C DEF H-K
+43 ABC DEF HJK more:CH
+44-49 ABC DEF HJK
+50 ABC DEF HJK more:AK
+51-52 ABC DEF HJK
+- galley -
+exit

@@ -1,0 +1,16 @@
+# Boeing 737-900ER: 215 seats
+airline PS
+type B739
+from 2018-12-13
+until 2025-05-20
+source seatguru.com/airlines/Ukraine_International_Airlines/Ukraine_International_Airlines_Boeing_737-900ER_V2.php, as Common Crawl kept it
+
+1 -BC -
+2 ABC DEF more:A
+3-17 ABC DEF
+18-19 ABC DEF more exit
+20-27 ABC DEF
+28 ABC DE-
+29 -BC DE- exit
+30 ABC DEF more:AF exit:AF
+31-37 ABC DEF

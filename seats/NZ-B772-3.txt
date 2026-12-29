@@ -1,0 +1,21 @@
+# Boeing 777-200ER: 304 seats
+airline NZ
+type B772
+from 2013-01-23
+until 2016-05-28
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_777-200.php, as the Internet Archive kept it
+
+class business
+1 - BJ -
+2-7 A BJ K
+class premium
+23 ABC DEF HJK more:ABCHJK
+24-26 ABC DEF HJK
+class economy
+34 ABC DEF HJK more
+35-47 ABC DEF HJK
+53 AB- - -JK more:BJ dark:AK exit:AK
+54 ABC DEF HJK more:CH
+55-64 ABC DEF HJK
+65 AB- DEF -JK
+66-67 - DEF -

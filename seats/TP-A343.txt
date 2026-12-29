@@ -1,0 +1,28 @@
+# Airbus A340-300: 268 seats
+airline TP
+type A343
+from 2015-02-17
+until 2019-10-16
+wing 14-23
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Airbus_A340.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley galley
+class business
+1-6 AB EF HJ
+- galley -
+wc galley wc
+class economy
+11 - DEFG -
+12 AB DEFG HJ more:ABHJ
+13-25 AB DEFG HJ
+26 - DEFG -
+- galley -
+27 AB DEFG HJ more exit
+28-36 AB DEFG HJ
+37-39 AB DEF- HJ
+40 - DEF- HJ
+41-42 - DEF- -
+exit
+- galley -

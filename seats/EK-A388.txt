@@ -1,0 +1,69 @@
+# Airbus A380-800: 615 seats
+airline EK
+type A388
+from 2015-08-20
+until 2025-10-29
+wing 59-76
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Airbus_A380_Two_Class.php, as the Internet Archive kept it
+
+deck main
+wc - -
+exit
+41 ABC - HJK more dark:AK exit
+42-44 ABC - HJK
+45 ABC DEFG HJK more:DEFG
+46-50 ABC DEFG HJK
+51 - DEFG -
+exit
+- galley -
+52 ABC DEFG HJK more:ABCHJK
+53-65 ABC DEFG HJK
+66 - - HJK
+wc wc -
+exit
+67 -BC DEFG HJ- more exit
+68 ABC DEFG HJK more:AK
+69-78 ABC DEFG HJK
+79 ABC galley HJK
+exit
+80 ABC galley HJK more exit
+81 ABC DEFG HJK more:DEFG
+82-87 ABC DEFG HJK
+88 ABC wc HJK
+- wc -
+exit
+galley wc wc
+deck upper
+- galley -
+class economy
+24 AB - JK dark:AK
+25 AB DEFG JK more:DEFG
+26-32 AB DEFG JK
+33 AB - JK
+34-39 AB DEFG JK
+- galley -
+exit
+galley galley wc
+class business
+6 A EF K
+7 B DG J
+8 A EF K
+9 B DG J
+10 A EF K
+11 B DG J
+12 A EF K
+14 B DG J
+15 A EF K
+16 B DG J
+exit
+19 - DG - more exit
+20 A EF K more:AK exit:AK
+21 B DG J
+22 A EF K
+23 B DG J
+- galley -
+exit
+- wc wc
+galley galley galley
+galley - galley
+galley - -

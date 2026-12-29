@@ -1,0 +1,18 @@
+# Airbus A320: 171 seats
+airline NZ
+type A320
+from 2013-01-23
+until 2025-07-10
+wing 9-16
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Airbus_A320D.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC - more exit
+2 ABC DEF more:DEF
+3-10 ABC DEF
+11-12 ABC DEF more exit
+13-28 ABC DEF
+29 ABC DEF dark:AF
+exit
+wc galley

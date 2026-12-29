@@ -1,0 +1,25 @@
+# LEVEL - Airbus A321-200: 212 seats
+airline IB
+type A321
+from 2019-08-22
+until 2025-06-23
+wing 14-22
+source seatguru.com/airlines/Iberia/Iberia_IB_Airbus_A321-200_LEVEL.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley -
+1 ABC galley
+2-9 ABC DEF
+10 -BC DE-
+exit
+11 ABC DEF more exit
+12-23 ABC DEF
+24 -BC DE-
+exit
+25 ABC DEF more exit
+26-36 ABC DEF
+37 wc DEF
+wc wc
+exit
+galley galley

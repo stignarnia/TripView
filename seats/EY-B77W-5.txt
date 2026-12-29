@@ -1,0 +1,42 @@
+# Boeing 777-300ER: 380 seats
+airline EY
+type B77W
+from 2016-03-24
+until 2019-11-18
+wing 24-34
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Boeing_777-300ER_V2.php, as the Internet Archive kept it
+
+- wc galley
+exit
+class business
+5 C EF H
+6 A DG K
+7 C EF H
+8 A DG K
+9 C EF H
+10 A DG K
+11 C EF H
+- galley -
+exit
+wc galley wc
+12 A EF K exit
+13 C DG H
+14 A EF K
+class economy
+20 ABC DEFG HJK more
+21-27 ABC DEFG HJK
+wc wc wc
+exit
+28 - DEFG -
+29 ABC DEFG HJK more:ABCHJK
+30-40 ABC DEFG HJK
+41 ABC galley HJK
+galley - galley
+- galley -
+exit
+42 ABC DEFG HJK more exit
+43-50 ABC DEFG HJK
+51-55 AB- DEFG -JK
+- wc -
+exit
+- galley -

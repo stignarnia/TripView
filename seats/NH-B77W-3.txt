@@ -1,0 +1,51 @@
+# Boeing 777-300ER: 212 seats
+airline NH
+type B77W
+from 2013-01-25
+until 2025-09-09
+wing 11-25
+source seatguru.com/airlines/ANA/ANA_Boeing_777-300ER_D.php, as the Internet Archive kept it
+
+- wc -
+- galley galley
+exit
+- galley -
+class first
+1-2 A DG K
+class business
+5 A DF H
+6 C EG K
+wc galley -
+- galley -
+exit
+galley galley galley
+7 A DF H
+8 C EG K
+9 A DF H
+10 C EG K
+11 A DF H
+12 C EG K
+13 A DF H
+14 C EG K
+15 A DF H
+16 C EG K
+17 A DF H
+exit
+- galley -
+18 C EG K more
+19 A DF H
+20 C EG K
+21 A DF H
+class premium
+25-27 AC DEFG HK
+- galley wc
+- galley -
+exit
+class economy
+30 AC DEFG HJK more:CDEFGHJ exit:ACHJK
+31-40 AC DEFG HJK
+41 AC DEF- HJK
+42 AC DEF- -
+- wc -
+exit
+- galley galley

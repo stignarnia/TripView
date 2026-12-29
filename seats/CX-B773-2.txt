@@ -1,0 +1,36 @@
+# Boeing 777-300: 398 seats
+airline CX
+type B773
+from 2013-01-23
+until 2015-03-15
+wing 38-51
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Boeing_777-300.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley -
+class business
+11 wc DEG - more
+12 AC DEG HK more:ACHK
+14-18 AC DEG HK
+- galley -
+exit
+- galley -
+class economy
+30 ABC DEG HJK more
+31-42 ABC DEG HJK
+43 - DEG -
+- wc -
+exit
+44 ABC DEG HJK more:BCHJ dark:AK
+45-57 ABC DEG HJK
+- galley -
+exit
+galley galley galley
+58 ABC DEG HJK more:ABCHJK
+59-67 ABC DEG HJK
+68-69 A-C DEG H-K
+70 - DEG -
+exit
+wc - -
+galley - galley

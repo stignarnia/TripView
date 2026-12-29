@@ -1,0 +1,16 @@
+# Airbus A320: 150 seats
+airline MI
+type A320
+from 2017-12-14
+until 2025-09-08
+source seatguru.com/airlines/SilkAir/SilkAir_Airbus_A320_new.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2-3 AC DF
+class economy
+5 ABC DEF more
+6-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-28 ABC DEF

@@ -1,0 +1,16 @@
+# Boeing 767-200ER: 174 seats
+airline UA
+type B762
+from 2013-05-21
+until 2013-05-21
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_767-200.php, as Common Crawl kept it
+
+class business
+1-5 AB D KL
+class economy
+16 AB DEF KL
+17 AB DEF KL dark:AL
+18 AB DEF KL
+19 AB - KL exit:BK
+20-36 AB DEF KL
+37 - DEF KL

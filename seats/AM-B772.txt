@@ -1,0 +1,25 @@
+# Boeing 777-200: 277 seats
+airline AM
+type B772
+from 2013-06-06
+until 2017-02-08
+wing 10-22
+source seatguru.com/airlines/AeroMexico/AeroMexico_Boeing_777-200.php, as the Internet Archive kept it
+
+- galley -
+class business
+1 AC DEF GJ more
+2-5 AC DEF GJ
+- galley -
+- galley -
+6-7 AC DEF GJ
+class economy
+8-12 ABC DEF GHJ
+14-21 ABC DEF GHJ
+22 wc DEF wc
+- wc -
+- galley -
+23 ABC - GHJ more exit
+24 ABC DEF GHJ more:DEF
+25-34 ABC DEF GHJ
+35 wc DEF wc

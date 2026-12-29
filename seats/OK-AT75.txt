@@ -1,0 +1,17 @@
+# ATR 72-500: 60 seats
+airline OK
+type AT75
+from 2018-05-07
+until 2025-10-18
+wing 5-10
+source seatguru.com/airlines/Czech_Airlines/Czech_Airlines_Airbus_ATR_72-500.php, as the Internet Archive kept it
+
+exit
+class economy
+1 AC DF more exit
+2-14 AC DF
+class business
+15 A D
+16 C F
+exit
+- galley

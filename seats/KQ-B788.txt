@@ -1,0 +1,17 @@
+# Boeing 787-8: 234 seats
+airline KQ
+type B788
+from 2017-12-17
+until 2025-10-10
+source seatguru.com/airlines/Kenya_Airways/Kenya_Airways_Boeing_787_8.php, as Common Crawl kept it
+
+class business
+1-5 AC DF GJ
+class economy
+11-12 ABC DEF GHJ
+14-23 ABC DEF GHJ
+25 ABC DEF GHJ more exit
+26-31 ABC DEF GHJ
+32 ABC DEF GHJ dark:AJ
+33-34 ABC DEF GHJ
+35-36 - DEF -

@@ -1,0 +1,13 @@
+# Airbus A320: 164 seats
+airline S7
+type A320
+from 2020-02-24
+until 2025-06-18
+source seatguru.com/airlines/S7/S7_Airbus_A320neo.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+3-9 ABC DEF
+10-11 ABC DEF more exit
+12-28 ABC DEF

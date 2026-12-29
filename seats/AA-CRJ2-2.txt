@@ -1,0 +1,11 @@
+# Bombardier CRJ-200: 50 seats
+airline AA
+type CRJ2
+from 2013-01-25
+until 2016-08-07
+source seatguru.com/airlines/American_Airlines/American_Airlines_CRJ200.php, as the Internet Archive kept it
+
+1-7 AB CD
+8 AB CD more
+9-12 AB CD
+13 AB -

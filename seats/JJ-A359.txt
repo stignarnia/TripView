@@ -1,0 +1,17 @@
+# Airbus A350-900: 348 seats
+airline JJ
+type A359
+from 2017-12-12
+until 2019-10-22
+source seatguru.com/airlines/LATAM_Brasil/LATAM_Airbus_A350-900.php, as Common Crawl kept it
+
+class business
+1-5 AC DH JL
+class economy
+15 ABC DFH JKL more
+16-33 ABC DFH JKL
+34 ABC DFH -
+35 - DFH -
+36 ABC DFH JKL more:ABCJKL exit:ABCJKL
+37-50 ABC DFH JKL
+51 - DFH -

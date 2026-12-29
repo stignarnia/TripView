@@ -1,0 +1,14 @@
+# Boeing 737-700ER: 44 seats
+airline NH
+type B737
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/ANA/ANA_Boeing_737-700ER_A.php, as the Internet Archive kept it
+
+class business
+1-4 AC HK
+5 AC HK more
+6 AC HK
+class economy
+11-14 AC HK
+15-16 AC -

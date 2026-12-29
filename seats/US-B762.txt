@@ -1,0 +1,17 @@
+# Boeing 767-200ER: 204 seats
+airline US
+type B762
+from 2013-05-23
+until 2014-12-20
+source seatguru.com/airlines/US_Airways/US_Airways_Boeing_767-200.php, as Common Crawl kept it
+
+class business
+1 AB CE FG more:ABFG
+2-3 AB CE FG
+class economy
+4-7 AB CDE FG
+8 AB CDE FG dark:AG
+9-11 AB CDE FG
+12 AB CDE FG more:CDE
+13-29 AB CDE FG
+30 AB - FG

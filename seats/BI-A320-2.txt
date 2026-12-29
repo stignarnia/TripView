@@ -1,0 +1,15 @@
+# Airbus A320: 150 seats
+airline BI
+type A320
+from 2017-12-16
+until 2025-07-11
+source seatguru.com/airlines/Royal_Brunei/Royal_Brunei_Airbus_A320_V2.php, as Common Crawl kept it
+
+class business
+6-8 AC HK
+class economy
+21-23 ABC HJK more
+26 ABC HJK more
+27 ABC HJK
+28-29 ABC HJK more exit
+30-45 ABC HJK

@@ -1,0 +1,21 @@
+# Airbus A320: 160 seats
+airline OS
+type A320
+from 2019-08-20
+until 2025-07-09
+wing 8-17
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-7 AC DF
+class economy
+8-10 ABC DEF
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+14-30 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,15 @@
+# Embraer ERJ-190: 98 seats
+airline VA
+type E190
+from 2013-12-12
+until 2017-12-16
+source seatguru.com/airlines/Virgin_Australia/Virgin_Australia_Embraer_ERJ-190_new.php, as Common Crawl kept it
+
+class business
+1 A DF more
+2 A DF
+class economy
+3 AC DF more
+4-10 AC DF
+11 AC DF more
+12-25 AC DF

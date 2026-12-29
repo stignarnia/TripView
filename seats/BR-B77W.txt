@@ -1,0 +1,23 @@
+# Boeing 777-300ER: 353 seats
+airline BR
+type B77W
+from 2017-12-14
+until 2025-07-19
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Boeing_777-300ER_v5.php, as Common Crawl kept it
+
+class business
+1-3 A DG K
+5-6 A DG K
+7 - DG K
+8-11 A DG K
+class premium
+20-26 AC DEFG HK
+class economy
+45 ABC DEFG HJK more exit:ABCHJK
+46-57 ABC DEFG HJK
+58 - DEFG -
+60 ABC - HJK more exit
+61 ABC DEFG HJK more:DEFG
+62-69 ABC DEFG HJK
+70-72 A-C DEFG H-K
+73 A-C - H-K

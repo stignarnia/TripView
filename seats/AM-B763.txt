@@ -1,0 +1,18 @@
+# Boeing 767-300: 194 seats
+airline AM
+type B763
+from 2013-08-14
+until 2015-09-19
+source seatguru.com/airlines/AeroMexico/AeroMexico_Boeing_767-300.php, as the Internet Archive kept it
+
+class business
+1 AC DF HJ more:DFHJ
+2-4 AC DF HJ
+5 AC DF HJ more:DF
+class economy
+6 AC DEF HJ more
+7-12 AC DEF HJ
+14-17 AC DEF HJ
+18 AC DEF HJ more:ACHJ exit
+19-29 AC DEF HJ
+30 - DEF -

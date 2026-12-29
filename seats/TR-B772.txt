@@ -1,0 +1,22 @@
+# Boeing 777-200ER: 402 seats
+airline TR
+type B772
+from 2014-09-12
+until 2015-11-04
+source seatguru.com/airlines/Scoot_Airlines/Scoot_Airlines_Boeing_777-200ER.php, as the Internet Archive kept it
+
+class business
+11-12 AC DEFG HK
+14-15 AC DEFG HK
+class economy
+21 ABC DEFG HJK more exit
+22-23 ABC DEFG HJK
+24 ABC DEFG -
+25 - DEFG -
+31 ABC DEFG HJK more exit:ABCHJK
+32-49 ABC DEFG HJK
+50 ABC - -
+51 ABC DEFG HJK more exit:ABCHJK
+52-60 ABC DEFG HJK
+61-64 A-C DEFG H-K
+65 - DEFG -

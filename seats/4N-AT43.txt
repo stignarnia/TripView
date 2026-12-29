@@ -1,0 +1,13 @@
+# ATR 42-300 Air North: 42 seats
+airline 4N
+type AT43
+from 2020-09-26
+until 2025-07-18
+wing 4-7
+source seatguru.com/airlines/Air_North/Air_North_ATR_42-300.php, as the Internet Archive kept it
+
+exit
+1 AB CD more exit
+2-10 AB CD
+11 AB -
+exit

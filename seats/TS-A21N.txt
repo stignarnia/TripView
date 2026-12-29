@@ -1,0 +1,25 @@
+# Airbus A321neo LR: 199 seats
+airline TS
+type A21N
+from 2019-08-22
+until 2025-09-09
+wing 14-21
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A321neoLR.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC HK
+class economy
+4 ABC HJK more
+5-15 ABC HJK
+exit
+16 ABC HJK more exit
+17-24 ABC HJK
+- wc
+exit
+26 -BC HJ- more exit
+27 ABC HJK more:AK
+28-35 ABC HJK
+36 ABC wc
+exit

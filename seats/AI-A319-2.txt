@@ -1,0 +1,20 @@
+# Airbus A319: 122 seats
+airline AI
+type A319
+from 2015-03-08
+until 2025-10-18
+wing 7-14
+source seatguru.com/airlines/Air_India/Air_India_Airbus_A319_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more
+2 AC DF
+class economy
+3-8 ABC DEF
+9 ABC DEF more exit
+10-21 ABC DEF
+wc wc
+exit
+galley galley

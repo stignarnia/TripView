@@ -1,0 +1,19 @@
+# Boeing 737-300: 144 seats
+airline JU
+type B733
+from 2017-07-17
+until 2025-09-11
+wing 8-15
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_Boeing_737-300.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+1 ABC DEF more
+2-11 ABC DEF
+12 ABC DEF more exit
+13-24 ABC DEF
+galley galley
+exit
+wc wc

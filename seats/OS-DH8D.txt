@@ -1,0 +1,21 @@
+# Bombardier Q400: 76 seats
+airline OS
+type DH8D
+from 2013-10-06
+until 2025-10-16
+wing 11-15
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Q400.php, as the Internet Archive kept it
+
+galley wc
+class business
+1 AC - more exit
+2 AC DF more:DF dark:AF exit:DF
+3 AC DF
+class economy
+4-10 AC DF
+11 AC DF dark:AF
+12 AC DF
+14-20 AC DF
+21 - DF
+exit
+galley galley

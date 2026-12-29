@@ -1,0 +1,21 @@
+# Airbus A350-1000: 335 seats
+airline VS
+type A35K
+from 2019-08-17
+until 2025-08-12
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_VS_Airbus_A350-1000.php, as Common Crawl kept it
+
+class business
+1-11 A DG K
+class premium
+21 AC DEFG HK more
+22-27 AC DEFG HK
+class economy
+45 ABC DFG HJK more
+46-52 ABC DFG HJK
+53 -BC DFG HJ- exit
+54-56 ABC DFG HJK more
+57 ABC DFG HJK more:DFGHJK
+58 ABC DFG HJK more:DFG
+59-70 ABC DFG HJK
+71 - DFG -

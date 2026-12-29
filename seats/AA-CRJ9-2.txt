@@ -1,0 +1,18 @@
+# Bombardier CRJ-900: 76 seats
+airline AA
+type CRJ9
+from 2015-11-01
+until 2025-10-17
+wing 12-15
+source seatguru.com/airlines/American_Airlines/American_Airlines_CRJ-900.php, as the Internet Archive kept it
+
+- galley
+exit
+- wc
+class first
+1-4 A DF
+class economy
+8-14 AC DF
+15-16 AC DF more exit
+17-23 AC DF
+- wc

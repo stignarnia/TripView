@@ -1,0 +1,17 @@
+# Airbus A330-200: 258 seats
+airline TU
+type A332
+from 2018-12-11
+until 2025-06-15
+source seatguru.com/airlines/Tunisair/Tunisair_Airbus_A330.php, as Common Crawl kept it
+
+class business
+1-4 AB EF JK
+class economy
+6 AB DEFG - more
+7-12 AB DEFG JK
+14-18 AB DEFG JK
+20-23 AB DEFG JK
+24 AB DEFG JK more
+25-33 AB DEFG JK
+34-37 AB DEF- JK

@@ -1,0 +1,16 @@
+# Airbus A321: 196 seats
+airline AY
+type A321
+from 2013-04-26
+until 2016-01-13
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A321.php, as the Internet Archive kept it
+
+1-6 ABC DEF
+7 ABC DE-
+8 -BC DE- more
+9 ABC DEF more:AF
+10-20 ABC DEF
+21 -BC DE-
+22 ABC DEF more dark:AF
+23-33 ABC DEF
+34 - DEF

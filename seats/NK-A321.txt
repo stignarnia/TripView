@@ -1,0 +1,22 @@
+# Airbus A321-200: 228 seats
+airline NK
+type A321
+from 2017-02-08
+until 2025-04-25
+wing 14-23
+source seatguru.com/airlines/Spirit_Airlines/Spirit_Airlines_Airbus_A321_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-2 AC DF
+3-9 ABC DEF
+10 -BC DEF
+exit
+11 ABC DEF more exit
+12-23 ABC DEF
+24 BCD -EF
+exit
+25 ABC DEF more exit
+26-39 ABC DEF
+exit
+wc galley

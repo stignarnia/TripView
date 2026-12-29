@@ -1,0 +1,30 @@
+# Airbus A330-300: 301 seats
+airline CA
+type A333
+from 2014-12-25
+until 2025-10-17
+wing 33-47
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A330-300_B.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+11-15 AC DH JL
+- galley -
+exit
+wc galley wc
+class premium
+31-32 AC DEFH JL
+class economy
+33 AC DEFH JL
+34 AC DEFH JL dark:AL
+35-47 AC DEFH JL
+wc wc wc
+exit
+48 - DEFH - more exit
+49 AC DEFH JL more:ACJL exit:ACJL
+50-60 AC DEFH JL
+61-65 AC DE-H JL
+exit
+- galley -

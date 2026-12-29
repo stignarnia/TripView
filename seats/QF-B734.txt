@@ -1,0 +1,15 @@
+# Boeing 737-400: 140 seats
+airline QF
+type B734
+from 2013-06-20
+until 2014-04-25
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_737-400_B.php, as Common Crawl kept it
+
+class business
+1-5 AC DF
+class economy
+6 ABC DEF
+7 ABC DEF more dark:AF
+8-10 ABC DEF
+11-12 ABC DEF more
+13-25 ABC DEF

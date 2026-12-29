@@ -1,0 +1,19 @@
+# Boeing 787-9: 282 seats
+airline GF
+type B789
+from 2019-02-19
+until 2025-08-05
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1-4 AC DG HK
+5 - DG -
+class economy
+20 ABC - HJK
+21-34 ABC DEG HJK
+40 ABC - HJK more exit
+41-50 ABC DEG HJK
+51 ABC DEG HJK dark:AK
+52 ABC DEG HJK
+53 -BC DEG HJ- dark:BCHJ
+54 - DEG - dark

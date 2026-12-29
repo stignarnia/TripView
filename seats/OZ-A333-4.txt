@@ -1,0 +1,18 @@
+# Airbus A330-300: 275 seats
+airline OZ
+type A333
+from 2014-06-01
+until 2016-08-13
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A330-300_V2.php, as the Internet Archive kept it
+
+class business
+1-5 AC DG HK
+class economy
+10 AB DEFG JK more
+11-12 AB DEFG JK
+14-26 AB DEFG JK
+27 - DEFG JK
+28 AB DEFG JK more
+29-37 AB DEFG JK
+38-41 AB DE-G JK
+42 - DE-G -

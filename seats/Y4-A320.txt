@@ -1,0 +1,12 @@
+# Airbus A320: 174 seats
+airline Y4
+type A320
+from 2013-12-08
+until 2025-06-22
+source seatguru.com/airlines/Volaris/Volaris_Airlines_Airbus_A320.php, as Common Crawl kept it
+
+1 ABC DEF more exit
+2-5 ABC DEF more
+6-11 ABC DEF
+12-13 ABC DEF more exit
+14-29 ABC DEF

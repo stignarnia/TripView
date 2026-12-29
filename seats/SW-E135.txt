@@ -1,0 +1,17 @@
+# Embraer ERJ-135: 37 seats
+airline SW
+type E135
+from 2019-07-18
+until 2025-10-16
+wing 8-12
+source seatguru.com/airlines/Air_Namibia/Air_Namibia_Embraer_ERJ-135.php, as the Internet Archive kept it
+
+- galley
+- galley
+1 A -
+2-8 A DF
+exit
+9 A DF more exit
+10-12 A DF
+14 A DF
+- wc

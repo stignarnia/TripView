@@ -1,0 +1,17 @@
+# Bombardier CS100 SWISS: 125 seats
+airline LX
+type BCS1
+from 2017-12-12
+until 2020-01-29
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_Bombardier_CS100.php, as Common Crawl kept it
+
+class business
+1-2 AC DEF
+3 AC DEB
+4 AC DEF
+class economy
+5 AC DEF more
+6-9 AC DEF
+10 AC DEF more exit
+11-12 AC DEF
+14-26 AC DEF

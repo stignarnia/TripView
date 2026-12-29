@@ -1,0 +1,24 @@
+# Airbus A330-200: 282 seats
+airline SB
+type A332
+from 2019-07-18
+until 2025-09-06
+source seatguru.com/airlines/Aircalin/Aircalin_SB_Airbus_A330-200.php, as the Internet Archive kept it
+
+exit
+class business
+1-3 AB DE GH
+5 AB DE GH
+- galley -
+exit
+- wc wc
+class economy
+10 AB CDEF GH more
+11-12 AB CDEF GH
+14-27 AB CDEF GH
+- wc -
+exit
+28 AB CDEF GH more exit
+29-37 AB CDEF GH
+38-43 AB -DEF GH
+exit

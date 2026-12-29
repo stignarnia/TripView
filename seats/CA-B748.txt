@@ -1,0 +1,50 @@
+# Boeing 747-8: 365 seats
+airline CA
+type B748
+from 2016-05-17
+until 2025-08-05
+wing 31-41
+source seatguru.com/airlines/Air_China/Air_China_Boeing_747-8.php, as the Internet Archive kept it
+
+deck main
+class business
+11 A- CJ -L
+12 A- C JL
+13 AC - JL
+- galley -
+exit
+wc galley wc
+14-15 AC DH JL
+class first
+1-3 A DH L
+wc galley wc
+galley galley galley
+class premium
+31 ABC DEFH JKL more
+32-36 ABC DEFH JKL
+37 ABC - JKL dark:AL
+- wc -
+class economy
+38 ABC wc JKL more exit
+39 ABC DEFH JKL more:DEFH
+40-46 ABC DEFH JKL
+47 ABC - JKL
+galley galley galley
+- galley -
+48 ABC galley galley more exit
+49 ABC - JKL
+50 ABC DEFH JKL more:DEFH
+51-59 ABC DEFH JKL
+60-62 A-C DEFH J-L
+63 - DEFH -
+exit
+64 - DEFH -
+- wc -
+- wc -
+deck upper
+exit
+80-82 AC - JL
+83 AC - JL exit:JL
+84-86 AC - JL
+87 - - JL
+- - wc

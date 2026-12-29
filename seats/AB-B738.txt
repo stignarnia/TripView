@@ -1,0 +1,20 @@
+# Boeing 737-800: 186 seats
+airline AB
+type B738
+from 2013-04-26
+until 2017-02-08
+wing 12-18
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Boeing_737-800.php, as the Internet Archive kept it
+
+exit
+wc galley
+galley galley
+1-9 ABC DEF
+10 ABC DEF dark:A
+11 ABC DEF dark:AF
+12-13 ABC DEF
+14-15 ABC DEF more
+16-31 ABC DEF
+wc wc
+exit
+galley galley

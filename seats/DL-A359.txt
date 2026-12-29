@@ -1,0 +1,33 @@
+# Airbus A350-900: 306 seats
+airline DL
+type A359
+from 2018-02-22
+until 2025-10-20
+wing 22-37
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A350_900.php, as the Internet Archive kept it
+
+galley galley -
+exit
+- galley wc
+class business
+1 - BC -
+2-8 A BC D
+exit
+9 - BC -
+wc galley wc
+class premium
+20 AB DEFG HJ more
+21-25 AB DEFG HJ
+class economy
+30 ABC DEF GHJ more
+31-39 ABC DEF GHJ
+wc - wc
+exit
+40 -BC DEF GH- more exit
+41 ABC DEF GHJ more:AJ
+42-54 ABC DEF GHJ
+55 galley DEF galley
+- galley -
+exit
+galley - galley
+- galley -

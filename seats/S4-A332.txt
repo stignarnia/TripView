@@ -1,0 +1,27 @@
+# Airbus A330-200: 283 seats
+airline S4
+type A332
+from 2019-08-18
+until 2025-09-14
+wing 9-22
+source seatguru.com/airlines/Azores_Airlines/Azores_Airlines_S4_Airbus_A330-200.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley -
+class business
+1-4 AC DG HK
+exit
+wc galley wc
+class economy
+5-22 AC DEFG HK
+23 wc DEFG -
+24 - DEFG -
+exit
+25 AC DEFG HK more exit
+26-34 AC DEFG HK
+35-37 AC D-FG HK
+38 - D-FG -
+39 wc D-FG -
+exit
+- galley -

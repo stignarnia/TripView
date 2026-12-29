@@ -1,0 +1,18 @@
+# Boeing 787-9: 294 seats
+airline LO
+type B789
+from 2018-07-18
+until 2025-09-17
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1-4 AB CD EF
+class premium
+5-7 AB CDE FG
+class economy
+8-20 ABC DEF GHJ
+21 ABC DEF GHJ more exit
+22-31 ABC DEF GHJ
+32 ABC DEF GHJ dark:AJ
+33-34 ABC DEF GHJ
+35-36 - DEF -

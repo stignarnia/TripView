@@ -1,0 +1,13 @@
+# Bombardier Dash 8 Q400: 65 seats
+airline WB
+type DH8D
+from 2019-07-21
+until 2025-08-07
+source seatguru.com/airlines/RwandAir/RwandAir_WB_Bombardier_Dash-8-Q400.php, as Common Crawl kept it
+
+class business
+1 A -
+2-3 A CD
+class economy
+4-17 AB CD
+18 - CD

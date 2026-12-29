@@ -1,0 +1,30 @@
+# Boeing 767-300ER: 223 seats
+airline KC
+type B763
+from 2019-08-17
+until 2025-10-18
+wing 13-39
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Boeing_767-300ER.php, as the Internet Archive kept it
+
+- wc -
+- galley -
+exit
+- - galley
+class business
+1-7 A DF K
+8 A - K
+galley - galley
+class economy
+11-14 AC DEF HK
+15 - DEF -
+16 wc DEF wc
+exit
+17 - DEF -
+31 AC - HK more exit
+exit
+32 AC DEF HK more:ACHK exit:ACHK
+33-52 AC DEF HK
+53 - DEF HK
+wc wc -
+exit
+galley galley galley

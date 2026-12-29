@@ -1,0 +1,19 @@
+# Airbus A330-300: 306 seats
+airline SU
+type A333
+from 2013-10-02
+until 2017-02-08
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_A330_300.php, as the Internet Archive kept it
+
+class business
+1-5 AC DG HK
+6 AC - HK
+class economy
+11-14 AC DEFG HK
+15 AC DEFG HK dark:AK
+16-28 AC DEFG HK
+29 AC DEFG HK more:ACHK exit
+30-41 AC DEFG HK
+42 AC DE-G HK more:DEG
+43-44 AC DE-G HK
+45 - DE-G -

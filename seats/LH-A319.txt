@@ -1,0 +1,22 @@
+# Airbus A319: 126 seats
+airline LH
+type A319
+from 2019-08-20
+until 2025-07-11
+wing 7-14
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A319-100_NEK.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-6 AC DF
+class economy
+7-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-16 ABC DEF
+18-25 ABC DEF
+- wc
+exit
+galley galley

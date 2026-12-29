@@ -1,0 +1,16 @@
+# Bombardier CRJ-900 Iberia: 90 seats
+airline IB
+type CRJ9
+from 2025-06-09
+until 2025-06-09
+wing 6-11
+source seatguru.com/airlines/Iberia/Iberia_Canadair_CRJ900.php, as the Internet Archive kept it
+
+galley galley
+1 AC wc more exit
+2 AC DF more:DF
+3-12 AC DF
+14-15 AC DF
+16-17 AC DF more exit
+18-24 AC DF
+- wc

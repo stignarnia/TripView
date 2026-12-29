@@ -1,0 +1,22 @@
+# Boeing 737-700: 128 seats
+airline AR
+type B737
+from 2015-09-09
+until 2025-06-15
+wing 10-15
+source seatguru.com/airlines/Aerolineas_Argentinas/Aerolineas_Argentinas_Boeing_737-700.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-5 ABC DEF
+6 ABC DEF dark:AF
+7-9 ABC DEF
+10 ABC DEF more exit
+11-22 ABC DEF
+wc wc
+exit
+galley galley

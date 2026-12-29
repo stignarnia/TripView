@@ -1,0 +1,24 @@
+# Boeing 737 MAX 8: 169 seats
+airline AC
+type B38M
+from 2019-08-17
+until 2025-06-18
+wing 16-23
+source seatguru.com/airlines/Air_Canada/Air_Canada_AC_Boeing_737_MAX_8.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-4 AC DF
+class economy
+12 ABC DEF more dark:AF
+13-18 ABC DEF more
+exit
+19 ABC DEF more exit
+exit
+20 ABC DEF more exit
+21-36 ABC DEF
+37 ABC galley
+exit
+wc galley

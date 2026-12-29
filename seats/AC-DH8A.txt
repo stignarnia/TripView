@@ -1,0 +1,11 @@
+# de Havilland Dash 8-100: 37 seats
+airline AC
+type DH8A
+from 2013-01-25
+until 2013-02-27
+source seatguru.com/airlines/Air_Canada/Air_Canada_Dash_81.php, as the Internet Archive kept it
+
+1-3 AB CD-
+4 AB CD- more
+5-8 AB CD-
+9 AB CDE more:E

@@ -1,0 +1,28 @@
+# Boeing 737-900: 181 seats
+airline AS
+type B739
+from 2014-06-23
+until 2019-09-23
+wing 16-21
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Boeing_737-900_C_new.php, as the Internet Archive kept it
+
+exit
+class first
+1 AC DF
+wc galley
+exit
+2 AC DF
+galley galley
+3-4 AC DF
+class economy
+6 ABC DEF more
+7-10 ABC DEF
+11 ABC DEF dark:A
+12-15 ABC DEF
+16-17 ABC DEF more exit
+18-32 ABC DEF
+33 - DEF
+wc -
+wc wc
+exit
+galley galley

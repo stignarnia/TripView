@@ -1,0 +1,56 @@
+# Boeing 747-400: 403 seats
+airline LY
+type B744
+from 2019-08-18
+until 2019-12-15
+wing 21-38
+source seatguru.com/airlines/El_Al/El_Al_Boeing_747-400_D.php, as the Internet Archive kept it
+
+deck main
+class first
+2 A- CH -K
+3 AC - HK
+class business
+10 AC D-G HK
+- galley -
+exit
+wc galley wc
+11-13 AC DFG HK
+- galley -
+- wc -
+exit
+class economy
+21 ABC - HJK exit
+22 ABC - HJK
+23 ABC galley HJK
+24 ABC - HJK
+25-32 ABC DEFG HJK
+- wc -
+exit
+34 -BC wc HJ- more exit
+- wc -
+35 ABC - HJK more:AK
+36 ABC DEFG HJK more:DEFG
+37-43 ABC DEFG HJK
+44 ABC galley HJK
+exit
+45 ABC galley HJK more exit
+46 ABC DEFG HJK more:DEFG
+47-56 ABC DEFG HJK
+57-60 -BC DEFG HJ-
+exit
+- wc -
+- wc -
+- wc -
+deck upper
+- - wc
+- - wc
+72-73 AC - HK
+74 AC - -
+exit
+77-78 AC - HK
+79 - - HK
+- - wc
+- - galley
+galley - -
+galley galley galley

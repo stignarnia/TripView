@@ -1,0 +1,16 @@
+# Boeing 737-800: 170 seats
+airline 9W
+type B738
+from 2014-10-23
+until 2017-05-26
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Boeing_737-800.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+10-12 ABC DEF
+14 ABC DEF
+15 ABC DEF dark:AF
+16-19 ABC DEF
+20-21 ABC DEF more
+22-37 ABC DEF

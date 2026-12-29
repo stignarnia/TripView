@@ -3,7 +3,7 @@ use crate::{airlines::{self, Found}, archive, live, logos::Logos, places, track,
 use anyhow::Result;
 use jiff::civil::Date;
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::PathBuf, sync::Mutex};
+use std::{collections::{BTreeMap, BTreeSet, HashMap}, path::PathBuf, sync::{Arc, Mutex}};
 use tripview_core::{Files, Moment, Record, Store, airports::{self, distance}, kinds::{self, KINDS, ME, Shape, TRAVELLER, Type}};
 
 pub type Spot = (f64, f64);
@@ -22,7 +22,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, /** Years that are not here. */ pub years: Vec<Year>, /** Trips that are here, but are counted with such a year. */ pub summed: BTreeSet<String>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Pictures, /** Seat maps. */ cabins: Pictures, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
+pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, /** Years that are not here. */ pub years: Vec<Year>, /** Trips that are here, but are counted with such a year. */ pub summed: BTreeSet<String>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Arc<Pictures>, /** Seat maps. */ cabins: Arc<Pictures>, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]

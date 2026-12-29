@@ -1,0 +1,17 @@
+# Airbus A330-200: 244 seats
+airline ME
+type A332
+from 2018-03-21
+until 2025-07-19
+source seatguru.com/airlines/Middle_East_Airlines/Middle_East_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1 - DG -
+2-8 AC DG HK
+class economy
+20 AC D-FG HK more exit
+21-31 AC DEFG HK
+32 - DEFG -
+33 AC DEFG HK more:ACHK exit:ACHK
+34-42 AC DEFG HK
+43-45 AC D-FG HK

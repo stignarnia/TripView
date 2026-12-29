@@ -1,0 +1,18 @@
+# Airbus A330-300: 289 seats
+airline TK
+type A333
+from 2014-07-24
+until 2016-09-30
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1-4 AB DE JK
+5 AB - JK
+class economy
+6 AB DEFG JK more
+7-12 AB DEFG JK
+14-23 AB DEFG JK
+24 - - JK
+25-36 AB DEFG JK
+37-39 AB DEF- JK
+40-41 - DEF- -

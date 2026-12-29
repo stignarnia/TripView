@@ -1,0 +1,36 @@
+# Airbus A340-600: 308 seats
+airline VS
+type A346
+from 2014-11-24
+until 2020-04-02
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_Airbus_A346_2.php, as Common Crawl kept it
+
+class business
+1 - D -
+2-7 A D K
+8 A G K more:G
+9-12 A G K
+14-16 A G K
+17 A - K
+class premium
+18 AC DFG HK more:ACHK
+19 AC DFG HK dark:AK
+20-22 AC DFG HK
+23 - DFG -
+class economy
+31 - ACDEFG HK more:ACHK
+32 AC-- --DEFG HK dark:AK
+33-34 AC-- --DEFG HK more:DEFGHK
+35-36 AC-- --DEFG HK more:HK
+37-40 AC-- --DEFG HK
+41 ACDE ----FG HK
+42 AC-- - HK
+43 AC-- --DEFG HK
+44 - --DEFG HK
+45-46 - --DEFG -
+51 AC-- --DEFG HK more:CDEFGH exit:ACHK
+52 AC-- --DEFG HK dark:AK
+53-54 AC-- --DEFG HK more:ACHK
+55-60 AC-- --DEFG HK
+61-64 AC-- --D-FG HK
+65 - --D-FG -

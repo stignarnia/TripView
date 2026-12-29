@@ -1,0 +1,20 @@
+# Airbus A320: 158 seats
+airline MU
+type A320
+from 2014-09-19
+until 2025-05-21
+wing 37-46
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+6-7 AC JL
+class economy
+31-37 ABC JKL
+38-39 ABC JKL more exit
+40-55 ABC JKL
+wc wc
+exit
+galley galley

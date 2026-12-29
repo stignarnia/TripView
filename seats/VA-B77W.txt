@@ -1,0 +1,27 @@
+# Boeing 777-300ER: 339 seats
+airline VA
+type B77W
+from 2020-01-24
+until 2025-08-13
+source seatguru.com/airlines/Virgin_Australia/Virgin_Australia_Boeing_777-300ER_V2.php, as Common Crawl kept it
+
+class business
+1 A DG -
+2-6 A DG K
+7 A - -
+8 A DG K more exit
+9-10 A DG K
+11 A - -
+class premium
+15-17 AC DEFG HK
+class economy
+20 - - HJK more
+21-24 ABC DFG HJK more
+25 - DFG - more
+26 ABC DFG HJK more dark:AK exit
+27-38 ABC DFG HJK
+39 ABC - HJK more exit
+40 ABC DFG HJK more:DFG
+41-50 ABC DFG HJK
+51 AB- DFG -JK
+52 A-C DFG H-K

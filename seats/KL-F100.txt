@@ -1,0 +1,15 @@
+# Fokker 100: 100 seats
+airline KL
+type F100
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/KLM/KLM_Fokker_100.php, as the Internet Archive kept it
+
+class business
+1-10 AC DEF
+class economy
+11 AC DEF
+12 AC DEF more
+14 AC DEF more
+15-20 AC DEF
+21 AC DEF dark

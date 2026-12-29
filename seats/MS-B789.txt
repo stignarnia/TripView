@@ -1,0 +1,29 @@
+# Boeing 787-9: 309 seats
+airline MS
+type B789
+from 2019-08-22
+until 2025-05-24
+wing 21-36
+source seatguru.com/airlines/Egyptair/Egyptair_Boeing_787-9.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+8-12 A DG K
+14-15 A DG K
+16 A galley K
+galley galley galley
+exit
+class economy
+20 wc DEG -
+21-36 ABC DEG HJK
+wc - wc
+exit
+37 - DEG - more exit
+38 ABC DEG HJK more:ABCHJK exit:ABCHJK
+39-48 ABC DEG HJK
+49 ABC DEG HJK dark:AK
+50-51 ABC DEG HJK
+52 wc DEG wc
+exit

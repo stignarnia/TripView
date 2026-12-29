@@ -1,0 +1,35 @@
+# Airbus A380: 517 seats
+airline QR
+type A388
+from 2017-08-22
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A380.php, as Common Crawl kept it
+
+deck main
+40 ABC - HJK more exit
+41-42 ABC - HJK
+43-48 ABC DEFG HJK
+49 ABC - HJK
+50-61 ABC DEFG HJK
+62 ABC - HJK
+63 ABC DEFG HJK more exit
+64-66 ABC DEFG HJK
+67 ABC -EFG HJK
+68 ABC DEFG HJK more:D
+69-73 ABC DEFG HJK
+74 - DEFG -
+75 ABC - HJK more exit
+76-82 ABC DEFG HJK
+83 ABC - HJK
+deck upper
+class first
+1-2 A EF K
+class business
+10-12 A EF K
+14-22 A EF K
+class economy
+25-28 AB DEFG JK
+29 - DEFG -
+30 AB DEFG JK more exit
+31 AB DEFG JK
+32 - DEFG -

@@ -1,0 +1,35 @@
+# Boeing 747-400: 391 seats
+airline PR
+type B744
+from 2014-03-12
+until 2016-10-27
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Boeing_747-400.php, as Common Crawl kept it
+
+deck main
+class business
+1 A- CH -K
+2-4 AC - HK
+5 - DG -
+6-7 AC DG HK
+8 - DG -
+class economy
+28 ABC - - more
+29-30 ABC - -
+31 ABC - HJK more exit
+32-34 ABC - HJK
+35 ABC DEFG HJK more:DEFG
+36-42 ABC DEFG HJK
+61 ABC - HJK more exit
+62 ABC DEFG HJK more:DEFG
+63-68 ABC DEFG HJK
+69-70 ABC - HJK
+81 ABC - HJK more exit
+82-84 ABC - HJK
+85-91 ABC DEFG HJK
+92-95 -BC DEFG HJ-
+96-97 - DEFG -
+deck upper
+11-12 AC - HK
+14 AC - HK
+15 AC - HK exit
+16-17 AC - HK

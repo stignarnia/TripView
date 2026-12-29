@@ -1,0 +1,15 @@
+# Embraer EMB-120: 30 seats
+airline UA
+type E120
+from 2013-05-22
+until 2025-05-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_Embraer_EMB-120_B.php, as Common Crawl kept it
+
+2 - BC
+3 A- BC more:A dark:AC exit:A
+4-5 A- BC
+6 A- BC exit
+7-8 A- BC
+9 A- BC more:BC exit
+10 A- BC
+11 AB CD more:B dark:D

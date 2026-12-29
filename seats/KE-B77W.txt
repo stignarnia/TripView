@@ -1,0 +1,20 @@
+# Boeing 777-300ER: 291 seats
+airline KE
+type B77W
+from 2013-12-06
+until 2025-07-17
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_777-300ER.php, as Common Crawl kept it
+
+class first
+1-2 A DE J
+class business
+7 AB DEF HJ
+8 AB DEF HJ dark:AJ
+9-12 AB DEF HJ
+14-15 AB DEF HJ
+class economy
+28 ABC DEF GHJ more exit:ABCGHJ
+29-40 ABC DEF GHJ
+41 ABC - GHJ more dark:AJ exit
+42-51 ABC DEF GHJ
+52-53 AB- DEF -HJ

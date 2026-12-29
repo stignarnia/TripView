@@ -1,0 +1,29 @@
+# Airbus A330-300: 277 seats
+airline AC
+type A333
+from 2019-07-21
+until 2025-07-19
+wing 9-21
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A330_V4.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+galley galley galley
+class premium
+1-5 AC EF HK
+wc galley wc
+exit
+galley galley galley
+class economy
+6 AC DEFG HK more
+7-21 AC DEFG HK
+wc wc wc
+exit
+22 AC DEFG HK more
+23-32 AC DEFG HK
+34-37 AC DE-G HK
+38 - DE-G -
+wc galley wc
+exit
+- galley -

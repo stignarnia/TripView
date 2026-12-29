@@ -1,0 +1,20 @@
+# Airbus A330-200: 272 seats
+airline SN
+type A332
+from 2013-09-14
+until 2017-02-07
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A330_200.php, as the Internet Archive kept it
+
+class business
+1 A DF K
+2 AC E HK
+3 A DF K
+4 AC E HK
+5 A DF K
+class economy
+14-30 AC DEFG HJ
+31 AC - HK
+32 - DFGH - exit
+33 AC DEFG HK more:ACHK exit:ACHK
+34-40 AC DEFG HK
+41-46 AC D-FG HK

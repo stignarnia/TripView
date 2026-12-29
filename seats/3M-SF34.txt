@@ -1,0 +1,12 @@
+# Saab 340 B: 34 seats
+airline 3M
+type SF34
+from 2019-11-12
+until 2025-07-16
+source seatguru.com/airlines/Silver_Airways/Silver_Airways_3M_Saab_340B_A.php, as Common Crawl kept it
+
+2 A- CD more:A exit
+3-6 A- CD
+7 A- CD more exit
+8-11 A- CD
+12 AB CD more:B

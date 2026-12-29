@@ -1,0 +1,19 @@
+# Airbus A330-300: 285 seats
+airline SQ
+type A333
+from 2013-05-20
+until 2025-07-11
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+11-12 AC DF HK
+14-16 AC DF HK
+class economy
+31 AC DEFG HK more:ACDEFGH
+32-33 AC DEFG HK
+34 AC DEFG HK dark:AK
+35-47 AC DEFG HK
+48 AC DEFG HK more exit:ACHK
+49-58 AC DEFG HK
+59-62 AC DE-G HK
+63 - DE-G -

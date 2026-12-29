@@ -1,0 +1,37 @@
+# Boeing 777-200: 273 seats
+airline AA
+type B772
+from 2018-03-29
+until 2025-07-31
+wing 15-22
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_777-200ER_E.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class business
+1-5 A DH L
+6 - galley L
+- galley wc
+exit
+7-10 A DH L
+class premium
+13 AC DEGH JL more
+14-15 AC DEGH JL
+class economy
+17 AB- DEGH -KL more
+18 ABC DEGH JKL more dark:AL
+19-20 ABC DEGH JKL more
+21-24 ABC DEGH JKL
+25 AB- - wc
+wc - wc
+exit
+26 ABC DEGH JKL more exit:ABCJKL
+27-29 ABC DEGH JKL more
+30-35 ABC DEGH JKL
+36-38 A-C DEGH J-L
+39 wc DEGH wc
+40 - DEGH -
+- galley -
+exit
+galley - galley
+- galley -

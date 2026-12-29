@@ -1,0 +1,13 @@
+# Boeing 737-800: 189 seats
+airline LJ
+type B738
+from 2020-04-03
+until 2025-08-09
+source seatguru.com/airlines/Jin_Air/Jin_Air_Boeing_737-800.php, as Common Crawl kept it
+
+28 ABC - more exit
+29 ABC DEF more:DEF
+30-41 ABC DEF
+42 ABC DEF more exit
+43 ABC DEF more
+44-59 ABC DEF

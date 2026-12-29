@@ -1,0 +1,52 @@
+# Airbus A380-800: 507 seats
+airline TG
+type A388
+from 2013-05-23
+until 2025-08-09
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Airbus_A380_new.php, as Common Crawl kept it
+
+deck main
+31 ABC - HJK more exit
+32-34 ABC - HJK
+35 ABC DEFG HJK more:DG
+36-39 ABC DEFG HJK
+40 ABC - HJK
+42 ABC DEFG HJK more
+43-53 ABC DEFG HJK
+55 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+56-58 ABC DEFG HJK
+59 ABC -EFG HJK
+60 ABC DEFG HJK more:D
+61-63 ABC DEFG HJK
+64-65 ABC - HJK
+66 ABC - HJK more:BCHJ exit
+67-73 ABC DEFG HJK
+deck upper
+class first
+1-2 A EF K more:K
+3 A EF K
+class business
+11 - DG -
+12 A EF K
+14 B DG J
+15 A EF K
+16 B DG J
+17 A EF K
+18 B DG J
+19 A EF K
+20 B DG J
+21 A EF K
+22 B DG J
+23 A EF K
+24 B - J
+25 A DG K
+26 B EF J
+27 A DG K
+class economy
+75 - DEFG - more
+76 AB DEFG JK more:ABJK
+77-78 AB DEFG JK
+79 - DEFG - more exit
+80 AB DEFG JK more:ABJK dark:AK exit:ABJK
+81-82 AB DEFG JK
+83 - - JK

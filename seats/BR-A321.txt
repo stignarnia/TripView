@@ -1,0 +1,20 @@
+# Airbus A321: 184 seats
+airline BR
+type A321
+from 2013-05-20
+until 2025-07-12
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Airbus_A321-200.php, as Common Crawl kept it
+
+class business
+1 AC HK more
+2 AC HK
+class economy
+20 ABC HJK more
+21-24 ABC HJK
+25 A-C H-K
+26 ABC HJK more exit
+27-36 ABC HJK
+37 A-C H-K more exit
+38 ABC HJK more:AK
+39-43 ABC HJK
+45-50 ABC HJK

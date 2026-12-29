@@ -1,0 +1,32 @@
+# Boeing 777-200: 405 seats
+airline NH
+type B772
+from 2019-08-22
+until 2025-10-16
+wing 17-31
+source seatguru.com/airlines/ANA/ANA_NH_Boeing_777-200_Domestic.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley -
+class business
+1-3 AC DFG HK
+class economy
+5-9 ABC DEFG HJK
+10 - DEFG -
+exit
+11 ABC galley - more exit
+12 ABC - wc
+13 ABC DEFG -
+14-30 ABC DEFG HJK
+31 AB- DEFG HJK
+- galley -
+exit
+32 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+33-40 ABC DEFG HJK
+41-45 AB- DEFG -JK
+46 - DEFG -
+exit
+47 - DEFG -
+wc - wc
+galley galley galley

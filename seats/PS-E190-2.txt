@@ -1,0 +1,13 @@
+# Embraer E-190: 104 seats
+airline PS
+type E190
+from 2018-12-10
+until 2025-09-08
+source seatguru.com/airlines/Ukraine_International_Airlines/Ukraine_International_Airlines_Embraer_E190_V2.php, as Common Crawl kept it
+
+class business
+1-6 AC DF
+class economy
+7-10 AC DF
+11 AC DF more exit
+12-26 AC DF

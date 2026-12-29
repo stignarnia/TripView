@@ -1,0 +1,20 @@
+# Airbus 330-300: 264 seats
+airline CX
+type A333
+from 2013-01-23
+until 2013-11-03
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Airbus_A330_B.php, as the Internet Archive kept it
+
+class business
+11-12 A D K
+14-21 A D K
+22 A D -
+23-25 A D K
+class economy
+30-33 AC DEFG HK
+34 AC DEFG HK dark:AK
+35-40 AC DEFG HK
+41 AC DEFG -
+54-65 AC DEFG HK
+66-69 AC DE-G HK
+70 AC DE-G -

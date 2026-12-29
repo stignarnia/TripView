@@ -1,0 +1,17 @@
+# Boeing 737-800: 160 seats
+airline FJ
+type B738
+from 2014-03-08
+until 2025-08-07
+source seatguru.com/airlines/Fiji_Airways/Fiji_Airways_Boeing_737-800.php, as Common Crawl kept it
+
+class business
+1 AB EF more
+2 AB EF
+class economy
+14-22 ABC DEF
+23 ABC DEF more exit
+24 -BC DE- more exit
+25 ABC DEF more:AF exit:AF
+26-38 ABC DEF
+39 ABC --F

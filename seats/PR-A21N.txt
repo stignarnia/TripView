@@ -1,0 +1,16 @@
+# Airbus A321neo: 195 seats
+airline PR
+type A21N
+from 2019-11-12
+until 2025-09-09
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Airbus_A321neo_V2.php, as Common Crawl kept it
+
+class business
+1 AC HK more exit:AC
+2-3 AC HK
+class economy
+31 - HJK more
+32 ABC HJK more:ABC
+33-40 ABC HJK
+41-42 ABC HJK more exit
+43-61 ABC HJK

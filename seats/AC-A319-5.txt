@@ -1,0 +1,11 @@
+# Airbus A319: 132 seats
+airline AC
+type A319
+from 2013-01-27
+until 2013-12-26
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A319_V2.php, as the Internet Archive kept it
+
+12 ABC DEF more
+13-20 ABC DEF
+21 ABC DEF more
+22-33 ABC DEF

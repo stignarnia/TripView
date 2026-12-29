@@ -1,0 +1,12 @@
+# Embraer ERJ-145 Delta: 50 seats
+airline DL
+type E145
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Embraer_ERJ-145.php, as the Internet Archive kept it
+
+1-2 A -
+3 A BC more:BC
+4-11 A BC
+12 A BC more exit
+13-18 A BC

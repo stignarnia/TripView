@@ -1,0 +1,19 @@
+# Airbus A319: 128 seats
+airline CA
+type A319
+from 2025-07-14
+until 2025-07-14
+wing 14-21
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-2 AC JL
+class economy
+11-16 ABC JKL
+17 ABC JKL more exit
+18-30 ABC JKL
+wc wc
+exit
+galley galley

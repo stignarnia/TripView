@@ -1,0 +1,25 @@
+# Bombardier CRJ-900 Air Canada: 76 seats
+airline AC
+type CRJ9
+from 2019-08-18
+until 2025-06-18
+wing 15-20
+source seatguru.com/airlines/Air_Canada/Air_Canada_CRJ_900.php, as the Internet Archive kept it
+
+- galley
+exit
+galley galley
+galley wc
+class business
+1-4 A DF
+class economy
+12 AC DF
+13-14 AC DF more
+15-18 AC DF
+exit
+19 AC DF more exit
+exit
+20 AC DF more exit
+21-26 AC DF
+27 AC DF dark:AF
+- wc

@@ -1,0 +1,19 @@
+# Airbus A330-200 US Airways: 254 seats
+airline US
+type A332
+from 2013-05-22
+until 2013-05-25
+source seatguru.com/airlines/US_Airways/US_Airways_Airbus_A330-200_B.php, as Common Crawl kept it
+
+class business
+1-5 A DF H
+class economy
+6-8 AB CDEF GH
+9 AB CDEF GH dark:AH
+10-21 AB CDEF GH
+22 - CDEF GH
+23 AB CDEF GH more:CDEF
+24-31 AB CDEF GH
+32-34 AB CD-F GH
+35 AB CD-F -
+36 AB - -

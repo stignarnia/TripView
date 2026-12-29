@@ -1,0 +1,29 @@
+# Boeing 777-200: 284 seats
+airline CZ
+type B772
+from 2014-11-26
+until 2025-08-10
+wing 32-43
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_777-200B.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley wc
+class first
+1-4 AC DG HK
+- galley -
+wc galley wc
+- wc -
+class business
+31 AC - HK
+32-38 AC DEG HK
+class economy
+39-46 ABC DEFG HJK
+47 A-C wc HJK
+- wc -
+48 ABC - HJK more exit
+49 ABC DEFG HJK more:DEFG
+50-56 ABC DEFG HJK
+57-60 AB- DEFG -JK
+61 - DEFG wc
+exit

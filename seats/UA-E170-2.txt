@@ -1,0 +1,15 @@
+# Embraer E-170 United: 70 seats
+airline UA
+type E170
+from 2013-12-10
+until 2014-08-28
+source seatguru.com/airlines/United_Airlines/United_Airlines_Embraer_EMB-170.php, as Common Crawl kept it
+
+class business
+1 A DF
+class first
+2 A DF
+class economy
+7 AC DF more
+8-12 AC DF
+15-24 AC DF

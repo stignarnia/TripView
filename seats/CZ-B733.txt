@@ -1,0 +1,19 @@
+# Boeing 737-300: 148 seats
+airline CZ
+type B733
+from 2014-12-31
+until 2025-08-20
+wing 39-45
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_737-300B.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+31 ABC HJK more exit
+32-41 ABC HJK
+42 -BC HJ- more exit
+43 ABC HJK more:AK
+44-55 ABC HJK
+wc wc
+exit
+- galley

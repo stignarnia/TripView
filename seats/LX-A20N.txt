@@ -1,0 +1,14 @@
+# Airbus A320neo: 170 seats
+airline LX
+type A20N
+from 2020-04-03
+until 2025-05-24
+source seatguru.com/airlines/Swiss_Airlines/SWISS_LX_Airbus_A320neo_A.php, as Common Crawl kept it
+
+class business
+1-5 AC DF
+class economy
+6-10 ABC DEF
+11-12 ABC DEF more exit
+14-17 ABC DEF
+25-38 ABC DEF

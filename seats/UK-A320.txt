@@ -1,0 +1,17 @@
+# Airbus A320ceo & neo: 158 seats
+airline UK
+type A320
+from 2018-03-23
+until 2025-07-11
+source seatguru.com/airlines/Vistara/Vistara_Airbus_A320neo.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class premium
+3-6 ABC DEF more
+class economy
+7 ABC DEF more
+8-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-28 ABC DEF

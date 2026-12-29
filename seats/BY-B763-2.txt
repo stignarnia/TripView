@@ -1,0 +1,25 @@
+# Boeing 767-300ER: 287 seats
+airline BY
+type B763
+from 2013-12-06
+until 2025-09-09
+source seatguru.com/airlines/Thomson_Airways/Thomson_Airways_Boeing_767-300ER_V3.php, as Common Crawl kept it
+
+class premium
+1 - CDE -
+2 AB CDE FG more:ABFG
+3-5 AB CDE FG
+class economy
+6 AB CDEF GH more
+7-10 AB CDEF GH
+14 - CDEF -
+15 - CDE- - more exit
+16 AB CDE- FG more:ABFG
+17-28 AB CDEF GH
+32 AB CDEF GH
+33 - CDEF -
+34 AB - - more exit
+35 AB CDEF GH more:CDEFGH
+36-44 AB CDEF GH
+46 AB CDEF GH
+47 - CDEF -

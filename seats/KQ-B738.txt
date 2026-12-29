@@ -1,0 +1,15 @@
+# Boeing 737-800: 145 seats
+airline KQ
+type B738
+from 2017-12-13
+until 2025-09-08
+source seatguru.com/airlines/Kenya_Airways/Kenya_Airways_Boeing_737-800.php, as Common Crawl kept it
+
+class business
+1-4 AC GJ
+class economy
+11-12 ABC GHJ
+14-17 ABC GHJ
+18-19 ABC GHJ more exit
+20-32 ABC GHJ
+33 ABC -

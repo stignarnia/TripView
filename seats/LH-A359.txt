@@ -1,0 +1,32 @@
+# Airbus A350-900: 319 seats
+airline LH
+type A359
+from 2018-04-30
+until 2025-08-05
+wing 8-26
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A350-900_V2.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley -
+class business
+1-6 AC DG HK
+exit
+wc galley wc
+class premium
+7-9 AC DEG HK
+class economy
+11 ABC DEG HJK more
+12 ABC DEG HJK
+14-16 ABC DEG HJK
+18-26 ABC DEG HJK
+- wc -
+exit
+27 -BC DEG HJ- more exit
+28 ABC DEG HJK more:AK
+29-41 ABC DEG HJK
+42 wc DEG wc
+- galley -
+exit
+galley - galley
+- galley -

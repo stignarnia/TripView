@@ -1,0 +1,16 @@
+# Airbus A330-200: 281 seats
+airline TK
+type A332
+from 2018-12-13
+until 2025-09-17
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Airbus_A330-200_D.php, as Common Crawl kept it
+
+1 AB DE JK more
+2-3 AB DE JK
+4 - DE JK
+5 AB DEFG JK more
+6-23 AB DEFG JK
+24 AB DEFG JK more exit
+25-33 AB DEFG JK
+34-36 AB DEF- JK
+37-38 - DEF- -

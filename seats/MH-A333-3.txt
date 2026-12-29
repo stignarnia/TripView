@@ -1,0 +1,21 @@
+# Airbus A330-300: 283 seats
+airline MH
+type A333
+from 2017-12-18
+until 2019-06-26
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_Airbus_A330-300_V3.php, as Common Crawl kept it
+
+class business
+1-2 AC DG HK
+4-7 AC DG HK
+class economy
+11 AC - HK more
+12 AC DEFG HK more:DEFG
+14 AC DEFG HK dark:AK
+15-26 AC DEFG HK
+27 - DEFG HK
+28 AC DEFG HK more exit
+29-39 AC DEFG HK
+40-42 AC DEF- HK
+43 AC DEF- -
+44 - DEF- -

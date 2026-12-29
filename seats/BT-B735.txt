@@ -1,0 +1,18 @@
+# Boeing 737-500: 126 seats
+airline BT
+type B735
+from 2019-07-21
+until 2025-09-09
+wing 8-15
+source seatguru.com/airlines/Air_Baltic/AirBaltic_Boeing_737-500.php, as the Internet Archive kept it
+
+exit
+- galley
+1 ABC DEF more
+2-8 ABC DEF
+9 -BC DE-
+exit
+10 ABC DEF more exit
+11-21 ABC DEF
+22 - DE-
+exit

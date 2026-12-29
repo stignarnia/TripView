@@ -1,0 +1,15 @@
+# Boeing 737-800: 164 seats
+airline CI
+type B738
+from 2013-01-23
+until 2025-08-13
+wing 14-21
+source seatguru.com/airlines/China_Airlines/China_Airlines_Boeing_737-800.php, as the Internet Archive kept it
+
+class business
+1-2 AB JK
+class economy
+6-15 ABC HJK
+16-17 ABC HJK more exit
+18-31 ABC HJK
+exit

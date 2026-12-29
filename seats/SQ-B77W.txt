@@ -1,0 +1,23 @@
+# Boeing 777-300ER: 278 seats
+airline SQ
+type B77W
+from 2013-05-24
+until 2025-06-17
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Boeing_777-300ER.php, as Common Crawl kept it
+
+class first
+1-2 A CD F
+class business
+11 A DF K more
+12 A DF K
+14 A - K more
+15 A DF K more:DF
+16-22 A DF K
+class economy
+31 ABC DEG HJK dark:AK exit:ABCHJK
+32 ABC DEG HJK dark:AK
+33-42 ABC DEG HJK
+43 A-C DEG -
+44 ABC DEG HJK more:BCDEGHJ dark:AK exit:ABCHJK
+45-55 ABC DEG HJK
+56 A-C DEG H-K

@@ -1,0 +1,19 @@
+# Airbus A320neo: 186 seats
+airline AK
+type A20N
+from 2019-07-18
+until 2025-08-16
+wing 11-18
+source seatguru.com/airlines/Air_Asia/AirAsia_AK_Airbus_A320neo.php, as the Internet Archive kept it
+
+wc -
+1-5 ABC DEF more
+6-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-32 ABC DEF
+exit
+wc -
+galley galley

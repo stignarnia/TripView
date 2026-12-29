@@ -1,0 +1,16 @@
+# Boeing 737 MAX 9: 179 seats
+airline UA
+type B39M
+from 2018-07-18
+until 2025-08-09
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737_MAX_9.php, as Common Crawl kept it
+
+class first
+1-5 AB EF
+class economy
+7 - DEF more:EF
+8-12 ABC DEF
+14-15 ABC DEF
+20-21 ABC DEF more exit
+22-32 ABC DEF
+34-39 ABC DEF

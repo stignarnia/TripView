@@ -1,0 +1,35 @@
+# Airbus A350-900: 280 seats
+airline CX
+type A359
+from 2016-08-15
+until 2025-07-22
+wing 30-48
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airbus_A350-900.php, as the Internet Archive kept it
+
+galley - galley
+exit
+- galley -
+wc - wc
+class business
+11 - DG -
+12 A DG K
+14-19 A DG K
+- galley -
+galley galley wc
+20-21 A DG K
+class premium
+30-32 AC DEFG HK
+33 AC - HK
+class economy
+39 - DEG - more
+40 ABC DEG HJK more:ABCHJK
+41-47 ABC DEG HJK
+48 wc - HJK
+wc wc -
+59 -BC DEG HJ- more exit
+60 ABC DEG HJK more:AK exit:AK
+61-73 ABC DEG HJK
+74 - DEG galley
+- galley -
+exit
+- galley -

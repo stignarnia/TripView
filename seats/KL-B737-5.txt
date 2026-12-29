@@ -1,0 +1,8 @@
+# Boeing 737-700: 44 seats
+airline KL
+type B737
+from 2013-01-24
+until 2013-01-24
+source seatguru.com/airlines/KLM/KLM_Boeing_737-700P.php, as the Internet Archive kept it
+
+1-11 AC DF

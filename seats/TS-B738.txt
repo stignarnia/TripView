@@ -1,0 +1,20 @@
+# Boeing 737-800: 189 seats
+airline TS
+type B738
+from 2018-03-29
+until 2025-09-08
+wing 11-19
+source seatguru.com/airlines/Air_Transat/Air_Transat_Boeing_737-800_V1_International.php, as the Internet Archive kept it
+
+wc -
+exit
+1 ABC - more
+2-5 ABC HJK more:HJK
+6-14 ABC HJK
+exit
+15 ABC HJK more exit
+exit
+16 ABC HJK more exit
+17-32 ABC HJK
+wc -
+exit

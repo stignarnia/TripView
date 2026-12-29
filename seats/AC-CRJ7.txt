@@ -1,0 +1,27 @@
+# Bombardier CRJ-705 Air Canada: 75 seats
+airline AC
+type CRJ7
+from 2013-01-23
+until 2025-09-13
+wing 18-22
+source seatguru.com/airlines/Air_Canada/Air_Canada_Canadair_CRJ_705.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1 A galley
+2-4 A DF
+class economy
+12 A- DF more
+13 AC DF more:C
+14-18 AC DF
+exit
+19 AC DF more dark:AF exit
+exit
+20 AC DF more:CD exit
+21 AC DF more:CD
+22-25 AC DF
+26 AC DF dark:F
+27 AC DF
+28 AC -
+- galley

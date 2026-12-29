@@ -1,0 +1,14 @@
+# Embraer E-190: 96 seats
+airline AT
+type E190
+from 2017-04-23
+until 2025-09-13
+source seatguru.com/airlines/Royal_Air_Maroc/Royal_Air_Maroc_Embraer_E-190.php, as Common Crawl kept it
+
+class business
+1-4 A DF
+class economy
+7 AC DF more
+8-12 AC DF
+14 AC DF more exit
+15-28 AC DF

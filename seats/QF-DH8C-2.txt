@@ -1,0 +1,12 @@
+# de Havilland Dash 8: 50 seats
+airline QF
+type DH8C
+from 2013-05-24
+until 2014-10-31
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Dash_8300.php, as Common Crawl kept it
+
+13 - EF
+1 AB CD more:BCD
+2-9 AB CD
+10 AB CD more
+11-12 AB CD

@@ -1,0 +1,21 @@
+# Airbus A330-300: 343 seats
+airline TS
+type A333
+from 2013-09-20
+until 2014-09-13
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A330-300.php, as the Internet Archive kept it
+
+class business
+1-3 AB DEF JK
+class economy
+4 AB - JK more
+5 AB DEFG JK more:DEFG
+6-9 AB DEFG JK
+10 AB - JK
+11 AB - JK more
+12-29 AB DEFG JK
+30 - DEFG -
+31 AB DEFG JK more:BDEFGJ exit
+32-41 AB DEFG JK
+42-45 AB DEF- JK
+46-47 - DEF- -

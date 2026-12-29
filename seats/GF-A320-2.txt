@@ -1,0 +1,14 @@
+# Airbus A320ER: 110 seats
+airline GF
+type A320
+from 2017-12-12
+until 2025-08-13
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Airbus_A320-ER_new.php, as Common Crawl kept it
+
+class business
+1 AC -
+2-4 AC DF
+class economy
+8-9 ABC DEF more exit
+10-12 ABC DEF
+14-24 ABC DEF

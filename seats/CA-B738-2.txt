@@ -1,0 +1,26 @@
+# Boeing 737-800: 159 seats
+airline CA
+type B738
+from 2014-12-02
+until 2025-08-05
+wing 18-23
+source seatguru.com/airlines/Air_China/Air_China_Boeing_737-800_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class first
+1-3 AC JL
+class economy
+11-16 ABC JKL
+17 ABC JKL dark:A
+18 ABC JKL
+exit
+19 ABC JKL more exit
+exit
+20 ABC JKL more exit
+21-34 ABC JKL
+35 wc JKL
+wc wc
+exit
+galley galley

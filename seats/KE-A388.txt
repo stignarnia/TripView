@@ -1,0 +1,30 @@
+# Airbus A380-800: 407 seats
+airline KE
+type A388
+from 2013-05-23
+until 2025-06-21
+source seatguru.com/airlines/Korean_Air/Korean_Air_Airbus_A380-800.php, as Common Crawl kept it
+
+deck main
+class first
+1-3 A DE J
+class economy
+28 ABC - - more
+29 ABC - -
+30 ABC DEFG HJK more:DEFGHJK
+31-40 ABC DEFG HJK
+41 ABC - HJK
+42 ABC DEFG HJK more exit:ABCHJK
+43-45 ABC DEFG HJK
+46 ABC -EFG HJK
+47 ABC DEFG HJK more:D
+48-51 ABC DEFG HJK
+52 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+53-59 ABC DEFG HJK
+deck upper
+7-9 AB DE GH
+10 AB - GH
+11-12 AB DE GH
+14-19 AB DE GH
+20 AB DE GH more exit
+21-23 AB DE GH

@@ -1,0 +1,16 @@
+# Bombardier Q400 airberlin: 76 seats
+airline AB
+type DH8D
+from 2017-02-08
+until 2017-02-08
+wing 11-14
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Q400.php, as the Internet Archive kept it
+
+- wc
+1 AB - more
+2 AB EF more:EF
+3-10 AB EF
+11 AB EF dark:AF
+12-19 AB EF
+20 AB galley
+exit

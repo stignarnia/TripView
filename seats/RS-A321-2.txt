@@ -1,0 +1,24 @@
+# Airbus A321: 195 seats
+airline RS
+type A321
+from 2019-11-12
+until 2025-10-16
+wing 11-20
+source seatguru.com/airlines/Air_Seoul/Air_Seoul_Airbus_A321-200_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-8 ABC DEF
+9 -BC DE-
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-21 ABC DEF
+wc wc
+exit
+22 ABC DE- more exit
+23 ABC DEF more:F
+24-34 ABC DEF
+wc galley
+exit
+galley galley

@@ -1,0 +1,13 @@
+# Airbus A320-200: 168 seats
+airline LA
+type A320
+from 2020-04-03
+until 2025-07-14
+source seatguru.com/airlines/LATAM_Chile/LATAM_LA_Airbus_A320-200_V6.php, as Common Crawl kept it
+
+class premium
+1-3 AC DF
+class economy
+4-11 ABC DEF
+12-13 ABC DEF more exit
+14-29 ABC DEF

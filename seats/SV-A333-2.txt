@@ -1,0 +1,15 @@
+# Airbus A330-300: 298 seats
+airline SV
+type A333
+from 2014-07-23
+until 2025-08-12
+source seatguru.com/airlines/Saudia/Saudia_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+15-20 AC DH JL
+class economy
+30 AC DEFH JL more
+31-47 AC DEFH JL
+48 AC DEFH JL more exit
+49-60 AC DEFH JL
+61-62 AC DE-H JL

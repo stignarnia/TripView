@@ -1,0 +1,13 @@
+# Airbus A319: 116 seats
+airline SU
+type A319
+from 2016-07-31
+until 2016-07-31
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+class business
+1-5 AC DF
+class economy
+6-7 ABC DEF
+8 ABC DEF more exit
+9-21 ABC DEF

@@ -1,0 +1,17 @@
+# Boeing 737-800: 174 seats
+airline QF
+type B738
+from 2018-12-11
+until 2025-08-05
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_737-800_V2.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2-3 AC DF
+class economy
+4 ABC DEF more
+5-8 ABC DEF
+9 ABC DEF dark:AF
+10-12 ABC DEF
+13-14 ABC DEF more exit
+15-30 ABC DEF

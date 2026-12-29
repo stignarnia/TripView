@@ -1,0 +1,16 @@
+# Airbus A320: 144 seats
+airline QR
+type A320
+from 2013-12-07
+until 2014-09-30
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A320_B.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2-3 AC DF
+class economy
+8 ABC DEF more
+9-12 ABC DEF
+14-15 ABC DEF more exit
+16-30 ABC DEF

@@ -1,0 +1,19 @@
+# Airbus A320-200: 182 seats
+airline NK
+type A320
+from 2017-02-08
+until 2025-10-11
+wing 10-17
+source seatguru.com/airlines/Spirit_Airlines/Spirit_Airlines_Airbus_A320_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-2 AC DF
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+13 ABC DEF more exit
+14-31 ABC DEF
+exit
+wc galley

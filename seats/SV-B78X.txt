@@ -1,0 +1,16 @@
+# Boeing 787-10: 363 seats
+airline SV
+type B78X
+from 2019-11-12
+until 2025-07-17
+source seatguru.com/airlines/Saudia/Saudia_SV_Boeing_787-10_B.php, as Common Crawl kept it
+
+class business
+1-6 A DH L
+class economy
+26 ABC DEH JKL more
+27-45 ABC DEH JKL
+46 - DEH -
+47 ABC DEH JKL more:ABCJKL exit:ABCJKL
+48-62 ABC DEH JKL
+63-64 ABC - JKL

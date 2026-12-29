@@ -1,0 +1,20 @@
+# Boeing 757-200: 193 seats
+airline US
+type B752
+from 2013-05-21
+until 2014-04-23
+source seatguru.com/airlines/US_Airways/US_Airways_Boeing_757-200.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2 AC DF
+class economy
+3-6 ABC DEF
+7 - DEF
+8 - D-F more dark
+9 ABC DEF more
+10-11 ABC DEF
+12 ABC DEF dark:AF
+13-25 ABC DEF
+26 ABC DEF more
+27-34 ABC DEF

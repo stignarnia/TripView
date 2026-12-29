@@ -1,0 +1,13 @@
+# Boeing 767-400ER: 235 seats
+airline UA
+type B764
+from 2013-01-23
+until 2013-02-25
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_767-400_A.php, as the Internet Archive kept it
+
+class business
+1-7 AB D KL
+class economy
+16-28 AB DEF KL
+29 AB - KL
+31-45 AB DEF KL

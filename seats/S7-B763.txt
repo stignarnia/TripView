@@ -1,0 +1,18 @@
+# Boeing 767-300ER: 240 seats
+airline S7
+type B763
+from 2013-12-12
+until 2017-05-28
+source seatguru.com/airlines/S7/S7_Boeing_767-300ER_V1.php, as Common Crawl kept it
+
+class business
+1-3 AB CD FG
+class economy
+10-12 AB CDE FG
+14-17 AB CDE FG
+18 AB CDE FG more
+19-21 AB CDE FG
+22 AB - FG
+23-24 AB - FG more exit
+25 AB CDE FG more:CDE
+26-43 AB CDE FG

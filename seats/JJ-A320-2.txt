@@ -1,0 +1,15 @@
+# Airbus A320: 156 seats
+airline JJ
+type A320
+from 2017-12-14
+until 2019-10-15
+source seatguru.com/airlines/LATAM_Brasil/TAM_Airlines_Airbus_A320_V3.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2-3 AC DF
+class economy
+5 ABC DEF more
+6-10 ABC DEF
+11-12 ABC DEF more exit
+13-28 ABC DEF

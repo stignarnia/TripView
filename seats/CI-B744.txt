@@ -1,0 +1,55 @@
+# Boeing 747-400: 375 seats
+airline CI
+type B744
+from 2013-01-23
+until 2025-07-17
+wing 29-42
+source seatguru.com/airlines/China_Airlines/China_Airlines_Boeing_747-400_B.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2-4 A - K
+5 A DG K
+- galley -
+exit
+wc galley wc
+class business
+17 AB DEF JK more
+18-19 AB DEF JK
+20 AB - JK
+- wc -
+exit
+- galley -
+- galley galley
+class economy
+28 AB- - -
+29 ABC - HJK more:HJK
+30-36 ABC DEFG HJK
+37 ABC - HJK
+- wc -
+38 ABC DEFG HJK more exit:ABCHJK
+39-46 ABC DEFG HJK
+- galley wc
+- galley -
+47 ABC - HJK more exit
+48 ABC galley HJK
+49 ABC - HJK
+50 ABC galley HJK
+51-58 ABC DEFG HJK
+59-62 -BC DEFG HJ-
+exit
+63 - DEFG -
+- wc -
+- wc -
+deck upper
+exit
+exit
+- - wc
+- - wc
+6-8 AB J K
+exit
+9 AB J K more exit
+10-11 AB J K
+galley - galley
+galley - -

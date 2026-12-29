@@ -1,0 +1,18 @@
+# Boeing 737-900ER: 186 seats
+airline 9W
+type B739
+from 2017-12-17
+until 2019-04-20
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Boeing_737-900_new.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+10 ABC DEF more
+11-12 ABC DEF
+14-22 ABC DEF
+23-24 ABC DEF more exit
+25-32 ABC DEF
+33 -BC DE- more exit
+34 ABC DEF more:AF
+35-40 ABC DEF

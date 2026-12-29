@@ -1,0 +1,22 @@
+# Airbus A320: 164 seats
+airline KA
+type A320
+from 2019-08-17
+until 2025-09-08
+wing 28-37
+source seatguru.com/airlines/Dragonair/Dragonair_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+10-11 AC HK
+class economy
+22-28 ABC DEF
+exit
+29 ABC DEF more exit
+exit
+30 ABC DEF more exit
+31-33 ABC DEF
+35-48 ABC DEF
+exit
+galley galley

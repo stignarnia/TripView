@@ -1,0 +1,20 @@
+# Airbus A321neo: 189 seats
+airline HA
+type A21N
+from 2017-12-12
+until 2025-07-19
+source seatguru.com/airlines/Hawaiian_Airlines/Hawaiian_Airlines_Airbus_A321neo.php, as Common Crawl kept it
+
+class first
+1-4 AB HJ
+class economy
+11 ABC GHJ more
+12 ABC GHJ
+14-15 ABC GHJ
+16 ABC -HJ more dark:AJ exit
+17 ABC GHJ more:G
+18-27 ABC GHJ
+33 -BC GH- more exit
+34 ABC GHJ more:AJ
+35-45 ABC GHJ
+46 AB- -

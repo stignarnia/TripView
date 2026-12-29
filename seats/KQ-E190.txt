@@ -1,0 +1,14 @@
+# Embraer E-190 Kenya Airways: 96 seats
+airline KQ
+type E190
+from 2017-12-17
+until 2025-08-10
+source seatguru.com/airlines/Kenya_Airways/Kenya_Airways_Embraer_E190.php, as Common Crawl kept it
+
+class business
+1-4 A DJ
+class economy
+11-12 AC GJ
+14-17 AC DJ
+18 AC DJ more exit
+19-32 AC DJ

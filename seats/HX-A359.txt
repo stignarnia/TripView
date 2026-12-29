@@ -1,0 +1,26 @@
+# Airbus A350-900 Layout 1: 334 seats
+airline HX
+type A359
+from 2018-12-09
+until 2025-08-05
+source seatguru.com/airlines/Hong_Kong_Airlines/Hong_Kong_Airlines_Airbus_A350-900.php, as Common Crawl kept it
+
+class business
+11 C EF -
+12 A DG K
+15 C EF H
+16 A DG K
+17 C EF H
+18 A DG K
+19 C EF H
+20 A DG K
+21 - EF -
+class economy
+31 ABC DEG HJK more
+32 - - HJK more
+33-43 ABC DEG HJK more
+44-49 ABC DEG HJK
+51 -BC DEG HJ- more exit:BCHJ
+52 ABC DEG HJK more:AK
+53-65 ABC DEG HJK
+66 - DEG -

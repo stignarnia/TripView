@@ -1,0 +1,26 @@
+# McDonnell Douglas MD-88: 149 seats
+airline DL
+type MD88
+from 2014-08-16
+until 2025-10-23
+wing 23-29
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_MD-88_2.php, as the Internet Archive kept it
+
+- galley
+exit
+wc galley
+class first
+1-4 AB CD
+class economy
+10 ABC DE more
+11-23 ABC DE
+exit
+24 ABC DE more exit
+exit
+25 ABC DE more exit
+26-31 ABC DE
+32 -BC DE more:BC
+33 ABC DE more:A exit:A
+34-35 ABC DE
+36 AB- DE dark:A
+wc wc

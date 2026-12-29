@@ -1,0 +1,31 @@
+# LEVEL - Airbus A330-200: 314 seats
+airline IB
+type A332
+from 2019-07-27
+until 2025-07-20
+wing 16-27
+source seatguru.com/airlines/Iberia/Iberia_IB_Airbus_A330-200_LEVEL.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- wc -
+class premium
+1-3 AC DEH JL
+class economy
+4 AC DEGH JL more
+5-6 AC DEGH JL
+- galley -
+exit
+7 AC galley JL more exit
+8 AC - JL
+9-12 AC DEGH JL
+14-26 AC DEGH JL
+27 AC DEGH -
+wc wc wc
+exit
+28 AC DEGH JL more:ACJL exit:ACJL
+29-38 AC DEGH JL
+39-42 AC DE-H JL
+43 - DE-H -
+exit
+- galley -

@@ -1,0 +1,30 @@
+# Airbus A321: 190 seats
+airline LH
+type A321
+from 2013-01-23
+until 2017-08-22
+wing 15-23
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A321_NEK.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1 AC- - more
+2 ACD F more:DF
+3-8 ACD F
+class economy
+9 ABC DE- dark:AE
+10 - -EF more dark:F
+11 ABC DEF more:ABCD
+12 ABC DEF
+14-16 ABC DEF
+18-24 ABC DEF
+25 -BC DE-
+26 ABC -EF more dark:AF
+27 ABC DEF more:D
+28-38 ABC DEF
+wc wc
+exit
+galley galley

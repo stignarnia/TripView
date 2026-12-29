@@ -1,0 +1,21 @@
+# Airbus A319: 122 seats
+airline MU
+type A319
+from 2014-09-20
+until 2025-08-22
+wing 35-41
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+6-7 AC JL
+class economy
+31-36 ABC JKL
+37 ABC JKL more exit
+38-40 ABC JEL
+41-49 ABC JKL
+wc wc
+exit
+galley galley

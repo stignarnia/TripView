@@ -1,0 +1,28 @@
+# Airbus A350-1000: 327 seats
+airline QR
+type A35K
+from 2018-12-12
+until 2025-07-14
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_QR_Airbus_A350-1000_V1.php, as Common Crawl kept it
+
+class business
+1 A EF K
+2 B DG J
+3 A EF K
+4 B DG J
+5 A EF K
+6 B DG J
+7 A EF K
+8 B DG J
+9 A EF K
+10 - DG -
+11 A EF K
+12 B DG J
+class economy
+16 AB- DEF H-K
+17 ABC DEF HJK more:CH
+18-29 ABC DEF HJK
+30 A-C - H-K more exit
+31 ABC - HJK more:AK
+32-47 ABC DEF HJK
+48 - DEF -

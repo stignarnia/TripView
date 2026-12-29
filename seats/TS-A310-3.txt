@@ -1,0 +1,28 @@
+# Airbus A310-300: 244 seats
+airline TS
+type A310
+from 2015-12-05
+until 2016-04-16
+wing 12-21
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A310-300.php, as the Internet Archive kept it
+
+wc -
+exit
+class business
+1-2 ABDG JK
+class economy
+4 ABC--- HJK more
+5 ABCDEF HJK more:DEF
+6-7 ABCDEF HJK
+8 ABCDEF HJK dark:K
+9 ABCDEF HJK dark:AK
+10-12 ABCDEF HJK
+13 ---DEF -
+14 ABCDEF HJK more exit
+15-24 ABCDEF HJK
+25 AB-DEF -JK more:ABJK
+26-31 AB-DEF -JK
+exit
+32 ---DEF -
+wc wc
+galley galley

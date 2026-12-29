@@ -1,0 +1,23 @@
+# Boeing 737-800: 170 seats
+airline AR
+type B738
+from 2015-09-12
+until 2025-08-13
+wing 10-18
+source seatguru.com/airlines/Aerolineas_Argentinas/Aerolineas_Argentinas_Boeing_737-800.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-8 ABC DEF
+9 ABC DEF dark:A
+10 ABC DEF dark:AF
+11-12 ABC DEF
+13-14 ABC DEF more exit
+15-29 ABC DEF
+wc wc
+exit
+galley galley

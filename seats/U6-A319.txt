@@ -1,0 +1,14 @@
+# Airbus A319-100: 134 seats
+airline U6
+type A319
+from 2020-04-03
+until 2025-06-18
+source seatguru.com/airlines/Ural_Airlines/Ural_Airlines_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+3-9 ABC DEF
+10 ABC DEF more exit
+11-12 ABC DEF
+14-24 ABC DEF

@@ -1,0 +1,20 @@
+# Boeing 737-400: 144 seats
+airline US
+type B734
+from 2013-05-22
+until 2014-10-02
+source seatguru.com/airlines/US_Airways/US_Airways_Boeing_737-400.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2 AC DF
+class business
+3 AC DF
+class economy
+4 ABC DEF more:CD
+5-6 ABC DEF
+7 ABC DEF dark:AF
+8-10 ABC DEF
+11-12 ABC DEF more
+13-25 ABC DEF

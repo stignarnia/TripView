@@ -1,0 +1,14 @@
+# Boeing 737-300: 110 seats
+airline GA
+type B733
+from 2015-02-02
+until 2016-07-18
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Boeing_737-300.php, as the Internet Archive kept it
+
+class business
+6-9 AC HK
+class economy
+21-23 ABC HJK
+25 -BC HJ- more
+26 ABC HJK more
+27-37 ABC HJK

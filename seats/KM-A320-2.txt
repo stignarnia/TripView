@@ -1,0 +1,20 @@
+# Airbus A320: 144 seats
+airline KM
+type A320
+from 2019-08-17
+until 2025-10-13
+wing 9-14
+source seatguru.com/airlines/Air_Malta/Air_Malta_Airbus_A320_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+4 ABC DEF more
+5-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-27 ABC DEF
+wc -
+exit
+galley galley

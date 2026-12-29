@@ -1,0 +1,38 @@
+# Airbus A350-900: 357 seats
+airline IB
+type A359
+from 2019-08-18
+until 2025-09-17
+wing 23-31
+source seatguru.com/airlines/Iberia/Iberia_Airbus_350-900.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley -
+- - galley
+class business
+1 C EG -
+2 A DH J
+3 C EG J
+4 A DH J
+5 C EG J
+6 A DH J
+7 C EG J
+8 A DH J
+- galley galley
+exit
+class premium
+11 AC galley JL more
+12 AC DEGH JL
+14 AC DEGH JL
+15 AC - JL
+class economy
+21-36 ABC DEH JKL
+exit
+37 -BC DEH JK- more exit
+38 ABC DEH JKL more:AL
+39-53 ABC DEH JKL
+54 -BC DEH JK-
+- galley -
+exit
+- galley -

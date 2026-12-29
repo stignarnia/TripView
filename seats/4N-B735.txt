@@ -1,0 +1,22 @@
+# Boeing 737-500: 122 seats
+airline 4N
+type B735
+from 2020-09-26
+until 2025-08-11
+wing 8-13
+source seatguru.com/airlines/Air_North/Air_North_Boeing_737-500.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+1 ABC DEF more
+2-5 ABC DEF
+6 ABC DEF dark:A
+7-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-20 ABC DEF
+21 - DE-
+wc wc
+exit
+galley galley

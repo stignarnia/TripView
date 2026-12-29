@@ -1,0 +1,19 @@
+# Sukhoi Superjet 100-95B: 87 seats
+airline SU
+type SU95
+from 2025-07-11
+until 2025-07-11
+wing 10-15
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Sukhoi_Superjet_100-95B.php, as the Internet Archive kept it
+
+exit
+wc -
+exit
+class business
+1-3 AC DF
+class economy
+6 AC DEF more
+7-20 AC DEF
+wc galley
+exit
+wc -

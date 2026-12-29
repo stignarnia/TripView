@@ -1,0 +1,26 @@
+# Boeing 777-300ER: 346 seats
+airline 9W
+type B77W
+from 2016-08-25
+until 2019-04-18
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Boeing_777-300ER_V2_new.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+8 - DG -
+9-12 A DG K
+14-16 A DG K
+class economy
+26 ABC DEFG HJK more
+27-29 ABC DEFG HJK
+30 - DEFG -
+31 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+32-44 ABC DEFG HJK
+45 ABC - HJK
+50 ABC - HJK more exit
+51 ABC - HJK
+52-58 ABC DEFG HJK
+59-61 AB- DEFG -JK
+62 AB- DEFG H-K
+63 AB- - H-K

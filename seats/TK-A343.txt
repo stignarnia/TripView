@@ -1,0 +1,17 @@
+# Airbus A340-300: 270 seats
+airline TK
+type A343
+from 2014-07-24
+until 2025-09-08
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Airbus_A340.php, as Common Crawl kept it
+
+class business
+1 AB DE JK exit:A
+2-5 AB DE JK
+6 AB - JK
+class economy
+7-12 AB DEFG JK
+14-22 AB DEFG JK
+23 AB DEFG JK exit
+24-33 AB DEFG JK
+34-37 AB D-FG JK

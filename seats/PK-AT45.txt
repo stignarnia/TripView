@@ -1,0 +1,12 @@
+# ATR 42-500: 48 seats
+airline PK
+type AT45
+from 2018-03-20
+until 2025-08-13
+source seatguru.com/airlines/Pakistan_International/PIA_Pakistan_International_Airlines_ATR_42-500A.php, as Common Crawl kept it
+
+1 - JL more exit
+2 AC JL more exit
+3 AC JL more
+21-29 AC JL
+30 AC -

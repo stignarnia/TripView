@@ -1,0 +1,24 @@
+# Boeing 737-800: 160 seats
+airline CM
+type B738
+from 2013-01-23
+until 2025-09-09
+wing 10-19
+source seatguru.com/airlines/Copa_Airlines/Copa_Airlines_Boeing_737-800.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AB EF
+class economy
+5 ABC DEF more
+6 ABC DEF
+7 ABC DEF more dark:A
+8-9 ABC DEF more
+10-11 ABC DEF
+exit
+17 ABC DEF more exit
+exit
+18 ABC DEF more exit
+19-33 ABC DEF
+galley galley

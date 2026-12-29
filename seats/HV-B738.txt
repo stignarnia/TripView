@@ -1,0 +1,22 @@
+# Boeing 737-800: 189 seats
+airline HV
+type B738
+from 2019-08-23
+until 2025-10-09
+wing 13-20
+source seatguru.com/airlines/Transavia_Airlines/Transavia_Airlines_Boeing_737-800.php, as the Internet Archive kept it
+
+wc -
+exit
+1 ABC galley more
+2-10 ABC DEF
+11 ABC DEF dark:A
+12-14 ABC DEF
+exit
+15 ABC DEF more exit
+exit
+16 ABC DEF more exit
+17-32 ABC DEF
+wc wc
+exit
+galley galley

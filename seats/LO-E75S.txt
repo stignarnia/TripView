@@ -1,0 +1,13 @@
+# Embraer ERJ-175: 82 seats
+airline LO
+type E75S
+from 2019-10-15
+until 2025-08-15
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Embraer_ERJ-175.php, as Common Crawl kept it
+
+class business
+1 AB -
+2 AB CD more:D
+3-4 AB CD
+class economy
+5-21 AB CD

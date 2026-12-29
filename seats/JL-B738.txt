@@ -1,0 +1,17 @@
+# Boeing 737-800: 165 seats
+airline JL
+type B738
+from 2013-12-12
+until 2025-08-10
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_737-800.php, as Common Crawl kept it
+
+class business
+1-4 AC HJK
+class economy
+15 A-C HJK
+16-17 ABC HJK
+18 ABC HJK dark:A
+19-21 ABC HJK
+22-23 ABC HJK more exit
+24-38 ABC HJK
+39 - H-K

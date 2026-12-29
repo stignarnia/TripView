@@ -1,0 +1,32 @@
+# Boeing 767-300ER: 253 seats
+airline DE
+type B763
+from 2018-03-07
+until 2025-10-29
+wing 14-30
+source seatguru.com/airlines/Condor_Flugdienst/Condor_Airlines_Boeing_767_V4.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-3 AC DG HK
+class premium
+5-6 AC DEG -
+7 AC DEG HK more:HK
+8-9 AC DEG HK
+class economy
+11 - DEG -
+class premium
+10 AC - HK
+class economy
+12 AC DEG -
+13 AC DEG HK dark:AK
+14-16 AC DEG HK
+wc wc wc
+22 AC DEG HK more exit
+23 AC DEG HK more:ACHK exit:ACHK
+24-44 AC DEG HK
+45 wc DEG wc
+- galley -
+exit

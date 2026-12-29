@@ -1,0 +1,44 @@
+# Boeing 777-300: 332 seats
+airline NZ
+type B773
+from 2014-09-11
+until 2017-02-08
+wing 26-40
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_777-300.php, as the Internet Archive kept it
+
+wc - galley
+exit
+class business
+1-6 A BJ K
+7 A BJ K dark:AK
+- galley -
+exit
+wc - -
+9-12 A BJ K
+class premium
+23 AB DE JK more:ABJK
+24-26 AB DE JK more
+27 AB DE JK more dark:AK
+28 AB DE JK more
+29 - DE JK more
+30 wc DE - more
+31 - DE wc more
+exit
+class economy
+34 AB- - -JK exit
+35 AB- DEFG -JK more:DEFG
+36 ABC DEFG HJK more:CH
+37-46 ABC DEFG HJK
+47 wc DEFG wc
+- - wc
+- galley -
+exit
+48 ABC DEFG HJK more
+49-56 ABC DEFG HJK
+57-59 AB- DEFG -JK
+60 wc DEFG wc
+- - wc
+- galley -
+- wc -
+exit
+wc wc wc

@@ -1,0 +1,37 @@
+# Airbus A340-300: 257 seats
+airline KF
+type A343
+from 2020-08-15
+until 2025-07-11
+wing 9-30
+source seatguru.com/airlines/Air_Belgium/Air_Belgium_Airbus_A340-300V2.php, as the Internet Archive kept it
+
+exit
+wc galley wc
+galley galley -
+class business
+1 AC DH L
+2 A- DH L
+3 AC DH L
+4 A- DH L
+5 AC DH L
+6 A- DH L
+7 AC DH L
+- galley -
+exit
+wc galley galley
+8 A- DH L
+9 AC DH L
+10 A- DH L
+class economy
+21-31 AC DEGH JL
+wc wc wc
+exit
+41 AC DEGH JL more exit
+42-53 AC DEGH JL
+54 AC --GH JL
+55 AC -EGH JL more:E
+56 AC -EGH JL
+wc galley wc
+exit
+galley galley galley

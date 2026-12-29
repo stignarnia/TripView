@@ -1,0 +1,35 @@
+# Boeing 787-800 ANA: 158 seats
+airline NH
+type B788
+from 2013-01-23
+until 2013-01-23
+wing 8-22
+source seatguru.com/airlines/ANA/ANA_Boeing_787-800.php, as the Internet Archive kept it
+
+- wc galley
+exit
+class business
+1 A DG K
+2 C F H
+3 A DG K
+4 C -G H
+5 A DG K
+- galley -
+exit
+- galley -
+6 C F H
+7 A DG K
+8 C F H
+9 A DG K
+10 C F H
+11 A DG K
+12 C F H
+13 A DG K
+class economy
+21 AC DEFG HK more:ACHK
+22-23 AC DEFG HK
+wc wc wc
+24 AC DEFG HK more
+25-34 AC DEFG HK
+- galley -
+exit

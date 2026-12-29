@@ -1,0 +1,12 @@
+# Airbus A320 V1: 172 seats
+airline NH
+type A320
+from 2013-01-23
+until 2013-01-23
+source seatguru.com/airlines/ANA/ANA_Airbus_A320_A.php, as the Internet Archive kept it
+
+1-11 ABC HJK
+12 ABC HJK more
+14 ABC HJK more
+15-29 ABC HJK
+30 AB- -JK

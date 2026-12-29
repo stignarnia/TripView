@@ -1,0 +1,27 @@
+# Airbus A321neo: 196 seats
+airline QH
+type A21N
+from 2019-09-18
+until 2025-08-10
+wing 11-21
+source seatguru.com/airlines/Bamboo_Airways/Bamboo_Airways_QH_Airbus_A321neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC EF
+class economy
+4 ABC DEF more
+5-8 ABC DEF
+9 -BC DE-
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-22 ABC DEF
+23 -BC DE-
+exit
+24 ABC DEF more exit
+25-36 ABC DEF
+wc wc
+exit
+galley galley

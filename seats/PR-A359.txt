@@ -1,0 +1,19 @@
+# Airbus A350-900: 292 seats
+airline PR
+type A359
+from 2018-12-12
+until 2025-07-10
+source seatguru.com/airlines/Philippine_Airlines/Philipine_Airlines_A350.php, as Common Crawl kept it
+
+class business
+1 - DG -
+2-8 A DG K
+class premium
+21-23 AC DEFG HK
+class economy
+31-42 ABC DEG HJK
+43 ABC - HJK
+51 -BC - HJ- more exit
+52 ABC DEG HJK more:ADEGK
+53-64 ABC DEG HJK
+65 - DEG -

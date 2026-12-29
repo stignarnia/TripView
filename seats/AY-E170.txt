@@ -1,0 +1,16 @@
+# Embraer E-170 Finnair: 76 seats
+airline AY
+type E170
+from 2013-01-23
+until 2025-07-10
+wing 10-14
+source seatguru.com/airlines/Finnair/Finnair_Embraer_170.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-3 AC DF
+class economy
+4-19 AC DF
+exit
+wc galley

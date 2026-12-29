@@ -1,0 +1,23 @@
+# Airbus A320-200: 158 seats
+airline NX
+type A320
+from 2020-09-30
+until 2025-09-08
+wing 14-20
+source seatguru.com/airlines/Air_Macau/Air_Macau_NX_Airbus_A320-200_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-2 AC DF
+class economy
+8-14 ABC DEF
+exit
+15 ABC DEF more exit
+exit
+16 ABC DEF more exit
+17-32 ABC DEF
+wc wc
+exit
+galley galley

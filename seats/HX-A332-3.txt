@@ -1,0 +1,21 @@
+# Airbus A330-200: 264 seats
+airline HX
+type A332
+from 2018-12-10
+until 2025-07-16
+source seatguru.com/airlines/Hong_Kong_Airlines/Hong_Kong_Airlines_Airbus_A330-200_V2.php, as Common Crawl kept it
+
+class business
+11 C EF H
+12 A DG K
+15 C EF H
+16 A DG K
+17 C - H
+class economy
+31 AC DEFG HK more
+32-47 AC DEFG HK
+48 AC DEFG -
+49 - DEF- -
+50 AC DEFG HK more exit:ACHK
+51-59 AC DEFG HK
+60-62 AC DE-G HK

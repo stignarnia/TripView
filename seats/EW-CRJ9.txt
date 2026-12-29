@@ -1,0 +1,15 @@
+# Bombardier CRJ-900: 83 seats
+airline EW
+type CRJ9
+from 2019-08-17
+until 2019-12-15
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_Bombardier_CRJ-900.php, as the Internet Archive kept it
+
+1 A- -
+2-4 A- -F
+5-12 AC DF
+14 AC DF
+15 AC DF dark:AD
+16 AC DF more exit
+18 AC DF more exit
+19-25 AC DF

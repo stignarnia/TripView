@@ -1,0 +1,30 @@
+# Boeing 777-300ER: 393 seats
+airline ET
+type B77W
+from 2019-04-05
+until 2025-10-10
+wing 23-35
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Boeing_777-300ER.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class business
+1-4 AC DFH JL
+- galley -
+- - galley
+class economy
+11 ABC - - more
+12 ABC DFH JKL more:DFHJKL
+13-25 ABC DFH JKL
+26 ABC DFH JKL more exit:ABCJKL
+27-38 ABC DFH JKL
+- galley -
+- galley -
+39 ABC DFH JKL more exit:ABCJKL
+40-50 ABC DFH JKL
+51 A-C DFH J-L
+52 A-C - J-L
+exit
+wc - galley
+galley - -

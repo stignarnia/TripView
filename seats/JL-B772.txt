@@ -1,0 +1,26 @@
+# Boeing 777-200: 375 seats
+airline JL
+type B772
+from 2013-05-20
+until 2025-06-14
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_777-200.php, as Common Crawl kept it
+
+class first
+1-2 AC DG HK
+3 - DG -
+class business
+5-8 AC DEFG HK
+9 - DE-G -
+10 AC DEFG HK more exit
+11-14 AC DEFG HK
+15 AC DE-G HK dark:AK
+class economy
+20-24 ABC DEFG HJK
+25 ABC DEFG HJK dark:AK
+26-32 ABC DEFG HJK
+33 ABC DEFG -
+34 - DEFG -
+45 ABC DEFG HJK more:BCDEFGHJ dark:AK exit
+46-53 ABC DEFG HJK
+54-58 A-C DEFG H-K
+59-60 - DEFG -

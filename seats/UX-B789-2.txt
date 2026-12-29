@@ -1,0 +1,18 @@
+# Boeing 787-9: 339 seats
+airline UX
+type B789
+from 2019-08-17
+until 2019-12-14
+source seatguru.com/airlines/Air_Europa/Air_Europa_Boeing_787-9.php, as the Internet Archive kept it
+
+class business
+1 AC DG HK more
+2-5 AC DG HK
+class economy
+15 ABC DFG HJK more exit
+16-33 ABC DFG HJK
+34 ABC - HJK
+40 ABC DFG HJK more exit
+41-53 ABC DFG HJK
+54 - DFG -
+55 - DFG - exit

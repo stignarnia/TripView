@@ -1,0 +1,19 @@
+# Boeing 787-9: 344 seats
+airline DY
+type B789
+from 2018-12-09
+until 2019-06-26
+source seatguru.com/airlines/Norwegian_Air_Shuttle/Norwegian_Boeing_787-9_V3.php, as Common Crawl kept it
+
+class premium
+1-6 AC DEF GJ
+7 AC DEF GJ more exit
+8 AC DEF GJ
+class economy
+9-10 ABC DEF GHJ
+11 ABC - - more exit
+12 ABC DEF GHJ more:DEFGHJ exit:DEFGHJ
+13-27 ABC DEF GHJ
+28 ABC DEF GHJ more exit
+29-40 ABC DEF GHJ
+41-42 - DEF -

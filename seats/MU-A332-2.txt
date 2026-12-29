@@ -1,0 +1,27 @@
+# Airbus A330-200: 234 seats
+airline MU
+type A332
+from 2013-08-09
+until 2025-08-27
+wing 33-42
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley galley
+class business
+6-8 AC DH JL
+- galley -
+- galley -
+galley - -
+9-10 AC DH JL
+class economy
+31 - -FG- -
+32 AC DFGH JL more:ACDHJL
+33-42 AC DFGH JL
+43 AC DFG- JL
+61 AC DFGH JL more
+62-70 AC DFGH JL
+71-73 AC DF-H JL
+74-75 - DF-H -
+exit

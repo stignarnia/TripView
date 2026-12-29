@@ -1,0 +1,21 @@
+# Airbus A319: 130 seats
+airline OS
+type A319
+from 2025-09-08
+until 2025-09-08
+wing 7-15
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-7 AC DF
+class economy
+8-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-25 ABC DEF
+wc wc
+exit
+galley galley

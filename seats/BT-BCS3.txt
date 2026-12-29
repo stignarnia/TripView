@@ -1,0 +1,20 @@
+# Airbus A220-300: 145 seats
+airline BT
+type BCS3
+from 2019-07-21
+until 2025-09-09
+wing 11-19
+source seatguru.com/airlines/Air_Baltic/AirBaltic_Airbus_A220-300.php, as the Internet Archive kept it
+
+- galley
+exit
+galley galley
+1 - D-F
+2 A- D-F
+3 AC DEF more:CE
+4-12 AC DEF
+exit
+14 AC DEF more exit
+15-31 AC DEF
+exit
+galley galley

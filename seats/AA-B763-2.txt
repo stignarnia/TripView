@@ -1,0 +1,27 @@
+# Boeing 767-300: 218 seats
+airline AA
+type B763
+from 2015-02-02
+until 2017-02-08
+wing 17-27
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_767-300_MCE_V2_new.php, as the Internet Archive kept it
+
+wc galley galley
+exit
+wc galley galley
+class business
+2-5 AB DG HJ
+6 AB DG HJ dark:AJ
+class economy
+11 AB CEG HJ more
+12-13 AB CEG HJ
+wc galley wc
+17 AB galley HJ more
+20 AB CEG HJ exit
+21 AB CEG HJ more:ABHJ
+22-41 AB CEG HJ
+42 - CEG -
+43 wc CEG wc
+44 - CEG -
+exit
+- galley -

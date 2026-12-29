@@ -1,0 +1,13 @@
+# Boeing 737-800: 154 seats
+airline WB
+type B738
+from 2019-07-21
+until 2025-06-13
+source seatguru.com/airlines/RwandAir/RwandAir_Boeing_737-800NG.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-10 ABC DEF
+11-12 ABC DEF more exit
+13-27 ABC DEF

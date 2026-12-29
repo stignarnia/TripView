@@ -1,0 +1,18 @@
+# Airbus A321neo: 188 seats
+airline UL
+type A21N
+from 2018-03-21
+until 2025-06-15
+source seatguru.com/airlines/SriLankan_Airlines/SriLankan_Airlines_Airbus_321neo.php, as Common Crawl kept it
+
+class business
+1-3 AC DF
+class economy
+6-9 ABC DEF
+10 -BC DE- more exit
+11 ABC DEF more:AF
+12 ABC DEF
+14-23 ABC DEF
+24 -BC DE-
+25 ABC DEF more exit
+26-36 ABC DEF

@@ -1,0 +1,24 @@
+# Airbus A321neo: 230 seats
+airline 5J
+type A21N
+from 2019-08-22
+until 2025-06-01
+wing 12-25
+source seatguru.com/airlines/Cebu_Pacific/Cebu_Pacific_Air_Airbus_A321.php, as the Internet Archive kept it
+
+wc -
+exit
+1-10 ABC DEF more
+exit
+11 -BC DE- more exit
+12 ABC DEF more exit:AF
+14-15 ABC DEF more
+16-25 ABC DEF
+26 -BC DE- more
+exit
+27 ABC DEF more exit
+28-29 ABC DEF more
+30-40 ABC DEF
+wc -
+exit
+wc wc

@@ -1,0 +1,20 @@
+# Boeing 777-200: 292 seats
+airline UA
+type B772
+from 2018-10-19
+until 2019-08-17
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_777-200_V5.php, as Common Crawl kept it
+
+class first
+1-12 A DG L
+15 A - L
+class premium
+26 - DEFG -
+27-33 ABC DEFG JKL
+class economy
+34-37 ABC DEFG JKL
+38 AB- - -
+40 ABC - JKL
+41-50 ABC DEFG JKL
+51-52 AB- DEFG -KL
+53 - DEFG -

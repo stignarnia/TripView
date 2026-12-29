@@ -1,0 +1,36 @@
+# Boeing 787-9: 299 seats
+airline EY
+type B789
+from 2017-06-25
+until 2025-07-11
+wing 15-27
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Boeing_787_900_V2.php, as the Internet Archive kept it
+
+galley - galley
+exit
+wc galley -
+class business
+5 C EF H
+6 A DG K
+7 C EF H
+8 A DG K
+9 C EF H dark:CH
+10 A DG K
+11 C EF H
+galley galley galley
+exit
+galley galley galley
+class economy
+15-30 ABC DEG HJK
+wc wc wc
+exit
+31 ABC DEG HJK more exit
+32-41 ABC DEG HJK
+42 ABC DEG HJK dark:AK
+43 ABC DEG HJK
+44 A-C DEG H-K
+45 wc DEG wc
+- galley -
+exit
+galley - galley
+- galley -

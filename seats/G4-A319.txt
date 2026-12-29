@@ -1,0 +1,20 @@
+# Airbus A319: 156 seats
+airline G4
+type A319
+from 2014-03-18
+until 2025-07-09
+wing 12-19
+source seatguru.com/airlines/Allegiant_Air/Allegiant_Air_Airbus_A319.php, as the Internet Archive kept it
+
+- galley
+exit
+3 ABC DEF more exit
+4-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-29 ABC DEF
+wc wc
+exit
+galley galley

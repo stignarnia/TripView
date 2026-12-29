@@ -1,0 +1,16 @@
+# Boeing 787-9 Norwegian Air UK: 338 seats
+airline DI
+type B789
+from 2019-08-17
+until 2025-08-05
+source seatguru.com/airlines/Norwegian_Air_UK/Norwegian_Air_UK_Boeing_787-9.php, as Common Crawl kept it
+
+class premium
+1-8 AC DEF GJ
+class economy
+9 ABC - - more exit
+10 ABC - -
+11-26 ABC DEF GHJ
+27 ABC DEF GHJ more exit
+28-40 ABC DEF GHJ
+41-42 - DEF -

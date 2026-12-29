@@ -1,0 +1,18 @@
+# Airbus A330-200: 244 seats
+airline WB
+type A332
+from 2019-07-21
+until 2025-08-05
+source seatguru.com/airlines/RwandAir/RwandAir_WB_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1-5 A CF H
+class premium
+9-11 AB CEF GH
+class economy
+12-23 AB CDEF GH
+24 AB - GH
+25 AB CDEF GH more:ABGH exit:ABGH
+26-33 AB CDEF GH
+34-37 AB C-EF GH
+38 - C-EF -

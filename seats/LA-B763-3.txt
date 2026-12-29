@@ -1,0 +1,19 @@
+# Boeing 767-300ER: 234 seats
+airline LA
+type B763
+from 2017-12-13
+until 2019-10-20
+source seatguru.com/airlines/LATAM_Chile/LAN_Airlines_Boeing_767-300_V2.php, as Common Crawl kept it
+
+class business
+1-2 AC DH JL
+3 AC DH -
+class economy
+12 - DFH - more
+13 AC DFH JL more:ACJL
+14-20 AC DFH JL
+21-23 - DFH -
+24 AC DFH JL more exit
+25 AC DFH JL more:ACJL exit
+26-44 AC DFH JL
+45 - DFH -

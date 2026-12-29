@@ -1,0 +1,23 @@
+# Boeing 787-9: 236 seats
+airline QF
+type B789
+from 2017-03-25
+until 2025-10-16
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_789.php, as Common Crawl kept it
+
+class business
+1 A - K
+2-8 A EF K
+10-12 A EF K
+class premium
+20 AB DEF JK more
+21-23 AB DEF JK
+class economy
+40 ABC DEF HJK more
+41-43 ABC DEF HJK
+44 ABC - HJK dark:AK
+46 ABC DEF HJK more exit:ABCHJK
+47-56 ABC DEF HJK
+57 ABC DEF HJK dark:AK
+58 ABC DEF HJK
+59 AB- DEF -JK

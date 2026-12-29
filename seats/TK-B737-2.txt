@@ -1,0 +1,15 @@
+# Boeing 737-700: 124 seats
+airline TK
+type B737
+from 2013-05-22
+until 2025-10-13
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Boeing_737-700_B.php, as Common Crawl kept it
+
+class business
+1 AB EF more:AB
+2-3 AB EF
+class economy
+6-11 ABC DEF
+12 -BC DE- more exit
+14 ABC DEF more exit
+15-25 ABC DEF

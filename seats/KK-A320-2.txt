@@ -1,0 +1,19 @@
+# Airbus A320-200: 158 seats
+airline KK
+type A320
+from 2015-01-23
+until 2016-06-30
+wing 8-15
+source seatguru.com/airlines/Atlasjet/Atlasjet_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-9 ABC DEF
+10-11 ABC DEF more
+12-27 ABC DEF
+wc wc
+exit
+galley galley

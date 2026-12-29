@@ -1,0 +1,23 @@
+# Airbus A330-200: 322 seats
+airline MT
+type A332
+from 2017-05-24
+until 2019-09-18
+source seatguru.com/airlines/Thomas_Cook_Airlines/Thomas_Cook_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class premium
+1-7 AB DEF HJ
+class economy
+8 - DEFG - more exit
+9 AC DEFG HK more:ACHK exit:ACHK
+10 AC DEFG HK dark:AK
+11-14 AC DEFG HK
+15 AC DEFG HK dark:AK
+16-27 AC DEFG HK
+28 AC DE-- HK
+29 AC DE-- HK dark:AK
+30 - DE-- -
+31 AC DEFG HK more:ACHK exit:ACHK
+32-38 AC DEFG HK
+39-43 AC DE-G HK
+44 AC - HK

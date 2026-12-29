@@ -1,0 +1,26 @@
+# Airbus A321: 174 seats
+airline IB
+type A321
+from 2013-11-05
+until 2025-06-22
+wing 16-23
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-7 A CDF
+8 - CD-
+exit
+9 A CDF more exit
+10-12 A CDF
+14 A CDF
+class economy
+15-21 ABC DEF
+22 -BC DE-
+exit
+23 ABC DEF more dark:AF exit
+24-35 ABC DEF
+exit
+galley galley

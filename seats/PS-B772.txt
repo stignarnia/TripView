@@ -1,0 +1,20 @@
+# Boeing 777-200ER: 363 seats
+airline PS
+type B772
+from 2018-12-12
+until 2025-05-22
+source seatguru.com/airlines/Ukraine_International_Airlines/Ukraine_International_Airlines_Boeing_777-200ER.php, as Common Crawl kept it
+
+class business
+1-3 AC DEF HK
+class premium
+4 AC DEFG HK more
+5 AC DEFG HK
+class economy
+6 ABC DEFG HJK more
+7-24 ABC DEFG HJK
+25 - DEFG -
+26 ABC DEFG HJK more exit:ABCHJK
+27-35 ABC DEFG HJK
+36-38 ABC -EFG HJK
+39 A-- -EFG --K

@@ -1,0 +1,14 @@
+# Airbus A320: 150 seats
+airline PR
+type A320
+from 2017-12-18
+until 2019-04-23
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Air_A320-200_V1.php, as Common Crawl kept it
+
+class business
+1-3 AC DF
+class economy
+21-22 ABC DEF
+31-33 ABC DEF
+34-35 ABC DEF more exit
+36-51 ABC DEF

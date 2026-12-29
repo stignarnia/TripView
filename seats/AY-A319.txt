@@ -1,0 +1,23 @@
+# Airbus A319: 131 seats
+airline AY
+type A319
+from 2015-09-04
+until 2025-07-13
+wing 8-14
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1 AC - more
+2 AC DF more:DF
+3-4 AC DF
+class economy
+5-9 ABC DEF
+10 ABC DEF more exit
+11-23 ABC DEF
+24 - DEF dark:F
+wc galley
+exit
+galley galley

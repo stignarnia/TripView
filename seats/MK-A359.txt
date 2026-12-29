@@ -1,0 +1,33 @@
+# Airbus A350-900: 326 seats
+airline MK
+type A359
+from 2019-08-17
+until 2025-09-17
+wing 12-28
+source seatguru.com/airlines/Air_Mauritius/Air_Mauritius_Airbus_A350-900.php, as the Internet Archive kept it
+
+galley - galley
+exit
+- galley galley
+galley galley galley
+class business
+1 A EF J
+2 A DG J
+3 A EF J
+4 A DG J
+5 A EF J
+6 A DG J
+7 A EF J
+exit
+class economy
+10 ABC DEF GHJ more
+11-12 ABC DEF GHJ
+14-28 ABC DEF GHJ
+exit
+30 -BC DEF GH- more exit
+31 ABC DEF GHJ more:AJ
+32-44 ABC DEF GHJ
+45 - DEF -
+- galley -
+exit
+- galley -

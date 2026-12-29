@@ -1,0 +1,19 @@
+# Airbus A340-600: 306 seats
+airline QR
+type A346
+from 2016-12-11
+until 2025-09-09
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A340-600.php, as Common Crawl kept it
+
+class first
+1-2 A EF K
+class business
+3-9 AB EF JK
+class economy
+10 AB DEFG JK more
+11-16 AB DEFG JK
+17 AB DEFG JK more:ABJK
+18-29 AB DEFG JK
+30 AB - JK more exit
+31-38 AB DEFG JK
+39-42 AB DEF- JK

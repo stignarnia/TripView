@@ -1,0 +1,33 @@
+# Boeing 787-9: 302 seats
+airline NZ
+type B789
+from 2014-01-30
+until 2025-08-16
+wing 37-49
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_787-9.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley wc
+class business
+1-6 A J K
+class premium
+23-25 AB DEF JK
+- galley -
+wc galley galley
+class economy
+34 - - -JK
+35 ABC DEF HJK more:ABCH
+36-49 ABC DEF HJK
+wc wc wc
+50 ABC galley HJK more exit
+51 ABC - HJK
+52-60 ABC DEF HJK
+61 ABC DEF HJK dark:AK
+62-63 ABC DEF HJK
+64 - DEF -
+65 wc DEF wc
+- galley -
+exit
+galley - galley
+- galley -

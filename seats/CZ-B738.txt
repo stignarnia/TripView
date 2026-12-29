@@ -1,0 +1,23 @@
+# Boeing 737-800: 164 seats
+airline CZ
+type B738
+from 2014-12-29
+until 2025-07-19
+wing 37-45
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_737-800A.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1-2 AC HK
+class premium
+31-34 ABC HJK
+class economy
+35-39 ABC HJK
+40-41 ABC HJK more exit
+42-56 ABC HJK
+wc wc
+exit
+galley galley

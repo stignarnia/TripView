@@ -1,0 +1,31 @@
+# Airbus A340-300: 251 seats
+airline LH
+type A343
+from 2015-08-21
+until 2025-06-15
+wing 11-27
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A340-300_E_new.php, as the Internet Archive kept it
+
+exit
+galley galley galley
+class business
+1-5 AC DG HK
+- galley -
+exit
+wc galley wc
+10-11 AC DG HK
+class premium
+15-16 AC DEG HK
+18-19 AC DEG HK
+class economy
+22 AC DE-G HK
+23-27 AC DEFG HK
+- - wc
+- - wc
+exit
+29 - DEFG - more exit
+30 AC DEFG HK more:ACHK exit:ACHK
+31-40 AC DEFG HK
+41-46 AC DE-G HK
+exit
+- galley -

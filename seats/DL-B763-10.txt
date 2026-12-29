@@ -1,0 +1,19 @@
+# Boeing 767-300ER: 211 seats
+airline DL
+type B763
+from 2013-01-23
+until 2013-02-25
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_767-300ER_C_Version_2.php, as the Internet Archive kept it
+
+class business
+1 AB CE FG more
+2-4 AB CE FG
+5 AB -E FG
+class economy
+14 - CDE -
+15 AB CDE FG more:ABFG
+16 AB CDE FG dark:AG
+17-19 AB CDE FG
+20 AB CDE FG more
+21-39 AB CDE FG
+40 AB - FG

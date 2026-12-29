@@ -1,0 +1,35 @@
+# Airbus A340-300: 314 seats
+airline WK
+type A343
+from 2017-02-08
+until 2025-10-01
+wing 18-27
+source seatguru.com/airlines/Edelweiss/Edelweiss_Air_A340-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class economy
+1-9 AB DEFG JK more
+10 - DEFG - more
+- galley wc
+exit
+- galley -
+class business
+11 A- DG K
+12 AB DG K
+14 A- DG K
+15 AB DG K
+16 A- DG K
+17 AB DG K
+class economy
+18-27 AB DEFG JK
+wc - wc
+exit
+28 - DEFG - more exit
+29 AB DEFG JK more:ABJK exit:ABJK
+30-40 AB DEFG JK
+41-44 AB DE-G JK
+45 wc DE-G wc
+exit
+- galley -

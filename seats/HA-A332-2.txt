@@ -1,0 +1,20 @@
+# Airbus A330-200: 294 seats
+airline HA
+type A332
+from 2015-10-08
+until 2018-10-16
+source seatguru.com/airlines/Hawaiian_Airlines/Hawaiian_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class first
+1 AB CG HJ more
+2-3 AB CG HJ
+class economy
+11 AB CDEG HJ more
+12-13 AB CDEG HJ
+14 AB CDEG HJ more
+15-31 AB CDEG HJ
+33 - CDEG - more exit
+34 AB CDEG HJ exit:ABHJ
+35-42 AB CDEG HJ
+43-46 AB C-EG HJ
+47 AB - HJ

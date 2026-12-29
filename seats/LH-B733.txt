@@ -1,0 +1,18 @@
+# Boeing 737-300: 124 seats
+airline LH
+type B733
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/Lufthansa/Lufthansa_Boeing_737-330.php, as the Internet Archive kept it
+
+class business
+1 A C--
+2-7 A CDF
+8 A CDF dark:AF
+9 A CDF
+class economy
+10-11 ABC DEF
+12 ABC DEF more
+14-16 ABC DEF
+18-25 ABC DEF
+26 ABC DEF dark:AF

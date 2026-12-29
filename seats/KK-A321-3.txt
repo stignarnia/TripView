@@ -1,0 +1,15 @@
+# Airbus A321-200: 216 seats
+airline KK
+type A321
+from 2015-03-15
+until 2015-07-02
+source seatguru.com/airlines/Atlasjet/Atlasjet_Airbus_A321-200_V2.php, as the Internet Archive kept it
+
+1-9 ABC DEF
+10 -BC DE-
+11 -BC DE- more
+12 ABC DEF more:AF
+13-23 ABC DEF
+24 -BC DE-
+25 ABC DEF more
+26-37 ABC DEF

@@ -1,0 +1,24 @@
+# Boeing 757-200: 184 seats
+airline HY
+type B752
+from 2019-07-21
+until 2025-09-08
+source seatguru.com/airlines/Uzbekistan_Airlines/Uzbekistan_Airways_Boeing_757-200_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 - DE more
+2 AC DE more:AC
+3-7 AC DE
+wc wc
+exit
+class economy
+8 - DE- more exit
+9 ABC DEF more:ABCF exit:ABC
+10-25 ABC DEF
+wc wc
+exit
+26 ABC DEF more exit
+27-34 ABC DEF
+exit

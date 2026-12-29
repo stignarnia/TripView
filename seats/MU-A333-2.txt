@@ -1,0 +1,18 @@
+# Airbus A330-300: 300 seats
+airline MU
+type A333
+from 2015-02-08
+until 2016-07-18
+source seatguru.com/airlines/China_Eastern/China_Eastern_Airbus_A330-300.php, as the Internet Archive kept it
+
+class business
+1-6 AC DG HJ
+7 - DG -
+class economy
+8-10 AC - HJ
+11 AC DEFG HJ more:DEFG
+12-25 AC DEFG HJ
+26 AC DEFG HJ more
+27-37 AC DEFG HJ
+38-41 AC DE-G HJ
+42-43 - DE-G -

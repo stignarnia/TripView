@@ -1,0 +1,37 @@
+# Airbus A330neo: 288 seats
+airline MK
+type A339
+from 2019-09-18
+until 2025-09-08
+wing 14-28
+source seatguru.com/airlines/Air_Mauritius/Air_Mauritius_Airbus_A330neo.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+- galley galley
+class business
+1 A EF J
+2 A DG J
+3 A EF J
+4 A DG J
+5 A EF J
+6 A DG J
+7 A EF J
+wc galley wc
+exit
+wc galley wc
+class economy
+10 AB CDEF GH more
+11-12 AB CDEF GH
+14-26 AB CDEF GH
+27 AB - GH
+28 AB wc GH
+- wc -
+exit
+30 AB CDEF GH more:ABGH exit:ABGH
+31-41 AB CDEF GH
+42-45 AB CDE- GH
+- galley wc
+exit
+- galley -

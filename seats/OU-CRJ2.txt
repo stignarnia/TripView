@@ -1,0 +1,21 @@
+# Bombardier CRJ-1000: 100 seats
+airline OU
+type CRJ2
+from 2019-08-25
+until 2025-09-08
+wing 16-20
+source seatguru.com/airlines/Croatia_Airlines/Croatia_Airlines_Bombardier_CRJ-1000.php, as the Internet Archive kept it
+
+- galley
+exit
+galley wc
+class business
+1 - DF more
+2 AC DF more:AC
+3 AC DF
+class economy
+4-12 AC DF
+14-16 AC DF
+17-18 AC DF more exit
+19-26 AC DF
+27 AC wc

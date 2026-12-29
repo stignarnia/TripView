@@ -1,0 +1,28 @@
+# Boeing 747-400: 276 seats
+airline BR
+type B744
+from 2013-05-25
+until 2017-05-29
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Boeing_747-400_Combi.php, as Common Crawl kept it
+
+deck main
+class premium
+20 A- CHK -
+21-22 A- CH -K
+23 AC - HK
+24 AC D--G HK more:DG
+25 AC D--G HK
+26 - D--G - more
+27 AC DEFG HK more:ACDGHK
+28-33 AC DEFG HK
+class economy
+35-37 ABC DEFG HJK
+38 ABC DEFG HJK dark:AK
+39-42 ABC DEFG HJK
+45 ABC - HJK
+46-51 ABC DEFG HJK
+52-53 ABC - HJK
+54 A-C - H-K
+deck upper
+6-8 AC - HK
+10-13 AC - HK

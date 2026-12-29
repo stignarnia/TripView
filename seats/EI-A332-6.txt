@@ -1,0 +1,16 @@
+# Airbus A330-200: 267 seats
+airline EI
+type A332
+from 2013-09-11
+until 2015-02-07
+source seatguru.com/airlines/Aer_Lingus/Aer_Lingus_Airbus_A330-200_B.php, as the Internet Archive kept it
+
+class business
+1-4 AC DG HK
+class economy
+11 AC DE-G HK more exit
+12-26 AC DEFG HK
+27-28 AC - HK
+29 AC DEFG HK more exit
+30-38 AC DEFG HK
+39-42 AC DE-G HK

@@ -1,0 +1,12 @@
+# Embraer 170 Saudia: 66 seats
+airline SV
+type E170
+from 2014-07-26
+until 2019-06-16
+source seatguru.com/airlines/Saudia/Saudia_Embraer_170.php, as Common Crawl kept it
+
+class business
+1-2 A JL
+class economy
+30 AC JL more exit
+31-44 AC JL

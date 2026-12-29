@@ -1,0 +1,17 @@
+# Boeing 717-200: 123 seats
+airline HA
+type B712
+from 2013-12-07
+until 2017-04-27
+source seatguru.com/airlines/Hawaiian_Airlines/Hawaiian_Airlines_Boeing_717-200.php, as Common Crawl kept it
+
+class business
+1 AB EF more
+class first
+2 AB EF
+class economy
+4 AB DEF more
+5-15 AB DEF
+16-17 AB DEF more exit
+18-25 AB DEF
+26 AB DEF dark

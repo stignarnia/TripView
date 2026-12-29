@@ -1,0 +1,18 @@
+# McDonnell Douglas MD-90 EVA Air: 152 seats
+airline BR
+type MD90
+from 2013-05-24
+until 2016-10-23
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_MD90.php, as Common Crawl kept it
+
+class business
+1-3 AC HK
+class economy
+5-12 ABC HK
+14-22 ABC HK
+23 -BC H- more
+24-25 ABC HK more
+26-29 ABC HK
+30-34 - HK
+35-36 ABC HK
+37 - HK

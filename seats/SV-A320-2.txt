@@ -1,0 +1,13 @@
+# Airbus A320: 116 seats
+airline SV
+type A320
+from 2014-07-24
+until 2025-08-09
+source seatguru.com/airlines/Saudia/Saudia_Airbus_A320_V2.php, as Common Crawl kept it
+
+class business
+1-5 AC JL
+class economy
+30 ABC JKL more
+31 ABC JKL more exit
+32-45 ABC JKL

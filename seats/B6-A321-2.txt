@@ -1,0 +1,29 @@
+# Airbus A321: 159 seats
+airline B6
+type A321
+from 2013-08-19
+until 2025-08-31
+wing 9-17
+source seatguru.com/airlines/JetBlue_Airways/Jetblue_Airways_Airbus_A321_transcon.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more exit
+2 A- -F
+3 AC DF
+4 A- -F
+5 AC DF
+wc -
+exit
+class economy
+6 ABC DEF more exit
+7-9 ABC DEF
+10-11 ABC DEF dark:AF
+12-17 ABC DEF
+exit
+18 ABC -EF more dark:AF exit
+19-29 ABC DEF
+wc -
+exit
+galley galley

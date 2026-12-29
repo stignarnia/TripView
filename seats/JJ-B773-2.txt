@@ -1,0 +1,21 @@
+# Boeing 777-300: 362 seats
+airline JJ
+type B773
+from 2016-06-20
+until 2017-10-07
+source seatguru.com/airlines/LATAM_Brasil/TAM_Airlines_Boeing_777-300.php, as the Internet Archive kept it
+
+class first
+1 A DG K
+class business
+5-12 AC DFG HK
+class economy
+15 ABC DEFG HJK more
+16-17 ABC DEFG HJK
+18 - DEFG -
+19 ABC DEFG HJK more exit:A
+20-33 ABC DEFG HJK
+34 ABC - HJK more dark:AK exit
+35 ABC DEFG HJK more:DEFG
+36-42 ABC DEFG HJK
+43-46 A-C DEFG H-K

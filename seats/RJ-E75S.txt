@@ -1,0 +1,13 @@
+# Embraer ERJ-175: 72 seats
+airline RJ
+type E75S
+from 2015-04-02
+until 2025-06-22
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Embraer_175.php, as Common Crawl kept it
+
+class business
+1 A HJ more:A
+2-4 A HJ
+class economy
+7 AB HJ more
+8-21 AB HJ

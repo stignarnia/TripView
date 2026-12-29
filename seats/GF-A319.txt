@@ -1,0 +1,15 @@
+# Airbus A319: 124 seats
+airline GF
+type A319
+from 2013-05-23
+until 2016-10-23
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2-4 AC DF
+class economy
+8-11 ABC DEF
+12 ABC DEF more
+14-26 ABC DEF

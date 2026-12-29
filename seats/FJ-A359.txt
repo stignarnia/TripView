@@ -1,0 +1,21 @@
+# Airbus A350-900: 334 seats
+airline FJ
+type A359
+from 2019-11-12
+until 2025-06-15
+source seatguru.com/airlines/Fiji_Airways/Fiji_Airways_Airbus_A350-900.php, as Common Crawl kept it
+
+class business
+11 A DG -
+12 A DG K
+15-20 A DG K
+21 - DG -
+class economy
+31 ABC DEG HJK more
+32 - - HJK more
+33-35 ABC DEG HJK more
+36-49 ABC DEG HJK
+51 -BC DEG HJ- more:DEG exit:DEG
+52 ABC DEG HJK more:AK
+53-65 ABC DEG HJK
+66 - DEG -

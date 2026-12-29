@@ -1,0 +1,21 @@
+# Boeing 737-700: 120 seats
+airline NH
+type B737
+from 2013-01-07
+until 2025-06-10
+wing 7-15
+source seatguru.com/airlines/ANA/ANA_Boeing_737-700_B.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-2 AC HK
+class economy
+5-10 ABC HJK
+exit
+11 A-C H-K exit
+12 ABC HJK more:AK
+13-23 ABC HJK
+wc wc
+exit
+galley galley

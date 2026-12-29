@@ -1,0 +1,18 @@
+# Bombardier CRJ-700 Lufthansa: 61 seats
+airline LH
+type CRJ7
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/Lufthansa/Lufthansa_CRJ-700.php, as the Internet Archive kept it
+
+class business
+1 A - more
+2 C D more:D
+3 A F
+4 C D
+5 A F
+class economy
+6-12 AC DF
+14 AC DF more
+15-16 AC DF
+18-20 AC DF

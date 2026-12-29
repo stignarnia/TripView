@@ -1,0 +1,19 @@
+# Airbus A320: 156 seats
+airline PG
+type A320
+from 2014-06-29
+until 2025-08-18
+wing 9-17
+source seatguru.com/airlines/Bangkok_Airways/Bangkok_Airways_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 A-C D-F exit
+2-3 A-C D-F
+4-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-28 ABC DEF
+wc wc
+exit
+wc wc

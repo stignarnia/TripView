@@ -1,0 +1,19 @@
+# Embraer E-175 US Airways: 80 seats
+airline US
+type E75S
+from 2013-05-22
+until 2015-10-10
+source seatguru.com/airlines/US_Airways/US_Airways_Embraer_EMB-175.php, as Common Crawl kept it
+
+class business
+1 - DF more
+class first
+2 A DF more:A
+3 A DF
+class economy
+4 AC DF more
+5-8 AC DF
+9 AC DF dark:AF
+10-13 AC DF
+14 AC DF dark:AF
+15-21 AC DF

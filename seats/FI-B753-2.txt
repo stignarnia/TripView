@@ -1,0 +1,24 @@
+# Boeing 757-300: 216 seats
+airline FI
+type B753
+from 2013-05-23
+until 2013-05-23
+source seatguru.com/airlines/Icelandair/Icelandair_Boeing_757-300.php, as Common Crawl kept it
+
+class business
+1 AC - more
+2 AC DF more:DF
+3-6 AC DF
+class economy
+7 - DEF more dark
+8 - DE- dark
+9 ABC DEF more:BCDE exit
+10-11 ABC DEF
+12 ABC DEF dark:AF
+13-19 ABC DEF
+20-21 ABC DEF more exit
+22-31 ABC DEF
+32 - DEF
+33 ABC DEF more exit
+34-39 ABC DEF
+40-41 ABC -

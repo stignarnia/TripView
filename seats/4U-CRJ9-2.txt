@@ -1,0 +1,16 @@
+# Bombardier CRJ-900 Germanwings: 91 seats
+airline 4U
+type CRJ9
+from 2014-03-10
+until 2014-04-23
+source seatguru.com/airlines/Germanwings/Germanwings_CRJ-900.php, as Common Crawl kept it
+
+class economy
+1 A- - more exit
+class business
+2 A F more:F
+3-4 A F
+class economy
+5-14 AC DF
+15-16 AC DF more exit
+17-25 AC DF

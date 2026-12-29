@@ -1,0 +1,68 @@
+# Airbus A380: 520 seats
+airline NH
+type A388
+from 2019-08-19
+until 2025-09-17
+wing 45-61
+source seatguru.com/airlines/ANA/ANA_NH_Airbus_A380.php, as the Internet Archive kept it
+
+deck main
+- wc -
+exit
+35 ABC - HJK more exit
+36-37 ABC - HJK
+38-42 ABC DEFG HJK
+43 - DEFG -
+- galley wc
+exit
+galley galley galley
+44 ABC galley HJK
+45-56 ABC DEFG HJK
+57 ABC wc HJK
+exit
+58 ABC wc HJK more exit
+59-68 ABC DEFG HJK
+69 ABC - -
+exit
+70 ABC DEFG HJK more:AK exit:BCHJ
+71-76 ABC DEFG HJK
+wc wc -
+- galley -
+exit
+galley - -
+- - galley
+deck upper
+wc - wc
+- galley -
+class first
+1-2 A DG K
+- galley -
+galley galley galley
+exit
+class business
+5 A EF K
+6 C DG H
+7 A EF K
+8 C DG H
+9 A EF K
+10 C DG H
+11 A EF K
+12 C DG H
+13 A EF K
+14 C DG H
+15 A EF K
+16 C DG H
+17 A EF K
+18 C DG H
+- wc -
+exit
+class premium
+20 - DFG -
+21 AC DFG HK more:ACHK exit:ACHK
+22-27 AC DFG HK
+exit
+28 AC DFG HK more exit:ACHK
+29-30 AC DFG HK
+- galley -
+- - wc
+galley - galley

@@ -1,0 +1,13 @@
+# Boeing 737 MAX 8: 176 seats
+airline HU
+type B38M
+from 2018-12-12
+until 2025-06-22
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_737_Max_8.php, as Common Crawl kept it
+
+class business
+11-12 AD GK
+class economy
+31-40 ABC HJK
+41-42 ABC HJK more exit
+43-58 ABC HJK

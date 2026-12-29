@@ -1,0 +1,22 @@
+# Boeing 737-800 V2 Copa Airlines: 155 seats
+airline CM
+type B738
+from 2013-01-23
+until 2013-02-02
+wing 11-22
+source seatguru.com/airlines/Copa_Airlines/Copa_Airlines_Boeing_737-800_B.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+1 galley EF
+2-4 AB EF
+class economy
+5-11 ABC DEF
+17-18 ABC DEF more
+19-32 ABC DEF
+33 wc DEF
+wc wc
+exit
+galley galley

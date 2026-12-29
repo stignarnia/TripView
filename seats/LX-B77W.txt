@@ -1,0 +1,32 @@
+# Boeing 777-300ER: 340 seats
+airline LX
+type B77W
+from 2017-12-17
+until 2025-07-11
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_Boeing_777-300ER.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+4 A- DG JK
+5 AB DG -K
+6 - DG -
+7 A- DG JK
+8 AB DG -K
+9 A- DG JK
+10 AB DG -K
+11 A- DG JK
+12 AB DG -K
+14 A- DG JK
+15 AB DG -K
+16 A- DG JK
+17 AB DG -K
+class economy
+22 - DEFG - more
+23 ABC DEFG HJK more:ABCHJK dark:AK exit:ABCHJK
+24-36 ABC DEFG HJK
+39 ABC - HJK more dark:AK
+40 ABC DEFG HJK more:DEFG
+41-49 ABC DEFG HJK
+50-51 AB- DEFG -JK
+52 - DEFG -

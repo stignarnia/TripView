@@ -1,0 +1,15 @@
+# ATR 72-600: 70 seats
+airline NF
+type AT76
+from 2019-08-20
+until 2025-09-17
+wing 6-11
+source seatguru.com/airlines/Air_Vanuatu/Air_Vanuatu_ATR_72-600.php, as the Internet Archive kept it
+
+exit
+exit
+1 AC DF more exit
+2-17 AC DF
+18 AC -
+exit
+wc galley

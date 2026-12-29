@@ -1,0 +1,20 @@
+# Airbus A320: 174 seats
+airline A3
+type A320
+from 2019-08-20
+until 2025-09-17
+wing 8-15
+source seatguru.com/airlines/Aegean_Airlines/Aegean_Airlines_Airbus_A320-200.php, as the Internet Archive kept it
+
+- galley
+exit
+1-9 ABC DEF more
+10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+14-30 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,16 @@
+# Boeing 787-9: 288 seats
+airline WY
+type B789
+from 2017-12-14
+until 2025-10-14
+source seatguru.com/airlines/Oman_Air/Oman_Air_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+10-12 AB DG JK
+14-15 AB DG JK
+class economy
+20 ABC DEF HJK more
+21-33 ABC DEF HJK
+34 ABC DEF HJK more exit
+35-47 ABC DEF HJK
+48-49 - DEF -

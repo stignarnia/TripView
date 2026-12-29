@@ -1,0 +1,33 @@
+# Boeing 757-300: 234 seats
+airline DL
+type B753
+from 2014-05-04
+until 2025-08-05
+wing 23-33
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_757-300_75Y.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-6 AB CD
+- galley
+wc wc
+exit
+class economy
+14 - DE- more exit
+15 ABC DEF more:ABCF exit:ABCF
+16-22 ABC DEF
+23-24 ABC DEF dark:AF
+25-26 ABC DEF
+exit
+27 ABC DEF more exit
+exit
+28 -BC DE- exit
+29 ABC DEF more:AF exit:AF
+30-40 ABC DEF
+wc -
+exit
+41 ABC DEF more exit
+42-49 ABC DEF
+exit
+galley galley

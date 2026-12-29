@@ -1,0 +1,13 @@
+# Airbus A319-100: 128 seats
+airline FV
+type A319
+from 2018-12-12
+until 2025-05-21
+source seatguru.com/airlines/Rossiya/Rossiya_Airlines_FV_Airbus_A319-100_A.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+3-8 ABC DEF
+9 ABC DEF more exit
+10-22 ABC DEF

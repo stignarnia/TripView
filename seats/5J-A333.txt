@@ -1,0 +1,38 @@
+# Airbus A330-300: 436 seats
+airline 5J
+type A333
+from 2015-10-23
+until 2025-10-08
+wing 20-33
+source seatguru.com/airlines/Cebu_Pacific/Cebu_Pacific_A330-300.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+1 - DEF -
+2 ABCDEF GHJ -
+3 A----- BCD EFGHJ
+4 ABCDE- FGH ----J
+5-7 ABC--- DEF --GHJ
+8 A----- BCD EFGHJ
+9 ABCDE- FGH ----J
+10 A----- BCD EFGHJ
+11 ABCDE- FGH ----J
+12 ABC--- DEF --GHJ
+14 - ABC DEF
+exit
+15 - DEF - more exit
+16 ABC--- DEF --GHJ more:BCGH exit:ABCGHJ
+17-21 ABC--- DEF --GHJ
+22 ABC--- DEF --GHJ dark:AJ
+23-35 ABC--- DEF --GHJ
+wc wc wc
+exit
+36 - DEF - more exit
+37 ABC--- DEF --GHJ more:ABCGHJ exit:ABCGHJ
+38-46 ABC--- DEF --GHJ
+47-53 AB---- DEF ---HJ
+54 - DEF -
+exit
+wc - wc
+galley - galley

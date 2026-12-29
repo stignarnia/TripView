@@ -1,0 +1,24 @@
+# McDonnell Douglas DC9-50 Delta: 120 seats
+airline DL
+type DC95
+from 2013-01-23
+until 2014-01-16
+wing 11-18
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_DC9-50.php, as the Internet Archive kept it
+
+exit
+- galley
+exit
+galley galley
+wc -
+class business
+1 AB CD more:CD
+class first
+2-4 AB CD
+class economy
+6 AB -EF more
+7 AB DEF more:D
+8-13 AB DEF
+14-15 AB DEF more
+16-26 AB DEF
+wc wc

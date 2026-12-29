@@ -1,0 +1,10 @@
+# ATR 72-500 Air New Zealand: 68 seats
+airline NZ
+type AT75
+from 2013-01-23
+until 2025-07-13
+wing 7-9
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Aerospatiale_ATR72.php, as the Internet Archive kept it
+
+1 AB CD more exit
+2-17 AB CD

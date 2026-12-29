@@ -1,0 +1,18 @@
+# Airbus A340-300: 302 seats
+airline MK
+type A343
+from 2019-08-17
+until 2025-09-15
+source seatguru.com/airlines/Air_Mauritius/Air_Mauritius_A340-300_V1.php, as the Internet Archive kept it
+
+class business
+1-5 AB DE GH
+6 AB DE -
+class economy
+8 AB CDEF - more:AB exit:AB
+9-12 AB CDEF GH
+14-27 AB CDEF GH
+28 AB CDEF GH more exit
+29-37 AB CDEF GH
+38-42 AB CDE- GH
+43 - CDE- -

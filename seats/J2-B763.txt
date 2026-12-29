@@ -1,0 +1,28 @@
+# Boeing 767-300ER: 186 seats
+airline J2
+type B763
+from 2019-04-05
+until 2025-09-08
+wing 12-22
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Boeing_767-300ER.php, as the Internet Archive kept it
+
+- galley galley
+exit
+- galley galley
+class business
+1-4 AB C DE
+5 - galley D-
+- - wc
+- galley -
+class economy
+9 AB - FG more
+10 AB CDE FG more:CDE
+11-16 AB CDE FG
+18-21 AB CDE FG
+22 AB - FG
+- wc -
+- wc wc
+24-33 AB CDE FG
+34 AB CDE FG dark:AG
+35 - CDE -
+exit

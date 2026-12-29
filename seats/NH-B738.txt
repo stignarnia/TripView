@@ -1,0 +1,23 @@
+# Boeing 737-800: 167 seats
+airline NH
+type B738
+from 2013-07-29
+until 2025-06-22
+wing 11-19
+source seatguru.com/airlines/ANA/ANA_Boeing_737-800_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-2 AC HK
+class economy
+5-13 ABC HJK
+exit
+14 ABC HJK more exit
+exit
+15 ABC HJK more exit
+16-30 ABC HJK
+31 galley HJK
+exit
+wc galley

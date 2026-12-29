@@ -1,0 +1,22 @@
+# Airbus A340-300 V2 Lufthansa: 241 seats
+airline LH
+type A343
+from 2013-01-24
+until 2013-04-07
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A340-300_B.php, as the Internet Archive kept it
+
+class first
+1-2 A EF K
+class business
+3-4 AB EF JK
+10 AB EF JK more
+11-12 AB EF JK
+14 AB EF JK
+class economy
+20 AC DE-G HK more
+21 AC DEFG HK more:DG
+22-27 AC DEFG HK
+29 - DEFG - more
+30 AC DEFG HK more:CH
+31-40 AC DEFG HK
+41-46 AC DE-G HK

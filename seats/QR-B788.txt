@@ -1,0 +1,19 @@
+# Boeing 787-8: 254 seats
+airline QR
+type B788
+from 2015-06-29
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+1-5 A EF K
+6 - EF -
+class economy
+10 ABC DEF HJK more
+11-12 ABC DEF HJK
+14-25 ABC DEF HJK
+26 ABC DEF HJK more:ABCHJK dark:AK exit
+27-33 ABC DEF HJK
+34 ABC DEF HJK dark:AK
+35 ABC DEF HJK
+36 -BC DEF HJ-

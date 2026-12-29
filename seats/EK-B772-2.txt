@@ -1,0 +1,33 @@
+# Boeing 777-200: 346 seats
+airline EK
+type B772
+from 2013-01-23
+until 2016-08-07
+wing 12-26
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Boeing_777-200_2class.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class business
+1-6 AB DEF JK
+- galley -
+exit
+- galley -
+class economy
+8 AB- DEFG -JK more
+9 ABC DEFG HJK more:CH
+10-12 ABC DEFG HJK
+14-26 ABC DEFG HJK
+wc wc wc
+exit
+27 - DEFG - more
+28 ABC DEFG HJK more:ABCHJK
+29-36 ABC DEFG HJK
+37-39 AB- DEFG -JK
+40 wc DEFG wc
+41 - DEFG -
+- galley -
+exit
+galley - galley
+- galley -

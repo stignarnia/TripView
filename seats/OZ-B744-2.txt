@@ -1,0 +1,37 @@
+# Boeing 747-400 Combi: 264 seats
+airline OZ
+type B744
+from 2014-05-25
+until 2017-02-08
+wing 27-42
+source seatguru.com/airlines/Asiana/Asiana_Boeing_747-400_combi.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2-3 A - K
+4 A EF K
+- galley -
+exit
+- galley -
+class economy
+20 ABC DEFG HJK more
+21-25 ABC DEFG HJK
+27 AB- - galley more
+28 AB- galley -
+29 AB- - -
+30 ABC DEFG HJK more:C
+31-37 ABC DEFG HJK
+38 ABC - HJK more
+39 ABC - HJK
+40-45 ABC DEFG HJK
+46 ABC - HJK
+47 ABC galley HJK
+- galley -
+deck upper
+exit
+exit
+7-9 AB - JK
+10 AB - JK more
+11-12 AB - JK
+- - wc

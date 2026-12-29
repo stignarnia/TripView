@@ -1,0 +1,25 @@
+# Airbus A321neo: 200 seats
+airline B6
+type A21N
+from 2019-10-15
+until 2025-08-31
+wing 14-21
+source seatguru.com/airlines/JetBlue_Airways/JetBlue_Airways_B6_Airbus_A321neo_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF
+2-4 ABC DEF more
+5-15 ABC DEF
+exit
+16 ABC DEF more exit
+exit
+17-18 ABC DEF more
+19-23 ABC DEF
+exit
+24 -BC DEF more exit
+25 ABC DEF more:A
+26-33 ABC DEF
+34 ABC galley
+exit
+wc galley

@@ -1,0 +1,32 @@
+# Airbus A330-300: 283 seats
+airline EW
+type A333
+from 2019-10-15
+until 2025-10-14
+wing 10-28
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_EW_Airbus_A330-300_A.php, as the Internet Archive kept it
+
+wc galley -
+exit
+galley galley galley
+class business
+1-5 AC DG HK
+- galley -
+exit
+wc galley wc
+class premium
+10-12 AC DEG HK
+14 AC DEG HK
+class economy
+16 - DE-G - more
+18-20 AC DEFG HK more
+21 AC DEFG HK more:ACHK
+22-28 AC DEFG HK
+- wc -
+exit
+29 - DEFG -
+30 AC DEFG HK more:ACHK exit:ACHK
+31-40 AC DEFG HK
+41-46 AC DE-G HK
+exit
+- galley -

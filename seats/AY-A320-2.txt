@@ -1,0 +1,12 @@
+# Airbus A320: 159 seats
+airline AY
+type A320
+from 2013-04-26
+until 2016-01-21
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A320.php, as the Internet Archive kept it
+
+1 ABC DEF more
+2-9 ABC DEF
+10-11 ABC DEF more
+12-26 ABC DEF
+27 ABC -

@@ -1,0 +1,24 @@
+# rouge - Airbus A320-200: 162 seats
+airline AC
+type A320
+from 2019-08-17
+until 2025-06-14
+wing 17-24
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A320_Rouge.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC DF
+class economy
+12-18 ABC DEF
+exit
+19 ABC DEF more exit
+exit
+20 ABC DEF more exit
+21 ABC DEF
+22 ABC DEF more
+23-36 ABC DEF
+wc wc
+exit
+galley galley

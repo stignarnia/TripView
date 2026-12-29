@@ -1,0 +1,23 @@
+# Boeing 737-800: 150 seats
+airline BW
+type B738
+from 2020-08-06
+until 2025-10-16
+wing 8-15
+source seatguru.com/airlines/Caribbean_Airlines/Caribbean_Airlines_Boeing_737-800_V2.php, as the Internet Archive kept it
+
+wc -
+class business
+1 AC DF more
+2-3 AC DF
+class premium
+4-10 ABC DEF more
+exit
+class economy
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-26 ABC DEF
+wc wc
+exit
+galley galley

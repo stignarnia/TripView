@@ -1,0 +1,14 @@
+# Embraer E-170 US Airways: 69 seats
+airline US
+type E170
+from 2013-05-22
+until 2015-10-09
+source seatguru.com/airlines/US_Airways/US_Airways_Embraer_EMB-170.php, as Common Crawl kept it
+
+class business
+1 A DF more exit
+class first
+2-3 A DF
+class economy
+4 AC DF more
+5-18 AC DF

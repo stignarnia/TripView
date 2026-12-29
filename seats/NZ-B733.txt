@@ -1,0 +1,13 @@
+# Boeing 737-300: 133 seats
+airline NZ
+type B733
+from 2013-01-23
+until 2016-07-29
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_737-300.php, as the Internet Archive kept it
+
+1 - DEF
+2-9 ABC DEF more
+10 ABC DEF
+11 -BC DE- more
+12 ABC DEF more
+13-23 ABC DEF

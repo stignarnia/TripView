@@ -1,0 +1,25 @@
+# Boeing 777-200: 310 seats
+airline CA
+type B772
+from 2014-12-02
+until 2025-07-07
+wing 33-46
+source seatguru.com/airlines/Air_China/Air_China_Boeing_777-200_B.php, as the Internet Archive kept it
+
+wc - -
+exit
+class business
+11-15 AC DH JL
+- wc -
+class premium
+31-37 AC DEFGH JL
+class economy
+38 AC DEFGH JL more
+39-47 AC DEFGH JL
+wc wc -
+48 - DEFGH - more exit
+49 AC DEFGH JL more:ACJL exit:ACJL
+50-58 AC DEFGH JL
+59-62 AC DEF-H JL
+- wc -
+exit

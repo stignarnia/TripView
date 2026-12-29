@@ -1,0 +1,34 @@
+# Boeing 787-9: 294 seats
+airline TN
+type B789
+from 2019-08-22
+until 2025-10-10
+wing 14-28
+source seatguru.com/airlines/Air_Tahiti_Nui/Air_Tahiti_Nui_TN_Boeing_787-9.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley galley
+class business
+1-5 AB DE KL
+galley galley galley
+- galley -
+exit
+class premium
+10-12 AB DEF KL
+14 AB DEF KL
+15 AB - KL
+class economy
+18-28 ABC DEF JKL
+- galley -
+exit
+31 ABC - JKL more:BCJK dark:AL exit
+32 ABC DEF JKL more:DEF
+33-41 ABC DEF JKL
+42 ABC DEF JKL dark:AL
+43-44 ABC DEF JKL
+45-46 AB- DEF -
+- galley -
+exit
+galley - galley
+- galley -

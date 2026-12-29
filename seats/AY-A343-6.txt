@@ -1,0 +1,20 @@
+# Airbus A340-300: 263 seats
+airline AY
+type A343
+from 2013-03-20
+until 2016-01-13
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A340-300.php, as the Internet Archive kept it
+
+class business
+1-5 AC DH JL
+6 AC DH JL more
+7 AC DH JL
+class economy
+21 AC DE-H JL
+22 AC DEGH JL more:DH
+23-33 AC DEGH JL
+41 AC - JL more
+42 AC DEGH JL more:DEGH
+43-51 AC DEGH JL
+52-55 AC DE-H JL
+56-57 - DE-H -

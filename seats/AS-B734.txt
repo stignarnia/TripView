@@ -1,0 +1,25 @@
+# Boeing 737-400: 144 seats
+airline AS
+type B734
+from 2013-03-02
+until 2017-02-08
+wing 11-20
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Boeing_737-400.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1 AC DF
+class first
+2-3 AC DF
+class economy
+6 ABC DEF more:DEF
+7-11 ABC DEF
+15 ABC DEF
+16-17 ABC DEF more
+18-30 ABC DEF
+wc wc
+exit
+galley galley

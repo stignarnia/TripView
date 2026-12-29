@@ -1,0 +1,21 @@
+# Boeing 737-800: 154 seats
+airline MS
+type B738
+from 2019-03-21
+until 2025-06-01
+wing 25-33
+source seatguru.com/airlines/Egyptair/Egyptair_Boeing_737-800B.php, as the Internet Archive kept it
+
+exit
+- galley
+exit
+wc -
+class business
+8-11 AC HK
+class economy
+20-25 ABC HJK
+26-27 ABC HJK more exit
+28-42 ABC HJK
+wc wc
+exit
+galley galley

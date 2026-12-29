@@ -1,0 +1,20 @@
+# Boeing 757-200 V4 US Airways: 160 seats
+airline US
+type B752
+from 2013-05-19
+until 2013-05-21
+source seatguru.com/airlines/US_Airways/US_Airways_Boeing_757-200_D.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2 AC DF
+3 AC -F
+class economy
+4 ABC DEF more
+5 - DEF
+6 - D-F more
+7 ABC DEF more
+8-12 ABC DEF
+14-22 ABC DEF
+24 ABC DEF more
+25-31 ABC DEF

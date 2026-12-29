@@ -1,0 +1,23 @@
+# Airbus A321: 172 seats
+airline KA
+type A321
+from 2015-05-02
+until 2025-10-18
+wing 24-33
+source seatguru.com/airlines/Dragonair/Dragonair_Airlines_Airbus_A321-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+10-12 AC HK
+15-17 AC HK
+exit
+- galley
+class economy
+22-32 ABC HJK
+33 -BC HJ-
+exit
+35 ABC HJK more exit
+36-47 ABC HJK
+exit
+galley galley

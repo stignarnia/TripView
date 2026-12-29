@@ -1,0 +1,17 @@
+# Embraer E-190 China Airlines: 104 seats
+airline CI
+type E190
+from 2013-01-23
+until 2025-07-12
+wing 10-18
+source seatguru.com/airlines/China_Airlines/China_Airlines_Embraer_190.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+1-11 AB CD
+exit
+12 AB CD more exit
+14-27 AB CD
+exit
+wc galley

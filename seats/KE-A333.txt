@@ -1,0 +1,15 @@
+# Airbus A330-300: 276 seats
+airline KE
+type A333
+from 2013-05-21
+until 2025-06-22
+source seatguru.com/airlines/Korean_Air/Korean_Air_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1 AB DE GH
+7-9 AB DE GH
+class economy
+28-45 AB CDEF GH
+46 AB - GH more exit
+47-56 AB CDEF GH
+57-60 AB -DE- GH

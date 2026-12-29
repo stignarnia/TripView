@@ -1,0 +1,32 @@
+# Boeing 777-300ER: 414 seats
+airline LA
+type B77W
+from 2019-12-12
+until 2025-09-09
+source seatguru.com/airlines/LATAM_Chile/LATAM_LA_Boeing_777-300ER_A.php, as Common Crawl kept it
+
+class business
+1 A EF L
+2 C DH J
+3 A EF L
+4 C DH J
+5 A EF L
+6 C DH J
+7 - EF -
+8 A DH L
+9 C EF J
+10 A DH L
+class premium
+12-16 ABC DEFH JKL more
+class economy
+17-20 ABC DEFH JKL
+21 - DEFH JKL
+22 - - JKL
+23 - DEFH -
+24 ABC DEFH JKL more:ABCJKL exit:ABCJKL
+25-37 ABC DEFH JKL
+38 ABC - JKL
+39 ABC - JKL more exit
+40-49 ABC DEFH JKL
+50-51 AB- DEFH -KL
+52 - DEFH -

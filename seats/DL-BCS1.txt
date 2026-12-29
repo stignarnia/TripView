@@ -1,0 +1,24 @@
+# Airbus A220-100: 109 seats
+airline DL
+type BCS1
+from 2019-07-19
+until 2025-10-22
+wing 14-19
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_DL_Airbus_A220-100.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-3 AB CD
+class economy
+10-12 AB CDE more
+13-14 AB CDE
+exit
+15 AB CD- more:AB exit
+16 AB CDE more:CDE exit:CDE
+17-28 AB CDE
+29 - CDE
+wc -
+- wc
+exit
+galley galley

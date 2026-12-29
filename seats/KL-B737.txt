@@ -1,0 +1,20 @@
+# Boeing 737-700: 132 seats
+airline KL
+type B737
+from 2019-08-17
+until 2025-10-16
+wing 6-16
+source seatguru.com/airlines/KLM/KLM_Boeing_737-700.php, as the Internet Archive kept it
+
+galley galley
+exit
+class business
+1-5 ACD F
+class economy
+6-10 ABC DEF
+exit
+11 -BC DE- more exit
+12 ABC DEF more:AF
+14-25 ABC DEF
+exit
+galley galley

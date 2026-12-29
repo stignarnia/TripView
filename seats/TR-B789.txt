@@ -1,0 +1,22 @@
+# Boeing 787-9: 375 seats
+airline TR
+type B789
+from 2017-12-11
+until 2025-06-21
+source seatguru.com/airlines/Scoot_Airlines/Scoot_Airlines_Boeing_787-900.php, as Common Crawl kept it
+
+class business
+1-5 AC DEF HK
+class economy
+6 ABC DEF HJK more
+7-10 ABC DEF HJK
+11 ABC DEF HJK more
+12-28 ABC DEF HJK
+29 ABC - - dark:A
+30 - DEF - more exit
+31 ABC DEF HJK more:ABCHJK exit:ABCHJK
+32-41 ABC DEF HJK
+42 ABC DEF HJK dark:AK
+43 ABC DEF HJK
+44 A-C DEF H-K
+45 - DEF -

@@ -1,0 +1,31 @@
+# Airbus A330-300: 280 seats
+airline KA
+type A333
+from 2015-05-03
+until 2025-06-14
+wing 18-33
+source seatguru.com/airlines/Dragonair/Dragonair_Airlines_Airbus_A330-300_A.php, as the Internet Archive kept it
+
+- galley -
+exit
+wc - wc
+class first
+1-2 A DG K
+class business
+10-12 AC DG HK
+15 AC DG HK
+wc galley wc
+exit
+- galley -
+16-18 AC DG HK
+class economy
+22-33 AC DEFG HK
+34 AC - HK
+exit
+35 AC DEFG HK more:ACHK exit:ACHK
+36-46 AC DEFG HK
+47-50 AC DEF- HK
+51 - DEF- -
+52 wc DEF- -
+exit
+- galley -

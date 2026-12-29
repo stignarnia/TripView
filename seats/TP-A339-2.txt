@@ -1,0 +1,31 @@
+# Airbus A330-900neo: 298 seats
+airline TP
+type A339
+from 2019-07-17
+until 2019-11-21
+wing 14-24
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Airbus_A330-900neo.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+- galley -
+class business
+1 - EF -
+2-9 C DG H
+- galley -
+exit
+wc galley wc
+class premium
+10-21 AC DEFG HK
+class economy
+22-26 AC DEFG HK
+wc wc wc
+exit
+27 AC DEFG HK more exit
+28-39 AC DEFG HK
+40-42 AC DE-G HK
+43 - DE-G -
+wc galley wc
+exit
+wc - galley

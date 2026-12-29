@@ -1,0 +1,24 @@
+# Airbus A320: 136 seats
+airline EY
+type A320
+from 2025-07-17
+until 2025-07-17
+wing 6-12
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more
+2-4 AC DF
+class economy
+6 ABC DEF more
+7-8 ABC DEF
+exit
+9 ABC DEF more exit
+exit
+10 ABC DEF more exit
+11-25 ABC DEF
+wc wc
+exit
+galley galley

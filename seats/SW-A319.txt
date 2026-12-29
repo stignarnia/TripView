@@ -1,0 +1,23 @@
+# Airbus A319-100: 112 seats
+airline SW
+type A319
+from 2019-07-18
+until 2025-09-08
+wing 9-16
+source seatguru.com/airlines/Air_Namibia/Air_Namibia_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AC DE
+class economy
+9 ABC DEF more
+exit
+10 ABC DEF exit
+exit
+11 ABC DEF more exit
+12 ABC DEF
+14-25 ABC DEF
+wc wc
+exit
+galley galley

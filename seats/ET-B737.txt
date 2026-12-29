@@ -1,0 +1,22 @@
+# Boeing 737-700: 118 seats
+airline ET
+type B737
+from 2019-08-18
+until 2025-08-09
+wing 11-19
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Boeing_737-700_A.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+1 AC JL more
+2-4 AC JL
+class economy
+11 ABC JKL more
+12-14 ABC JKL
+15 ABC JKL more exit
+16-27 ABC JKL
+wc wc
+exit
+galley galley

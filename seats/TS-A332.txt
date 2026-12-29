@@ -1,0 +1,29 @@
+# Airbus A330-200: 345 seats
+airline TS
+type A332
+from 2019-08-23
+until 2025-09-08
+wing 21-33
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+exit
+class business
+1-2 AC DG HK
+class economy
+4 ABC - HJK more
+5-7 ABC DFG HJK
+8 - DFG -
+9 wc DFG wc
+exit
+10 - DFG -
+14 ABC DFG HJK more exit
+15 ABC DFG HJK dark:AK
+16-32 ABC DFG HJK
+33 - DFG -
+- wc -
+exit
+36 ABC DFG HJK more exit
+37-43 ABC DFG HJK
+44-49 A-C DFG H-K
+50 - DFG -
+exit

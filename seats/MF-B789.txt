@@ -1,0 +1,17 @@
+# Boeing 787-9: 290 seats
+airline MF
+type B789
+from 2017-12-17
+until 2025-09-11
+source seatguru.com/airlines/Xiamen_Airlines/Xiamen_Airlines_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+11-17 A DH L
+18 A - L
+class economy
+41 ABC DEH JKL more exit
+42-54 ABC DEH JKL
+55 ABC DEH JKL more exit
+56-68 ABC DEH JKL
+69 - DEH JK-
+70 - DEH -

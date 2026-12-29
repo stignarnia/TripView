@@ -1,0 +1,14 @@
+# Airbus A320: 154 seats
+airline TU
+type A320
+from 2018-12-13
+until 2025-06-22
+source seatguru.com/airlines/Tunisair/Tunisair_Airbus_A320_A.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-28 ABC DEF

@@ -1,0 +1,18 @@
+# Boeing 777-200ER: 292 seats
+airline TG
+type B772
+from 2014-07-25
+until 2025-10-08
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_777-200ER.php, as Common Crawl kept it
+
+class business
+11-12 AB EF JK
+14-15 AB EF JK
+16 AB EF JK dark:AK
+class economy
+31 ABC DEF HJK more
+32-47 ABC DEF HJK
+48 - DEF -
+50 ABC DEF HJK more:BCDEFHJ exit:ABCHJK
+51-60 ABC DEF HJK
+61 AB- DEF -JK

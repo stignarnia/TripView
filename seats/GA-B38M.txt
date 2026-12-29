@@ -1,0 +1,14 @@
+# Boeing 737 MAX 8: 170 seats
+airline GA
+type B38M
+from 2018-12-10
+until 2025-07-10
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_GA_Boeing_737_MAX_8.php, as Common Crawl kept it
+
+class business
+6 AC HK
+8 AC HK
+class economy
+21-29 ABC HJK
+30-31 ABC HJK more exit
+32-47 ABC HJK

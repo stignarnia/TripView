@@ -1,0 +1,16 @@
+# SATA Air Açores - Bombardier Q200: 21 seats
+airline S4
+type DH8B
+from 2019-08-22
+until 2025-08-13
+wing 3-5
+source seatguru.com/airlines/Azores_Airlines/Azores_Airlines_S4_Bombardier_Q200_C.php, as the Internet Archive kept it
+
+- wc
+- galley
+exit
+1 AC- DF exit
+2-3 AC- DF
+exit
+4 AC- DF more exit
+5 ACD EF more:E

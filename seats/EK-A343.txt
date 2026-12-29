@@ -1,0 +1,34 @@
+# Airbus A340-300: 267 seats
+airline EK
+type A343
+from 2013-01-23
+until 2016-08-08
+wing 10-25
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Airbus_A340-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+galley galley galley
+class first
+1-2 AB EF JK
+class business
+6-8 AB DEF JK
+galley galley galley
+exit
+galley galley galley
+wc - -
+9-11 AB DEF JK
+class economy
+16 AB DEFG JK more
+17-26 AB DEFG JK
+wc wc wc
+exit
+27 AB DEFG JK more:BDEFGJ
+28-38 AB DEFG JK
+39-41 AB DEF- JK
+42 galley DEF- JK
+43 - DEF- -
+wc - galley
+- galley -
+exit
+- galley galley

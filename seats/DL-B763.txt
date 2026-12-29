@@ -1,0 +1,28 @@
+# Boeing 767-300ER: 226 seats
+airline DL
+type B763
+from 2013-03-23
+until 2025-10-23
+wing 15-26
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_767-300ER_C.php, as the Internet Archive kept it
+
+- galley -
+exit
+wc galley wc
+class business
+1-5 A BC D
+6 A BC D dark:AD
+7 - BC -
+exit
+class economy
+13 AB CDE FG more
+14-19 AB CDE FG
+exit
+- wc -
+20 AB - FG exit
+exit
+21 AB wc FG more exit
+22-41 AB CDE FG
+42 - CDE wc
+- galley -
+exit

@@ -1,0 +1,28 @@
+# rouge - Airbus A321-200: 200 seats
+airline AC
+type A321
+from 2016-02-01
+until 2025-07-18
+wing 21-29
+source seatguru.com/airlines/Air_Canada/Air_Canada_Rouge_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AC DF
+class economy
+12 ABC DEF more
+13-15 ABC DEF
+16 -BC DE-
+exit
+17 ABC DEF more exit
+18-29 ABC DEF
+30 -BC DE-
+exit
+31 ABC DEF more exit
+32 ABC DEF more:DEF
+33-42 ABC DEF
+43 wc -EF
+wc wc
+exit
+galley galley

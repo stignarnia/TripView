@@ -1,0 +1,32 @@
+# Boeing 747-8: 368 seats
+airline KE
+type B748
+from 2017-12-17
+until 2025-07-16
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_747-8I.php, as Common Crawl kept it
+
+deck main
+class first
+1-3 A - J
+class business
+7 AB DE HJ more
+8-10 AB DE HJ
+11 - DE -
+class economy
+28 ABC - - more
+29-30 ABC - -
+31-37 ABC DEFG HJK
+38 ABC DEFG HJK more exit:ABCHJK
+39-45 ABC DEFG HJK
+46-47 ABC - HJK
+48 ABC - -
+49 -BC - HJ- more exit
+50 ABC - HJK more:AK
+51-59 ABC DEFG HJK
+60-63 -BC DEFG HJ-
+64-65 - DEFG -
+deck upper
+16-17 AB - HJ
+18 AB - HJ more exit
+19-20 AB - HJ
+21 - - HJ

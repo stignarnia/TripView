@@ -1,0 +1,23 @@
+# Airbus A340-600: 317 seats
+airline SA
+type A346
+from 2013-12-04
+until 2025-09-12
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A340-600.php, as Common Crawl kept it
+
+class business
+1-7 AC DG HK
+class economy
+36 AC DE-G HK more
+37 AC DEFG HK more:DG
+38 AC DEFG HK dark:AK
+39-44 AC DEFG HK
+45 AC DEFG HK more exit
+46 AC DEFG HK dark:AK
+47-57 AC DEFG HK
+58 - DEFG -
+62 AC - HK
+63-71 AC DEFG HK
+72 AC D--G HK
+73 AC DE-G HK more:D
+74 AC DE-G HK

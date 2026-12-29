@@ -1,0 +1,31 @@
+# McDonnell Douglas MD-11 KLM: 285 seats
+airline KL
+type MD11
+from 2013-01-23
+until 2014-10-18
+wing 12-18
+source seatguru.com/airlines/KLM/KLM_MD-11.php, as the Internet Archive kept it
+
+exit
+class business
+1-2 AB-EF HJ
+wc wc
+galley galley
+- galley
+- galley
+exit
+5 ABDEF GJ
+6 ABDEF -
+class economy
+7 - ----HJ more
+8 ABC DEFGHJ more:ABCDEFG
+9-12 ABC DEFGHJ
+14-19 ABC DEFGHJ
+exit
+21 - DEF---
+22 wc DEF---
+23 ABC DEFGHJ more:ABCGHJ
+24-38 ABC DEFGHJ
+39 AB- DEF-HJ
+40 wc DEF---
+wc wc

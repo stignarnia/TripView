@@ -1,0 +1,14 @@
+# Airbus A319: 116 seats
+airline RJ
+type A319
+from 2015-04-25
+until 2025-09-08
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1 AB -
+2-4 AB HJ
+class economy
+7-9 ABC GHJ
+10 ABC GHJ more exit
+11-23 ABC GHJ

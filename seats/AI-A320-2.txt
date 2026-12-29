@@ -1,0 +1,20 @@
+# Airbus A320: 140 seats
+airline AI
+type A320
+from 2015-03-08
+until 2025-06-12
+wing 6-13
+source seatguru.com/airlines/Air_India/Air_India_Airbus_A320_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more exit
+2-5 AC DF
+class economy
+6-8 ABC DEF
+9-10 ABC DEF more exit
+11-25 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,14 @@
+# Embraer 145: 50 seats
+airline MU
+type E145
+from 2014-09-20
+until 2016-07-31
+source seatguru.com/airlines/China_Eastern/China_Eastern_Embraer_EMB-145.php, as the Internet Archive kept it
+
+31 A - more
+32 A -
+33-34 A JL
+35 A JL more
+36-45 A JL
+46 A JL more
+47-48 A JL

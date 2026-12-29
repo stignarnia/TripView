@@ -1,0 +1,15 @@
+# Boeing 737 MAX 8: 160 seats
+airline FI
+type B38M
+from 2018-12-12
+until 2025-09-16
+source seatguru.com/airlines/Icelandair/Icelandair_Boeing_737_Max_8.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-7 ABC DEF
+8 ABC DEF dark:A
+9-11 ABC DEF
+12-13 ABC DEF more exit
+14-28 ABC DEF

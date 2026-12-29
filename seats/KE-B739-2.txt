@@ -1,0 +1,15 @@
+# Boeing 737-900ER: 159 seats
+airline KE
+type B739
+from 2013-05-19
+until 2025-09-08
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_737-900_ER.php, as Common Crawl kept it
+
+class business
+7-9 AB DE
+class economy
+28-35 ABC DEF
+36 ABC DEF more
+37 ABC DEF more exit
+38-51 ABC DEF
+52 - DEF

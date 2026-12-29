@@ -1,0 +1,19 @@
+# Airbus A340-300: 296 seats
+airline TN
+type A343
+from 2014-02-04
+until 2019-08-20
+source seatguru.com/airlines/Air_Tahiti_Nui/Air_Tahiti_Nui_Airbus_A340-300.php, as the Internet Archive kept it
+
+class business
+1 - DE -
+2-6 AB DE KL
+class economy
+10-12 AB DEFG KL
+14-27 AB DEFG KL
+28 AB - KL
+30 - DEFG - more exit
+31 AB DEFG KL more:ABKL exit:ABKL
+32-42 AB DEFG KL
+43-45 AB DEF- KL
+46 - DEF- -

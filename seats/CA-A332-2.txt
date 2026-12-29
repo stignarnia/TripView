@@ -1,0 +1,30 @@
+# Airbus A330-200: 237 seats
+airline CA
+type A332
+from 2014-12-17
+until 2025-08-12
+wing 15-41
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+class business
+11-13 AC DH JL
+- galley -
+exit
+wc galley galley
+14-15 AC DH JL
+class economy
+31 AC DE-H JL
+32 AC DEFH JL more:DH
+33-42 AC DEFH JL
+wc wc wc
+exit
+43 - DEFH - more exit
+44 AC DEFH JL more:ACJL exit:ACJL
+45-53 AC DEFH JL
+54-57 AC DE-H JL
+- galley -
+exit
+- galley -

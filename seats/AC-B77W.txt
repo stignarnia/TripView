@@ -1,0 +1,40 @@
+# Boeing 777-300ER: 450 seats
+airline AC
+type B77W
+from 2016-02-24
+until 2025-10-17
+wing 24-38
+source seatguru.com/airlines/Air_Canada/Air_Canada_Boeing_777-300ER_Three_Class_v4.php, as the Internet Archive kept it
+
+wc galley -
+wc - galley
+exit
+- galley -
+galley - galley
+class business
+1-7 A DG K
+exit
+galley wc galley
+class premium
+12-14 AC DEFG HK
+class economy
+18 ABC DEFG HJK more
+19 ABC DEFG HJK
+20 ABC DEFG HJK dark:AK
+21-24 ABC DEFG HJK
+25 ABC DEFG HJK dark:AK
+26-29 ABC DEFG HJK
+- wc -
+exit
+31 ABC DEFG HJK more dark:AK exit
+32-45 ABC DEFG HJK
+- wc -
+exit
+50 ABC DEFG HJK more exit
+51-59 ABC DEFG HJK
+60-62 A-C DEFG -JK
+63 - DEFG -
+galley galley galley
+exit
+wc - -
+- galley -

@@ -1,0 +1,19 @@
+# Airbus A319: 140 seats
+airline JU
+type A319
+from 2019-11-12
+until 2025-08-18
+wing 10-17
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_JU_Airbus_A319-100_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-10 ABC DEF
+exit
+11 ABC DEF more exit
+12-24 ABC DEF
+exit
+galley galley

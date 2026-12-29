@@ -1,0 +1,14 @@
+# Boeing 737-700: 134 seats
+airline FM
+type B737
+from 2018-07-18
+until 2025-09-08
+source seatguru.com/airlines/Shanghai_Airlines/Shanghai_Airlines_Boeing_737-700.php, as Common Crawl kept it
+
+class business
+6-7 AC JL
+class economy
+31-37 ABC JKL
+38 ABC JKL exit
+39 ABC JKL more exit
+40-51 ABC JKL

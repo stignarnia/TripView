@@ -1,0 +1,18 @@
+# Airbus A330-200: 260 seats
+airline IG
+type A332
+from 2018-12-12
+until 2020-02-25
+source seatguru.com/airlines/Meridiana_Airlines/Air_Italy_IG_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1-4 AB EF JK
+class economy
+10-12 AB DEFG JK
+14-25 AB DEFG JK
+26 AB DEF- JK
+27 AB DEF- -
+28 - DEFG -
+29 AB DEFG JK more:ABJK exit:ABJK
+30-37 AB DEFG JK
+38-41 AB DEF- JK

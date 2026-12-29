@@ -1,0 +1,39 @@
+# Boeing 777-300ER: 438 seats
+airline UU
+type B77W
+from 2019-08-20
+until 2025-10-16
+wing 20-26
+source seatguru.com/airlines/Air_Austral/Air_Austral_Boeing_777-300ER.php, as the Internet Archive kept it
+
+wc galley -
+wc galley galley
+exit
+class business
+1-2 AC DFH JL
+class premium
+3 AC - JL
+4-5 AC DEGH JL
+6 AC galley JL
+exit
+wc galley wc
+7-8 AC DEGH JL
+class economy
+10 ABC DEGH JKL more
+11-12 ABC DEGH JKL
+14-22 ABC DEGH JKL
+wc wc wc
+exit
+23 ABC DEGH JKL more exit
+24-35 ABC DEGH JKL
+36 ABC galley JKL
+37 ABC - JKL
+exit
+- galley -
+38-46 ABC DEGH JKL
+47-50 AB- DEGH -KL
+wc - -
+- wc -
+exit
+galley - galley
+- galley -

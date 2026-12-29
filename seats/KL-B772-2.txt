@@ -1,0 +1,40 @@
+# Boeing 777-200ER: 318 seats
+airline KL
+type B772
+from 2013-01-23
+until 2017-02-08
+wing 14-28
+source seatguru.com/airlines/KLM/KLM_Boeing_777-200.php, as the Internet Archive kept it
+
+galley - galley
+galley - galley
+- galley -
+exit
+wc galley wc
+class business
+1-4 AC DEF GJ
+5 AC DEF GJ dark:AJ
+- galley -
+exit
+wc galley galley
+class economy
+10 AB- DEF -HJ more
+11 ABC DEF GHJ more:CG
+12 ABC DEF GHJ
+14 ABC DEF GHJ dark:AJ
+15-20 ABC DEF GHJ
+21 ABC DEF GHJ dark:AJ
+22-27 ABC DEF GHJ
+28 - DEF -HJ
+wc wc wc
+exit
+30 - DEF - more exit
+31 ABC DEF GHJ more:ABCGHJ dark:AJ exit:ABCGHJ
+32-39 ABC DEF GHJ
+40 ABC DEF GHJ more:ABHJ
+41-43 ABC DEF GHJ
+44 AB- DEF -HJ
+- wc -
+- galley -
+exit
+- galley -

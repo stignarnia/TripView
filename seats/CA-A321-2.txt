@@ -1,0 +1,24 @@
+# Airbus A321: 177 seats
+airline CA
+type A321
+from 2014-12-27
+until 2025-07-13
+wing 18-24
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A321_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-4 AC JL
+class economy
+11-12 ABC JKL
+13 A-C J-L
+14 ABC JKL more exit
+15-24 ABC JKL
+wc wc
+25 A-C J-L more exit
+26 ABC JKL more:AL
+27-37 ABC JKL
+38 ABC wc
+exit
+galley galley

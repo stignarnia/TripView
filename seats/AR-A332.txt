@@ -1,0 +1,28 @@
+# Airbus A330-200: 272 seats
+airline AR
+type A332
+from 2015-08-28
+until 2025-07-19
+wing 16-28
+source seatguru.com/airlines/Aerolineas_Argentinas/Aerolineas_Argentinas_Airbus_A330-200.php, as the Internet Archive kept it
+
+galley - wc
+exit
+- galley -
+class business
+5-8 AB DE GH
+- galley -
+exit
+wc galley wc
+class economy
+14-16 AB CDEF GH
+17 AB CDEF GH dark:AH
+18-30 AB CDEF GH
+31 wc CDEF wc
+exit
+32 AB CDEF GH more exit
+33-41 AB CDEF GH
+42-45 AB CD-F GH
+- wc -
+exit
+- galley -

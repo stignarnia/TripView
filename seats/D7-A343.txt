@@ -1,0 +1,19 @@
+# Airbus A340-300: 327 seats
+airline D7
+type A343
+from 2013-04-30
+until 2013-05-21
+source seatguru.com/airlines/AirAsia_X/AirAsia_X_Airbus_A340-300.php, as the Internet Archive kept it
+
+class economy
+1-3 ABC DFG HJK
+5-10 ABC DFG HJK
+class business
+11-12 AB DG HK
+14 AB DG HK
+class economy
+16-25 ABC DFG HJK
+26 AB- - -JK
+27-35 ABC DFG HJK
+36-42 A-C DFG H-K
+43 A-C - H-K

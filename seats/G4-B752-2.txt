@@ -1,0 +1,15 @@
+# Boeing 757-200: 221 seats
+airline G4
+type B752
+from 2014-03-18
+until 2014-04-18
+source seatguru.com/airlines/Allegiant_Air/Allegiant_Air_Boeing_757-200.php, as the Internet Archive kept it
+
+2 ABC DEF more
+3-10 ABC DEF
+11 ABC DE- more
+12 ABC DEF more:DEF
+14-28 ABC DEF
+29-30 - DEF
+31 ABC DEF more
+32-40 ABC DEF

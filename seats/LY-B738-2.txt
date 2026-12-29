@@ -1,0 +1,13 @@
+# Boeing 737-800: 180 seats
+airline LY
+type B738
+from 2019-07-21
+until 2019-12-15
+source seatguru.com/airlines/El_Al/El_Al_Boeing_737-800_V2.php, as the Internet Archive kept it
+
+21-23 ABC HJK
+24-27 ABC HJK more
+28-32 ABC HJK
+44 ABC HJK more
+45 ABC HJK more exit
+46-61 ABC HJK

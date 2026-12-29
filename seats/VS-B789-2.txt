@@ -1,0 +1,22 @@
+# Boeing 787-9: 264 seats
+airline VS
+type B789
+from 2017-07-24
+until 2018-12-13
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_B787-900.php, as Common Crawl kept it
+
+class business
+1-6 A G K
+7 A G K dark:AK
+8-9 A G K
+10-11 A - K
+class premium
+21-25 AC DFG HK
+class economy
+45-46 ABC DFG HJK
+47 ABC DFG HJK more:ABCHJK
+48-51 ABC DFG HJK
+52 - DFG -
+53 ABC DFG HJK more
+54-66 ABC DFG HJK
+67-68 - DFG -

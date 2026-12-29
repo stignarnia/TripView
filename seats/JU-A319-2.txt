@@ -1,0 +1,14 @@
+# Airbus A319: 128 seats
+airline JU
+type A319
+from 2017-07-17
+until 2019-10-16
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_Airbus_A319-100_A.php, as the Internet Archive kept it
+
+class business
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-8 ABC DEF
+9 ABC DEF more exit
+10-22 ABC DEF

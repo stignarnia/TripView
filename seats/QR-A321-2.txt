@@ -1,0 +1,18 @@
+# Airbus A321: 182 seats
+airline QR
+type A321
+from 2017-12-17
+until 2025-07-19
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A321_182pax.php, as Common Crawl kept it
+
+class business
+1 AC DF more
+2-3 AC DF
+class economy
+8-10 ABC DEF
+11 -BC DE-
+12 ABC DEF more exit
+13-24 ABC DEF
+25 -BC DE-
+26 ABC DEF more exit
+27-36 ABC DEF

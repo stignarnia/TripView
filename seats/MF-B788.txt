@@ -1,0 +1,18 @@
+# Boeing 787-8: 237 seats
+airline MF
+type B788
+from 2017-12-12
+until 2025-08-12
+source seatguru.com/airlines/Xiamen_Airlines/Xiamen_Airlines_Boeing_787-8.php, as Common Crawl kept it
+
+class first
+1 A DH L
+class business
+11-13 AC DH JL
+class economy
+41 ABC DEH JKL more
+42-53 ABC DEH JKL
+54 ABC DEH JKL more exit
+55-63 ABC DEH JKL
+64 -BC DEH -
+65 - DEH -

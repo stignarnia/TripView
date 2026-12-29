@@ -1,0 +1,27 @@
+# Boeing 757-300: 265 seats
+airline DE
+type B753
+from 2014-08-14
+until 2015-05-29
+source seatguru.com/airlines/Condor_Flugdienst/Condor_Flugdienst_Boeing_757-300.php, as the Internet Archive kept it
+
+class premium
+1 ABC -
+2-8 ABC DEF
+9 - DEF
+class economy
+10 - DEF
+11 - DE- more
+12 ABC DEF more:ABCF
+14-16 ABC DEF
+18-25 ABC DEF
+class premium
+26 ABC DEF
+class economy
+27-28 ABC DEF more exit
+29-39 ABC DEF
+40 - DEF
+41 -BC - more exit
+42 ABC DEF more:ADEF exit:DEF
+43-49 ABC DEF
+50 ABC -

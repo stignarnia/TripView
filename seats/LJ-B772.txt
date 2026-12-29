@@ -1,0 +1,22 @@
+# Boeing 777-200ER: 393 seats
+airline LJ
+type B772
+from 2020-04-03
+until 2025-06-16
+source seatguru.com/airlines/Jin_Air/Jin_Air_Boeing_777-200ER.php, as Common Crawl kept it
+
+class premium
+1 AB- DEFG -JK more
+2 ABC DEFG HJK more:CH
+3 ABC DEFG HJK
+5-6 ABC DEFG HJK
+class economy
+28-29 ABC DEFG HJK
+30 ABC DEFG HJK dark:AK
+31 ABC DEFG HJK more exit
+32-49 ABC DEFG HJK
+50 ABC DEFG -
+51 ABC - HJK more exit
+52 ABC DEFG HJK more:DEFG exit:DEFG
+53-59 ABC DEFG HJK
+60-63 AB- DEFG -JK

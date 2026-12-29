@@ -1,0 +1,16 @@
+# Embraer E-190AR V1 Copa Airlines: 94 seats
+airline CM
+type E190
+from 2013-01-23
+until 2017-02-07
+source seatguru.com/airlines/Copa_Airlines/Copa_Airlines_Embraer_190_AR_A.php, as the Internet Archive kept it
+
+class business
+1 A - more
+2 A EF more:EF
+3-4 A EF
+class economy
+5 AC EF more:C
+6-10 AC EF
+17 AC EF more
+18-31 AC EF

@@ -1,0 +1,10 @@
+# Boeing 737-700: 148 seats
+airline HU
+type B737
+from 2014-03-08
+until 2025-08-13
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_737-700.php, as Common Crawl kept it
+
+1-11 ABC DEF
+12 -BC DE- more dark:BE exit
+13-25 ABC DEF

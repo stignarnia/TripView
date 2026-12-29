@@ -1,0 +1,31 @@
+# Airbus A330-300: 377 seats
+airline D7
+type A333
+from 2013-04-30
+until 2025-09-01
+wing 20-31
+source seatguru.com/airlines/AirAsia_X/AirAsia_X_Airbus_A330-300.php, as the Internet Archive kept it
+
+wc - galley
+exit
+class business
+1-2 AC DG HK
+class economy
+7 ABC DFG HJK more
+8-12 ABC DFG HJK
+14 ABC DFG HJK dark:AK
+exit
+- galley -
+15 - - HJK exit
+16 - DFG HJK
+17-33 ABC DFG HJK
+wc wc -
+exit
+34 - DFG - exit
+35 ABC DFG HJK exit:ABCHJK
+36-43 ABC DFG HJK
+44-51 A-C DFG H-K
+- galley -
+exit
+wc - wc
+- galley -

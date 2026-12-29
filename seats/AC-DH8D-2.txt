@@ -1,0 +1,13 @@
+# Bombardier Q400 Air Canada: 74 seats
+airline AC
+type DH8D
+from 2013-01-12
+until 2017-06-10
+wing 10-13
+source seatguru.com/airlines/Air_Canada/Air_Canada_Q400_B.php, as the Internet Archive kept it
+
+galley wc
+1 AB - more
+2 AB DF more:DF
+3-19 AB DF
+exit

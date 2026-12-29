@@ -1,0 +1,33 @@
+# Airbus A330-300 2-Class New Business Cathay Pacific: 262 seats
+airline CX
+type A333
+from 2013-01-23
+until 2013-01-26
+wing 21-41
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_A330_C.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+galley - -
+class business
+11-12 A DG K
+14-18 A DG K
+- galley -
+exit
+- - wc
+19 A DG -
+20-21 A DG K
+class economy
+30-40 AC DEFG HK
+41 AC DEFG wc
+- - wc
+wc wc -
+exit
+54 AC DEFG HK more:ACHK
+55-65 AC DEFG HK
+66-69 AC DE-G HK
+70 AC DE-G -
+- galley galley
+exit
+- galley -

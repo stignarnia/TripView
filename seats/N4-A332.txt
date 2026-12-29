@@ -1,0 +1,18 @@
+# Airbus A330-200: 279 seats
+airline N4
+type A332
+from 2017-12-14
+until 2025-08-05
+source seatguru.com/airlines/Nordwind_Airlines/Nordwind_Airlines_Airbus_A330_200.php, as Common Crawl kept it
+
+class business
+1-4 AB EF JK
+class economy
+5 AB DEF- JK
+6 AB DEFG JK more:DG
+7-22 AB DEFG JK
+23-24 - DEFG -
+25 AB DEFG JK more exit
+26-33 AB DEFG JK
+34-37 AB DEF- JK
+38 AB - JK

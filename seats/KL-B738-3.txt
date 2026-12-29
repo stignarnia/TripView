@@ -1,0 +1,23 @@
+# Boeing 737-800: 174 seats
+airline KL
+type B738
+from 2013-01-23
+until 2013-09-21
+wing 10-11
+source seatguru.com/airlines/KLM/KLM_Boeing_737-800.php, as the Internet Archive kept it
+
+wc galley
+galley galley
+galley -
+class business
+1-5 ABC DEF
+class economy
+6-7 ABC DEF
+8 ABC DEF dark:AF
+9 ABC DEF dark:A
+10-11 ABC DEF
+12 ABC DEF more
+14 ABC DEF more
+15-30 ABC DEF
+wc wc
+galley galley

@@ -1,0 +1,36 @@
+# Airbus A380-800: 450 seats
+airline QF
+type A388
+from 2013-05-24
+until 2013-05-24
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Airbus_A380.php, as Common Crawl kept it
+
+deck main
+class first
+1 A - K
+2-5 A F K
+class economy
+50 ABC - - more
+51 ABC - HJK more:HJK
+52-63 ABC DEFG HJK
+64 ABC - HJK
+66 ABC DEFG HJK more
+67-69 ABC DEFG HJK
+70 ABC -EFG HJK
+71 ABC DEFG HJK more:D
+72-77 ABC DEFG HJK
+79 -BC - HJ- more
+80 ABC - HJK more:AK
+81-86 ABC DEFG HJK
+87-88 - DEFG -
+deck upper
+class business
+11-13 AB EF JK
+16-22 AB EF JK
+24-25 AB EF JK
+class premium
+34 AB DEF JK more
+35-36 AB DEF JK more:ABJK
+37 - DEF -
+38 - DEF JK more
+39 - DEF -

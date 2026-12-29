@@ -1,0 +1,33 @@
+# Boeing 747-400: 335 seats
+airline KE
+type B744
+from 2013-05-21
+until 2019-09-19
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_747-400_B.php, as Common Crawl kept it
+
+deck main
+class first
+1 A- BH -J
+2-3 AB - HJ
+class business
+7 AB DEF HJ more
+8-9 AB DEF HJ
+10 AB - - more
+11 AB DEF HJ more:DEFHJ
+12 AB DEF HJ
+class economy
+28 ABC DEFG HJK more:ABC
+29-31 ABC DEFG HJK
+32 ABC - HJK more exit
+33 ABC - HJK
+34-40 ABC DEFG HJK
+41 ABC - HJK
+42 ABC - HJK more exit
+43-44 ABC - HJK
+45-52 ABC DEFG HJK
+53-56 -BC DEFG HJ-
+57 - DEFG -
+deck upper
+16-18 AB - HJ
+19 AB - HJ more exit
+20-21 AB - HJ

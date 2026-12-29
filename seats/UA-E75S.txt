@@ -1,0 +1,13 @@
+# Embraer EMB 175: 76 seats
+airline UA
+type E75S
+from 2017-03-25
+until 2025-09-17
+source seatguru.com/airlines/United_Airlines/United_Airlines_Embraer_Emb_175.php, as Common Crawl kept it
+
+class first
+1-4 A CD
+class economy
+7 AB CD more
+8-12 AB CD
+15-24 AB CD

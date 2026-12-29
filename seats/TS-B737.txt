@@ -1,0 +1,21 @@
+# Boeing 737-700: 144 seats
+airline TS
+type B737
+from 2018-03-29
+until 2025-06-02
+wing 8-16
+source seatguru.com/airlines/Air_Transat/Air_Transat_Boeing_737-700.php, as the Internet Archive kept it
+
+wc -
+exit
+class business
+1-2 AC HK
+class economy
+3-11 ABC HJK
+12 -BC HJ- more
+exit
+13 ABC HJK more exit
+14-25 ABC HJK
+wc wc
+exit
+galley galley

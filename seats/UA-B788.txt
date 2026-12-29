@@ -1,0 +1,22 @@
+# Boeing 787-8: 243 seats
+airline UA
+type B788
+from 2020-04-03
+until 2025-06-17
+source seatguru.com/airlines/United_Airlines/United_Airlines_UA_Boeing_787-8_B.php, as Common Crawl kept it
+
+class business
+1-7 A DF L
+class premium
+20-22 AC DEF JL
+class economy
+30 ABC DEF JKL
+31 ABC DEF JKL more
+32-33 ABC DEF JKL more:DEF
+34-39 ABC DEF JKL
+40 ABC - JKL
+42 ABC DEF JKL more:ABCJKL exit:ABCJKL
+43 ABC DEF JKL more:JKL
+44-51 ABC DEF JKL
+52 -BC DEF -
+53 - DEF -

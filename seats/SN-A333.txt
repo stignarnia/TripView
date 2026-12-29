@@ -1,0 +1,38 @@
+# Airbus A330-300: 288 seats
+airline SN
+type A333
+from 2013-07-03
+until 2025-09-07
+wing 19-29
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A330_300.php, as the Internet Archive kept it
+
+- - galley
+exit
+galley galley -
+class business
+1 A- DF -K
+2 AC E HK
+3 A- DF -K
+4 AC E HK
+5 A- DF -K
+6 AC E HK
+7 - DF -K
+- galley galley
+exit
+- galley -
+class economy
+14 AC D-FG HK
+15 AC DEFG HK more:DG
+16-18 AC DEFG HK
+19 AC DEFG HK dark:AK
+20-30 AC DEFG HK
+31 - DEFG -
+wc wc wc
+exit
+32 AC DEFG HK more exit
+33-42 AC DEFG HK
+43-46 AC D-FG HK
+47 wc D-FG -
+- galley -
+exit
+- galley -

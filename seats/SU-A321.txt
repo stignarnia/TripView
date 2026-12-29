@@ -1,0 +1,23 @@
+# Airbus A321: 183 seats
+airline SU
+type A321
+from 2019-05-07
+until 2025-07-19
+wing 15-22
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_A321_V2.php, as the Internet Archive kept it
+
+wc -
+exit
+- galley
+class business
+1-4 AC DF
+class economy
+8-10 ABC DEF
+11 ABC D-F more:BCD exit
+12 ABC DEF more:D
+13-22 ABC DEF
+wc wc
+23 ABC DEF more exit
+24-35 ABC DEF
+wc galley
+exit

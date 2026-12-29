@@ -1,0 +1,30 @@
+# Airbus A330-300: 322 seats
+airline EI
+type A333
+from 2013-09-25
+until 2016-06-05
+wing 16-28
+source seatguru.com/airlines/Aer_Lingus/Aer_Lingus_Airbus_A330-300.php, as the Internet Archive kept it
+
+- - galley
+exit
+wc galley wc
+class business
+1-4 AC DG HK
+class economy
+9 AC DE-G HK
+10 AC DEFG HK
+wc - wc
+exit
+11 AC galley HK more exit
+12 AC DEFG HK more:DEFG
+13-29 AC DEFG HK
+30 wc DEFG wc
+exit
+31 - DEFG -
+32 AC DEFG HK more exit
+33-43 AC DEFG HK
+44-47 AC DE-G HK
+48 - DE-G -
+exit
+galley - galley

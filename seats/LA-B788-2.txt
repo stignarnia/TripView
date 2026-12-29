@@ -1,0 +1,22 @@
+# Boeing 787-8: 247 seats
+airline LA
+type B788
+from 2016-06-19
+until 2016-06-19
+source seatguru.com/airlines/LATAM_Airlines/LAN_Airlines_Boeing_787_Dreamliner.php, as the Internet Archive kept it
+
+class business
+1-2 AC DH JL
+3 AC DH JL dark:AL
+4 AC DH JL more
+5 AC DH JL
+class economy
+12-24 ABC DFH JKL
+25 - DFH - more exit
+26 ABC DFH JKL more:ABCJKL exit:ABCJKL
+27-28 ABC DFH JKL
+29 ABC DFH JKL dark:AL
+30-33 ABC DFH JKL
+34 ABC DFH JKL dark:AL
+35 ABC DFH JKL
+36 A-C DFH J-L more:ACJL

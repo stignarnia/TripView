@@ -1,0 +1,28 @@
+# Airbus A330-300: 276 seats
+airline OK
+type A333
+from 2019-11-12
+until 2025-07-16
+wing 32-43
+source seatguru.com/airlines/Czech_Airlines/Czech_Airlines_Airbus_A330-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1 AB DE GH
+7-9 AB DE GH
+- galley -
+exit
+wc galley wc
+class economy
+28 AB CDEF GH more
+29-45 AB CDEF GH
+- wc -
+46 AB wc GH more exit
+47 AB CDEF GH more:CDEF
+48-56 AB CDEF GH
+57-60 AB -DE- GH
+wc galley wc
+exit
+- galley -

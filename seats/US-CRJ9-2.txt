@@ -1,0 +1,13 @@
+# Bombardier CRJ-900 V2 US Airways: 76 seats
+airline US
+type CRJ9
+from 2015-03-21
+until 2015-10-26
+source seatguru.com/airlines/US_Airways/US_Airways_Canadair_CRJ900_B.php, as the Internet Archive kept it
+
+class first
+1-4 A DF
+class economy
+8-14 AC DF
+15-16 AC DF more
+17-23 AC DF

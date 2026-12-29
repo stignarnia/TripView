@@ -1,0 +1,19 @@
+# Boeing 737-500: 108 seats
+airline UA
+type B735
+from 2013-05-21
+until 2013-05-23
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737-500_A.php, as Common Crawl kept it
+
+class business
+1 AB EF
+class first
+2 AB EF
+class economy
+7-8 ABC DEF
+10 ABC DEF
+11 ABC DEF dark:AF
+12 ABC DEF
+20 -BC DE- exit
+21 ABC DEF more:AF exit
+22-31 ABC DEF

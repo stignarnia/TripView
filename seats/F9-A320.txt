@@ -1,0 +1,13 @@
+# Airbus A320: 180 seats
+airline F9
+type A320
+from 2017-12-17
+until 2025-06-23
+source seatguru.com/airlines/Frontier_Airlines/Frontier_Airlines_Airbus_A320neo.php, as Common Crawl kept it
+
+1 ABC DEF more exit
+2-3 ABC DEF more
+4-11 ABC DEF
+12 ABC DEF more
+13 ABC DEF more exit
+14-30 ABC DEF

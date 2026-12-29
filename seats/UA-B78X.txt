@@ -1,0 +1,22 @@
+# Boeing 787-10: 318 seats
+airline UA
+type B78X
+from 2019-01-20
+until 2025-06-17
+source seatguru.com/airlines/United_Airlines/United_Airlines_UA_Boeing_787-10.php, as Common Crawl kept it
+
+class business
+1-11 A DF L
+class premium
+20-22 AC DEF JL
+class economy
+30 ABC DEF JKL
+31-34 ABC DEF JKL more
+35-39 ABC DEF JKL
+40 ABC - JKL
+42 ABC - JKL more dark:AL exit
+43 ABC - JKL
+44 ABC DEF JKL more:DEF
+45-58 ABC DEF JKL
+59 -BC DEF JK-
+60 - DEF -

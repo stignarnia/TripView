@@ -1,0 +1,17 @@
+# Bombardier Q400: 78 seats
+airline ET
+type DH8D
+from 2019-08-22
+until 2025-10-13
+wing 20-24
+source seatguru.com/airlines/Ethiopian_Airlines/Ethiopian_Airlines_Q400A.php, as the Internet Archive kept it
+
+- wc
+exit
+11 AC - more
+12 AC JL more:JL exit:JL
+13-19 AC JL
+20 AC JL dark:AL
+21-30 AC JL
+exit
+- galley

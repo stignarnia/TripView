@@ -1,0 +1,42 @@
+# Boeing 777-300: 364 seats
+airline EK
+type B773
+from 2013-01-23
+until 2013-11-25
+wing 17-27
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Boeing_777-300_3class.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class first
+1-2 AB EF JK
+class business
+6-7 AB DEF JK
+galley - galley
+- galley -
+exit
+8 AB DEF JK
+- galley -
+9-11 AB DEF JK
+class economy
+17-21 ABC DEFG HJK
+22 ABC wc HJK more
+- wc -
+23 ABC DEFG HJK more:DEFG
+wc - wc
+exit
+24-34 ABC DEFG HJK
+35-36 ABC - HJK
+wc galley wc
+37 ABC - HJK more
+- galley -
+38 ABC DEFG HJK more:DEFG
+exit
+39-45 ABC DEFG HJK
+46-49 AB- DEFG -JK
+50 - DEFG -
+- galley -
+exit
+- wc -
+- galley -

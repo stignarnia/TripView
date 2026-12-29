@@ -1,0 +1,24 @@
+# Airbus A350-900: 253 seats
+airline SQ
+type A359
+from 2017-03-25
+until 2025-05-20
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Airbus_A350-900.php, as Common Crawl kept it
+
+class business
+11-12 A DF K
+14-17 A DF K
+18 - DF -
+19 A DF K more
+20-22 A DF K
+class premium
+31 AC DEFG HK more
+32-33 AC DEFG HK
+class economy
+41 ABC DEG HJK more
+42-45 ABC DEG HJK
+46 ABC - HJK
+47 -BC DEG HJ- more exit
+48 ABC DEG HJK more:AK
+49-61 ABC DEG HJK
+62 - DEG -

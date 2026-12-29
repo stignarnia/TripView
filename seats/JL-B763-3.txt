@@ -1,0 +1,21 @@
+# Boeing 767-300ER: 252 seats
+airline JL
+type B763
+from 2019-08-17
+until 2025-06-18
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_767-300ER_V3.php, as Common Crawl kept it
+
+class first
+1 AC D HK
+class business
+5-11 AC DG HK
+class economy
+15 AC DEG HK more
+16-18 AC DEG HK
+19 AC DEG HK dark:AK
+20 AC DEG HK
+21 AC DEG -
+28 AC - HK more exit
+29 AC DEG HK more exit
+30-49 AC DEG HK
+50 AC DEG HK dark:AK

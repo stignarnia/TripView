@@ -1,0 +1,16 @@
+# Embraer E-190: 106 seats
+airline J2
+type E190
+from 2019-08-22
+until 2025-10-10
+wing 10-18
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Embraer_190.php, as the Internet Archive kept it
+
+wc galley
+1 - CD
+2 AB CD more:AB
+3-12 AB CD
+14 AB CD more exit
+15-28 AB CD
+exit
+wc galley

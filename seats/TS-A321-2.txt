@@ -1,0 +1,24 @@
+# Airbus A321-200: 186 seats
+airline TS
+type A321
+from 2019-08-22
+until 2025-08-07
+wing 17-25
+source seatguru.com/airlines/Air_Transat/Air_Transat_Airbus_A321-200_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC HK
+class economy
+3-8 ABC HJK
+exit
+15 ABC HJK more exit
+16-25 ABC HJK
+- wc
+exit
+26 -BC HJ- more exit
+27 ABC HJK more:AK
+28-38 ABC HJK
+wc -
+exit

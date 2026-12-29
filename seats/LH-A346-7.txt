@@ -1,0 +1,20 @@
+# Airbus A340-600: 326 seats
+airline LH
+type A346
+from 2015-02-19
+until 2015-03-04
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A340-600_B.php, as the Internet Archive kept it
+
+class first
+1-2 A DG K
+class business
+3-8 AC DG HK
+10-11 AC DG HK
+class economy
+22 AC DE-G HK
+23-38 AC DEFG HK
+39-40 AC DE-- HK
+41 AC - HK
+43-56 AC DEFG HK
+57 AC - HK
+58 - DE-G -

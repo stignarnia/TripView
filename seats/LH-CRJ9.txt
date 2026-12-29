@@ -1,0 +1,28 @@
+# Bombardier CRJ-900 Lufthansa: 79 seats
+airline LH
+type CRJ9
+from 2013-04-24
+until 2025-07-13
+wing 12-20
+source seatguru.com/airlines/Lufthansa/Lufthansa_CRJ-900.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1 A galley
+2 A F
+3 C D
+4 A F
+5 C D
+6 A F
+class economy
+7-12 AC DF
+14 AC DF
+15 AC DF dark:AF
+exit
+16 AC DF more exit
+exit
+18 AC DF more exit
+19-24 AC DF
+25 AC DF dark:AF
+galley wc

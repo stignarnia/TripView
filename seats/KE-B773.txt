@@ -1,0 +1,26 @@
+# Boeing 777-300: 338 seats
+airline KE
+type B773
+from 2013-05-22
+until 2025-06-16
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_777-300.php, as Common Crawl kept it
+
+class first
+1 AB DE HJ
+class business
+7-8 AB DEF HJ
+9 AB DEF HJ dark:AJ
+10-11 AB DEF HJ
+class economy
+28 ABC DEF GHJ more
+29-36 ABC DEF GHJ
+37 - DEF -
+38 AB- - -HJ more exit
+39 AB- - -HJ
+40 ABC DEF GHJ more:CDEFG
+41-50 ABC DEF GHJ
+51 ABC - -
+52 ABC - GHJ more exit
+53 ABC DEF GHJ more:DEF
+54-62 ABC DEF GHJ
+63 AB- DEF -HJ

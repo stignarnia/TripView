@@ -1,0 +1,27 @@
+# Airbus A330-200: 318 seats
+airline TX
+type A332
+from 2019-07-18
+until 2025-10-13
+wing 8-26
+source seatguru.com/airlines/Air_Caraibes/Air_Caraibes_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+1-7 AC DEFH JL
+exit
+galley galley galley
+- galley -
+8-12 AC DEFH JL
+14-25 AC DEFH JL
+26 AC wc JL
+wc wc wc
+exit
+27 - DEFH -
+28 AC DEFH JL more:ACJL exit:ACJL
+29-37 AC DEFH JL
+38-42 AC DE-H JL
+43 - DE-H -
+exit
+- galley -

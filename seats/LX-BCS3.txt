@@ -1,0 +1,13 @@
+# Bombardier CS300 SWISS: 145 seats
+airline LX
+type BCS3
+from 2017-12-18
+until 2025-06-22
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_Bombardier_CS300.php, as Common Crawl kept it
+
+class business
+1-6 AC DEF
+class economy
+7-11 AC DEF
+12 AC DEF more exit
+14-30 AC DEF

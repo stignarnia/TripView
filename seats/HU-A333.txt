@@ -1,0 +1,23 @@
+# Airbus A330-300: 292 seats
+airline HU
+type A333
+from 2016-06-27
+until 2025-09-15
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+11 C EF H
+12 A DG K
+15 C EF H
+16 A DG K
+17 C EF H
+18 A DG K
+19 C EF H
+20 A DG K
+class economy
+31-47 AC DEFG HK
+48 - DEFG - more exit
+49 AC DEFG HK more:ACHK exit:ACHK
+50-60 AC DEFG HK
+61-63 AC DE-G HK
+64 - DE-G -

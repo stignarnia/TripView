@@ -1,0 +1,17 @@
+# Airbus A321: 167 seats
+airline RJ
+type A321
+from 2015-04-01
+until 2025-09-08
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Airbus_A321.php, as Common Crawl kept it
+
+class business
+1-5 AB HJ
+class economy
+7 ABC GHJ
+8 ABC -HJ
+9 ABC GHJ more:G
+10-19 ABC GHJ
+20 -BC GH-
+21 ABC GHJ more exit
+22-31 ABC GHJ

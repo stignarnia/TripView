@@ -1,0 +1,23 @@
+# Airbus A319-100: 144 seats
+airline EW
+type A319
+from 2020-08-06
+until 2025-05-24
+wing 8-12
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_EW_Airbus_A319-100_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC DF
+class economy
+4-8 ABC DEF more
+exit
+9 ABC DEF more exit
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-26 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,25 @@
+# Airbus A330-200: 298 seats
+airline AB
+type A332
+from 2014-03-13
+until 2016-01-23
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Airbus_A330-200.php, as the Internet Archive kept it
+
+class business
+1 - EF -
+2 C DG H
+3 A EF K
+4 C DG H
+5 A EF K
+6 C - -
+class economy
+14 AC - HK
+15 AC DEFG HK dark:AK
+16-19 AC DEFG HK
+20 AC DEFG HK dark:AK
+21-33 AC DEFG HK
+34 - DEFG -
+36 AC DEFG HK more:DEFG
+37-46 AC DEFG HK
+47-50 AC DE-G HK
+51 - DE-G -

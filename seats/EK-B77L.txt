@@ -1,0 +1,37 @@
+# Boeing 777-200LR: 266 seats
+airline EK
+type B77L
+from 2013-01-23
+until 2025-09-17
+wing 17-24
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Boeing_777-200_LR_3class.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class first
+1 A EF J exit
+2 A EF J
+class business
+6-7 AB DEF JK
+galley galley galley
+exit
+wc galley wc
+8 AB DEF JK more exit
+9-11 AB DEF JK
+class economy
+17 ABC DEFG HJK
+18 ABC DEFG HJK dark:AK
+19-25 ABC DEFG HJK
+wc wc -
+- galley -
+exit
+26 ABC DEFG HJK more exit
+27-34 ABC DEFG HJK
+35-37 AB- DEFG -JK
+38 - DEFG -JK
+39 wc DEFG -JK
+- galley -
+exit
+galley - galley
+- galley -

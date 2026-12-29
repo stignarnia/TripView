@@ -1,0 +1,8 @@
+# Airbus A319: 144 seats
+airline AB
+type A319
+from 2013-10-17
+until 2013-10-17
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Airbus_A319-132.php, as the Internet Archive kept it
+
+1-24 ABC DEF

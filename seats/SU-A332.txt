@@ -1,0 +1,27 @@
+# Airbus A330-200: 241 seats
+airline SU
+type A332
+from 2025-05-20
+until 2025-05-20
+wing 6-23
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_330_200.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-3 AC DG HK
+4 AC galley HK
+5 AC DG HK more:DG
+6 AC DG HK
+class economy
+11 AC D-FG HK
+12-23 AC DEFG HK
+wc wc wc
+24 AC DEFG HK more:ACHK exit
+25-33 AC DEFG HK
+34-36 AC DE-G HK
+37 wc DE-G wc
+- galley -
+exit
+- galley -

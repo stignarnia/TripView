@@ -1,0 +1,23 @@
+# Airbus A330-300: 297 seats
+airline AY
+type A333
+from 2013-04-30
+until 2016-01-18
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A330-300_V3.php, as the Internet Archive kept it
+
+class business
+1 AC DH L
+2 C DH L
+3 AC DH L
+4 C DH L
+5 AC DH L
+6 C DH L
+7 AC DH L
+class economy
+21 AC DE-H JL more
+22-37 AC DEGH JL
+38 AC - -
+41 AC DEGH JL more
+42-53 AC DEGH JL
+54-56 AC DE-H JL
+57 - DE-H -

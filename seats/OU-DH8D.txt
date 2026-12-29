@@ -1,0 +1,17 @@
+# Bombardier Q400: 76 seats
+airline OU
+type DH8D
+from 2019-08-17
+until 2025-09-09
+wing 10-15
+source seatguru.com/airlines/Croatia_Airlines/Croatia_Airlines_Bombardier_Dash_8_Q400.php, as the Internet Archive kept it
+
+- wc
+class business
+1 AC -
+2 AC DF more:DF exit:DF
+3 AC DF
+class economy
+4-12 AC DF
+14-20 AC DF
+21 - DF

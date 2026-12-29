@@ -1,0 +1,17 @@
+# Airbus A319: 138 seats
+airline A3
+type A319
+from 2019-07-18
+until 2025-09-12
+wing 7-15
+source seatguru.com/airlines/Aegean_Airlines/Aegean_Airlines_Airbus_A319-100.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-10 ABC DEF more
+11 ABC DEF more exit
+12 ABC DEF
+14-24 ABC DEF
+wc wc
+exit
+galley galley

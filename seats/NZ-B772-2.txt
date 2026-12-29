@@ -1,0 +1,26 @@
+# Boeing 777-200ER: 312 seats
+airline NZ
+type B772
+from 2015-03-07
+until 2016-02-11
+wing 26-46
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Boeing_777-200_NL.php, as the Internet Archive kept it
+
+exit
+- galley -
+class business
+1 - BJ -
+2-7 A BJ K
+- galley -
+- galley -
+class premium
+23-27 AB DEFG HK
+class economy
+35-46 ABC DEFG HJK
+47 AB- - -JK more
+48 ABC DEFG HJK more:CH
+49-56 ABC DEFG HJK
+57-59 AB- DEFG -JK
+60-61 - DEFG -
+exit
+- galley -

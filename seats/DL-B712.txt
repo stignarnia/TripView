@@ -1,0 +1,25 @@
+# Boeing 717-200: 110 seats
+airline DL
+type B712
+from 2015-04-03
+until 2025-06-22
+wing 18-23
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_717.php, as the Internet Archive kept it
+
+- galley
+exit
+galley galley
+wc -
+class first
+1-3 AB CD
+class economy
+10 AB CDE more
+11-18 AB CDE
+exit
+19 AB CDE more exit
+exit
+20 -B CD- exit
+21 AB CDE more:AE
+22-28 AB CDE
+29 AB CDE dark:AE
+wc wc

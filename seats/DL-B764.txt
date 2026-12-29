@@ -1,0 +1,25 @@
+# Boeing 767-400ER: 246 seats
+airline DL
+type B764
+from 2014-05-18
+until 2025-10-20
+wing 16-27
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_767-400ER_B_Version_2.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley galley
+class business
+1-10 A BC D
+exit
+wc galley wc
+class economy
+15-27 AB CDE FG
+wc galley wc
+exit
+30 AB CDE FG more:ABFG exit:ABFG
+31-45 AB CDE FG
+46 wc CDE wc
+- galley -
+exit
+galley galley galley

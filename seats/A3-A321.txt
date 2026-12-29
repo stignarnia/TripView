@@ -1,0 +1,23 @@
+# Airbus A321: 196 seats
+airline A3
+type A321
+from 2019-04-05
+until 2025-08-13
+wing 12-21
+source seatguru.com/airlines/Aegean_Airlines/Aegean_Airlines_Airbus_A321-200.php, as the Internet Archive kept it
+
+- galley
+exit
+1-8 ABC DEF more
+exit
+9 -BC DE- more exit
+exit
+10 ABC DEF more:AF exit:AF
+11-12 ABC DEF
+14-23 ABC DEF
+24 ABC DEF more
+25-34 ABC DEF
+wc wc
+wc galley
+exit
+galley galley

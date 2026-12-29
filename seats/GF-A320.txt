@@ -1,0 +1,13 @@
+# Airbus A320: 136 seats
+airline GF
+type A320
+from 2013-05-22
+until 2025-09-08
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Airbus_A320.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+8-10 ABC DEF
+11-12 ABC DEF more exit
+14-28 ABC DEF

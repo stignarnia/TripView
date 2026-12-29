@@ -1,0 +1,14 @@
+# Airbus A320: 158 seats
+airline KA
+type A320
+from 2015-05-20
+until 2017-02-08
+source seatguru.com/airlines/Dragonair/Dragonair_Airlines_Airbus_A320-200.php, as the Internet Archive kept it
+
+class business
+10-11 AC HK
+class economy
+22-28 ABC HJK
+29-30 ABC HJK more
+31-33 ABC HJK
+35-47 ABC HJK

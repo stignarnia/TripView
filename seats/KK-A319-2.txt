@@ -1,0 +1,13 @@
+# Airbus A319-100: 134 seats
+airline KK
+type A319
+from 2015-01-23
+until 2017-02-08
+source seatguru.com/airlines/Atlasjet/Atlasjet_Airbus_A319-100.php, as the Internet Archive kept it
+
+class business
+1-2 AC DF
+class economy
+4-10 ABC DEF
+11 ABC DEF more
+12-24 ABC DEF

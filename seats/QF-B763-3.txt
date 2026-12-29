@@ -1,0 +1,17 @@
+# Boeing 767-336: 244 seats
+airline QF
+type B763
+from 2013-12-06
+until 2014-04-23
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_767-338-214_new.php, as Common Crawl kept it
+
+class business
+1-5 AB EF JK
+class economy
+23 AB DEF JK more
+24 AB DEF JK
+26-40 AB DEF JK
+43 AB DEF JK more:BDEFJ dark:AK exit
+44-54 AB DEF JK
+55 AB DEF -
+56-57 - DEF -

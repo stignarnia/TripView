@@ -1,0 +1,23 @@
+# Boeing 737-800: 170 seats
+airline NF
+type B738
+from 2019-04-05
+until 2025-06-07
+wing 10-16
+source seatguru.com/airlines/Air_Vanuatu/Air_Vanuatu_Boeing_737-800.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-12 ABC DEF
+13 ABC DEF more exit
+14 ABC DEF more
+15-29 ABC DEF
+wc wc
+exit
+galley galley

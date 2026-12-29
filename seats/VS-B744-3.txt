@@ -1,0 +1,37 @@
+# Boeing 747-400: 452 seats
+airline VS
+type B744
+from 2013-05-20
+until 2013-12-05
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_Boeing_747-400_3.php, as Common Crawl kept it
+
+deck main
+class business
+6-12 A - K
+class premium
+81 AC DEFG HK more
+82 AC DEFG HK
+class economy
+21 ABC DEFG HJK more
+22-24 ABC DEFG HJK
+25 ABC - HJK more
+26-29 ABC - HJK
+30-36 ABC DEFG HJK
+37 ABC DEFG HJK dark:AK
+38 ABC - HJK more
+39 ABC - HJK
+40-46 ABC DEFG HJK
+47-48 ABC - HJK
+49 ABC - HJK more:BCHJ exit
+50-53 ABC - HJK
+54 ABC DEFG HJK more:DEFG
+55-60 ABC DEFG HJK
+61-63 A-C DEFG H-K dark:AK
+64 A-C DEFG H-K
+65 - DEFG -
+deck upper
+70 AC - HK more
+71-74 AC - HK
+75 AC - HK more
+76-79 AC - HK
+80 - - HK

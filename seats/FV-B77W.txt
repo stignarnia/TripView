@@ -1,0 +1,18 @@
+# Boeing 777-300ER: 457 seats
+airline FV
+type B77W
+from 2018-12-11
+until 2025-06-13
+source seatguru.com/airlines/Rossiya/Rossiya_Airlines_FV_Boeing_777-300ER.php, as Common Crawl kept it
+
+class business
+1-3 AB DEF KL
+class economy
+4-21 ABC DEFG HKL
+22 ABC DEFG HKL more exit:ABCHKL
+23-34 ABC DEFG HKL
+35 - DEFG -
+36 ABC - HKL more exit
+37-44 ABC DEFG HKL
+45-47 AB- DEFG -KL
+48-49 - DEFG -KL

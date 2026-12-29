@@ -1,0 +1,13 @@
+# Boeing 737-700 Layout 2 SpiceJet: 134 seats
+airline SG
+type B737
+from 2019-08-17
+until 2025-08-05
+source seatguru.com/airlines/SpiceJet/SpiceJet_Boeing_737-700_V2.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+5-10 ABC DEF
+11-12 ABC DEF more exit
+13-25 ABC DEF

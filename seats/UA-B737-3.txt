@@ -1,0 +1,17 @@
+# Boeing 737-700: 118 seats
+airline UA
+type B737
+from 2013-05-18
+until 2025-05-15
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737-700_A.php, as Common Crawl kept it
+
+class first
+1 AB EF more:AB
+2-3 AB EF
+class economy
+7-8 ABC DEF
+10-11 ABC DEF dark:AF
+12 ABC DEF
+20 -BC DE- exit
+21 ABC DEF more:AF exit
+22-32 ABC DEF

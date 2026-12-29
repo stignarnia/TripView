@@ -1,0 +1,32 @@
+# Airbus A350-900 Layout 1: 297 seats
+airline AY
+type A359
+from 2016-01-29
+until 2025-07-14
+wing 11-30
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A350-900.php, as the Internet Archive kept it
+
+galley galley galley
+exit
+- galley -
+wc galley wc
+class business
+1-8 A DH L
+- galley -
+wc - wc
+9 - DH -
+10-12 A DH L
+class economy
+21 A-C DEH J-L
+22 ABC DEH JKL more:CJ
+23-33 ABC DEH JKL
+- wc -
+41 A-C DEH J-L more exit:ACJL
+42 ABC DEH JKL more:AL
+43-55 ABC DEH JKL
+56 wc DEH wc
+- galley -
+exit
+- galley -
+galley - galley
+- galley -

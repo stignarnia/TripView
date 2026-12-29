@@ -1,0 +1,38 @@
+# Boeing 747-400: 447 seats
+airline FV
+type B744
+from 2018-12-09
+until 2025-06-23
+source seatguru.com/airlines/Rossiya/Rossiya_Airlines_FV_Boeing_747-400_C.php, as Common Crawl kept it
+
+deck main
+class business
+1 - B- -
+2 A -C D
+3-4 A BC D
+class economy
+21 - - -KL more exit
+22 - - -KL
+23 - DEFG HKL more:DEFGH
+24-29 ABC DEFG HKL
+30 ABC - - more exit
+31-33 ABC - -
+34 ABC - HKL more:HKL
+35 ABC DEFG HKL more:DEFG
+36-41 ABC DEFG HKL
+42 - DEFG -
+43 - DEFG - more
+44 ABC DEFG HKL more:ABCHKL exit:ABCHKL
+45-52 ABC DEFG HKL
+53-54 ABC - HKL
+55 ABC - HKL more exit
+56-59 ABC - HKL
+60 ABC DEFG HKL more:DEFG
+61-66 ABC DEFG HKL
+67-70 AB- DEFG -KL
+71-72 - DEFG -
+deck upper
+5-7 AB - KL
+8 AB - KL exit
+9-10 AB - KL
+11 - - KL

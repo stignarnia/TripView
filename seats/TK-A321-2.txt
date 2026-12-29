@@ -1,0 +1,18 @@
+# Airbus A321: 178 seats
+airline TK
+type A321
+from 2018-12-10
+until 2025-09-08
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Airbus_A321_D.php, as Common Crawl kept it
+
+class business
+1 AB EF more
+2-5 AB EF
+class economy
+6 ABC DEF
+7 -BC DE- more exit
+8 ABC DEF more exit
+9-19 ABC DEF
+20 -BC DE- more exit
+21 ABC DEF more exit
+22-32 ABC DEF

@@ -1,0 +1,21 @@
+# Airbus A300-600: 260 seats
+airline TG
+type A306
+from 2013-05-23
+until 2015-10-05
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Airbus_A300-600_36R3.php, as Common Crawl kept it
+
+class business
+11 AB EFJK
+12 AB EFJK more:EF
+14 AB EFJK more:EF
+15 - EF-- more
+22 AB EFJK more:EF
+23 AB -
+class economy
+31-48 ABDEFG JK
+49 ABDEFG JK more:BDEFGJ dark:ABJK exit:ABJK
+50-53 ABDEFG JK
+64-66 ABDEFG JK
+67-69 ABDEF- JK
+70 --DEF- -

@@ -1,0 +1,18 @@
+# Airbus A330-200: 283 seats
+airline RJ
+type A332
+from 2014-07-22
+until 2025-10-16
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Airbus_A330.php, as Common Crawl kept it
+
+class business
+1-4 AC DG HK
+class economy
+5 - DEFG - more
+6 AC DEFG HK more:ACHK
+7-23 AC DEFG HK
+24 - DEFG -
+25 AC DEFG HK more exit
+26-34 AC DEFG HK
+35-37 AC D-FG HK
+38-39 - D-FG -

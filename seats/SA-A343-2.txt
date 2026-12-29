@@ -1,0 +1,19 @@
+# Airbus A340-300: 251 seats
+airline SA
+type A343
+from 2017-12-12
+until 2025-08-13
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A340-300_V2.php, as Common Crawl kept it
+
+class business
+1-4 AC DG HK
+15-16 AC DG HK
+class economy
+45 AC - HK
+46 AC DEFG HK more:DEFG
+47-56 AC DEFG HK
+57 AC - HK
+61 AC DEFG HK more exit
+62-71 AC DEFG HK
+72-75 AC DE-G HK
+76 - DE-G -

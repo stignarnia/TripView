@@ -1,0 +1,18 @@
+# Embraer E-175: 70 seats
+airline DL
+type E75S
+from 2019-07-21
+until 2025-10-23
+wing 7-14
+source seatguru.com/airlines/Delta_Airlines/Delta_SkyWest_E175SC.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class first
+1-4 A CD
+class economy
+5 AB CD more:ACD
+6-18 AB CD
+19 AB -
+exit
+wc galley

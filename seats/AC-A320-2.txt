@@ -1,0 +1,24 @@
+# Airbus A320-200: 146 seats
+airline AC
+type A320
+from 2013-03-12
+until 2025-05-22
+wing 15-22
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A320_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 galley DF more
+2 AC DF more:AC
+3-4 AC DF
+class economy
+12-16 ABC DEF
+exit
+17 ABC DEF exit
+exit
+18 ABC DEF more exit
+19-33 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,21 @@
+# Boeing 777-300: 373 seats
+airline FV
+type B773
+from 2018-12-09
+until 2025-05-17
+source seatguru.com/airlines/Rossiya/Rossiya_Airlines_FV_Boeing_777-300.php, as Common Crawl kept it
+
+class business
+1 A BC D
+5-6 AB DEF HK
+class economy
+21 ABC DEF GHK more
+22-34 ABC DEF GHK
+35 AB- DEF -HK
+36 ABC DEF GHK more exit:ABCGHK
+37-47 ABC DEF GHK
+48 AB- DEF -HK
+49 - DEF - more
+50 ABC DEF GHK more:ABCGHK
+51-59 ABC DEF GHK
+60-61 AB- DEF -HK

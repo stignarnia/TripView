@@ -1,0 +1,14 @@
+# SATA Air Açores - Bombardier Q400: 80 seats
+airline S4
+type DH8D
+from 2019-08-23
+until 2025-07-16
+wing 9-18
+source seatguru.com/airlines/Azores_Airlines/Azores_Airlines_S4_Bombardier_Q400.php, as the Internet Archive kept it
+
+galley wc
+1 AB - exit
+2 AB CD exit:CD
+3-20 AB CD
+21 AB galley
+exit

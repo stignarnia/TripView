@@ -1,0 +1,21 @@
+# Airbus A320: 186 seats
+airline IB
+type A320
+from 2013-11-20
+until 2025-10-16
+wing 11-18
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A320_Express.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC galley
+2-5 AC DF
+class economy
+6-11 ABC DEF
+12 ABC DEF more exit
+14 ABC DEF more exit
+15-34 ABC DEF
+wc wc
+exit
+galley galley

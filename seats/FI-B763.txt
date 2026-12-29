@@ -1,0 +1,20 @@
+# Boeing 767-300ER: 262 seats
+airline FI
+type B763
+from 2017-12-17
+until 2025-04-24
+source seatguru.com/airlines/Icelandair/Icelandair_Boeing_767-300ER.php, as Common Crawl kept it
+
+class business
+1-5 AB D FG
+class economy
+6-7 AB CDE FG more:ABCEFG
+8 AB CDE FG more:ABCEFG dark:AG
+9-12 AB CDE FG
+13 AB CDE FG dark:AG
+14-16 AB CDE FG
+17-18 - CDE -
+19 AB - FG more exit
+20 AB CDE FG more exit
+21-40 AB CDE FG
+41 - CDE -

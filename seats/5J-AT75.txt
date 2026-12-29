@@ -1,0 +1,17 @@
+# ATR 72-500 CEBU Pacific Air: 72 seats
+airline 5J
+type AT75
+from 2016-01-26
+until 2025-07-19
+wing 8-14
+source seatguru.com/airlines/Cebu_Pacific/Cebu_Pacific_ATR72-500.php, as the Internet Archive kept it
+
+exit
+exit
+exit
+1 - CD more exit
+2 AB CD more:AB exit:AB
+3-12 AB CD
+14-19 AB CD
+20 AB galley
+exit

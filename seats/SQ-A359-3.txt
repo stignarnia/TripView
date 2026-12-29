@@ -1,0 +1,18 @@
+# Airbus A350-900 ULR Singapore Airlines: 161 seats
+airline SQ
+type A359
+from 2018-12-11
+until 2025-06-22
+source seatguru.com/airlines/Singapore_Air/Singapore_Airlines_Airbus_A350-900ULR.php, as Common Crawl kept it
+
+class business
+10 A - -
+11-12 A DF K
+14-16 A DF K
+17 - DF -
+19-29 A DF K
+class premium
+31 AC DEFG HK more exit
+32-39 AC DEFG HK
+40-42 -C DEFG H-
+43 - DEFG -

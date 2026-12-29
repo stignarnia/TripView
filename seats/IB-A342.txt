@@ -1,0 +1,17 @@
+# Airbus A340-200: 289 seats
+airline IB
+type A342
+from 2013-10-15
+until 2015-02-18
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A340-200.php, as the Internet Archive kept it
+
+class business
+1-4 AC DH JL
+class economy
+5-12 AC DEGH JL
+14-22 AC DEGH JL
+23 AC - JL
+24 AC DEGH JL more exit
+25-33 AC DEGH JL
+34-39 AC DEG- JL
+40 - DEG- -

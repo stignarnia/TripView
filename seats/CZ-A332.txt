@@ -1,0 +1,27 @@
+# Airbus A330-200: 258 seats
+airline CZ
+type A332
+from 2014-12-19
+until 2025-10-08
+wing 35-47
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A330-200.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley galley
+class business
+1-4 AC DG HK
+class premium
+31 AC - -
+32-37 AC DEFG HK
+class economy
+38-47 AC DEFG HK
+wc wc wc
+48 AC DEFG HK more exit
+49-57 AC DEFG HK
+58-60 AC DE-G HK
+61 - DE-G -
+wc galley wc
+exit
+- galley -
+- galley -

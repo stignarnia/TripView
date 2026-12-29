@@ -1,0 +1,37 @@
+# Boeing 777-300ER: 360 seats
+airline EK
+type B77W
+from 2013-12-14
+until 2025-10-30
+wing 18-30
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Boeing_777-300ER_3class_V2.php, as the Internet Archive kept it
+
+wc - -
+wc - -
+exit
+class first
+1-2 A EF K
+class business
+6-7 AB DEF JK
+galley galley galley
+exit
+wc galley wc
+8-11 AB DEF JK
+class economy
+17-21 ABC DEFG HJK
+wc wc wc
+exit
+23 - DEFG - more exit
+24 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+25-36 ABC DEFG HJK
+wc galley wc
+- galley -
+exit
+37 ABC - HJK more exit
+38-45 ABC DEFG HJK
+46-50 AB- DEFG -JK
+- galley -
+exit
+- wc -
+galley - galley
+- galley -

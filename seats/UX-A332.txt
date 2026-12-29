@@ -1,0 +1,28 @@
+# Airbus A330-200: 299 seats
+airline UX
+type A332
+from 2016-03-12
+until 2025-07-16
+wing 22-35
+source seatguru.com/airlines/Air_Europa/Air_Europa_Airbus_A330-200.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class business
+1-4 AC DG HK
+wc - wc
+class economy
+15 AC DEFG HK more exit
+16 AC DEFG HK dark:AK
+17-34 AC DEFG HK
+35 AC wc HK dark:AK
+- wc -
+40 AC DEFG HK more exit
+41-47 AC DEFG HK
+48 AB DEFG HK
+49-50 AC DEFG HK
+51-52 AC DE-G HK
+53 wc DE-G wc
+54-55 - DE-G -
+exit
+- galley -

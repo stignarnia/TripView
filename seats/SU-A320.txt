@@ -1,0 +1,20 @@
+# Airbus A320: 158 seats
+airline SU
+type A320
+from 2013-10-31
+until 2025-10-13
+wing 9-16
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_A320_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+6 ABC DEF more
+7-13 ABC DEF
+14 ABC DEF more exit
+15-30 ABC DEF
+wc wc
+exit
+galley galley

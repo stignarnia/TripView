@@ -1,0 +1,19 @@
+# Airbus A320-200: 180 seats
+airline XK
+type A320
+from 2019-11-12
+until 2025-08-05
+wing 9-17
+source seatguru.com/airlines/Air_Corsica/Air_Corsica_XK_Airbus_A320-200_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-31 ABC DEF
+wc wc
+exit
+galley galley

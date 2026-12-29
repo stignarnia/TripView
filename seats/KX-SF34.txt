@@ -1,0 +1,17 @@
+# Saab 340B: 34 seats
+airline KX
+type SF34
+from 2019-12-12
+until 2025-08-13
+wing 4-7
+source seatguru.com/airlines/Cayman_Airways/Cayman_Airways_KX_Saab_340B_A.php, as the Internet Archive kept it
+
+- wc
+- galley
+exit
+1 A- CD more:A exit
+2-5 A- CD
+exit
+6 A- CD more exit
+7-10 A- CD
+11 AB CD more:B

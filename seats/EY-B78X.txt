@@ -1,0 +1,39 @@
+# Boeing 787-10: 336 seats
+airline EY
+type B78X
+from 2019-08-17
+until 2025-07-16
+wing 15-31
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Boeing_787-10.php, as the Internet Archive kept it
+
+galley - galley
+exit
+galley galley -
+wc - wc
+- galley -
+class business
+5 C DG H
+6 A EF K
+7 C DG H
+8 A EF K
+9 C DG H
+10 A EF K
+11 C DG H
+12 A EF K
+galley galley galley
+exit
+- galley -
+class economy
+15 ABC - HJK more
+16 ABC DEG HJK more:DEG
+17-31 ABC DEG HJK
+wc wc wc
+exit
+32 - DEG - more exit
+33 ABC DEG HJK more:ABCHJK exit:ABCHJK
+34-48 ABC DEG HJK
+49 A-C DEG H-K
+wc wc galley
+exit
+galley - galley
+- galley -

@@ -1,0 +1,43 @@
+# Boeing 747-400: 359 seats
+airline OZ
+type B744
+from 2014-05-15
+until 2025-09-16
+wing 27-42
+source seatguru.com/airlines/Asiana/Asiana_Boeing_747-400_full.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2-3 A - K
+4 A EF K
+- galley -
+exit
+- galley -
+class business
+20 AB CDE JK more
+21-22 AB CDE JK
+class economy
+27 AB- - galley more
+28 AB- galley -
+29 AB- - -
+30 ABC DEFG HJK more:C
+31-37 ABC DEFG HJK
+38 ABC - HJK more:BCHJ exit
+39 ABC - HJK
+40-46 ABC DEFG HJK
+47 ABC - HJK
+- galley -
+48 AB- - -JK more exit
+49 AB- galley -JK
+50 AB- - -JK
+51 ABC - HJK more:CH
+52-59 ABC DEFG HJK
+60-62 AB- DEFG -JK
+63-64 - DEFG -
+deck upper
+exit
+7-9 AB - JK
+10 AB - JK more exit
+11-12 AB - JK
+- - wc

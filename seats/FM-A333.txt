@@ -1,0 +1,17 @@
+# Airbus A330-300: 300 seats
+airline FM
+type A333
+from 2018-07-18
+until 2025-09-07
+source seatguru.com/airlines/Shanghai_Airlines/Shanghai_Airlines_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+6-11 AC DH JL
+12 - DH -
+class economy
+31-33 AC - JL
+34-48 AC DFGH JL
+61 AC DFGH JL more
+62-72 AC DFGH JL
+73-76 AC DF-H JL
+77-78 - DF-H -

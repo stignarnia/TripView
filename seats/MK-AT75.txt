@@ -1,0 +1,15 @@
+# ATR 72-500: 72 seats
+airline MK
+type AT75
+from 2019-08-17
+until 2025-09-06
+wing 11-18
+source seatguru.com/airlines/Air_Mauritius/Air_Mauritius_ATR_72-500.php, as the Internet Archive kept it
+
+exit
+1 AC DF more
+2-12 AC DF
+14-19 AC DF
+- galley
+exit
+wc -

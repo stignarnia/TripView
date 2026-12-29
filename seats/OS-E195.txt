@@ -1,0 +1,18 @@
+# Embraer E-195: 120 seats
+airline OS
+type E195
+from 2018-09-03
+until 2025-07-16
+wing 11-18
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Embraer195.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-4 AC DF
+class economy
+5-12 AC DF
+exit
+14 AC DF more exit
+15-31 AC DF
+exit

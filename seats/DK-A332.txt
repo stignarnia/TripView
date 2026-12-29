@@ -1,0 +1,19 @@
+# Airbus A330-200: 322 seats
+airline DK
+type A332
+from 2020-02-21
+until 2025-10-16
+source seatguru.com/airlines/Sunclass_Airlines/Sunclass_Airlines_DK_Airbus_A330-200_A.php, as Common Crawl kept it
+
+class premium
+1-7 AC DFG HK
+class economy
+8 - DEFG - more
+9 AC DEFG HK more:ACHK exit:ACHK
+10-27 AC DEFG HK
+28-29 AC DE-- HK
+30 - DE-- -
+31 AC - HK more exit
+32 AC DEFG HK more:DEFG
+33-39 AC DEFG HK
+40-44 AC D-FG HK

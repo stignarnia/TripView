@@ -1,0 +1,18 @@
+# Boeing 787-8: 274 seats
+airline AT
+type B788
+from 2017-05-24
+until 2025-10-17
+source seatguru.com/airlines/Royal_Air_Maroc/Royal_Air_Maroc_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+1-3 AC DF HK
+class economy
+10 ABC DEF HJK more
+11-12 ABC DEF HJK
+14-27 ABC DEF HJK
+28 - DEF -
+29 ABC DEF HJK more exit
+30-38 ABC DEF HJK
+39 A-C DEF H-K
+40 - DEF -

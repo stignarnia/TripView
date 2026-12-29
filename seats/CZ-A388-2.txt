@@ -1,0 +1,47 @@
+# Airbus A380-800: 506 seats
+airline CZ
+type A388
+from 2014-12-04
+until 2016-08-13
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A380-International.php, as the Internet Archive kept it
+
+deck main
+class first
+1-2 A DG K
+class economy
+31 A-C - H-K more
+32 ABC - HJK more:AK
+33-35 ABC - HJK
+36-46 ABC DEFG HJK
+47 ABC - HJK
+48 - DEFG -
+49 ABC DEFG HJK more:ABCHJK
+50-59 ABC DEFG HJK
+60 ABC DEFG HJK more:ABCHJK
+61-68 ABC DEFG HJK
+69 - DEFG -
+deck upper
+class business
+11 A - K
+12 C - H
+13 A DG K
+14 C EF H
+15 A DG K
+16 C EF H
+17 - DG -
+18 A EF K
+19 C DG H
+20 A EF K
+21 C DG H
+22 A EF K
+23 C DG H
+24 A EF K
+25 C DG H
+26 A EF K
+27 C DG H
+28 A EF K
+29 C DG H
+class economy
+70 AC DEFG HK more:ACHK
+71-78 AC DEFG HK
+79 - DEFG -

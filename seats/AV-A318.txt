@@ -1,0 +1,21 @@
+# Airbus A318: 100 seats
+airline AV
+type A318
+from 2013-09-09
+until 2024-05-23
+wing 9-15
+source seatguru.com/airlines/Avianca/Avianca_Airbus_A318-100.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC DK
+class economy
+7-9 ABC DEK
+10 A-C D-K more exit
+11 ABC DEK more:AK
+12 ABC DEK
+14-22 ABC DEK
+wc wc
+exit
+galley galley

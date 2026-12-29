@@ -1,0 +1,14 @@
+# Airbus A320: 138 seats
+airline SA
+type A320
+from 2014-03-09
+until 2025-07-17
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_A320-200.php, as Common Crawl kept it
+
+class business
+1-6 AC DF
+class economy
+11 ABC DEF more
+12 ABC DEF
+14-15 ABC DEF more exit
+16-30 ABC DEF

@@ -1,0 +1,24 @@
+# Boeing 737-700ER: 38 seats
+airline NH
+type B737
+from 2013-04-21
+until 2017-02-08
+wing 3-6
+source seatguru.com/airlines/ANA/ANA_Boeing_737-700ER_C_new.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+wc galley
+class business
+1-4 AC HK
+exit
+5 AC HK exit
+6-7 AC HK
+class economy
+8-9 AC HK
+10 AC galley
+wc galley
+exit
+- galley

@@ -1,0 +1,17 @@
+# Boeing 737-800: 157 seats
+airline SA
+type B738
+from 2014-03-08
+until 2020-01-19
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Boeing_737_800.php, as Common Crawl kept it
+
+class business
+1 - D-F
+2 AC DEF more:D
+3-7 AC DEF
+class economy
+11 A-C DEF more
+12 ABC DEF more:C
+14-15 ABC DEF
+16-17 ABC DEF more exit
+18-32 ABC DEF

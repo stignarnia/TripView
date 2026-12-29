@@ -1,0 +1,35 @@
+# Airbus A350-1000: 429 seats
+airline TX
+type A35K
+from 2020-09-27
+until 2025-09-13
+wing 12-30
+source seatguru.com/airlines/Air_Caraibes/Air_Caraibes_Airbus_A350-1000.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-4 AB EF JK
+class premium
+5 AC DEG HK more
+6-10 AC DEG HK
+11 wc DEG wc
+- galley -
+exit
+wc galley galley
+class economy
+12 ABC DEFG HJK more
+14-30 ABC DEFG HJK
+wc wc wc
+exit
+32 - DEFG - more exit
+33 A-C DEFG H-K more:ACHK
+34 ABC DEFG HJK more:AK
+35-45 ABC DEFG HJK
+46-50 ABC DE-G HJK
+51 wc DE-G wc
+- galley -
+exit
+galley - galley
+- galley -

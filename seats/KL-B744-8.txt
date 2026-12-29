@@ -1,0 +1,31 @@
+# Boeing 747-400 Combi KLM: 275 seats
+airline KL
+type B744
+from 2013-01-23
+until 2013-03-08
+source seatguru.com/airlines/KLM/KLM_Boeing_747-400_combi.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- BJ -K more
+2 A- BJ -K
+3 AB - JK
+4 AB EF JK
+class economy
+9 ABC - -
+10-12 ABC DE-- - more
+14-15 ABC DE-- - more
+16 ABC DE-- - more:ABC
+17 ABC - -
+21-27 ABC - HJK
+28-33 ABC DEFG HJK
+35 ABC - HJK more:BCHJ dark:AK
+36 ABC - HJK
+37-44 ABC DEFG HJK
+45 ABC - -
+deck upper
+72-73 AB J K
+74 - J K
+77 AB J K more
+78-79 AB J K
+80 - J K

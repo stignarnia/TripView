@@ -1,0 +1,21 @@
+# Airbus A320: 177 seats
+airline G4
+type A320
+from 2014-03-18
+until 2025-08-05
+wing 12-20
+source seatguru.com/airlines/Allegiant_Air/Allegiant_Air_Airbus_A320.php, as the Internet Archive kept it
+
+- galley
+exit
+1 - DEF more exit
+2 ABC DEF more:ABC exit:ABC
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+14 ABC DEF more exit
+15-31 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,15 @@
+# Boeing 737-400: 150 seats
+airline TG
+type B734
+from 2013-06-19
+until 2019-02-19
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_737_400.php, as Common Crawl kept it
+
+class business
+11-12 AB JK
+14 AB JK
+class economy
+31-38 ABC HJK
+39 ABC HJK more exit
+40 ABC HJK more:ABCJK exit:ABCJK
+41-53 ABC HJK

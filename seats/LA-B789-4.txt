@@ -1,0 +1,18 @@
+# Boeing 787-9: 313 seats
+airline LA
+type B789
+from 2015-08-24
+until 2016-06-26
+source seatguru.com/airlines/LAN_Airlines/LAN_Airlines_Boeing_787-900.php, as the Internet Archive kept it
+
+class business
+1-5 AC DH JL
+class economy
+12-28 ABC DFH JKL
+29 ABC - -
+30 ABC DFH JKL more
+31-40 ABC DFH JKL
+41 ABC DFH JKL dark:AL
+42 ABC DFH JKL
+43 A-C DFH J-L
+44 - DFH -

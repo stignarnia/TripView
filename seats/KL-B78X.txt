@@ -1,0 +1,33 @@
+# Boeing 787-10: 353 seats
+airline KL
+type B78X
+from 2019-08-22
+until 2025-09-11
+wing 11-28
+source seatguru.com/airlines/KLM/KLM_Boeing_787-10.php, as the Internet Archive kept it
+
+exit
+galley galley wc
+class business
+1-4 A DG K
+5 A DG K dark:AK
+6-9 A DG K
+10 A - K
+wc galley wc
+exit
+- galley -
+class premium
+11 ABC DEG HJK more exit
+12 ABC DEG HJK
+14-16 ABC DEG HJK
+class economy
+17-27 ABC DEG HJK
+28 ABC - HJK
+wc wc wc
+exit
+30 ABC DEG HJK more exit
+31-47 ABC DEG HJK
+48 wc DEG galley
+- galley -
+exit
+galley - -

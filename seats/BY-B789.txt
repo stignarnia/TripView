@@ -1,0 +1,23 @@
+# Boeing 787-9: 345 seats
+airline BY
+type B789
+from 2017-12-12
+until 2025-08-12
+source seatguru.com/airlines/Thomson_Airways/Thomson_Airways_Boeing_787-9.php, as Common Crawl kept it
+
+class premium
+1-6 AC DEF GJ
+7 AC DEF GJ dark:AJ
+8-9 AC DEF GJ
+class economy
+12 ABC DEF GHJ more exit
+13-14 ABC DEF GHJ more:ABCDEF
+15 ABC DEF GHJ more:ABC
+16-28 ABC DEF GHJ
+29 ABC DEF - dark:A
+32 ABC DEF GHJ more exit
+33-36 ABC DEF GHJ more:ABCGHJ
+37-41 ABC DEF GHJ
+42 ABC DEF GHJ dark:AJ
+43-44 ABC DEF GHJ
+45-46 - DEF -

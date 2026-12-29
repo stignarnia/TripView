@@ -1,0 +1,21 @@
+# Airbus A319: 119 seats
+airline AS
+type A319
+from 2019-08-19
+until 2025-06-20
+wing 5-10
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-7 ABC DEF
+exit
+8 ABC DEF more exit
+9-20 ABC DEF
+21 ABC galley
+exit
+wc wc

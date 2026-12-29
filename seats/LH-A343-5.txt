@@ -1,0 +1,31 @@
+# Airbus A340-300: 241 seats
+airline LH
+type A343
+from 2013-04-26
+until 2016-01-21
+wing 11-27
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A340-300_B.php, as the Internet Archive kept it
+
+exit
+galley galley galley
+class first
+1-2 A DG K
+class business
+3-4 AB DG HK
+- galley -
+wc - wc
+10 AB DG HK more
+11-12 AB DG HK
+14 AB DG HK
+class economy
+20 AC DE-G HK more
+21 AC DEFG HK more:DG
+22-27 AC DEFG HK
+wc - wc
+wc - wc
+29 - DEFG - more
+30 AC DEFG HK more:AHK
+31-40 AC DEFG HK
+41-46 AC DE-G HK
+exit
+- galley -

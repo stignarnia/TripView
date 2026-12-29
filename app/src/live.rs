@@ -188,10 +188,19 @@ pub fn numbers(number: &str, brand: Option<&str>, known: Option<&str>) -> Vec<St
 
 /// The type as the app writes it, from its code or its name as somebody typed it. What is not known stays as it is.
 pub fn plane_typed(t: &str) -> String { let t = t.trim(); TYPES.iter().find(|x| x.0.eq_ignore_ascii_case(t) || x.1.eq_ignore_ascii_case(t)).map_or_else(|| t.into(), |x| format!("{} ({})", x.1, x.0)) }
-const TYPES: &[(&str, &str)] = &[("A139", "AgustaWestland AW139"), ("A19N", "Airbus A319neo"), ("A20N", "Airbus A320neo"), ("A21N", "Airbus A321neo"), ("A318", "Airbus A318"), ("A319", "Airbus A319"), ("A320", "Airbus A320"), ("A321", "Airbus A321"), ("A332", "Airbus A330-200"), ("A333", "Airbus A330-300"),
-        ("A339", "Airbus A330-900neo"), ("A343", "Airbus A340-300"), ("A359", "Airbus A350-900"), ("A35K", "Airbus A350-1000"), ("A388", "Airbus A380-800"), ("AT72", "ATR 72"), ("AT75", "ATR 72-500"), ("AT76", "ATR 72-600"), ("B38M", "Boeing 737 MAX 8"), ("B39M", "Boeing 737 MAX 9"), ("B734", "Boeing 737-400"),
-        ("B737", "Boeing 737-700"), ("B738", "Boeing 737-800"), ("B739", "Boeing 737-900"), ("B744", "Boeing 747-400"), ("B763", "Boeing 767-300"), ("B772", "Boeing 777-200"), ("B77W", "Boeing 777-300ER"), ("B788", "Boeing 787-8"), ("B789", "Boeing 787-9"), ("B78X", "Boeing 787-10"),
-        ("BCS1", "Airbus A220-100"), ("BCS3", "Airbus A220-300"), ("CRJ9", "Bombardier CRJ900"), ("DH8D", "De Havilland Dash 8-400"), ("E170", "Embraer E170"), ("E75L", "Embraer E175"), ("E75S", "Embraer E175"), ("E190", "Embraer E190"), ("E195", "Embraer E195"), ("E290", "Embraer E190-E2"), ("E295", "Embraer E195-E2")];
+const TYPES: &[(&str, &str)] = &[("AT43", "ATR 42-300"), ("AT45", "ATR 42-500"), ("AT46", "ATR 42-600"), ("AT72", "ATR 72"), ("AT75", "ATR 72-500"), ("AT76", "ATR 72-600"), ("A139", "AgustaWestland AW139"), ("BCS1", "Airbus A220-100"),
+        ("BCS3", "Airbus A220-300"), ("A306", "Airbus A300-600"), ("A310", "Airbus A310"), ("A318", "Airbus A318"), ("A319", "Airbus A319"), ("A19N", "Airbus A319neo"), ("A320", "Airbus A320"),
+        ("A20N", "Airbus A320neo"), ("A321", "Airbus A321"), ("A21N", "Airbus A321neo"), ("A332", "Airbus A330-200"), ("A333", "Airbus A330-300"), ("A338", "Airbus A330-800neo"), ("A339", "Airbus A330-900neo"),
+        ("A342", "Airbus A340-200"), ("A343", "Airbus A340-300"), ("A345", "Airbus A340-500"), ("A346", "Airbus A340-600"), ("A35K", "Airbus A350-1000"), ("A359", "Airbus A350-900"), ("A388", "Airbus A380-800"),
+        ("RJ1H", "Avro RJ100"), ("RJ85", "Avro RJ85"), ("B190", "Beechcraft 1900"), ("B712", "Boeing 717-200"), ("B38M", "Boeing 737 MAX 8"), ("B39M", "Boeing 737 MAX 9"), ("B733", "Boeing 737-300"),
+        ("B734", "Boeing 737-400"), ("B735", "Boeing 737-500"), ("B736", "Boeing 737-600"), ("B737", "Boeing 737-700"), ("B738", "Boeing 737-800"), ("B739", "Boeing 737-900"), ("B744", "Boeing 747-400"),
+        ("B748", "Boeing 747-8"), ("B752", "Boeing 757-200"), ("B753", "Boeing 757-300"), ("B762", "Boeing 767-200"), ("B763", "Boeing 767-300"), ("B764", "Boeing 767-400ER"), ("B772", "Boeing 777-200"),
+        ("B77L", "Boeing 777-200LR"), ("B773", "Boeing 777-300"), ("B77W", "Boeing 777-300ER"), ("B78X", "Boeing 787-10"), ("B788", "Boeing 787-8"), ("B789", "Boeing 787-9"), ("CRJX", "Bombardier CRJ1000"),
+        ("CRJ2", "Bombardier CRJ200"), ("CRJ7", "Bombardier CRJ700"), ("CRJ9", "Bombardier CRJ900"), ("DH8A", "De Havilland Dash 8-100"), ("DH8B", "De Havilland Dash 8-200"), ("DH8C", "De Havilland Dash 8-300"),
+        ("DH8D", "De Havilland Dash 8-400"), ("DHC6", "De Havilland Twin Otter"), ("E170", "Embraer E170"), ("E75L", "Embraer E175"), ("E75S", "Embraer E175"), ("E190", "Embraer E190"), ("E290", "Embraer E190-E2"),
+        ("E195", "Embraer E195"), ("E295", "Embraer E195-E2"), ("E120", "Embraer EMB 120"), ("E135", "Embraer ERJ-135"), ("E145", "Embraer ERJ-145"), ("F100", "Fokker 100"), ("F50", "Fokker 50"), ("F70", "Fokker 70"),
+        ("A748", "Hawker Siddeley HS 748"), ("IL96", "Ilyushin Il-96"), ("DC95", "McDonnell Douglas DC-9-50"), ("MD11", "McDonnell Douglas MD-11"), ("MD82", "McDonnell Douglas MD-82"),
+        ("MD83", "McDonnell Douglas MD-83"), ("MD88", "McDonnell Douglas MD-88"), ("MD90", "McDonnell Douglas MD-90"), ("SF34", "Saab 340"), ("SU95", "Sukhoi Superjet 100")];
 /// All the types there are, as the app writes them.
 pub fn planes() -> impl Iterator<Item = String> { TYPES.iter().map(|x| plane_typed(x.0)) }
 /// The code of a type called by its full name.

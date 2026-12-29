@@ -1,0 +1,15 @@
+# Boeing 767-300ER: 205 seats
+airline JJ
+type B763
+from 2017-12-18
+until 2019-10-21
+source seatguru.com/airlines/LATAM_Brasil/TAM_Airlines_Boeing_767-300ER.php, as Common Crawl kept it
+
+class business
+1-6 AB D HK
+class economy
+14 AC DEG HK more
+15-16 AC - HK
+18-20 AC - HK
+21-22 AC - HK more exit
+23-42 AC DEG HK

@@ -1,0 +1,21 @@
+# Airbus A321-200: 195 seats
+airline OZ
+type A321
+from 2014-07-21
+until 2025-09-07
+wing 15-25
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A321-200_V3.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-7 ABC DEF
+8 ABC DE- dark:E
+9 ABC DEF more exit
+10-12 ABC DEF
+14-21 ABC DEF
+22 -BC DE- dark:BE
+23 ABC DEF more exit
+24-34 ABC DEF
+wc wc
+exit
+galley galley

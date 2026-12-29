@@ -1,0 +1,16 @@
+# Boeing 737-800: 176 seats
+airline VA
+type B738
+from 2014-03-10
+until 2025-10-06
+source seatguru.com/airlines/Virgin_Australia/Virgin_Australia_Boeing_737-800_Business.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-8 ABC DEF
+9 ABC DEF dark:A
+10-12 ABC DEF
+13-14 ABC DEF more exit
+15-30 ABC DEF

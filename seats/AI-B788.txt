@@ -1,0 +1,27 @@
+# Boeing 787-8: 259 seats
+airline AI
+type B788
+from 2013-09-11
+until 2025-10-30
+wing 16-28
+source seatguru.com/airlines/Air_India/Air_India_Boeing_787-8.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley galley
+class business
+1-3 AB DF HJ
+- galley -
+class economy
+11 ABC galley GHJ more exit
+12 ABC DEF GHJ
+14-28 ABC DEF GHJ
+wc wc wc
+30 ABC DEF GHJ more exit
+31-36 ABC DEF GHJ
+37 ABC DEF GHJ dark:AJ
+38 ABC DEF GHJ
+39 AB- DEF -HJ
+40 - DEF -
+wc wc galley
+exit

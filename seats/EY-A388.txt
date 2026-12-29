@@ -1,0 +1,70 @@
+# Airbus A380-800: 494 seats
+airline EY
+type A388
+from 2019-04-05
+until 2025-08-15
+wing 8-17
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A380.php, as the Internet Archive kept it
+
+deck upper
+- wc -
+class first
+1 - H -
+2 - C H
+3 A -K -
+4 - AK -
+5 C - H
+exit
+galley - galley
+class business
+8 A DG K
+9 C- -EF- -H
+10 A DG K
+11 C- -EF- -H
+12 A DG K
+13 C- -EF- -H
+14 A DG K
+15 C- -EF- -H
+16 A DG K
+17 C- -EF- -H
+18 A wc K
+- wc -
+exit
+19 CD - GH exit
+20 - AEFK -
+21 CD - GH
+22 - AEFK -
+23 C- DG -H
+24 - -EF- -
+exit
+25 C- DG -H exit
+26 - -EF- -
+galley galley wc
+- galley -
+deck main
+wc - galley
+exit
+40 ABC - HJK more:BCHJ dark:AK exit
+41-42 ABC - HJK
+43-48 ABC DEFG HJK
+- galley -
+exit
+galley galley galley
+49-62 ABC DEFG HJK
+63 ABC - HJK
+galley - galley
+exit
+64 ABC DEFG HJK exit
+65-67 ABC DEFG HJK
+68 ABC -EFG HJK
+69 ABC DEFG HJK more:D
+70-72 ABC DEFG HJK
+73 ABC DEFG HJK more:CDEFGH
+74 A-C galley H-K more
+galley - galley
+- galley -
+exit
+75 -BC DEFG HJ- more exit:BCHJ
+76 ABC DEFG HJK more:AK
+77-83 ABC DEFG HJK
+exit

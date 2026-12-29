@@ -1,0 +1,34 @@
+# Airbus A330-300: 275 seats
+airline OZ
+type A333
+from 2017-02-08
+until 2025-10-18
+wing 10-27
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A330-300_V2.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+- - wc
+class business
+1-5 AC DG HK
+wc galley wc
+exit
+- galley -
+class economy
+10 AC DEFG HK more
+11-12 AC DEFG HK
+14-26 AC DEFG HK
+27 - DEFG HK
+wc - -
+- wc -
+exit
+28 AC DEFG HK more exit
+29-31 AC DEFG HK
+32 AB DEFG HK
+33-37 AC DEFG HK
+38-41 AC DE-G HK
+42 - DE-G -
+wc galley wc
+exit
+- galley -

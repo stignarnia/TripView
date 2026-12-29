@@ -1,0 +1,42 @@
+# Boeing 747-400: 322 seats
+airline LH
+type B744
+from 2013-01-23
+until 2016-01-28
+wing 24-35
+source seatguru.com/airlines/Lufthansa/Lufthansa_Boeing_747-400_C.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- CH -K more
+2 A- CH -K
+3 A- C HK
+4 AC D HK more:D
+- galley -
+exit
+- wc -
+9 AC - HK more
+10-12 AC DEG HK
+14 AC DEG HK
+15 - DEG -
+galley - galley
+24-27 AC DEG HK
+class economy
+32 -BC - HJ- more
+33 ABC - HJK more:AK
+34-42 ABC DEFG HJK
+- galley -
+galley galley galley
+43 ABC DEFG HJK more
+44-53 ABC DEFG HJK
+54-56 -BC DEFG HJ-
+exit
+deck upper
+exit
+exit
+wc - -
+- - wc
+81-84 C - H
+- - wc
+galley - galley
+galley galley galley

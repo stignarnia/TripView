@@ -1,0 +1,22 @@
+# Airbus A320-200: 170 seats
+airline QH
+type A320
+from 2019-09-18
+until 2025-09-08
+wing 10-15
+source seatguru.com/airlines/Bamboo_Airways/Bamboo_Airways_QH_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-29 ABC DEF
+wc wc
+exit
+galley galley

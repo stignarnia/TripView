@@ -1,0 +1,14 @@
+# Boeing 737 MAX 8: 140 seats
+airline KE
+type B38M
+from 2019-11-12
+until 2025-06-22
+source seatguru.com/airlines/Korean_Air/Korean_Air_KE_Boeing_737_MAX_8.php, as Common Crawl kept it
+
+class business
+7-8 AB DE
+class economy
+28-31 ABC DEF more
+32-34 ABC DEF
+35-36 ABC DEF more exit
+37-49 ABC DEF

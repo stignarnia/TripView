@@ -1,0 +1,34 @@
+# Boeing 777-300ER: 348 seats
+airline TG
+type B77W
+from 2014-07-24
+until 2025-07-17
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_777-300ER.php, as Common Crawl kept it
+
+class business
+11 B EF J
+12 A DG K
+14 B EF J
+15 A DG K
+16 B EF J
+17 A DG K
+18 - EF - more
+19 A DG K more:AK
+20 B EF J
+21 A DG K
+22 B EF J
+class economy
+31 ABC DEF HJK
+32 ABC DEF HJK dark:AK
+33-34 ABC DEF HJK
+35 ABC DEF HJK dark:AK
+36-37 ABC DEF HJK
+38-39 - - -JK
+40 ABC - HJK more exit
+41 ABC DEF HJK more:DEF exit:DEF
+42-53 ABC DEF HJK
+54 ABC - HJK
+60 ABC - HJK more
+61 ABC DEF HJK more:DEF
+62-70 ABC DEF HJK
+71-72 AB- DEF -JK

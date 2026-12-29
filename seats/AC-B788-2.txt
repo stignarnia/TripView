@@ -1,0 +1,33 @@
+# Boeing 787-8: 251 seats
+airline AC
+type B788
+from 2014-12-31
+until 2019-08-25
+wing 18-30
+source seatguru.com/airlines/Air_Canada/Air_Canada_Boeing_787-8.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+galley - galley
+class business
+1-4 A DG K
+5 A DG K dark:AK
+exit
+class premium
+12 AC DEG HK
+wc galley wc
+13-14 AC DEG HK
+exit
+class economy
+18 ABC DEG HJK more
+19-29 ABC DEG HJK
+30 ABC - HJK dark:AK
+31 ABC DEG HJK more:BCDEGHJ exit
+exit
+32-40 ABC DEG HJK
+41-42 - DEG -
+wc - wc
+- galley -
+exit
+galley galley galley

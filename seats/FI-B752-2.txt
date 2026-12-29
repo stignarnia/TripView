@@ -1,0 +1,21 @@
+# Boeing 757-200: 183 seats
+airline FI
+type B752
+from 2015-10-07
+until 2025-06-17
+source seatguru.com/airlines/Icelandair/Icelandair_Boeing_757-200.php, as Common Crawl kept it
+
+class business
+1 AC -
+2 AC DF more:DF
+3-6 AC DF
+class economy
+7 - DEF more:DF dark:DF
+8 - DE- dark:D
+9 ABC DEF more:CD exit
+10-11 ABC DEF
+12 ABC DEF dark:AF
+13-15 ABC DEF
+16 ABC DEF more exit
+17 ABC DEF exit
+18-34 ABC DEF

@@ -1,0 +1,20 @@
+# Airbus A321: 190 seats
+airline B6
+type A321
+from 2013-08-16
+until 2017-11-05
+wing 16-23
+source seatguru.com/airlines/JetBlue_Airways/Jetblue_Airways_Airbus_A321_new.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-8 ABC DEF
+9 ABC DE-
+10 ABC DEF more
+11-21 ABC DEF
+22 ABC -EF more dark:AF
+23-32 ABC DEF
+wc wc
+wc galley
+exit
+galley galley

@@ -1,0 +1,15 @@
+# Embraer ERJ-135: 37 seats
+airline AA
+type E135
+from 2013-01-23
+until 2014-04-18
+wing 6-10
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_ERJ-135.php, as the Internet Archive kept it
+
+1 A -
+2 A BC exit:BC
+3-8 A BC
+exit
+9 A BC more exit
+10-13 A BC
+wc wc

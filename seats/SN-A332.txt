@@ -1,0 +1,35 @@
+# Airbus A330-200: 264 seats
+airline SN
+type A332
+from 2019-04-05
+until 2025-08-05
+wing 19-32
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A330_200.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+- galley -
+class business
+1 A- DF -K
+2 AC E HK
+3 A- DF -K
+4 AC E HK
+5 A- DF -K
+- galley -
+exit
+- galley wc
+class premium
+14-17 AC DEFG HJ
+class economy
+18-29 AC DEFG HJ
+30 AC - HK
+wc wc wc
+exit
+32 - DFGH - exit
+33 AC DEFG HK more:ACHK exit:ACHK
+34-40 AC DEFG HK
+41-46 AC D-FG HK
+- galley -
+exit
+- galley -

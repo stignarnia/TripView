@@ -1,0 +1,12 @@
+# Bombardier CRJ-700 Alaska Airlines: 70 seats
+airline AS
+type CRJ7
+from 2013-03-26
+until 2017-02-08
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Canadair_CRJ700.php, as the Internet Archive kept it
+
+1 AB DE more
+2-12 AB DE
+13 AB DE more
+14-17 AB DE
+18 AB -

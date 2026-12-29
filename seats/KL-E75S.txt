@@ -1,0 +1,17 @@
+# Embraer E-175 KLM: 88 seats
+airline KL
+type E75S
+from 2019-07-28
+until 2025-09-19
+wing 8-16
+source seatguru.com/airlines/KLM/KLM_Embraer_ERJ-175.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+1-5 AC DF
+class economy
+6-12 AC DF
+14-23 AC DF
+exit
+wc galley

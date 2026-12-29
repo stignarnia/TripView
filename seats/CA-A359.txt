@@ -1,0 +1,31 @@
+# Airbus A350-900: 312 seats
+airline CA
+type A359
+from 2019-07-21
+until 2025-08-07
+wing 32-47
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A350-900.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+11-18 A DH L
+- galley -
+exit
+- galley wc
+class premium
+31 AC DEFH JL more
+32-33 AC DEFH JL
+class economy
+34 ABC DEH JKL more
+35-47 ABC DEH JKL
+wc wc wc
+exit
+48 -BC galley JK- more exit
+49 ABC - JKL more:AL
+50 ABC DEH JKL more:DEH
+51-62 ABC DEH JKL
+63 wc DEH wc
+- galley -
+exit

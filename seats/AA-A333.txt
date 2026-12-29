@@ -1,0 +1,32 @@
+# Airbus A330-300: 291 seats
+airline AA
+type A333
+from 2015-11-01
+until 2020-03-31
+wing 13-24
+source seatguru.com/airlines/American_Airlines/American_Airlines_Airbus_A330_300.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-7 A CF H
+wc - wc
+- galley -
+exit
+- galley -
+class economy
+8 AB CDEF GH more
+9 AB CDEF GH dark:H
+10-11 AB CDEF GH
+12 AB CDEF GH dark:AH
+13-24 AB CDEF GH
+wc wc wc
+exit
+25 AB CDEF GH more exit
+26-36 AB CDEF GH
+37-40 AB CD-F GH
+41 wc CD-F wc
+- galley -
+exit
+galley - galley

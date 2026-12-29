@@ -1,0 +1,39 @@
+# Boeing 777-300ER: 310 seats
+airline AA
+type B77W
+from 2015-11-07
+until 2018-06-14
+wing 13-21
+source seatguru.com/airlines/American_Airlines/American_Airlines_777-300_ER.php, as the Internet Archive kept it
+
+wc - wc
+exit
+- - galley
+class first
+1-2 A DG J
+class business
+3-4 A DG J
+wc galley wc
+exit
+5-10 A DG J
+11 A DG J dark:AJ
+12-15 A DG J
+- wc wc
+exit
+class economy
+16 ABC DE-H JKL more dark:AL exit
+17-18 ABC DE-H JKL
+19 - DE-H -
+20-29 ABC DEGH JKL
+30 A-C wc J-L
+- wc -
+exit
+31 A-C galley J-L more dark:AL
+32 A-C - J-L
+33 ABC DEGH JKL more:CJ
+34-40 ABC DEGH JKL
+41-43 A-C DEGH J-L
+44 wc DEGH wc
+- galley -
+exit
+galley - -

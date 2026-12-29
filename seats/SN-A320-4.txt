@@ -1,0 +1,14 @@
+# Airbus A320: 174 seats
+airline SN
+type A320
+from 2014-01-22
+until 2016-03-13
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A320.php, as the Internet Archive kept it
+
+class business
+1 ABC DEF more:ACDF
+2-3 ABC DEF
+class economy
+4-10 ABC DEF
+11-12 ABC DEF more exit
+13-29 ABC DEF

@@ -1,0 +1,29 @@
+# Boeing 757-200: 188 seats
+airline AA
+type B752
+from 2019-08-20
+until 2020-03-31
+wing 15-20
+source seatguru.com/airlines/American_Airlines/American_Airlines_AA_Boeing_757-200_F.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class first
+1-3 AC DF
+class economy
+8 ABC DEF more
+9-10 ABC DEF
+11 wc DEF
+exit
+12 - DE- more exit
+13 ABC DEF more exit
+14-16 ABC DEF more
+17-29 ABC DEF
+wc wc
+exit
+30 ABC DEF more exit
+31-37 ABC DEF
+38 ABC galley
+exit
+galley galley

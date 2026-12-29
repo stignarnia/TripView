@@ -1,0 +1,20 @@
+# Airbus A320: 139 seats
+airline MS
+type A320
+from 2019-03-21
+until 2025-07-10
+wing 25-33
+source seatguru.com/airlines/Egyptair/Egyptair_Airbus_A320-232.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+8 AC galley
+9-10 AC HK
+class economy
+20-24 ABC HJK
+25-26 ABC HJK more exit
+27-40 ABC HJK
+41 wc HJK
+exit
+wc galley

@@ -1,0 +1,14 @@
+# Boeing 737-700: 114 seats
+airline WY
+type B737
+from 2017-12-18
+until 2025-07-12
+source seatguru.com/airlines/Oman_Air/Oman_Air_Boeing_737-700_new.php, as Common Crawl kept it
+
+class business
+1-3 AC DF
+class economy
+10-12 ABC DEF
+14-16 ABC DEF
+17 ABC DEF more exit
+18-27 ABC DEF

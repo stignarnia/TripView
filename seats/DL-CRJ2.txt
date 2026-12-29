@@ -1,0 +1,13 @@
+# Bombardier CRJ-100/200 Delta: 50 seats
+airline DL
+type CRJ2
+from 2013-01-23
+until 2025-10-19
+wing 5-9
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Canadair_CRJ_50_Mesaba.php, as the Internet Archive kept it
+
+exit
+1-7 AB CD
+8 AB CD exit
+9-12 AB CD
+13 AB wc

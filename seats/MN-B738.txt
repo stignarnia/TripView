@@ -1,0 +1,25 @@
+# Boeing 737-800: 189 seats
+airline MN
+type B738
+from 2019-08-17
+until 2025-08-09
+wing 14-21
+source seatguru.com/airlines/Comair_Limited/Kulula_Boeing_737-800.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC - more
+2 ABC DEF more
+3-11 ABC DEF
+12 ABC DEF more:DEF
+14 ABC DEF more:DEF
+15 ABC DEF more
+exit
+16 ABC DEF more exit
+exit
+17 ABC DEF more exit
+exit
+18 ABC DEF more
+19-33 ABC DEF
+exit
+galley galley

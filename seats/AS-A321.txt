@@ -1,0 +1,28 @@
+# Airbus A321: 190 seats
+airline AS
+type A321
+from 2019-07-19
+until 2025-07-17
+wing 14-24
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Airbus_A321neo_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-4 AC DF
+class economy
+6-8 ABC DEF more
+9 ABC DEF more dark:AF
+exit
+10 ABC -EF more dark:AF exit
+11 ABC DEF more:D
+12-14 ABC DEF
+18-24 ABC DEF
+25 wc DE-
+exit
+26 -BC DEF more dark:F
+27 ABC DEF more:A
+28-38 ABC DEF
+- wc
+exit
+galley galley

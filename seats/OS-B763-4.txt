@@ -1,0 +1,18 @@
+# Boeing 767-300ER: 225 seats
+airline OS
+type B763
+from 2013-10-02
+until 2016-07-24
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Boeing_767-300ER_V2.php, as the Internet Archive kept it
+
+class business
+1 A DG K more:DG
+2 A - K
+3-7 A DG K
+class economy
+11 AC DEG HK more
+12 AC DEG HK
+14-18 AC DEG HK
+19 AC DEG HK more
+20-39 AC DEG HK
+40 - DEG -

@@ -1,0 +1,22 @@
+# Airbus A321: 179 seats
+airline CZ
+type A321
+from 2014-11-26
+until 2025-08-05
+wing 38-47
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC HK
+class premium
+31-34 ABC HJK
+wc galley
+class economy
+35-45 ABC HJK
+46 ABC -JK more exit
+47-58 ABC HJK
+wc wc
+exit
+galley galley

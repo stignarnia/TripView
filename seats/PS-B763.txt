@@ -1,0 +1,18 @@
+# Boeing 767-300ER: 261 seats
+airline PS
+type B763
+from 2018-12-12
+until 2025-10-08
+source seatguru.com/airlines/Ukraine_International_Airlines/Ukraine_International_Airlines_Boeing_767-300ER.php, as Common Crawl kept it
+
+class business
+1-2 AC DG HK
+class premium
+3-7 AC DFG HK
+8 - DFG -
+class economy
+9-22 AC DEFG HK
+23 - DEFG -
+24 AC DEFG HK more:ACHK exit:ACHK
+25-34 AC DEFG HK
+35 AC DE-G HK

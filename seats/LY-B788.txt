@@ -1,0 +1,31 @@
+# Boeing 787-8: 238 seats
+airline LY
+type B788
+from 2020-09-21
+until 2025-04-17
+wing 11-29
+source seatguru.com/airlines/El_Al/EL_AL_Boeing_787-8.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-5 A DG K
+exit
+wc galley -
+class premium
+10-14 AC DFG HK more
+class economy
+21 ABC DFG HJK more
+22-29 ABC DFG HJK
+30 ABC wc HJK
+- wc -
+exit
+35 ABC DFG HJK more exit
+36-44 ABC DFG HJK
+45 wc DFG wc
+46 - DFG -
+- galley -
+exit
+galley - galley
+- galley -

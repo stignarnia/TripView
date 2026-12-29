@@ -1,0 +1,29 @@
+# Airbus A330-200: 244 seats
+airline SW
+type A332
+from 2019-07-18
+until 2025-10-16
+wing 6-20
+source seatguru.com/airlines/Air_Namibia/Air_Namibia_Airbus_A330-200.php, as the Internet Archive kept it
+
+- wc -
+exit
+- galley wc
+class business
+1-3 AC DG HK
+- galley -
+exit
+4-5 AC DG HK
+class economy
+6-12 AC DEFG HK
+14-19 AC DEFG HK
+20 AC wc HK
+- wc -
+wc - wc
+exit
+21 AC DEFG HK more exit:ACHK
+22-30 AC DEFG HK
+31-33 AC DE-G HK
+34 AC DE-G wc
+exit
+- galley -

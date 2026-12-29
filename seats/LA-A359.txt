@@ -1,0 +1,18 @@
+# Airbus A350-900: 339 seats
+airline LA
+type A359
+from 2019-12-12
+until 2025-06-15
+source seatguru.com/airlines/LATAM_Chile/LATAM_LA_Airbus_A350-900_A.php, as Common Crawl kept it
+
+class business
+1-5 AC DG HK
+class premium
+16-22 ABC DFG HJK more
+class economy
+23-33 ABC DFG HJK
+34 ABC DFG -
+35 - DFG -
+36 ABC DFG HJK more:ABCHJK exit:ABCHJK
+37-50 ABC DFG HJK
+51 - DFG -

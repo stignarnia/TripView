@@ -1,0 +1,28 @@
+# Airbus A340-300: 292 seats
+airline EW
+type A343
+from 2019-08-17
+until 2019-12-14
+wing 15-30
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_Airbus_A340-300.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+- galley -
+class business
+1-5 AC DG JK
+- galley -
+exit
+wc galley wc
+class economy
+15-30 AC DEFG JK
+wc wc wc
+- - wc
+exit
+38 AC DEFG JK exit
+39-49 AC DEFG JK
+50-54 AC DE-G JK
+55 - DE-G -
+exit
+- galley galley

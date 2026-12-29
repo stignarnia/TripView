@@ -1,0 +1,19 @@
+# Airbus A320: 158 seats
+airline CA
+type A320
+from 2015-01-07
+until 2025-08-05
+wing 17-23
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-2 AC JL
+class economy
+11-17 ABC JKL
+18-19 ABC JKL more exit
+20-35 ABC JKL
+wc wc
+exit
+galley galley

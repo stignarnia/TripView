@@ -1,0 +1,21 @@
+# Boeing 777-300ER: 380 seats
+airline QR
+type B77W
+from 2013-12-11
+until 2016-02-13
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Boeing_777-300ER_V2.php, as Common Crawl kept it
+
+class business
+1-3 AB EF JK
+4 AB EF JK dark:AK
+class economy
+10-12 ABC DEF HJK
+14-16 ABC DEF HJK
+17 ABC DEF HJK dark:AK
+18-23 ABC DEF HJK
+24 AB- DEF -JK
+25 ABC DEF HJK more exit:ABCHJK
+26-36 ABC DEF HJK
+37 ABC DEF HJK more exit:ABCHJK
+38-49 ABC DEF HJK
+50 AB- DEF -JK

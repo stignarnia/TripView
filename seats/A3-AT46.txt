@@ -1,0 +1,15 @@
+# ATR 42-600: 48 seats
+airline A3
+type AT46
+from 2019-08-22
+until 2025-06-18
+wing 5-9
+source seatguru.com/airlines/Aegean_Airlines/Aegean_Airlines_ATR_42-600.php, as the Internet Archive kept it
+
+1 - CD more exit
+exit
+2 AB CD more exit
+3-12 AB CD
+14 AB galley
+exit
+wc -

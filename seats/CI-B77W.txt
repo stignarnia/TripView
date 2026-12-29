@@ -1,0 +1,33 @@
+# Boeing 777-300ER: 358 seats
+airline CI
+type B77W
+from 2014-12-17
+until 2025-09-15
+wing 31-47
+source seatguru.com/airlines/China_Airlines/China_Airlines_Boeing_777-300ER.php, as the Internet Archive kept it
+
+- - galley
+exit
+class business
+10 A DG K exit
+11-12 A DG K
+14-16 A DG K
+- galley -
+20-23 A DG K
+class premium
+30 AC DEFG HK more
+31 AC DEFG HK
+32 AC DEFG HK dark:AK
+33-36 AC DEFG HK
+37 - DEFG HK
+class economy
+40 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+41-43 ABC DEFG HJK
+45-53 ABC DEFG HJK
+54 AB- DEFG -
+- galley -
+60 ABC - HJK more exit
+61-69 ABC DEFG HJK
+70-72 A-C DEFG H-K
+exit
+- galley -

@@ -1,0 +1,12 @@
+# Bombardier Q200: 37 seats
+airline UA
+type DH8B
+from 2014-03-12
+until 2025-06-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_Q200.php, as Common Crawl kept it
+
+2 AB- DE more:BDE exit
+3-4 AB- DE
+18 AB- DE more exit
+19-22 AB- DE
+23 ABC DE more:E

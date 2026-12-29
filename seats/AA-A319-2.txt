@@ -1,0 +1,14 @@
+# Airbus A319: 128 seats
+airline AA
+type A319
+from 2017-11-20
+until 2018-04-22
+source seatguru.com/airlines/American_Airlines/American_Airlines_Airbus_A319_V3.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+8-10 ABC DEF more
+11-13 ABC DEF
+14 ABC DEF more
+15-27 ABC DEF

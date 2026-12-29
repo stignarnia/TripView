@@ -1,0 +1,32 @@
+# Boeing 787-9: 298 seats
+airline AC
+type B789
+from 2016-08-15
+until 2025-07-18
+wing 13-30
+source seatguru.com/airlines/Air_Canada/Air_Canada_Boeing_787-900.php, as the Internet Archive kept it
+
+wc galley -
+exit
+galley galley galley
+class business
+1-7 A DG K
+8 A galley K
+exit
+wc galley wc
+class premium
+12-14 AC DEG HK
+class economy
+18 ABC DEG HJK more
+19-29 ABC DEG HJK
+30 ABC - wc dark:A
+exit
+31 ABC DEG HJK more dark:AK exit
+32-42 ABC DEG HJK
+43 ABC DEG HJK dark:AK
+44 ABC DEG HJK
+45 A-C DEG H-K
+46 wc DEG wc
+- galley -
+exit
+galley galley galley

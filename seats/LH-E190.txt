@@ -1,0 +1,24 @@
+# Embraer E-190 Lufthansa: 100 seats
+airline LH
+type E190
+from 2013-12-24
+until 2025-10-14
+wing 8-16
+source seatguru.com/airlines/Lufthansa/Lufthansa_Embraer_190.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1 A D
+2 C F
+3 A D
+4 C F
+class economy
+5-11 AC DF
+exit
+12 AC DF more exit
+14-16 AC DF
+18-29 AC DF
+exit
+wc galley

@@ -1,0 +1,11 @@
+# ATR72-600: 70 seats
+airline GA
+type AT76
+from 2017-12-12
+until 2025-07-19
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_ATR_72-600.php, as Common Crawl kept it
+
+21 AC HK more exit
+22-23 AC HK
+25-38 AC HK
+39 AC -

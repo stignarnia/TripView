@@ -1,0 +1,28 @@
+# Boeing 767-300ER: 211 seats
+airline AC
+type B763
+from 2013-01-27
+until 2025-07-18
+wing 15-24
+source seatguru.com/airlines/Air_Canada/Air_Canada_Boeing_767-300ER_v2.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class business
+1-8 A F K
+class economy
+12 AC DEF HK more:ACHK
+13 AC DEF HK dark:AK
+14-16 AC DEF HK
+17 AC - HK
+wc galley wc
+exit
+18 AC - HK more exit
+exit
+19 AC galley HK more exit
+20-22 AC DEF HK
+23 AC DEF HK dark:AK
+24-39 AC DEF HK
+wc wc wc
+exit
+galley - galley

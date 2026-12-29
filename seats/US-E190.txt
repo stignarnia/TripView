@@ -1,0 +1,17 @@
+# Embraer E-190 US Airways: 99 seats
+airline US
+type E190
+from 2013-05-26
+until 2015-10-05
+source seatguru.com/airlines/US_Airways/US_Airways_Embraer_EMB-190.php, as Common Crawl kept it
+
+class business
+1 - DF more
+class first
+2 A DF more:A
+3-4 A DF
+class economy
+5 AC DF more
+6-11 AC DF
+12 AC DF more
+13-26 AC DF

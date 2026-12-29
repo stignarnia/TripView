@@ -1,0 +1,14 @@
+# Airbus A319: 128 seats
+airline S7
+type A319
+from 2013-12-07
+until 2017-05-29
+source seatguru.com/airlines/S7/S7_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1 AB DE more
+2 AB DE
+class economy
+3-8 ABC DEF
+9 ABC DEF more exit
+10-22 ABC DEF

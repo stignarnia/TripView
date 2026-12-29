@@ -1,0 +1,21 @@
+# Boeing 777-200: 266 seats
+airline SQ
+type B772
+from 2013-05-21
+until 2025-08-06
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Boeing_777-200_4.php, as Common Crawl kept it
+
+class business
+11 - DF -
+12 AC DF HK more:ACHK
+14-17 AC DF HK
+19 AC DF HK
+class economy
+31-35 ABC DEG HJK
+36 ABC DEG HJK dark:AK
+37-42 ABC DEG HJK
+43 - DEG -
+44 A-C - H-K more exit
+45 ABC DEG HJK more:CH
+46-55 ABC DEG HJK
+56-57 A-C DEG H-K

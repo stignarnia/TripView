@@ -1,0 +1,18 @@
+# Boeing 757-200: 179 seats
+airline DL
+type B752
+from 2013-01-24
+until 2013-12-05
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Boeing_757-200_75J.php, as the Internet Archive kept it
+
+class business
+1 AB - more
+class first
+2-5 AB CD
+6 AB -
+class economy
+16 ABC - more
+17 ABC DEF more:DEF
+18-22 ABC DEF
+23-24 ABC DEF more
+25-42 ABC DEF

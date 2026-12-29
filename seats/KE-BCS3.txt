@@ -1,0 +1,11 @@
+# Airbus A220-300 Korean Air: 130 seats
+airline KE
+type BCS3
+from 2019-10-14
+until 2025-08-04
+source seatguru.com/airlines/Korean_Air/Korean_Air_CS_300.php, as Common Crawl kept it
+
+28 AB DEF more exit:AB
+29-37 AB DEF
+38 AB DEF more exit
+39-53 AB DEF

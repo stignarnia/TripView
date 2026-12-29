@@ -1,0 +1,10 @@
+# Bombardier Q400: 86 seats
+airline DD
+type DH8D
+from 2017-12-16
+until 2025-09-17
+source seatguru.com/airlines/Nok_Air/Nok_Air_Q400.php, as Common Crawl kept it
+
+30 - CD more dark exit
+31 AB CD more:AB exit
+32-51 AB CD

@@ -1,0 +1,18 @@
+# Boeing 787-8: 290 seats
+airline DY
+type B788
+from 2018-12-09
+until 2019-07-19
+source seatguru.com/airlines/Norwegian_Air_Shuttle/Norwegian_Air_Shuttle_Boeing_787-8.php, as Common Crawl kept it
+
+class premium
+1-4 AC DEF GJ
+5 AC - GJ dark:AJ
+class economy
+6 ABC DEF GHJ more:BCDEFGHJ exit
+7-23 ABC DEF GHJ
+24 ABC DEF GHJ more exit
+25-30 ABC DEF GHJ
+31 ABC DEF GHJ dark:AJ
+32-33 ABC DEF GHJ
+34-35 - DEF -

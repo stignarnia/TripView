@@ -1,0 +1,18 @@
+# Airbus A330-200: 299 seats
+airline QF
+type A332
+from 2016-05-20
+until 2016-07-31
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Airbus_A330-200_Dom_C.php, as the Internet Archive kept it
+
+class business
+1-5 AB EF JK
+6 AB - JK
+class economy
+23 AB DEFG JK more
+24-41 AB DEFG JK
+44 AB DEFG JK more
+45-53 AB DEFG JK
+54-57 AB DEF- JK
+58 - DEF- -
+59 - -EF- -

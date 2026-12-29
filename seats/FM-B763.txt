@@ -1,0 +1,15 @@
+# Boeing 767-300: 230 seats
+airline FM
+type B763
+from 2018-07-18
+until 2025-09-13
+source seatguru.com/airlines/Shanghai_Airlines/Shanghai_Airlines_Boeing_767-300.php, as Common Crawl kept it
+
+class business
+6-10 AC DH JL
+class economy
+31 AC - JL
+32-37 AC DFH JL
+38 AC DFH JL exit
+39-40 AC DFH JL more:ACJL exit
+41-59 AC DFH JL

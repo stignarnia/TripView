@@ -1,0 +1,17 @@
+# Boeing 737 MAX 8: 156 seats
+airline MI
+type B38M
+from 2018-12-12
+until 2025-06-20
+source seatguru.com/airlines/SilkAir/SilkAir_Boeing_737_Max_8.php, as Common Crawl kept it
+
+class business
+1-3 AC DF
+class economy
+5-7 ABC DEF
+8 ABC DEF dark:F
+9 ABC DEF dark:A
+10-11 ABC DEF
+12 ABC DEF more exit
+14 ABC DEF more exit
+15-29 ABC DEF

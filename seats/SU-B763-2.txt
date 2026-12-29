@@ -1,0 +1,19 @@
+# Boeing 767-300ER: 216 seats
+airline SU
+type B763
+from 2013-10-15
+until 2015-11-07
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Boeing_767_V4-BWW-BWX.php, as the Internet Archive kept it
+
+class business
+1 AB CF GH more:AB
+2-5 AB CF GH
+class economy
+11 AB DEF GH more:DEF
+12-15 AB DEF GH
+16-18 AB - GH
+19-24 AB DEF GH
+25 - DEF -
+27 AB DEF GH more:ABGH exit
+28-39 AB DEF GH
+40 - DEF -

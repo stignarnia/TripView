@@ -1,0 +1,18 @@
+# Airbus A321: 180 seats
+airline TK
+type A321
+from 2013-12-12
+until 2013-12-12
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Airbus_A321_C_new.php, as Common Crawl kept it
+
+class business
+1-4 AB EF
+class economy
+5-6 ABC DEF
+7 -BC DE-
+8 ABC DEF more
+9-12 ABC DEF
+14-20 ABC DEF
+21 -BC DE-
+22 ABC DEF more
+23-33 ABC DEF

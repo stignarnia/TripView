@@ -1,0 +1,20 @@
+# Airbus A330-300: 307 seats
+airline QR
+type A333
+from 2013-06-19
+until 2025-10-16
+source seatguru.com/airlines/Qatar_Airways/Qatar_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1 AB EF JK more
+2-5 AB EF JK
+class economy
+10 AB DEFG JK more
+11-12 AB DEFG JK
+14-15 AB DEFG JK
+16 AB DEFG JK dark:AK
+17-29 AB DEFG JK
+30 AB DEFG JK dark:AK
+31 AB DEFG JK more:ABJK exit
+32-42 AB DEFG JK
+43-45 AB DEF- JK

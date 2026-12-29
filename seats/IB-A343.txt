@@ -1,0 +1,19 @@
+# Airbus A340-300: 254 seats
+airline IB
+type A343
+from 2013-10-16
+until 2017-02-08
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A340-300.php, as the Internet Archive kept it
+
+class business
+1-6 AC DH JL
+class economy
+8 AC - JL
+9 AC DEG- JL
+10 AC DEGH JL more:DH
+11-12 AC DEGH JL
+14-21 AC DEGH JL
+22 AC DEGH JL more exit
+23-32 AC DEGH JL
+33-36 AC DEG- JL
+37 - DEG- -

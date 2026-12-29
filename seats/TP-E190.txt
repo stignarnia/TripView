@@ -1,0 +1,19 @@
+# Embraer E190: 106 seats
+airline TP
+type E190
+from 2019-07-17
+until 2025-09-17
+wing 11-15
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Embraer_ERJ-190.php, as the Internet Archive kept it
+
+wc galley
+class business
+1 - CD more
+2 AB CD more:AB
+class economy
+3-12 AB CD
+exit
+13 AB CD more exit
+14-27 AB CD
+exit
+wc galley

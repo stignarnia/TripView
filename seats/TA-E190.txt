@@ -1,0 +1,15 @@
+# Embraer E-190 TACA: 96 seats
+airline TA
+type E190
+from 2013-12-07
+until 2025-08-05
+source seatguru.com/airlines/Taca_International_Airlines/TACA_Airlines_Embraer190.php, as Common Crawl kept it
+
+class business
+1 - DK
+2-3 A DK
+class economy
+7-12 AC DK
+14 AC DK
+15 AC DK more exit
+16-29 AC DK

@@ -1,0 +1,22 @@
+# Airbus A320-200: 143 seats
+airline OZ
+type A320
+from 2014-08-20
+until 2025-08-17
+wing 14-20
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AB EF
+class economy
+10-12 ABC DEF
+14-16 ABC DEF
+17-18 ABC DEF more exit
+19-32 ABC DEF
+wc -
+33 wc DEF
+wc galley
+exit
+galley galley

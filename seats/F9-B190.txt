@@ -1,0 +1,12 @@
+# Beechcraft 1900D Frontier: 19 seats
+airline F9
+type B190
+from 2013-05-19
+until 2015-08-27
+source seatguru.com/airlines/Frontier_Airlines/Frontier_Airlines_Beechcraft_1900D.php, as Common Crawl kept it
+
+1 A -C more:A dark
+2-3 A -C
+4 A -C exit
+5-8 A -C
+9 A BC

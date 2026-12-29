@@ -1,0 +1,55 @@
+# Boeing 747-400: 408 seats
+airline KL
+type B744
+from 2014-03-06
+until 2019-12-11
+wing 21-38
+source seatguru.com/airlines/KLM/KLM_Boeing_747-400_full_B.php, as the Internet Archive kept it
+
+deck main
+class business
+1 A- - JK
+2-3 AB - JK
+4 A- E JK
+exit
+class economy
+9 ABC - - more exit
+10 ABC wc -
+11 ABC DE-- -
+12 ABC DE-- galley
+14 ABC DE-- -
+- galley -
+15-17 ABC DE-- -
+exit
+21 ABC wc HJK more:BCHJ exit
+22-24 ABC - HJK
+25 ABC galley HJK
+26 ABC - HJK
+27 ABC galley HJK
+28-33 ABC DEFG HJK
+- wc -
+exit
+35 ABC wc HJK more:BCHJ dark:AK exit
+36 ABC - HJK
+37-44 ABC DEFG HJK
+45 ABC galley -
+exit
+51 ABC galley HJK more:BCHJ exit
+52-54 ABC - HJK
+55 ABC galley HJK
+56-62 ABC DEFG HJK
+63-66 -BC DEFG HJ-
+67 - DEFG -
+exit
+68 - DEFG -
+galley - galley
+deck upper
+- - wc
+exit
+71 - - JK
+72-73 AB - JK
+exit
+77 AB - JK exit
+78 AB - JK
+79 - - JK
+- - galley

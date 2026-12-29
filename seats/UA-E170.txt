@@ -1,0 +1,18 @@
+# Embraer EMB 170: 69 seats
+airline UA
+type E170
+from 2014-09-21
+until 2025-07-10
+source seatguru.com/airlines/United_Airlines/United_Airlines_Embraer_EMB-170.php, as Common Crawl kept it
+
+class first
+1-2 A CD
+class economy
+7 AB CD more
+8 AB CD
+9 AB CD dark:A
+10-11 AB CD
+12 AB CD dark:AD
+15-21 AB CD
+22 A- CD
+23-24 AB CD

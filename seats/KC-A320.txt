@@ -1,0 +1,23 @@
+# Airbus A320-200: 148 seats
+airline KC
+type A320
+from 2019-08-17
+until 2025-08-25
+wing 13-34
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Airbus_A320-200.php, as the Internet Archive kept it
+
+- galley
+exit
+galley -
+class business
+1-4 AC HK
+class economy
+11-15 ABC HJK
+exit
+16 ABC HJK more exit
+exit
+17 ABC HJK more exit
+31-45 ABC HJK
+wc -
+exit
+galley galley

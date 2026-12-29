@@ -1,0 +1,14 @@
+# Airbus A319: 134 seats
+airline PR
+type A319
+from 2014-03-08
+until 2016-05-26
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+3-9 ABC DEF
+10 ABC DEF more exit
+11-12 ABC DEF
+14-24 ABC DEF

@@ -1,0 +1,19 @@
+# McDonnell Douglas MD-90 JAL: 150 seats
+airline JL
+type MD90
+from 2013-12-12
+until 2014-04-25
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_MD-90.php, as Common Crawl kept it
+
+class business
+1 - HK
+2-5 AC HK
+class economy
+15 AC H-K
+16 AC HJK more:H
+17-29 AC HJK
+30-31 AC HJK more exit
+32-37 AC HJK
+38 - HJK
+39 AC HJK more:AC exit:AC
+40-41 AC HJK

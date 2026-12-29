@@ -1,0 +1,47 @@
+# Airbus A340-600: 359 seats
+airline IB
+type A346
+from 2018-09-14
+until 2025-07-20
+wing 26-40
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A340-600_V2.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+galley - wc
+class business
+1 C EG J
+2 A DH L
+3 C EG J
+4 A DH L
+5 C EG J
+6 A DH L
+7 C EG J
+8 A DH L
+9 C EG J
+class premium
+11 AC DEH JL more:CDEHJL
+12 AC DEH JL
+14 AC DEH JL
+15 AC galley wc
+exit
+- galley -
+class economy
+21 AC - JL more exit
+22 AC DEGH JL more:DEGH
+23-31 AC DEGH JL
+32 - DEGH -
+33 AC DEGH JL more exit
+34-46 AC DEGH JL
+wc wc wc
+exit
+47 AC galley JL more exit
+48-57 AC DEGH JL
+58 AC D--H JL
+59 AC DE-H JL more:D
+60 - DE-H wc
+wc - galley
+- galley -
+exit
+- galley -

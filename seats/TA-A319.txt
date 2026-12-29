@@ -1,0 +1,13 @@
+# Airbus A319: 120 seats
+airline TA
+type A319
+from 2013-12-05
+until 2025-09-08
+source seatguru.com/airlines/Taca_International_Airlines/TACA_Airlines_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1-3 AC DK
+class economy
+7-11 ABC DEK
+12 ABC DEK more exit
+14-25 ABC DEK

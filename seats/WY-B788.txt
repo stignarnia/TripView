@@ -1,0 +1,15 @@
+# Boeing 787-8: 267 seats
+airline WY
+type B788
+from 2017-12-18
+until 2025-07-19
+source seatguru.com/airlines/Oman_Air/Oman_Air_Boeing_787.php, as Common Crawl kept it
+
+class business
+10-12 AB DG JK
+class economy
+20 ABC DEF HJK more
+21-36 ABC DEF HJK
+37 ABC DEF HJK more exit
+38-46 ABC DEF HJK
+47-48 - DEF -

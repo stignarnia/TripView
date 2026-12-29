@@ -1,0 +1,25 @@
+# Airbus A330-300: 309 seats
+airline CX
+type A333
+from 2015-05-03
+until 2016-04-24
+wing 40-55
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_A330_E.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- - wc
+class business
+11-12 AC DG HK
+14-18 AC DG HK
+- galley -
+- galley wc
+class economy
+39-55 AC DEFG HK
+wc wc wc
+59 AC DEFG HK more:ACHK
+60-70 AC DEFG HK
+71-75 AC DE-G HK
+- galley -
+exit
+- galley -

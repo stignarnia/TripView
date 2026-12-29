@@ -1,0 +1,11 @@
+# Twin Otter DHC6 Aircalin: 16 seats
+airline SB
+type DHC6
+from 2019-07-18
+until 2025-07-19
+source seatguru.com/airlines/Aircalin/Aircalin_SB_Twin_Otter_DHC6.php, as the Internet Archive kept it
+
+1 A BC more
+2-4 A BC
+5 - -C
+6 A BC more exit

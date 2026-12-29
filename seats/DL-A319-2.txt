@@ -1,0 +1,23 @@
+# Airbus A319: 126 seats
+airline DL
+type A319
+from 2013-01-23
+until 2017-02-08
+wing 7-13
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1 AB CD more
+class first
+2-3 AB CD
+class economy
+4 ABC DEF more
+5-8 ABC DEF
+9 ABC DEF more:ACDF
+10-22 ABC DEF
+wc wc
+exit
+galley galley

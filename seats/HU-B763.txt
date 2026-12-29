@@ -1,0 +1,16 @@
+# Boeing 767-300ER: 233 seats
+airline HU
+type B763
+from 2017-12-13
+until 2025-07-16
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_767-300ER.php, as Common Crawl kept it
+
+class business
+11-15 AC DG HK
+16 AC DG -
+class economy
+31 AC DEF GH more exit
+32-46 AC DEF GH
+47 AC DEF GH more exit
+48-58 AC DEF GH
+59 - DEF -

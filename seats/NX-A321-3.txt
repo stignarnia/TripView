@@ -1,0 +1,27 @@
+# Airbus A321-200: 178 seats
+airline NX
+type A321
+from 2020-09-30
+until 2025-09-08
+wing 14-21
+source seatguru.com/airlines/Air_Macau/Air_Macau_NX_Airbus_A321-200_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-4 AC DF
+class economy
+8 ABC DEF
+9 ABC DE-
+exit
+10 ABC DEF more exit
+11-21 ABC DEF
+22 ABC DE-
+exit
+23 ABC DEF more exit
+24-34 ABC DEF
+35 wc -EF
+wc wc
+exit
+galley galley

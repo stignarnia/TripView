@@ -1,0 +1,21 @@
+# Airbus A320: 170 seats
+airline JU
+type A320
+from 2019-11-12
+until 2025-09-12
+wing 11-18
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_JU_Airbus_A320-200_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+13 ABC DEF more exit
+14-29 ABC DEF
+exit
+galley galley

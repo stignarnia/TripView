@@ -1,0 +1,23 @@
+# ATR 42-500: 43 seats
+airline OK
+type AT45
+from 2025-08-06
+until 2025-08-06
+wing 4-8
+source seatguru.com/airlines/Czech_Airlines/Czech_Airlines_Alenia_ATR-42.php, as the Internet Archive kept it
+
+exit
+- galley
+galley -
+class economy
+1 - DF more exit
+exit
+2 AC DF more exit
+3-10 AC DF
+class business
+11 C F
+12 A D
+13 C -
+galley galley
+exit
+wc galley

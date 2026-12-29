@@ -1,0 +1,17 @@
+# Boeing 757-200: 233 seats
+airline BY
+type B752
+from 2013-12-07
+until 2025-07-16
+source seatguru.com/airlines/Thomson_Airways/Thomson_Airways_Boeing_757-200.php, as Common Crawl kept it
+
+2-8 ABC DEF
+9-11 ABC DEF more
+12 - DE- more exit
+13 ABC DEF more:ABCF
+14-15 ABC DEF
+16 ABC DEF dark:F
+17 ABC DEF dark:AF
+18-30 ABC DEF
+31 - DEF
+32-41 ABC DEF

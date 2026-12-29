@@ -1,0 +1,44 @@
+# Boeing 747-400: 359 seats
+airline CX
+type B744
+from 2013-01-25
+until 2016-08-07
+wing 30-52
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Boeing_747-400_Class_4.php, as the Internet Archive kept it
+
+deck main
+class first
+1 - AK -
+2-3 A - K
+4 A D K
+- galley -
+exit
+- galley -
+class business
+11 A DG K dark:AK
+12 A DG K
+14-17 A DG K
+exit
+- galley galley
+- galley galley
+class premium
+30 AC - HK more:AC
+31-32 AC DEFG HK
+33 - DEFG HK
+class economy
+39-42 ABC DEFG HJK
+48-56 ABC DEFG HJK
+57 ABC galley HJK
+galley galley galley
+59 - DEFG -
+60-70 ABC DEFG HJK
+71-73 A-C DEFG H-K dark:AK
+exit
+74 - DEFG -
+deck upper
+exit
+80 - - K
+81-84 A - K
+86-91 A - K
+92 A - -
+- - galley

@@ -1,0 +1,19 @@
+# Airbus A320-200: 165 seats
+airline S4
+type A320
+from 2019-08-20
+until 2025-08-04
+wing 10-16
+source seatguru.com/airlines/Azores_Airlines/Azores_Airlines_S4_Airbus_A320-200_C.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC -
+2-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-28 ABC DEF
+exit
+wc wc

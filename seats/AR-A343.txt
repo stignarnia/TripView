@@ -1,0 +1,29 @@
+# Airbus A340-300: 280 seats
+airline AR
+type A343
+from 2015-08-28
+until 2019-12-16
+wing 20-30
+source seatguru.com/airlines/Aerolineas_Argentinas/Aerolineas_Argentinas_Airbus_A340-300.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley galley
+class business
+5-9 AB DE GH
+10 wc DE wc
+class economy
+14-17 AB CDEF GH
+18 AB CDEF GH dark:AH
+19-29 AB CDEF GH
+30 AB wc GH
+- wc -
+wc - wc
+31 AB CDEF GH more exit
+32-41 AB CDEF GH
+42-43 AB -DEF GH
+44 AB -DEF -
+45 AB -DEF GH
+46 AB wc -
+- wc -
+exit

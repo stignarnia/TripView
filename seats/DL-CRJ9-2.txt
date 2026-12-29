@@ -1,0 +1,23 @@
+# Bombardier CRJ-900 Atmosphere Cabin: 70 seats
+airline DL
+type CRJ9
+from 2019-07-21
+until 2025-10-28
+source seatguru.com/airlines/Delta_Airlines/Delta_CRJ900_Atmosphere_Cabin.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley -
+- wc
+class first
+1-4 A CD
+class economy
+5 AB CD more:ACD
+6-11 AB CD
+exit
+12 AB CD more exit
+exit
+13 AB CD more exit
+14-18 AB CD
+19 AB galley
+wc galley

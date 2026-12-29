@@ -1,0 +1,23 @@
+# Airbus A321: 172 seats
+airline AI
+type A321
+from 2015-03-07
+until 2017-07-31
+wing 8-16
+source seatguru.com/airlines/Air_India/Air_India_Airbus_A321_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-5 AC DF
+class economy
+6 ABC DEF
+7 -BC DE-
+8 ABC DEF more
+9-19 ABC DEF
+20 -BC DE-
+21 ABC DEF more
+22-31 ABC DEF
+wc wc
+exit
+galley galley

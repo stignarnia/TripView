@@ -1,0 +1,11 @@
+# Fokker 70: 80 seats
+airline OS
+type F70
+from 2013-09-06
+until 2017-02-08
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Fokker_70.php, as the Internet Archive kept it
+
+1-10 AC DEF
+11 AC DEF more
+12 AC DEF
+14-17 AC DEF

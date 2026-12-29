@@ -1,0 +1,22 @@
+# Boeing 777-300ER: 312 seats
+airline TG
+type B77W
+from 2013-05-18
+until 2013-12-10
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_777-300.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+8 - DG -
+9 A DG K dark:AK
+10-12 A DG K
+14-16 A DG K
+class economy
+26 ABC DEG HJK more
+27-29 ABC DEG HJK
+30 ABC DEG HJK more:ABCHJK exit:ABCHJK
+31-44 ABC DEG HJK
+50 ABC - HJK more:CH
+51-60 ABC DEG HJK
+61 A-C DEG H-K

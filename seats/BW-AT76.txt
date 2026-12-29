@@ -1,0 +1,13 @@
+# ATR 72-600: 68 seats
+airline BW
+type AT76
+from 2019-08-17
+until 2025-10-09
+wing 8-11
+source seatguru.com/airlines/Caribbean_Airlines/Caribbean_Airlines_ATR_72-600.php, as the Internet Archive kept it
+
+exit
+1 AC DF more exit
+2-17 AC DF
+exit
+wc -

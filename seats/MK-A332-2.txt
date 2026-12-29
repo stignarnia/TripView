@@ -1,0 +1,19 @@
+# Airbus A330-200: 275 seats
+airline MK
+type A332
+from 2019-08-17
+until 2019-12-14
+source seatguru.com/airlines/Air_Mauritius/Air_Mauritius_Airbus_A330-200.php, as the Internet Archive kept it
+
+class business
+1-4 AB DE GH
+class economy
+5 AB - - more exit
+6-12 AB CDEF GH
+14-23 AB CDEF GH
+24 AB - GH
+25 - CDEF - more exit
+26 AB CDEF GH more:ABGH exit:ABGH
+27-34 AB CDEF GH
+35-38 AB CDE- GH
+39 AB CDE- -

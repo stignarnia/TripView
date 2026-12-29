@@ -1,0 +1,18 @@
+# Airbus A321: 174 seats
+airline AC
+type A321
+from 2013-04-04
+until 2015-10-21
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A321_B.php, as the Internet Archive kept it
+
+class business
+1-5 AC DF
+class economy
+12 ABC DEF more
+13 ABC DEF
+14 ABC -EF more
+15-24 ABC DEF
+25 ABC -
+26 AB- -
+27 ABC DEF more dark:AF
+28-38 ABC DEF

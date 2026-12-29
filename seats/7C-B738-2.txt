@@ -1,0 +1,10 @@
+# Boeing 737-800: 186 seats
+airline 7C
+type B738
+from 2018-12-10
+until 2025-05-25
+source seatguru.com/airlines/Jeju_Air/Jeju_Air_Boeing_737-800.php, as Common Crawl kept it
+
+2-14 ABC DEF
+15-16 ABC DEF more exit
+17-32 ABC DEF

@@ -1,0 +1,14 @@
+# Boeing 737-700: 120 seats
+airline DT
+type B737
+from 2019-01-20
+until 2025-07-12
+source seatguru.com/airlines/TAAG_Angola_Airlines/TAAG_Angola_Airlines_Boeing_737-700.php, as Common Crawl kept it
+
+class business
+1-3 AC DF
+class economy
+4-9 ABC DEF
+10-11 ABC DEF more exit
+12 ABC DEF
+14-22 ABC DEF

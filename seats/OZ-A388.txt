@@ -1,0 +1,72 @@
+# Airbus A380-800: 495 seats
+airline OZ
+type A388
+from 2015-10-22
+until 2025-09-04
+wing 32-49
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A380.php, as the Internet Archive kept it
+
+deck main
+wc - galley
+exit
+- - wc
+class first
+1-3 A EF K
+- galley -
+class economy
+30 ABC - HJK more exit
+exit
+31-41 ABC DEFG HJK
+42 ABC - HJK
+wc - wc
+43 ABC DEFG HJK more
+44-46 ABC DEFG HJK
+47 ABC -EFG HJK
+48 ABC DEFG HJK more:D
+49-53 ABC DEFG HJK
+- galley -
+- galley -
+54 -BC - HJ- more exit
+55 ABC DEFG HJK more:ADEFGK
+56-61 ABC DEFG HJK
+62 ABC - HJK
+- wc -
+exit
+- wc -
+deck upper
+wc - galley
+wc - -
+- galley -
+class business
+7 A EF K
+8 A DG K
+9 A EF K
+10 A DG K
+11 A EF K
+- galley -
+exit
+- galley -
+12 - DG -
+14 A EF K
+15 A DG K
+16 A EF K
+17 A DG K
+18 A EF K
+19 A DG K
+20 A EF K
+21 A DG K
+22 A EF K
+23 A DG K
+24 A EF K
+- galley -
+wc wc wc
+exit
+class economy
+70 AB DEFG JK more exit
+71-77 AB DEFG JK
+78 AB DEFG -
+79 - DEFG -
+exit
+80 AB DEFG JK more exit
+81-83 AB DEFG JK
+- - wc

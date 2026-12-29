@@ -1,0 +1,45 @@
+# Boeing 747-400: 344 seats
+airline CA
+type B744
+from 2014-12-02
+until 2025-08-13
+wing 31-43
+source seatguru.com/airlines/Air_China/Air_China_Boeing_747-400.php, as the Internet Archive kept it
+
+deck main
+class business
+11 A- CJ -L
+12-13 AC - JL
+14 AC DH JL
+- galley -
+exit
+- galley galley
+class first
+1-2 A DH L
+3 A wc L
+- wc -
+galley galley galley
+class economy
+31-37 ABC DEFH JKL
+38 ABC - JKL
+39 ABC DEFH JKL more:ABCJKL exit:ABCJKL
+40-47 ABC DEFH JKL
+- galley -
+- galley -
+galley - galley
+- galley -
+48 ABC - JKL
+49-56 ABC DEFH JKL
+57-60 A-C DEFH J-L
+61 - DEFH -
+exit
+62 - DEFH -
+- wc -
+- wc -
+deck upper
+exit
+exit
+80-82 AC - JL
+83 AC - JL more exit
+84-85 AC - JL
+- - wc

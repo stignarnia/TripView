@@ -1,0 +1,11 @@
+# Aerospatiale/Alenia 72-600: 68 seats
+airline FJ
+type AT76
+from 2017-12-18
+until 2025-07-16
+source seatguru.com/airlines/Fiji_Airways/Fiji_Airways_ATR_72-600.php, as Common Crawl kept it
+
+class business
+1 AB CD more exit
+class economy
+2-17 AB CD

@@ -1,0 +1,33 @@
+# Airbus A350-900: 389 seats
+airline TX
+type A359
+from 2019-07-18
+until 2025-10-16
+wing 11-29
+source seatguru.com/airlines/Air_Caraibes/Air_Caraibes_Airbus_A350-900.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1-3 AB EF JK
+class premium
+5 ABC DEG HJK more
+6-9 ABC DEG HJK
+- galley -
+exit
+wc galley wc
+class economy
+11-12 ABC DEFG HJK
+14-29 ABC DEFG HJK
+- wc wc
+exit
+30 A-C DEFG H-K more exit
+32 ABC DEFG HJK more:AK
+33-40 ABC DEFG HJK
+41-45 ABC DE-G HJK
+46 wc DE-G wc
+- galley -
+exit
+galley - galley
+- galley -

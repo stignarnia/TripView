@@ -1,0 +1,21 @@
+# Boeing 787-10: 337 seats
+airline SQ
+type B78X
+from 2018-11-13
+until 2025-08-13
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Boeing_787-10.php, as Common Crawl kept it
+
+class business
+11-12 A DF K
+14-15 A DF K
+16 A DF K dark:AK
+17-20 A DF K
+class economy
+41-56 ABC DEG HJK
+57 ABC - HJK dark:AK
+58 ABC DEG HJK more exit
+59-68 ABC DEG HJK
+69 ABC DEG HJK dark:AK
+70-73 ABC DEG HJK
+74 - DEG H-K
+75 - - H-K

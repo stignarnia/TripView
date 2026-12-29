@@ -1,0 +1,17 @@
+# Boeing 737 MAX 8: 186 seats
+airline G3
+type B38M
+from 2020-01-17
+until 2025-08-12
+source seatguru.com/airlines/GOL/GOL_Boeing_737_MAX_8_V2.php, as Common Crawl kept it
+
+class premium
+1-5 ABC DEF
+class economy
+6-8 ABC DEF
+9 ABC DEF dark:A
+10 ABC DEF dark:AF
+11-12 ABC DEF
+14-15 ABC DEF
+17 ABC DEF exit
+18-33 ABC DEF

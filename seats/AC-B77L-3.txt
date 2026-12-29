@@ -1,0 +1,33 @@
+# Boeing 777-200LR: 270 seats
+airline AC
+type B77L
+from 2013-01-23
+until 2016-08-02
+wing 9-28
+source seatguru.com/airlines/Air_Canada/Air_Canada_Boeing_777-200.php, as the Internet Archive kept it
+
+wc - -
+galley - -
+exit
+class business
+1-6 A DG K
+- galley -
+exit
+wc galley wc
+7 - DG -
+8 A DG K
+exit
+9-11 A DG K
+class economy
+18 AB- DEG -JK more:ABJK
+19-28 ABC DEG HJK
+29 - DEG HJK
+wc wc wc
+exit
+30 - DEG -
+31 ABC DEG HJK dark:AK
+32-42 ABC DEG HJK
+43-44 AB- DEG -JK
+- galley -
+exit
+- - wc

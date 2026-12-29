@@ -1,0 +1,18 @@
+# Boeing 787-9: 298 seats
+airline SV
+type B789
+from 2017-12-18
+until 2025-07-17
+source seatguru.com/airlines/Saudia/Saudia_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1-6 A DH L
+class economy
+30 ABC DEH JKL more
+31-46 ABC DEH JKL
+47 - DEH - more exit
+48 ABC DEH JKL more:ABCJKL exit:ABCJKL
+49-58 ABC DEH JKL
+59 ABC DEH JKL dark:AL
+60 ABC - JKL
+61 A-C - J-L

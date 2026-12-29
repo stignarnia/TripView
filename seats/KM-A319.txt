@@ -1,0 +1,16 @@
+# Airbus A319: 133 seats
+airline KM
+type A319
+from 2019-08-17
+until 2019-10-16
+source seatguru.com/airlines/Air_Malta/Air_Malta_Airbus_A319.php, as the Internet Archive kept it
+
+class business
+1 AC DF more
+2-4 AC DF
+class economy
+5 ABC DEF more
+6-9 ABC DEF
+10 ABC DEF more exit
+11-23 ABC DEF
+24 ABC -

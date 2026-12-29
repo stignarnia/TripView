@@ -1,0 +1,17 @@
+# Airbus A321: 200 seats
+airline OS
+type A321
+from 2014-02-08
+until 2017-02-08
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Airbus_A321.php, as the Internet Archive kept it
+
+1-8 ABC DEF
+9 ABC DEF dark:AF
+10 ABC -EF more
+11 ABC DEF more:D
+12 ABC DEF
+14-22 ABC DEF
+23 ABC DE-
+24 -BC DE- more
+25 ABC DEF more:AF
+26-35 ABC DEF

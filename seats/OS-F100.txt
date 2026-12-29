@@ -1,0 +1,22 @@
+# Fokker 100: 105 seats
+airline OS
+type F100
+from 2013-10-05
+until 2017-02-08
+wing 11-17
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Fokker_100.php, as the Internet Archive kept it
+
+exit
+- galley
+exit
+galley galley
+1 AC DEF more
+2-11 AC DEF
+exit
+12 AC DEF more
+exit
+14 AC DEF more
+15-22 AC DEF
+galley galley
+galley galley
+wc wc

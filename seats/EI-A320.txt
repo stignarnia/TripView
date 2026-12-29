@@ -1,0 +1,19 @@
+# Airbus A320: 174 seats
+airline EI
+type A320
+from 2013-10-01
+until 2025-08-16
+wing 8-14
+source seatguru.com/airlines/Aer_Lingus/Aer_Lingus_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+13 ABC DEF more exit
+14-29 ABC DEF
+wc wc
+exit
+galley galley

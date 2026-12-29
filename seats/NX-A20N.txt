@@ -1,0 +1,22 @@
+# Airbus A320neo: 158 seats
+airline NX
+type A20N
+from 2020-09-30
+until 2025-10-13
+wing 16-23
+source seatguru.com/airlines/Air_Macau/Air_Macau_NX_Airbus_A320neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC DF
+class economy
+11-17 ABC DEF
+exit
+18 ABC DEF more exit
+exit
+19 ABC DEF more exit
+20-35 ABC DEF
+wc wc
+exit
+galley galley

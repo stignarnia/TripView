@@ -1,0 +1,11 @@
+# Beechcraft 1900D Air Canada: 18 seats
+airline AC
+type B190
+from 2013-01-23
+until 2025-10-06
+wing 3-5
+source seatguru.com/airlines/Air_Canada/Air_Canada_Beech_1900D.php, as the Internet Archive kept it
+
+1 A B more dark
+2-9 A B
+wc wc

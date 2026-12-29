@@ -1,0 +1,34 @@
+# Boeing 747-400: 356 seats
+airline QF
+type B744
+from 2013-05-25
+until 2020-01-27
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_747-400_4.php, as Common Crawl kept it
+
+deck main
+class first
+1 A - K
+2-4 A EF K
+class business
+23-26 AB DEF JK
+class premium
+34-35 AB DEFG JK
+36 AB DEFG JK dark:AK
+37 AB DEFG JK
+class economy
+40 ABC DEFG HJK more
+41 ABC - HJK
+46 ABC - HJK more:BCHJ exit
+47-55 ABC DEFG HJK
+56 ABC - HJK
+58 ABC - HJK more:BCHJ exit
+59-62 ABC - HJK
+63-69 ABC DEFG HJK
+70-72 AB- DEFG -JK dark:AK
+73 AB- DEFG -JK
+74 - DEFG -
+75 - DEFG - exit
+deck upper
+11-13 AB - JK
+16 AB - JK more:AB exit
+17-18 AB - JK

@@ -1,0 +1,21 @@
+# Airbus A319: 122 seats
+airline CZ
+type A319
+from 2014-12-03
+until 2025-08-06
+wing 35-42
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC HK
+class premium
+31-34 ABC HJK
+class economy
+35-36 ABC HJK
+37 ABC HJK more exit
+38-49 ABC HJK
+wc wc
+exit
+galley galley

@@ -1,0 +1,15 @@
+# Airbus A319-100: 124 seats
+airline LX
+type A319
+from 2020-04-04
+until 2025-07-14
+source seatguru.com/airlines/Swiss_Airlines/SWISS_LX_Airbus_A319-100_A.php, as Common Crawl kept it
+
+class business
+1-7 AC DF
+class economy
+8-9 ABC DEF
+10 ABC DEF more exit
+11-12 ABC DEF
+14-16 ABC DEF
+29-36 ABC DEF

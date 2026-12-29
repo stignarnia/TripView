@@ -1,0 +1,20 @@
+# Airbus A320: 174 seats
+airline OU
+type A320
+from 2019-08-18
+until 2025-08-15
+wing 10-18
+source seatguru.com/airlines/Croatia_Airlines/Croatia_Airlines_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-3 ABC DEF
+class economy
+4-10 ABC DEF
+11-12 ABC DEF more exit
+14-30 ABC DEF
+wc wc
+exit
+galley galley

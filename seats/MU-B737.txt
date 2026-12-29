@@ -1,0 +1,21 @@
+# Boeing 737-700: 134 seats
+airline MU
+type B737
+from 2014-09-20
+until 2025-08-25
+wing 35-42
+source seatguru.com/airlines/China_Eastern/China_Eastern_Boeing_737-700.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+6 AC JL more:AC
+7 AC JL
+class economy
+31-38 ABC JKL
+39 ABC JKL more exit
+40-51 ABC JKL
+wc wc
+exit
+galley galley

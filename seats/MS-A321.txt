@@ -1,0 +1,26 @@
+# Airbus A321: 161 seats
+airline MS
+type A321
+from 2019-03-21
+until 2025-07-13
+wing 25-30
+source seatguru.com/airlines/Egyptair/Egyptair_Airbus_A321-231.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+8-12 AC HK
+14 AC -
+exit
+class economy
+20 ABC -JK more exit
+21 ABC HJK more:H
+22-30 ABC HJK
+wc wc
+31 -BC HJ- more exit
+32 ABC HJK more:AK
+33-42 ABC HJK
+43 AB- -JK
+wc galley
+exit
+galley galley

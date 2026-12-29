@@ -1,0 +1,12 @@
+# Bombardier CRJ-100: 50 seats
+airline DL
+type CRJ2
+from 2013-01-23
+until 2017-02-08
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Canadair_CRJ.php, as the Internet Archive kept it
+
+1 AB CD more
+2-7 AB CD
+8 AB CD more
+9-12 AB CD
+14 AB -

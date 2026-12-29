@@ -1,0 +1,13 @@
+# Airbus A320: 166 seats
+airline TG
+type A320
+from 2013-12-07
+until 2016-08-25
+source seatguru.com/airlines/Thai_Airways/Thai_Smile_A320_new.php, as Common Crawl kept it
+
+class business
+31-34 AC DF
+class economy
+35-40 ABC DEF
+41-42 ABC DEF more
+43-59 ABC DEF

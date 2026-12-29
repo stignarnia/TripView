@@ -1,0 +1,15 @@
+# Bombardier Q400 Lufthansa: 76 seats
+airline LH
+type DH8D
+from 2013-01-23
+until 2014-10-12
+source seatguru.com/airlines/Lufthansa/Lufthansa_Dash_8400.php, as the Internet Archive kept it
+
+class business
+1 AC - more:C
+2 AC DF more:F
+3-5 AC DF
+class economy
+6-12 AC DF
+14-20 AC DF
+21 - DF

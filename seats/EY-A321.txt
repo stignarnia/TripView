@@ -1,0 +1,26 @@
+# Airbus A321: 174 seats
+airline EY
+type A321
+from 2014-09-08
+until 2025-08-15
+wing 13-19
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AC DF
+class economy
+6-7 ABC DEF
+8 -BC DE-
+exit
+9 ABC DEF more exit
+10-20 ABC DEF
+21 -BC DE-
+exit
+22 ABC DEF more dark:AF exit
+23-32 ABC DEF
+wc wc
+wc galley
+exit
+galley galley

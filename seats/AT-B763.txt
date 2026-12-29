@@ -1,0 +1,17 @@
+# Boeing 767-300ER: 239 seats
+airline AT
+type B763
+from 2017-05-24
+until 2025-08-05
+source seatguru.com/airlines/Royal_Air_Maroc/Royal_Air_Maroc_Boeing_767-300ER_Version_2.php, as Common Crawl kept it
+
+class business
+1 AC DF HK more:DF
+2 AC DF HK
+class economy
+4-12 AC DEF HK
+14-16 AC DEF HK
+17 AC DEF HK more exit
+18 AC DEF HK more:ACHK exit:ACHK
+19-36 AC DEF HK
+37 - DEF -

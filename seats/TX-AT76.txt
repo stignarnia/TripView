@@ -1,0 +1,14 @@
+# ATR 72-600: 74 seats
+airline TX
+type AT76
+from 2019-07-18
+until 2025-10-10
+wing 6-11
+source seatguru.com/airlines/Air_Caraibes/Air_Caraibes_ATR_72-600.php, as the Internet Archive kept it
+
+1 - DF more exit
+exit
+2 AC DF more exit
+3-19 AC DF
+exit
+galley galley

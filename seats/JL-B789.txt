@@ -1,0 +1,18 @@
+# Boeing 787-9: 239 seats
+airline JL
+type B789
+from 2019-10-15
+until 2025-06-13
+source seatguru.com/airlines/Japan_Airlines/Japan_Airlines_Boeing_787-9_V3.php, as Common Crawl kept it
+
+class business
+1-7 A DG K
+class premium
+17-19 AC DEG HK
+class economy
+23-31 AC DEFG HK
+32 - - HK
+45 AC - HK more dark:AK exit
+46-55 AC DEFG HK
+56 AC DEFG HK dark:AK
+57-59 AC DEFG HK

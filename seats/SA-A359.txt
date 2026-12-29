@@ -1,0 +1,17 @@
+# Airbus A350-900: 339 seats
+airline SA
+type A359
+from 2020-02-24
+until 2025-07-19
+source seatguru.com/airlines/South_African_Airways/South_African_Airways_Airbus_A350-900_V2.php, as Common Crawl kept it
+
+class business
+1-5 AC DG HK
+class economy
+16 ABC DFG HJK more
+17-33 ABC DFG HJK
+34 ABC DFG -
+35 - DFG - more exit
+36 ABC DFG HJK more:ABCHJK exit:ABCHJK
+37-50 ABC DFG HJK
+51 - DFG -

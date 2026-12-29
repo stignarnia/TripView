@@ -1,0 +1,30 @@
+# Airbus A330-900neo: 281 seats
+airline DL
+type A339
+from 2019-07-19
+until 2025-08-31
+wing 21-41
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A330-900.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+galley - -
+class business
+1-7 A CG J
+8 A galley wc
+exit
+galley galley galley
+class premium
+20-23 AB CDG HJ
+class economy
+30-41 AB CDFG HJ
+wc wc wc
+exit
+42 AB CDFG HJ more exit:ABHJ
+43-54 AB CDFG HJ
+55-57 AB CD-G HJ
+58 - CD-G -
+wc galley wc
+exit
+- galley -

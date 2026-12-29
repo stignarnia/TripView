@@ -1,0 +1,10 @@
+# Airbus A320-200: 162 seats
+airline OZ
+type A320
+from 2014-07-21
+until 2017-02-08
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A320-200_V2.php, as the Internet Archive kept it
+
+1-10 ABC DEF
+11-12 ABC DEF more
+14-28 ABC DEF

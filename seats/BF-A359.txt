@@ -1,0 +1,18 @@
+# Airbus A350-900: 411 seats
+airline BF
+type A359
+from 2018-12-09
+until 2025-08-05
+source seatguru.com/airlines/French_bee_Airlines/French_bee_BF_Airbus_A350-900.php, as Common Crawl kept it
+
+class premium
+5-9 AC DEG HK
+class economy
+11-12 ABC DEFG HJK
+14-30 ABC DEFG HJK
+32-35 ABC DEFG HJK
+36 -BC DEFG HJ- more exit
+37 ABC DEFG HJK more:AK
+38-45 ABC DEFG HJK
+46-50 ABC DE-G HJK
+51 - DE-G -

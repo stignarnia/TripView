@@ -1,0 +1,27 @@
+# Airbus A321neo: 186 seats
+airline S4
+type A21N
+from 2019-08-18
+until 2025-08-15
+wing 14-21
+source seatguru.com/airlines/Azores_Airlines/Azores_Airlines_S4_Airbus_A321neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-4 AC DF
+class economy
+5-7 ABC DEF
+8 -BC DE-
+exit
+9 ABC DEF more exit
+10-12 ABC DEF
+14-21 ABC DEF
+22 -BC DE-
+exit
+23 ABC DEF more exit
+24-34 ABC DEF
+wc wc
+wc galley
+exit
+galley galley

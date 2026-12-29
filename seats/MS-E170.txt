@@ -1,0 +1,17 @@
+# Embraer E170: 76 seats
+airline MS
+type E170
+from 2018-04-30
+until 2025-07-16
+wing 25-31
+source seatguru.com/airlines/Egyptair/Egyptair_Embraer_E170A.php, as the Internet Archive kept it
+
+wc galley
+- galley
+class business
+20 AC HK more
+21-23 AC HK
+class economy
+24-38 AC HK
+exit
+wc -

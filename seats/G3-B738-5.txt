@@ -1,0 +1,15 @@
+# Boeing 737-800: 170 seats
+airline G3
+type B738
+from 2013-12-20
+until 2019-12-12
+source seatguru.com/airlines/GOL/GOL_Boeing_737-800_V3.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-12 ABC DEF
+14-15 ABC DEF
+16 -BC DE-
+17 ABC DEF more exit
+18-31 ABC DEF

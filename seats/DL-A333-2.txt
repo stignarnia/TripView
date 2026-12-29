@@ -1,0 +1,29 @@
+# Airbus A330-300: 293 seats
+airline DL
+type A333
+from 2015-05-23
+until 2016-08-12
+wing 12-26
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Airbus_A330_200_new.php, as the Internet Archive kept it
+
+wc wc galley
+exit
+class business
+1 - CG -
+2-9 A CG J
+- galley -
+galley galley galley
+class economy
+10 AB CDFG HJ more:CDFG
+11-12 AB CDFG HJ
+13 AB CDFG HJ dark:AJ
+14-25 AB CDFG HJ
+26 AB wc HJ
+wc wc -
+27 AB CDFG HJ more:ABCGHJ dark:AJ
+28-38 AB CDFG HJ
+39-42 AB CDF- HJ
+43 - CDF- -
+- galley -
+exit
+- galley -

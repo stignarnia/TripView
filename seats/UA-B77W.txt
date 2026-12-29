@@ -1,0 +1,25 @@
+# Boeing 777-300ER: 350 seats
+airline UA
+type B77W
+from 2019-07-21
+until 2025-06-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_UA_Boeing_777-300ER_A.php, as Common Crawl kept it
+
+class business
+1-6 A DG L
+7-8 A - L
+9-12 A DG L
+15-18 A DG L
+class premium
+20 AB DEFG KL more
+21-22 AB DEFG KL
+class economy
+30 ABC DEFG JKL more dark:AL exit
+31-33 ABC DEFG JKL more
+34-35 ABC DEFG JKL more:ABCJKL
+36-43 ABC DEFG JKL
+45 ABC - JKL more dark:AL exit
+46 ABC DEFG JKL more:DEFG
+47-55 ABC DEFG JKL
+56-57 AB- DEFG -KL
+58 - DEFG -

@@ -1,0 +1,19 @@
+# Airbus A330-200: 264 seats
+airline FM
+type A332
+from 2018-07-18
+until 2025-10-16
+source seatguru.com/airlines/Shanghai_Airlines/Shanghai_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+6-9 AC DH JL
+class economy
+31-33 AC DFGH JL
+34 AC DFGH JL dark:AL
+35-47 AC DFGH JL
+48 - DFG- -
+61 - DFGH - more exit
+62 AC DFGH JL more:ACJL exit:ACJL
+63-69 AC DFGH JL
+70-73 AC DFG- JL
+74 - DFG- JL

@@ -82,6 +82,9 @@ mod tests {
             n += 1;
         }
         assert!(n > 0);
+        // A map of a type the app has no name for could never be found.
+        let index = std::fs::read_to_string(folder().join("index.json")).unwrap(); let named: Vec<String> = crate::live::planes().collect();
+        for (_, rest) in index.match_indices("\"type\": \"").map(|(at, m)| index.split_at(at + m.len())) { let code = rest.split('"').next().unwrap(); assert!(named.iter().any(|n| n.ends_with(&format!("({code})"))), "{code} has no name in live.rs") }
     }
     #[test]
     fn a_max_is_shown_a_similar_one() {

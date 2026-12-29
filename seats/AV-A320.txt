@@ -1,0 +1,19 @@
+# Airbus A320: 150 seats
+airline AV
+type A320
+from 2013-08-21
+until 2024-05-23
+wing 12-19
+source seatguru.com/airlines/Avianca/Avianca_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-3 AC DK
+class economy
+7-12 ABC DEK
+14-15 ABC DEK more exit
+16-30 ABC DEK
+wc wc
+exit
+galley galley

@@ -1,0 +1,13 @@
+# Boeing 737-400: 146 seats
+airline HU
+type B734
+from 2014-04-21
+until 2016-08-28
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_737-400.php, as Common Crawl kept it
+
+class first
+1-2 AC DF
+class economy
+3-10 ABC DEF
+11-12 ABC DEF more
+13-25 ABC DEF

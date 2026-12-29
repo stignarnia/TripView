@@ -1,0 +1,17 @@
+# Boeing 757-200: 174 seats
+airline MF
+type B752
+from 2017-12-13
+until 2025-07-12
+source seatguru.com/airlines/Xiamen_Airlines/Xiamen_Airlines_Boeing_757-200_V1.php, as Common Crawl kept it
+
+class first
+1-2 AC JL
+class business
+11-12 AC JL
+class economy
+41 -BC - more exit
+42 ABC JKL more:JKL exit:JKL
+43-58 ABC JKL
+59 ABC JKL more exit
+60-67 ABC JKL

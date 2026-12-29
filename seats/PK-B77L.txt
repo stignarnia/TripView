@@ -1,0 +1,19 @@
+# Boeing 777-200LR: 310 seats
+airline PK
+type B77L
+from 2018-03-19
+until 2025-09-17
+source seatguru.com/airlines/Pakistan_International/PIA_Pakistan_International_Airlines_Boeing_777-200LR.php, as Common Crawl kept it
+
+class business
+1-5 AC DEH JL
+class economy
+21-26 ABC DEH JKL more
+27 ABC - JKL more
+41 ABC DEH JKL more
+42-51 ABC DEH JKL
+52 - DEH -
+61 ABC DEH JKL more exit:ABCJKL
+62-71 ABC DEH JKL
+72 ABC DEH -
+73 A-C DEH JKL

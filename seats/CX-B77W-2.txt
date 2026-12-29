@@ -1,0 +1,44 @@
+# Boeing 777-300ER: 368 seats
+airline CX
+type B77W
+from 2019-07-18
+until 2025-09-13
+wing 22-42
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Boeing_777-300_E.php, as the Internet Archive kept it
+
+- wc galley
+wc galley -
+exit
+class business
+11-12 A DG K
+15-18 A DG K
+19 A galley K
+exit
+- galley -
+20 wc DG galley
+21-23 A DG K
+class premium
+30 AC DEFG HK more
+31-33 AC DEFG HK
+class economy
+39 A-C DEFG H-K more
+40 ABC DEFG HJK more:CH
+41 ABC DEFG HJK
+42 A-C DEFG wc
+- wc -
+exit
+43 ABC DEFG HJK more exit
+44-55 ABC DEFG HJK
+56 ABC galley galley
+57 ABC - -
+exit
+- galley -
+59 ABC - HJK more exit
+60 ABC DEFG HJK more:DEFG exit:DEFG
+61-68 ABC DEFG HJK
+69-71 ABC DE-G HJK
+72 wc DE-G -
+- wc -
+exit
+wc galley wc
+- - galley

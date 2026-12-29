@@ -1,0 +1,33 @@
+# Boeing 777-300: 514 seats
+airline NH
+type B773
+from 2019-08-22
+until 2025-06-12
+wing 23-36
+source seatguru.com/airlines/ANA/ANA_NH_Boeing_777-300_A_Domestic.php, as the Internet Archive kept it
+
+- galley -
+exit
+class business
+1-3 AC DFG HK
+class economy
+5-9 ABC DEFG HJK
+10 - DEFG -
+exit
+11 ABC galley - more exit
+12 ABC - wc
+13 ABC DEFG -
+14-28 ABC DEFG HJK
+exit
+29 ABC - HJK more exit
+30-42 ABC DEFG HJK
+43 ABC galley HJK
+exit
+44 ABC DEFG HJK more:ABCHJK exit:ABCHJK
+45-52 ABC DEFG HJK
+53-57 AB- DEFG -JK
+58 - DEFG -
+exit
+- wc -
+wc - wc
+- galley -

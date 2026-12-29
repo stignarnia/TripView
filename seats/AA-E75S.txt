@@ -1,0 +1,23 @@
+# Embraer ERJ-175: 80 seats
+airline AA
+type E75S
+from 2015-11-01
+until 2025-09-09
+wing 6-12
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_EMB-175.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1 - DF more exit
+2 A DF more:A
+3 A DF
+class economy
+4 AC DF more
+5-8 AC DF
+9 AC DF dark:AF
+10-13 AC DF
+14 AC DF dark:AF
+15-21 AC DF
+exit
+wc galley

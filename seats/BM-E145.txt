@@ -1,0 +1,15 @@
+# Embraer E-145: 49 seats
+airline BM
+type E145
+from 2017-12-13
+until 2019-03-26
+source seatguru.com/airlines/bmi_regional/bmi_regional_Embraer_E-145.php, as Common Crawl kept it
+
+class business
+1 A -
+2-9 A DF
+class economy
+10 A DF
+11 A DF more exit
+12 A DF
+14-18 A DF

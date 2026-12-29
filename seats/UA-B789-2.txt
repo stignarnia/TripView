@@ -1,0 +1,21 @@
+# Boeing 787-9: 252 seats
+airline UA
+type B789
+from 2017-03-25
+until 2025-07-10
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_787-900.php, as Common Crawl kept it
+
+class business
+1-3 AB DE KL
+4 AB DE KL dark:AL
+5-8 AB DE KL
+class economy
+16 ABC DEF JKL more
+17-24 ABC DEF JKL
+27 ABC - JKL more dark:AL exit
+28 ABC - JKL
+29 ABC DEF JKL more:DEF
+30-37 ABC DEF JKL
+38 ABC DEF JKL dark:AL
+39-40 ABC DEF JKL
+41 - DEF -

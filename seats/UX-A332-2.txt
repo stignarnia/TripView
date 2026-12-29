@@ -1,0 +1,19 @@
+# Airbus A330-200: 299 seats
+airline UX
+type A332
+from 2014-08-17
+until 2016-02-15
+source seatguru.com/airlines/Air_Europa/Air_Europa_Airbus_A330-200.php, as the Internet Archive kept it
+
+class business
+1-4 AB DE GH
+class economy
+7 AB CDEF GH more exit
+8 AB CDEF GH dark:AH
+9-26 AB CDEF GH
+27 AB - GH dark:AH
+29 - CDEF - more exit
+30 AB CDEF GH more:ABGH exit:ABGH
+31-39 AB CDEF GH
+40-42 AB CD-F GH
+43-44 - CD-F -

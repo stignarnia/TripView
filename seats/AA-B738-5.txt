@@ -1,0 +1,24 @@
+# Boeing 737-800: 160 seats
+airline AA
+type B738
+from 2013-01-23
+until 2013-07-18
+wing 11-19
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_737-800_B.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+3 AB EF
+class first
+4-6 AB EF
+class economy
+7-14 ABC DEF
+15 ABC DEF more
+16-30 ABC DEF
+wc wc
+galley galley
+exit
+galley galley

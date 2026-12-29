@@ -1,0 +1,20 @@
+# Airbus A320-200: 174 seats
+airline EW
+type A320
+from 2017-04-03
+until 2025-07-25
+wing 12-21
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_Airbus_A320-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-3 A-C D-F
+4-10 ABC DEF more
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+14-31 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,19 @@
+# Airbus A330-200: 219 seats
+airline JJ
+type A332
+from 2014-03-08
+until 2017-02-08
+source seatguru.com/airlines/TAM_Airlines/TAM_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class first
+1 A DG K
+class business
+5-10 AC DG HK
+class economy
+16 AC D-FG HK more
+17-24 AC DEFG HK
+25-26 - DEFG -
+27 AC DEFG HK more exit
+28-34 AC DEFG HK
+35-38 AC D-FG HK
+39-40 AC - HK

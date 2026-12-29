@@ -1,0 +1,20 @@
+# Airbus A319: 141 seats
+airline SN
+type A319
+from 2025-06-18
+until 2025-06-18
+wing 9-17
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A319.php, as the Internet Archive kept it
+
+- galley
+exit
+- galley
+1 ABC DEF more
+2-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-12 ABC DEF
+14-24 ABC DEF
+25 ABC - dark:A
+exit
+galley galley

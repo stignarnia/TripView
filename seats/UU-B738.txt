@@ -1,0 +1,24 @@
+# Boeing 737-800: 162 seats
+airline UU
+type B738
+from 2019-08-22
+until 2025-09-09
+wing 9-17
+source seatguru.com/airlines/Air_Austral/Air_Austral_Boeing_737-800.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC galley
+2-5 AC DF
+class economy
+6-11 ABC DEF
+12 ABC DEF exit
+exit
+14 ABC DEF more
+exit
+15 ABC DEF more
+16-30 ABC DEF
+wc -
+exit
+galley galley

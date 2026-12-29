@@ -1,0 +1,16 @@
+# Embraer E-195: 112 seats
+airline OS
+type E195
+from 2017-11-20
+until 2018-04-22
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Embraer195_V2.php, as Common Crawl kept it
+
+class business
+1 A D
+2 C F
+3 A D
+4 C F
+class economy
+5-12 AC DF
+14 AC DF more
+15-31 AC DF

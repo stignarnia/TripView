@@ -1,0 +1,36 @@
+# Airbus A340-300: 276 seats
+airline CI
+type A343
+from 2015-01-02
+until 2017-02-08
+wing 10-24
+source seatguru.com/airlines/China_Airlines/China_Airlines_Airbus_A340-300_new.php, as the Internet Archive kept it
+
+wc - -
+exit
+wc galley -
+galley - -
+class business
+1 AB DG JK more
+2-5 AB DG JK
+- galley -
+- galley galley
+galley galley galley
+- galley -
+class economy
+6 AB - - more
+7 AB DEFG JK more:DEFGJK
+8-12 AB DEFG JK
+14-23 AB DEFG JK
+24 AB - JK
+wc - wc
+- galley -
+galley - galley
+25 - DEFG - more
+26 AB DEFG JK more:ABJK
+27-35 AB DEFG JK
+36-39 AB DEF- JK
+wc galley wc
+- galley -
+exit
+- galley -

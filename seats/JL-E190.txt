@@ -1,0 +1,14 @@
+# Embraer E-190: 95 seats
+airline JL
+type E190
+from 2019-09-18
+until 2025-08-05
+source seatguru.com/airlines/Japan_Airlines/J-air_Embraer_190.php, as Common Crawl kept it
+
+class business
+1 A HK more
+2-5 A HK
+class economy
+15-19 AC HK
+20 AC HK more exit
+21-34 AC HK

@@ -1,0 +1,17 @@
+# Airbus A321: 169 seats
+airline UL
+type A321
+from 2017-12-12
+until 2019-07-18
+source seatguru.com/airlines/SriLankan_Airlines/SriLankan_Airlines_Airbus_321.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+6-7 ABC DEF
+8 ABC -EF more exit
+9-12 ABC DEF
+14-20 ABC DEF
+21 -BC DE-
+22 ABC DEF more exit
+23-32 ABC DEF

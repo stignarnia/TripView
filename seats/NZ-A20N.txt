@@ -1,0 +1,12 @@
+# Airbus A320neo: 165 seats
+airline NZ
+type A20N
+from 2020-09-20
+until 2025-10-16
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Airbus_A320neo.php, as the Internet Archive kept it
+
+1 - DEF more
+2 ABC DEF more:ABC
+3-10 ABC DEF
+11-12 ABC DEF more exit
+13-28 ABC DEF

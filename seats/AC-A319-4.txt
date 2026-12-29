@@ -1,0 +1,15 @@
+# Airbus A319: 136 seats
+airline AC
+type A319
+from 2015-06-26
+until 2015-06-26
+source seatguru.com/airlines/Air_Canada/Air_Canada_Rouge_A319_Premium.php, as the Internet Archive kept it
+
+class business
+1-3 AC DF
+class economy
+4 ABC DEF
+12-16 ABC DEF
+17 -BC DE- more exit
+18 ABC DEF more:AF
+19-31 ABC DEF

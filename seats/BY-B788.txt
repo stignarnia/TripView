@@ -1,0 +1,20 @@
+# Boeing 787-8: 288 seats
+airline BY
+type B788
+from 2015-03-29
+until 2025-08-05
+source seatguru.com/airlines/Thomson_Airways/Thomson_Airways_Boeing_787-8.php, as Common Crawl kept it
+
+class premium
+1-6 AC DEF GJ
+7 AC DEF - dark:A
+class economy
+10 ABC DEF GHJ more:BCGH
+11-25 ABC DEF GHJ
+26 ABC - GHJ
+30 ABC DEF GHJ more:BCGH
+31-36 ABC DEF GHJ more
+37 ABC DEF GHJ dark:AJ
+38 ABC DEF GHJ
+39 A-C DEF G-J
+40 - DEF -

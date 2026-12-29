@@ -1,0 +1,40 @@
+# Boeing 777-200LR: 239 seats
+airline EY
+type B77L
+from 2017-06-25
+until 2017-06-25
+wing 8-20
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Boeing_777-200LR.php, as the Internet Archive kept it
+
+galley wc galley
+- galley -
+exit
+galley wc galley
+class first
+1-2 A DG K
+class business
+5 A EF K
+6 C DG H
+- galley -
+galley galley galley
+- wc -
+7 A EF K
+8 C DG H
+9 A EF K
+10 C DG H
+11 A EF K
+12 C DG H
+13 A EF K
+14 C DG H
+class economy
+15-19 ABC DEFG HJK
+20 ABC DEFG wc
+galley - -
+- wc -
+- galley -
+21 ABC DEFG HJK more
+22-29 ABC DEFG HJK
+30-34 A-C DEFG H-K
+35 - DEFG -
+exit
+wc galley wc

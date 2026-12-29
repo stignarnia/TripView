@@ -1,0 +1,21 @@
+# Boeing 737-800: 189 seats
+airline AI
+type B738
+from 2015-12-26
+until 2025-08-12
+wing 14-20
+source seatguru.com/airlines/Air_India/Air_India_Express_Boeing_737-800_V2.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+1 ABC -
+2-9 ABC DEF
+10 ABC DEF dark:A
+11-14 ABC DEF
+15-16 ABC DEF more exit
+17-32 ABC DEF
+wc wc
+exit
+galley galley

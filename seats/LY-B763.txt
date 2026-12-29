@@ -1,0 +1,27 @@
+# Boeing 767-300: 228 seats
+airline LY
+type B763
+from 2015-11-17
+until 2017-02-08
+wing 26-52
+source seatguru.com/airlines/El_Al/El_Al_Boeing_767-300_C.php, as the Internet Archive kept it
+
+- galley -
+exit
+- galley -
+class business
+10-12 AC DG HK
+13 - DG HK
+class economy
+21-28 AC DFG HK
+wc - wc
+- wc -
+45 AC - HK more
+46 AC DFG HK more
+47-65 AC DFG HK
+66 - DFG -
+67 wc DFG wc
+- galley -
+exit
+galley - galley
+- galley -

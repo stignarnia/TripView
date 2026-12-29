@@ -1,0 +1,32 @@
+# Airbus A330-200: 278 seats
+airline EK
+type A332
+from 2013-01-23
+until 2016-07-24
+wing 10-24
+source seatguru.com/airlines/Emirates_Airlines/Emirates_Airlines_Airbus_A330-200_2class.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley galley
+class business
+1 AB -EF JK
+2 AB DEF JK more:D
+3-4 AB DEF JK
+- galley -
+exit
+- galley -
+class economy
+6 - DEFG -
+7-9 AB DEFG JK
+10 AB DEFG JK dark:AK
+11-12 AB DEFG JK
+14-24 AB DEFG JK
+wc wc wc
+exit
+25 AB DEFG JK more
+26-34 AB DEFG JK
+35-38 AB DEF- JK
+39 - DEF- -
+exit
+- galley -

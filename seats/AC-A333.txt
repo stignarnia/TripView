@@ -1,0 +1,33 @@
+# Airbus A330-300: 292 seats
+airline AC
+type A333
+from 2017-07-19
+until 2025-08-12
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A330_C.php, as the Internet Archive kept it
+
+- wc -
+- galley -
+exit
+- galley galley
+class business
+1-8 A G K
+9 A G K dark:AK
+- galley -
+exit
+class premium
+12-14 AC DEG HK
+class economy
+18 AC DEFG HK more
+19-31 AC DEFG HK
+32 AC - HK
+- wc wc
+exit
+34 - DEFG - more exit
+35 AC DEFG HK more:ACHK exit:ACHK
+36-45 AC DEFG HK
+46-49 AC D-FG HK
+50 AC - HK
+51 AC wc HK
+- wc -
+exit
+- galley -

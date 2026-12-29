@@ -1,0 +1,17 @@
+# DHC Dash 8 Q400: 76 seats
+airline EW
+type DH8D
+from 2020-08-06
+until 2025-06-17
+wing 11-15
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_EW_Airbus_DHC_Dash_8_Q400_A.php, as the Internet Archive kept it
+
+galley -
+class business
+1 AC galley more:A
+2 AC DF more:AF
+class economy
+3-19 AC DF
+20 AC galley
+exit
+- galley

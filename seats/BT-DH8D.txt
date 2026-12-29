@@ -1,0 +1,15 @@
+# Bombardier Q400: 76 seats
+airline BT
+type DH8D
+from 2019-07-21
+until 2025-06-17
+wing 9-14
+source seatguru.com/airlines/Air_Baltic/AirBaltic_Bombardier_Q400.php, as the Internet Archive kept it
+
+- wc
+1 AB - more
+2 AB CD more:CD
+3-12 AB CD
+14-20 AB CD
+21 galley CD
+exit

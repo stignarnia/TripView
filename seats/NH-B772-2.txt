@@ -1,0 +1,26 @@
+# Boeing 777-200ER: 306 seats
+airline NH
+type B772
+from 2013-01-23
+until 2019-04-05
+wing 13-25
+source seatguru.com/airlines/ANA/ANA_Boeing_777-200ER_B.php, as the Internet Archive kept it
+
+exit
+- galley galley
+class business
+1-5 AC DFG HK
+- galley -
+wc galley wc
+galley - -
+class economy
+11 ABC DFG HJK more:DFG
+12-27 ABC DFG HJK
+28 galley DFG galley
+wc galley -
+29 ABC galley HJK more exit
+30-38 ABC DFG HJK
+39-42 AB- DFG -JK
+- galley -
+exit
+galley - galley

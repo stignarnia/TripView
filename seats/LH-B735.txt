@@ -1,0 +1,26 @@
+# Boeing 737-500: 106 seats
+airline LH
+type B735
+from 2013-01-23
+until 2017-02-08
+wing 6-14
+source seatguru.com/airlines/Lufthansa/Lufthansa_Boeing_737-530.php, as the Internet Archive kept it
+
+exit
+wc galley
+- galley
+class business
+1 A C--
+2-5 A CDF
+6 A CDF dark:AF
+7-8 A CDF
+class economy
+9 ABC DEF
+10 -BC DE- more
+11 ABC DEF more:AF
+12 ABC DEF
+14-16 ABC DEF
+18-23 ABC DEF
+galley galley
+exit
+wc wc

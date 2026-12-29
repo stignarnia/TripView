@@ -1,0 +1,31 @@
+# Boeing 787-8: 259 seats
+airline AV
+type B788
+from 2019-09-23
+until 2024-05-23
+wing 8-20
+source seatguru.com/airlines/Avianca/Avianca_Boeing_787-8.php, as the Internet Archive kept it
+
+- - galley
+exit
+- galley -
+class business
+1-5 A DE K
+- galley -
+exit
+6-7 A DE K
+class economy
+8 ABC DEF GJK more
+9-21 ABC DEF GJK
+22 ABC - GJK
+- - wc
+exit
+23 - DEF - exit
+24 ABC DEF GJK more:ABCGJK dark:AK exit:ABCGJK
+25-30 ABC DEF GJK
+31 ABC DEF GJK dark:AK
+32-33 ABC DEF GJK
+34 - DEF wc
+35 - DEF -
+exit
+- galley -

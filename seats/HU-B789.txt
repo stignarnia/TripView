@@ -1,0 +1,19 @@
+# Boeing 787-9: 289 seats
+airline HU
+type B789
+from 2017-12-18
+until 2025-08-15
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+11-12 AC DG HK
+15-17 AC DG HK
+class economy
+31-44 ABC DEG HJK
+45 ABC - HJK
+46 ABC DEG HJK more exit
+47-56 ABC DEG HJK
+57 ABC DEG HJK dark:AK
+58 ABC DEG HJK
+59 A-C DEG H-K
+60 - DEG -

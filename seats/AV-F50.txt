@@ -1,0 +1,10 @@
+# Fokker 50: 52 seats
+airline AV
+type F50
+from 2013-12-02
+until 2015-09-09
+source seatguru.com/airlines/Avianca/Avianca_Fokker_50.php, as the Internet Archive kept it
+
+10-11 AC -
+12 AC DK
+14-24 AC DK

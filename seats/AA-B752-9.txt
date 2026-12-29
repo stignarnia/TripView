@@ -1,0 +1,32 @@
+# Boeing 757 V1 Domestic American Airlines: 188 seats
+airline AA
+type B752
+from 2013-01-23
+until 2013-06-28
+wing 14-22
+source seatguru.com/airlines/American_Airlines/American_Airlines_Boeing_757-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley galley
+class business
+1 AB EF
+class first
+2-5 AB EF
+6 galley EF
+wc galley
+exit
+class economy
+9 -BC DE- more dark exit
+exit
+10 ABC DEF more:AF dark:AF
+11-12 ABC DEF
+13-14 ABC DEF dark:AF
+15-16 ABC DEF
+exit
+17 ABC DEF more exit:AF
+18 ABC DEF more exit
+19-36 ABC DEF
+wc wc
+exit
+galley galley

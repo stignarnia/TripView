@@ -1,0 +1,18 @@
+# Airbus A321: 210 seats
+airline AB
+type A321
+from 2013-04-24
+until 2017-02-08
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Airbus_A321-200.php, as the Internet Archive kept it
+
+1 ABC -
+2-9 ABC DEF
+10 -BC DE-
+11 -BC DEF more:BCDE
+12 ABC DEF more:A
+13-23 ABC DEF
+24 -BC DE-
+25 -BC DEF more:BCDE
+26 ABC DEF more:A
+27-36 ABC DEF
+37 - DEF

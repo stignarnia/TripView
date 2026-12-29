@@ -1,0 +1,28 @@
+# Airbus A380-800: 488 seats
+airline LH
+type A388
+from 2014-11-24
+until 2017-02-08
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A380_V2.php, as the Internet Archive kept it
+
+deck main
+class premium
+50-51 AB - JK
+52-56 AB DEFG JK
+57 AB - JK
+class economy
+60 ABC - HJK
+61-73 ABC DEFG HJK
+74 ABC - HJK
+75 -BC - HJ- more
+76 ABC DEFG HJK more:ADEFGK
+77-94 ABC DEFG HJK
+deck upper
+class first
+1-2 A DG K
+class business
+10-12 AC DG HK
+14-16 AC DG HK
+18-24 AC DG HK
+25 - DG -
+26-27 AC DG HK

@@ -1,0 +1,15 @@
+# Airbus A321neo ACF: 182 seats
+airline TK
+type A21N
+from 2019-10-15
+until 2025-09-09
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_TK_Airbus_A321neo_ACF_A.php, as Common Crawl kept it
+
+class business
+1-5 AB EF
+class economy
+6 ABC DEF more
+7-12 ABC DEF
+13 ABC DEF more exit
+14 ABC DEF more
+15-32 ABC DEF

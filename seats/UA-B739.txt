@@ -1,0 +1,18 @@
+# Boeing 737-900: 179 seats
+airline UA
+type B739
+from 2014-03-08
+until 2025-07-11
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_737-900_E.php, as Common Crawl kept it
+
+class first
+1-5 AB EF
+class economy
+7 - DEF more
+8-10 ABC DEF
+11 ABC DEF dark:A
+12 ABC DEF dark:AF
+14-15 ABC DEF
+20-21 ABC DEF more exit
+22-32 ABC DEF
+34-39 ABC DEF

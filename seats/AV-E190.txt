@@ -1,0 +1,23 @@
+# Embraer 190: 96 seats
+airline AV
+type E190
+from 2016-03-29
+until 2024-05-23
+wing 11-20
+source seatguru.com/airlines/Avianca/Avianca_Embraer_190.php, as the Internet Archive kept it
+
+wc -
+exit
+- galley
+class business
+1 - DK
+2-3 A DK
+class economy
+7-12 AC DK
+14 AC DK
+exit
+15 AC DK more exit
+16-29 AC DK
+exit
+wc -
+galley galley

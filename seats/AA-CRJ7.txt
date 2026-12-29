@@ -1,0 +1,17 @@
+# Bombardier CRJ-700: 70 seats
+airline AA
+type CRJ7
+from 2017-11-02
+until 2025-10-16
+wing 16-19
+source seatguru.com/airlines/American_Airlines/American_Airlines_Canadair_CRJ700_V4.php, as the Internet Archive kept it
+
+wc galley
+exit
+class first
+1-2 A CD
+class economy
+8-10 AB CD more
+11-17 AB CD
+18 AB CD more exit
+19-23 AB CD

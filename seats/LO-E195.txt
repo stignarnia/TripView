@@ -1,0 +1,13 @@
+# Embraer ERJ-195: 112 seats
+airline LO
+type E195
+from 2015-03-27
+until 2025-06-16
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Embraer_ERJ-195.php, as Common Crawl kept it
+
+class business
+1-5 AB CD
+class economy
+6-11 AB CD
+12 AB CD more exit
+13-28 AB CD

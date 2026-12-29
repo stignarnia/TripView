@@ -1,0 +1,18 @@
+# Airbus A319: 145 seats
+airline NK
+type A319
+from 2015-08-29
+until 2019-12-16
+wing 8-15
+source seatguru.com/airlines/Spirit_Airlines/Spirit_Airlines_Airbus_A319_B.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-2 A-C D-F
+3 - D-F
+4 ABC -
+5-10 ABC DEF
+11 ABC DEF more exit
+12-26 ABC DEF
+exit
+wc galley

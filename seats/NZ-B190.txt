@@ -1,0 +1,12 @@
+# Beechcraft 1900D Air New Zealand: 19 seats
+airline NZ
+type B190
+from 2013-01-23
+until 2016-08-15
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Beech_1900D.php, as the Internet Archive kept it
+
+1 - F dark
+2 A F more:A dark
+3-4 A F
+5 A F more:F
+6-10 A F

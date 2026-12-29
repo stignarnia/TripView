@@ -1,0 +1,37 @@
+# Airbus A340-300: 265 seats
+airline CX
+type A343
+from 2014-05-03
+until 2017-11-05
+wing 31-47
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Airbus_A340_E.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+galley - galley
+class business
+11 A - -
+12 A D K
+14-20 A D K
+21 A galley -
+exit
+- galley wc
+class premium
+30 AC DEG HK more:DEGHK
+31-32 AC DEG HK
+33 AC DEG HK dark:AK
+class economy
+39 AC DEFG HK more:DEFGHK
+40-48 AC DEFG HK
+49 AC - -
+50 AC - wc
+- wc wc
+wc - wc
+exit
+59 AC DEFG HK more:ACHK exit:ACHK
+60-69 AC DEFG HK
+70-74 AC DE-G HK
+75 AC galley HK
+exit
+- galley -

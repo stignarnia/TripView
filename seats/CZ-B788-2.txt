@@ -1,0 +1,17 @@
+# Boeing 787-8: 228 seats
+airline CZ
+type B788
+from 2014-08-17
+until 2017-02-10
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_787.php, as the Internet Archive kept it
+
+class first
+1 A DG K
+class business
+11-14 AC DG HK
+class economy
+31-41 ABC DEG HJK
+42 ABC DEG HJK more exit:ABCHJK
+43-51 ABC DEG HJK
+52 -BC DEG HJ-
+53 -BC - HJ-

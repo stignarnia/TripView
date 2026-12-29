@@ -1,0 +1,24 @@
+# Airbus A330-300: 293 seats
+airline 9W
+type A333
+from 2017-12-17
+until 2019-04-23
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1 A- DG K
+2 AC DG K
+3 A- DG K
+4 AC DG K
+5 A- DG K
+6 AC DG K
+7 A- DG K
+8 AC - K
+class economy
+14 AC DEFG HK more
+15-30 AC DEFG HK
+31 - DEFG - exit
+32 AC DEFG HK more:ACHK exit:ACHK
+33-42 AC DEFG HK
+43-46 AC DE-G HK
+47 - DE-G -

@@ -1,0 +1,13 @@
+# Saab 340B: 34 seats
+airline UA
+type SF34
+from 2013-05-18
+until 2025-06-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_SAAB_340.php, as Common Crawl kept it
+
+2 A- DF more:AD exit:A
+3 A- DF dark:AF
+4-6 A- DF
+7 A- DF more exit
+8-11 A- DF
+12 AC DF more:C

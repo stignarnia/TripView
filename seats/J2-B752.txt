@@ -1,0 +1,24 @@
+# Boeing 757-200: 180 seats
+airline J2
+type B752
+from 2019-04-05
+until 2025-10-13
+wing 12-23
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Boeing_757-200_V1.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AB -
+2-6 AB CD
+- wc
+wc -
+class economy
+9 - DE- more exit
+10 ABC DEF more:ABCF exit:ABC
+11-26 ABC DEF
+wc wc
+27 ABC DEF more
+28-35 ABC DEF
+exit
+galley galley

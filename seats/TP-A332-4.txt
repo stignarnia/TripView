@@ -1,0 +1,25 @@
+# Airbus A330-200: 268 seats
+airline TP
+type A332
+from 2019-04-05
+until 2025-06-16
+wing 19-28
+source seatguru.com/airlines/TAP_Portugal/TAP_Portugal_Airbus_A330-200_V4.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-4 AB EF HJ
+- galley -
+galley galley wc
+class economy
+11-27 AB DEFG HJ
+28 wc DEFG wc
+- wc -
+29 AB DEFG HJ more exit
+30-37 AB DEFG HJ
+38-41 AB -EFG HJ
+42 AB - HJ
+galley wc galley
+exit

@@ -1,0 +1,15 @@
+# Airbus A320: 162 seats
+airline LX
+type A320
+from 2017-12-17
+until 2020-01-19
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_A320neo.php, as Common Crawl kept it
+
+class business
+1-9 AC DF
+class economy
+10 ABC DEF
+11-12 ABC DEF more exit
+14-17 ABC DEF
+25-37 ABC DEF
+38 ABC DEF dark:AF

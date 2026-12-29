@@ -1,0 +1,16 @@
+# Airbus A330-200: 218 seats
+airline KE
+type A332
+from 2013-05-24
+until 2025-10-07
+source seatguru.com/airlines/Korean_Air/Korean_Air_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+1 AB DE GH
+7-9 AB DE GH
+10 AB DE GH dark:AH
+class economy
+28-39 AB CDEF GH
+41 AB - GH more exit
+42-49 AB CDEF GH
+50-53 AB -DE- GH

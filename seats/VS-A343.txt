@@ -1,0 +1,26 @@
+# Airbus A340-300: 240 seats
+airline VS
+type A343
+from 2013-05-25
+until 2015-10-07
+source seatguru.com/airlines/Virgin_Atlantic_Airways/Virgin_Atlantic_Airways_Airbus_A340_2.php, as Common Crawl kept it
+
+class business
+1-7 A D K
+8-9 A - K
+14-16 A D K
+class premium
+18 AC DEF HK more
+19-21 AC DFG HK
+22 AC DEF HK
+class economy
+42 AC DEFG HK more
+43-46 AC DEFG HK
+47 - DEFG HK
+48 - DEFG -
+49 - DEFG - more
+50 AC DEFG HK more:ACHK exit:ACHK
+51-60 AC DEFG HK
+61-63 AC D-FG HK
+64 AC D-FG -
+65 - D-FG -

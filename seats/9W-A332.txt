@@ -1,0 +1,19 @@
+# Airbus A330-200: 251 seats
+airline 9W
+type A332
+from 2017-12-18
+until 2019-04-19
+source seatguru.com/airlines/Jet_Airways/Jet_Airways_Airbus_A330-200_V2.php, as Common Crawl kept it
+
+class business
+1-6 A D K
+class economy
+7 - DEFG HK more
+8 AC DEFG HK more:AC
+9-12 AC DEFG HK
+14-24 AC DEFG HK
+25 - DEFG - more exit
+26 AC DEFG HK more:ACHK exit:ACHK
+27-33 AC DEFG HK
+34-37 AC DE-G HK
+38 - DE-G -

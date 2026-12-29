@@ -1,0 +1,17 @@
+# Boeing 737-800: 160 seats
+airline MH
+type B738
+from 2013-12-10
+until 2025-09-08
+source seatguru.com/airlines/Malaysia_Airlines/Malaysia_Airlines_Boeing_737-800-MX.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5 ABC DEF more
+6-7 ABC DEF
+8 ABC DEF dark:AF
+9-11 ABC DEF
+12 ABC DEF more exit
+14 ABC DEF more exit
+15-29 ABC DEF

@@ -1,0 +1,13 @@
+# Boeing 757-200: 142 seats
+airline UA
+type B752
+from 2013-05-23
+until 2025-04-28
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_757-200_C_new.php, as Common Crawl kept it
+
+class business
+1-7 AB EF
+class economy
+20 ABC DEF exit
+21 ABC DEF more exit
+22-38 ABC DEF

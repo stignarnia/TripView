@@ -1,0 +1,35 @@
+# Boeing 747-400: 434 seats
+airline SV
+type B744
+from 2014-07-24
+until 2019-10-15
+source seatguru.com/airlines/Saudia/Saudia_Boeing_747-400.php, as Common Crawl kept it
+
+deck main
+1 A-C J -KL
+2 AB- CJ -KL
+3-5 ABC - JKL
+6-7 ABC D--H JKL
+8 - DE-H - more exit
+9 ABC DE-H JKL more:ABJKL exit:ABJKL
+10 ABC DE-H JKL
+11-13 ABC DEFH JKL
+30 ABC - - more exit
+31 ABC - -
+32-33 ABC - JKL
+34-41 ABC DEFH JKL
+42 ABC DEFH JKL more exit
+43-49 ABC DEFH JKL
+50 - DEFH JKL
+51 - - JKL
+52 ABC - JKL more exit
+53-55 ABC - JKL
+56 ABC DEFH JKL more:DEFH
+57-63 ABC DEFH JKL
+64 A-C DEFH J-L
+65 A-C - J-L
+66 A-C - -
+deck upper
+15-18 AC - JL
+20 AC - JL exit
+21-23 AC - JL

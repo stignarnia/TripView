@@ -1,0 +1,22 @@
+# Ilyushin IL 96-300: 282 seats
+airline SU
+type IL96
+from 2013-11-15
+until 2016-05-23
+wing 13-25
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Ilyushin_IL-96-300_B.php, as the Internet Archive kept it
+
+- wc
+class business
+1-2 ABEF GH
+class economy
+6-7 ABC DEFGHJ
+8 ABC ---GHJ
+9 ABC ---GHJ more:CG exit:CG
+10 ABC ---GHJ
+11-32 ABC DEFGHJ
+33-35 ABC D-FGHJ
+36-38 AB- ----HJ
+exit
+wc -
+wc wc

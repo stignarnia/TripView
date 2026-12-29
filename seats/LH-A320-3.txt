@@ -1,0 +1,21 @@
+# Airbus A320: 156 seats
+airline LH
+type A320
+from 2013-01-23
+until 2016-05-02
+wing 9-17
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A320-200_NEK.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+class business
+1-7 AC DF
+class economy
+8-9 A-C D-F
+10 ABC DEF
+11-12 ABC DEF more
+14-30 ABC DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,30 @@
+# Airbus A330-200: 310 seats
+airline EW
+type A332
+from 2017-04-03
+until 2025-07-20
+wing 15-28
+source seatguru.com/airlines/Eurowings_Airlines/Eurowings_Airbus_A330-200.php, as the Internet Archive kept it
+
+- galley -
+- wc -
+exit
+galley galley galley
+class premium
+1-3 AC DFG HK
+class economy
+4-6 AC DEFG HK
+7 - DEFG -
+exit
+10 AC DEFG wc more
+11-12 AC DEFG HK more
+14-16 AC DEFG HK more
+17-29 AC DEFG HK
+wc wc wc
+exit
+30 AC DEFG HK exit
+31-39 AC DEFG HK
+40-43 AC D-FG HK
+44 - D-FG -
+exit
+galley - galley

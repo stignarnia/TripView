@@ -1,0 +1,18 @@
+# Embraer 190: 98 seats
+airline AM
+type E190
+from 2019-08-20
+until 2025-07-10
+wing 11-18
+source seatguru.com/airlines/AeroMexico/AeroMexico_Embraer_ERJ-190_V2.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 - CD
+2 AB CD more:AB
+3-12 AB CD
+exit
+14 AB CD more exit
+15-26 AB CD
+exit
+wc galley

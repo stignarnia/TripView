@@ -1,0 +1,28 @@
+# rouge - Boeing 767-300ER: 282 seats
+airline AC
+type B763
+from 2017-02-03
+until 2025-06-18
+wing 24-32
+source seatguru.com/airlines/Air_Canada/Air_Canada_Rouge_Boeing_767-300ER_new.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class business
+1-4 AC DF HK
+class economy
+12-15 AC DEF HK
+18-20 AC DEF HK
+21 AC DEF HK dark:AK
+22 AC DEF HK
+23 AC DEF HK dark:AK
+24-26 AC DEF HK
+wc wc wc
+exit
+27 AC DEF HK exit
+exit
+28 AC DEF HK exit:ACHK
+29-49 AC DEF HK
+50 wc DEF wc
+exit
+51 - DEF -

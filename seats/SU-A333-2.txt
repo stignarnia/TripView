@@ -1,0 +1,27 @@
+# Airbus A330-300: 296 seats
+airline SU
+type A333
+from 2019-04-05
+until 2025-07-16
+wing 14-27
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Airbus_A330_300_V2.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-4 AC DG HK
+5 AC - HK
+- galley -
+class economy
+11-27 AC DEFG HK
+28 - DEFG -
+- wc wc
+29 - DEFG - more exit
+30 AC DEFG HK more:CH exit:ACHK
+31-41 AC DEFG HK
+42-45 AC D-FG HK
+wc - wc
+- galley -
+exit
+- galley -

@@ -1,0 +1,10 @@
+# Bombardier Q400 V1 Air Canada: 70 seats
+airline AC
+type DH8D
+from 2013-01-23
+until 2016-01-08
+source seatguru.com/airlines/Air_Canada/Air_Canada_Q400_A.php, as the Internet Archive kept it
+
+1 AC - more
+2 AC DF more:DF dark:F
+3-18 AC DF

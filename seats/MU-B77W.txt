@@ -1,0 +1,34 @@
+# Boeing 777-300ER: 316 seats
+airline MU
+type B77W
+from 2015-04-10
+until 2025-09-27
+wing 18-40
+source seatguru.com/airlines/China_Eastern/China_Eastern_Boeing_777_300ER.php, as the Internet Archive kept it
+
+exit
+- galley -
+class first
+1 A - L
+2 A DH L
+class business
+6-7 A DH L
+wc galley wc
+- galley -
+8 A DH L dark:A
+9-12 A DH L
+15-20 A DH L
+wc wc wc
+class economy
+31 - DFGH -
+32 ABC DFGH JKL more:ABCJKL exit:ABCJKL
+33-44 ABC DFGH JKL
+wc galley wc
+- galley -
+61 ABC DFGH JKL more:ABCJKL exit:ABCJKL
+62-69 ABC DFGH JKL
+70-73 A-C DFGH J-L
+74 A-C - -
+- wc -
+exit
+- galley -

@@ -1,0 +1,19 @@
+# Airbus A320neo: 182 seats
+airline NK
+type A20N
+from 2020-09-26
+until 2025-07-23
+wing 10-17
+source seatguru.com/airlines/Spirit_Airlines/Spirit_Airlines_NK_Airbus_A320neo_A.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-2 AC DF
+3-11 ABC DEF
+exit
+12 ABC DEF more exit
+exit
+13 ABC DEF more exit
+14-31 ABC DEF
+exit
+wc galley

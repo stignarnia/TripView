@@ -1,0 +1,18 @@
+# Boeing 737-800: 186 seats
+airline AM
+type B738
+from 2019-07-28
+until 2025-07-17
+wing 12-21
+source seatguru.com/airlines/AeroMexico/AeroMexico_Boeing_737-800_C.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- wc
+1-12 ABC DEF
+14 ABC DEF
+15-16 ABC DEF more exit
+17-32 ABC DEF
+wc wc
+exit

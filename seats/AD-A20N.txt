@@ -1,0 +1,17 @@
+# Airbus A320neo: 174 seats
+airline AD
+type A20N
+from 2019-07-18
+until 2025-08-10
+wing 10-16
+source seatguru.com/airlines/Azul_Airlines/Azul_Airlines_Airbus_A320neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-5 ABC DEF more
+6-10 ABC DEF
+11-12 ABC DEF more exit
+13-29 ABC DEF
+wc wc
+exit
+galley galley

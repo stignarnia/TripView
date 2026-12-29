@@ -1,0 +1,30 @@
+# Airbus A330-200: 258 seats
+airline AA
+type A332
+from 2016-02-02
+until 2018-05-03
+wing 10-21
+source seatguru.com/airlines/American_Airlines/American_Airlines_Airbus_A330-200_B.php, as the Internet Archive kept it
+
+wc - galley
+exit
+class business
+1-5 A CF H
+- galley -
+exit
+wc galley -
+class economy
+6 AB CDEF - more
+7-8 AB CDEF GH
+9 AB CDEF GH dark:H
+10-21 AB CDEF GH
+22 wc CDEF GH
+- wc wc
+exit
+23 AB CDEF GH more:CDEF
+24-32 AB CDEF GH
+33-35 AB CD-F GH
+36 AB CD-F wc
+- galley -
+exit
+- galley -

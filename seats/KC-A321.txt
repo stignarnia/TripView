@@ -1,0 +1,26 @@
+# Airbus A321-200: 180 seats
+airline KC
+type A321
+from 2019-08-17
+until 2025-08-18
+wing 14-34
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Airbus_A321-200.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-7 AC HK
+exit
+class economy
+11 -BC HJ- more exit
+12 ABC HJK more:AK
+13-17 ABC HJK
+31-36 ABC HJK
+exit
+37 -BC HJ- more exit
+38 ABC HJK more:AK
+39-49 ABC HJK
+wc wc
+exit
+galley galley

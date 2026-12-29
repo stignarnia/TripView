@@ -1,0 +1,32 @@
+# Boeing 747-400: 374 seats
+airline UA
+type B744
+from 2014-09-21
+until 2017-08-22
+source seatguru.com/airlines/United_Airlines/United_Airlines_Boeing_747-400_B.php, as Common Crawl kept it
+
+deck main
+class first
+1 - AK -
+2 A - K
+3-4 A CH K
+class business
+6-8 AB CDGH JK
+9-10 AB - JK
+class economy
+19-20 ABC DEFG HJK
+21 ABC DEFG HJK dark:AK
+22-24 ABC DEFG HJK
+25 ABC DEFG HJK dark:AK
+33 ABC - HJK more:BCHJ dark:AK
+34-41 ABC DEFG HJK
+42-43 ABC - HJK
+45 ABC - HJK more:BCHJ
+46-48 ABC - HJK
+49-57 ABC DEFG HJK
+58-60 -BC DEFG HJ-
+61 - DEFG -
+deck upper
+12 - - JK
+13-16 AB - JK
+17 - - JK

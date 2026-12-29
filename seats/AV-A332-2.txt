@@ -1,0 +1,32 @@
+# Airbus A330-200: 242 seats
+airline AV
+type A332
+from 2019-07-21
+until 2024-05-23
+wing 10-21
+source seatguru.com/airlines/Avianca/Avianca_Airbus_330-200_V2.php, as the Internet Archive kept it
+
+- galley wc
+exit
+galley galley -
+class business
+1 A DE K more
+2-4 A DE K
+wc galley wc
+exit
+- galley -
+5-8 A DE K
+class economy
+10 AC DEFG JK more
+11-12 AC DEFG JK
+14-22 AC DEFG JK
+wc wc wc
+wc wc -
+23 - DEFG wc
+exit
+24 AC DEFG JK more exit
+25-32 AC DEFG JK
+33-37 AC DEF- JK
+38 galley DEF- galley
+- galley -
+exit

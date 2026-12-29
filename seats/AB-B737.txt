@@ -1,0 +1,12 @@
+# Boeing 737-700: 144 seats
+airline AB
+type B737
+from 2013-04-26
+until 2017-06-21
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Boeing_737-700.php, as the Internet Archive kept it
+
+1-7 ABC DEF
+8 ABC DEF dark:AF
+9-11 ABC DEF
+12 ABC DEF more
+13-24 ABC DEF

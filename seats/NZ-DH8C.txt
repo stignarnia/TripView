@@ -1,0 +1,16 @@
+# Bombardier Q300 Air New Zealand: 50 seats
+airline NZ
+type DH8C
+from 2013-01-24
+until 2025-07-19
+wing 6-10
+source seatguru.com/airlines/Air_New_Zealand/Air_New_Zealand_Q300.php, as the Internet Archive kept it
+
+- wc
+exit
+1 AB CD more:BC exit
+2-9 AB CD
+exit
+10 AB CD more exit
+11-12 AB CD
+13 AB -

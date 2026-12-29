@@ -1,0 +1,23 @@
+# Boeing 737 MAX 8: 166 seats
+airline AM
+type B38M
+from 2019-08-19
+until 2025-07-11
+wing 10-19
+source seatguru.com/airlines/AeroMexico/Aeromexico_AM_Boeing_737_MAX_8.php, as the Internet Archive kept it
+
+wc -
+exit
+galley -
+class business
+1-4 AB EF
+class economy
+6-12 ABC DEF
+exit
+14 ABC DEF more exit
+exit
+15 ABC DEF more exit
+16-31 ABC DEF
+wc wc
+exit
+galley galley

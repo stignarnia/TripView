@@ -1,0 +1,23 @@
+# Boeing 777-300ER: 370 seats
+airline PR
+type B77W
+from 2014-03-07
+until 2025-07-19
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Boeing_777-300ER.php, as Common Crawl kept it
+
+class business
+1-6 AC DEG HK
+class economy
+31-32 ABC DEFG HJK
+33 ABC DEFG HJK dark:AK
+34-35 ABC DEFG HJK
+36 ABC DEFG HJK dark:AK
+37-38 ABC DEFG HJK
+39 - DEFG -
+41 ABC DEFG HJK more exit
+42-52 ABC DEFG HJK
+53 A-C DEFG H-K
+54 - DEFG -
+61 ABC DEFG HJK more
+62-68 ABC DEFG HJK
+69-72 A-C DEFG H-K

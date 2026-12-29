@@ -1,0 +1,16 @@
+# Boeing 787-8: 213 seats
+airline HU
+type B788
+from 2014-03-08
+until 2014-11-01
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+1-6 AC DG HK
+class economy
+7-15 ABC DEF HJK
+16 ABC DEF HJK more
+17-24 ABC DEF HJK
+25 A-C DEF H-K
+26 A-C DEF -
+27 - DEF -

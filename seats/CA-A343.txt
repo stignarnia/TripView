@@ -1,0 +1,20 @@
+# Airbus A340-300: 276 seats
+airline CA
+type A343
+from 2013-01-23
+until 2014-05-20
+source seatguru.com/airlines/Air_China/Air_China_Airbus_A340-300.php, as the Internet Archive kept it
+
+class business
+1 AB DG JK more:DGJK
+2-5 AB DG JK
+class economy
+6 AB - - more
+7 AB DEFG JK more:DEFGJK
+8-12 AB DEFG JK
+14-23 AB DEFG JK
+24 AB - JK
+25 - DEFG - more
+26 AB DEFG JK more:ABJK
+27-35 AB DEFG JK
+36-39 AB DEF- JK

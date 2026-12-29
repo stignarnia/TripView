@@ -1,0 +1,25 @@
+# Airbus A321neo: 194 seats
+airline NH
+type A21N
+from 2019-08-20
+until 2025-06-17
+wing 16-22
+source seatguru.com/airlines/ANA/ANA_NH_Airbus_A321-200_neo_Domestic.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1-2 AC HK
+class economy
+5-9 ABC HJK
+10 -BC HJ-
+exit
+11 - HJK more exit
+12-22 ABC HJK
+23 ABC HJ-
+exit
+24 - HJK more exit
+25-36 ABC HJK
+37 ABC -
+exit
+wc galley

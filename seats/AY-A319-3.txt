@@ -1,0 +1,12 @@
+# Airbus A319: 123 seats
+airline AY
+type A319
+from 2013-02-16
+until 2015-06-29
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A319.php, as the Internet Archive kept it
+
+1 ABC DEF more
+2-9 ABC DEF
+10 ABC DEF more
+11-20 ABC DEF
+21 ABC -

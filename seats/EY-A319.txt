@@ -1,0 +1,21 @@
+# Airbus A319: 106 seats
+airline EY
+type A319
+from 2017-06-25
+until 2017-06-25
+wing 6-13
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 AC DF more
+2-4 AC DF
+class economy
+6 ABC DEF more
+7 ABC DEF
+8 ABC DEF more
+9-20 ABC DEF
+wc wc
+exit
+galley galley

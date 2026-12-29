@@ -1,0 +1,18 @@
+# Boeing 767-300ER: 290 seats
+airline N4
+type B763
+from 2017-12-17
+until 2025-08-05
+source seatguru.com/airlines/Nordwind_Airlines/Nordwind_Airlines_Boeing_767-300ER.php, as Common Crawl kept it
+
+class business
+1-2 AB CF GH
+class economy
+3-12 AB CDEF GH
+14-15 AB CDEF GH
+16-17 AB - GH
+18 AB CD-F GH more:ABGH exit:ABGH
+19-26 AB CDEF GH
+27 AB CDEF GH more exit
+28-38 AB CDEF GH
+39 AB CD-F GH

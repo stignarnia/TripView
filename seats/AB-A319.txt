@@ -1,0 +1,15 @@
+# Airbus A319: 150 seats
+airline AB
+type A319
+from 2013-04-25
+until 2017-02-08
+wing 8-15
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Airbus_A319-112.php, as the Internet Archive kept it
+
+wc galley
+exit
+1-9 ABC DEF
+10-11 ABC DEF more
+12-25 ABC DEF
+exit
+wc galley

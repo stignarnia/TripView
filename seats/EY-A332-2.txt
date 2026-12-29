@@ -1,0 +1,35 @@
+# Airbus A330-200 V1: 262 seats
+airline EY
+type A332
+from 2013-06-28
+until 2018-07-14
+wing 17-30
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A330-200.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+- - wc
+class business
+5 A EF K
+6 C DG H
+7 A EF K
+8 C DG H
+9 A EF K
+10 - DG -
+- galley -
+- - galley
+wc galley wc
+class economy
+15 AC DEFG HK more
+16 AC DEFG HK
+17 AC DEFG HK dark:AK
+18-31 AC DEFG HK
+32 - DEFG -
+33 AC DEFG HK more exit
+34-41 AC DEFG HK
+42-45 AC D-FG HK
+wc wc -
+exit
+galley - -
+- galley -

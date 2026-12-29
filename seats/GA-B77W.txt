@@ -1,0 +1,30 @@
+# Boeing 777-300ER: 393 seats
+airline GA
+type B77W
+from 2017-12-14
+until 2025-07-13
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Boeing_777-300ER_V2.php, as Common Crawl kept it
+
+class business
+6 C EF H
+7 A DG K
+8 C EF H
+9 A DG K
+10 C EF H
+11 A DG K
+12 - EF -
+class economy
+21 ABC DFG HJK more exit
+22-23 ABC DFG HJK
+25-28 ABC DFG HJK
+29 ABC DFG HJK dark:AK
+30-31 ABC DFG HJK
+32 ABC DFG HJK dark:AK
+33-35 ABC DFG HJK
+36 - DFG -
+37 ABC DFG HJK more exit
+38-48 ABC DFG HJK
+49 ABC - HJK
+50 ABC DFG HJK more exit
+51-62 ABC DFG HJK
+63 A-C DFG H-K

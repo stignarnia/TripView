@@ -1,0 +1,19 @@
+# Boeing 787-9: 302 seats
+airline AT
+type B789
+from 2019-11-12
+until 2025-07-19
+source seatguru.com/airlines/Royal_Air_Maroc/Royal_Air_Maroc_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1-6 A DF K
+7 A - K
+class economy
+10 ABC DEF HJK more exit
+11-12 ABC DEF HJK
+14-26 ABC DEF HJK
+28 - DEF -
+29 ABC DEF HJK more exit
+30-41 ABC DEF HJK
+42 A-C DEF H-K
+43 A-C DEF -

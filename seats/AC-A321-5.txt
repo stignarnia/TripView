@@ -1,0 +1,27 @@
+# Airbus A321-200: 183 seats
+airline AC
+type A321
+from 2015-03-08
+until 2019-12-06
+wing 21-27
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A321_C.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 - DF
+2-4 AC DF
+class economy
+12 ABC DEF more
+13-15 ABC DEF
+exit
+16 ABC -EF more exit
+17 ABC DEF more:D
+18-27 ABC DEF
+28 AB- -
+exit
+29 ABC DEF more dark:AF exit
+30-40 ABC DEF
+wc wc
+exit
+galley galley

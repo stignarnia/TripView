@@ -1,0 +1,15 @@
+# Boeing 737-900 KLM: 189 seats
+airline KL
+type B739
+from 2013-01-23
+until 2013-03-24
+source seatguru.com/airlines/KLM/KLM_Boeing_737-900.php, as the Internet Archive kept it
+
+class business
+1 - DEF
+2-7 ABC DEF
+class economy
+8-12 ABC DEF
+14 ABC DEF
+15-16 ABC DEF more
+17-33 ABC DEF

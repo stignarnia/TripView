@@ -1,0 +1,23 @@
+# Boeing 777-300: 332 seats
+airline SQ
+type B773
+from 2013-05-20
+until 2014-04-24
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Boeing_777-300.php, as Common Crawl kept it
+
+class first
+1-3 AB CD EF
+class business
+11-12 AC DEF HK
+14-18 AC DEF HK
+class economy
+31 ABC DEG HJK more:BCDEGHJ dark:AK
+32-34 ABC DEG HJK
+35 A-C DEG H-K
+36 ABC DEG HJK more:BCHJ dark:AK
+37-47 ABC DEG HJK
+48 A-C DEG H-K
+49 - DEG - more
+50 ABC DEG HJK more:ABCHJK
+51-59 ABC DEG HJK
+60-61 A-C DEG H-K

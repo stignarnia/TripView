@@ -1,0 +1,30 @@
+# Airbus A330-300: 284 seats
+airline CZ
+type A333
+from 2014-12-25
+until 2025-08-18
+wing 38-48
+source seatguru.com/airlines/China_Southern/China_Southern_Airbus_A330-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+class first
+1 A DG K
+class business
+2-5 AC DG HK
+galley - galley
+- galley wc
+wc galley galley
+class premium
+31-36 AC DEFG HK
+class economy
+37-46 AC DEFG HK
+47 AC DEFG -
+48 AC - -
+49 AC DEFG HK more exit
+50-60 AC DEFG HK
+61-63 AC DE-G HK
+64 wc DE-G wc
+- galley -
+exit
+- galley -

@@ -1,0 +1,30 @@
+# Boeing 787-8 Dreamliner: 212 seats
+airline J2
+type B788
+from 2019-04-05
+until 2025-08-15
+wing 6-19
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Boeing_787-8.php, as the Internet Archive kept it
+
+wc galley galley
+exit
+- galley wc
+class business
+1-2 AC DF GK
+3 AC DF GK dark:AK
+- galley -
+exit
+wc galley wc
+- galley -
+class premium
+4-8 AC DEF GK
+class economy
+14-19 ABC DEF GHK
+20 ABC - GHK
+- wc wc
+exit
+21-27 ABC DEF GHK
+28 ABC DEF GHK dark:AK
+29-31 ABC DEF GHK
+- galley -
+exit

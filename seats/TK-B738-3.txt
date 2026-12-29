@@ -1,0 +1,16 @@
+# Boeing 737-800: 151 seats
+airline TK
+type B738
+from 2018-11-19
+until 2025-09-08
+source seatguru.com/airlines/Turkish_Airlines/Turkish_Airlines_Boeing_737-800_C.php, as Common Crawl kept it
+
+class business
+1-4 AB EF
+class economy
+5-6 ABC DEF
+7 ABC DEF dark:AF
+8-10 ABC DEF
+11-12 ABC DEF more exit
+13-26 ABC DEF
+27 - DEF

@@ -1,0 +1,24 @@
+# Airbus A320: 180 seats
+airline SN
+type A320
+from 2019-10-23
+until 2025-09-09
+wing 9-16
+source seatguru.com/airlines/Brussels_Airlines/Brussels_Airlines_Airbus_A320_V2.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1 ABC DEF more:ACDF
+2-3 ABC DEF
+class economy
+4-10 ABC DEF
+exit
+11 ABC DEF more exit
+exit
+12 ABC DEF more exit
+13-28 ABC DEF
+29-30 ABC DEF dark:AF
+wc wc
+exit
+wc wc

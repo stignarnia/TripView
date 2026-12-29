@@ -1,0 +1,29 @@
+# Boeing 737-800: 163 seats
+airline AS
+type B738
+from 2016-02-03
+until 2017-02-08
+wing 12-21
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Boeing_737-800_D.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+galley galley
+galley galley
+class business
+1 AC DF
+class first
+2-4 AC DF
+class economy
+6 ABC DEF more
+7-9 ABC DEF
+10 ABC DEF dark:A
+11-12 ABC DEF
+15 ABC DEF
+16-17 ABC DEF more exit
+18-31 ABC DEF
+32 wc DEF
+wc wc
+exit
+galley galley

@@ -1,0 +1,19 @@
+# Bombardier CRJ-700: 69 seats
+airline DL
+type CRJ7
+from 2017-09-27
+until 2025-10-19
+wing 9-13
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_Canadair_CRJ700_E.php, as the Internet Archive kept it
+
+- galley
+exit
+- galley
+class first
+1-3 A CD
+class economy
+4 AB CD more
+5-11 AB CD
+12 AB CD more exit
+13-18 AB CD
+- wc

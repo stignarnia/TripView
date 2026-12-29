@@ -1,0 +1,20 @@
+# Boeing 777-200: 336 seats
+airline CX
+type B772
+from 2013-01-23
+until 2014-04-13
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airways_Boeing_777-200.php, as the Internet Archive kept it
+
+class business
+11 - DEG - more
+12 AC DEG HK more:ACHK
+14-18 AC DEG HK
+class economy
+30 - DEG -
+31-34 ABC DEG HJK
+35 ABC DEG HJK dark:AK
+36-48 ABC DEG HJK
+49 AB- - H-K
+54 ABC DEG HJK more:BCDEGHJ
+55-65 ABC DEG HJK
+66-67 A-C DEG H-K

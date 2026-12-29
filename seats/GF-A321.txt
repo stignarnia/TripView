@@ -1,0 +1,19 @@
+# Airbus A321ER: 169 seats
+airline GF
+type A321
+from 2017-12-12
+until 2025-09-08
+source seatguru.com/airlines/Gulf_Air/Gulf_Air_Airbus_A321-ER_new.php, as Common Crawl kept it
+
+class business
+1-2 AC DF
+class economy
+8 ABC DEF more
+9-10 ABC DEF
+11 -BC DE-
+12 ABC DEF more exit
+14-24 ABC DEF
+25 -BC DE-
+26 ABC DEF more exit
+27-35 ABC DEF
+36 ABC -

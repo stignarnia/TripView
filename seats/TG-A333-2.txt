@@ -1,0 +1,22 @@
+# Airbus A330-300: 294 seats
+airline TG
+type A333
+from 2019-10-15
+until 2025-09-08
+source seatguru.com/airlines/Thai_Airways/THAI_Airbus_A330-300_V2.php, as Common Crawl kept it
+
+class business
+11 B EG J
+12 A DF HK
+14 B EG J
+15 A DF HK
+16 B EG J
+17 A DF HK
+18 B EG J
+class economy
+31 AB DEFG JK more
+32-47 AB DEFG JK
+48 AB DEFG JK more exit:ABJK
+49-59 AB DEFG JK
+60-63 AB DEF- JK
+64 - DEF- -

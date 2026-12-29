@@ -1,0 +1,17 @@
+# Airbus A320: 168 seats
+airline OS
+type A320
+from 2014-02-04
+until 2017-02-08
+wing 9-17
+source seatguru.com/airlines/Austrian_Airlines/Austrian_Airlines_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+1-10 ABC DEF
+11-12 ABC DEF more
+14-29 ABC DEF
+wc wc
+exit
+galley galley

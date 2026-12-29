@@ -1,0 +1,32 @@
+# Airbus A380-800: 379 seats
+airline SQ
+type A388
+from 2017-06-23
+until 2018-12-16
+source seatguru.com/airlines/Singapore_Air/Singapore_Air_Airbus_A380_D.php, as Common Crawl kept it
+
+deck main
+class first
+1 A - F
+2-3 A CD F
+4 A - F
+class premium
+31-34 AC DEFG HK
+35 AC - HK
+class economy
+41-46 ABC DEFG HJK
+47 ABC - HJK more dark:AK
+48-49 ABC DEFG HJK
+50 ABC -EFG HJK
+51 ABC DEFG HJK more:D
+52-55 ABC DEFG HJK
+56 ABC - HJK
+57 ABC DEFG HJK more:ABCHJK dark:AK
+58-65 ABC DEFG HJK
+66 - DEFG -
+deck upper
+11 A DF K dark:AK
+12 A DF K
+14-26 A DF K
+27 A - K
+91-96 A DF K

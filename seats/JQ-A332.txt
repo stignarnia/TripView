@@ -1,0 +1,19 @@
+# Airbus A330-200: 309 seats
+airline JQ
+type A332
+from 2013-12-05
+until 2016-08-24
+source seatguru.com/airlines/Jetstar/Jetstar_Airbus_A330-200_V2.php, as Common Crawl kept it
+
+class business
+1-6 AB DEF JK
+class economy
+23-24 AB - JK
+25 AB DEFG JK more:DEFG
+26-42 AB DEFG JK
+43 AB - -
+44 AB DEFG JK more exit
+45-53 AB DEFG JK
+54-57 AB DEF- JK
+58 - DEF- -
+59 - -EF- -

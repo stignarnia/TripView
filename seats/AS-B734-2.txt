@@ -1,0 +1,9 @@
+# Boeing 737-400: 72 seats
+airline AS
+type B734
+from 2015-04-15
+until 2015-04-15
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Boeing_737-400_combi.php, as the Internet Archive kept it
+
+17 ABC DEF more
+18-28 ABC DEF

@@ -1,0 +1,53 @@
+# Boeing 747-400: 423 seats
+airline AI
+type B744
+from 2015-03-13
+until 2025-06-22
+wing 47-60
+source seatguru.com/airlines/Air_India/Air_India_Boeing_747-400.php, as the Internet Archive kept it
+
+deck main
+class first
+1 A- BJ -K
+2-3 AB - JK
+- galley -
+exit
+wc galley wc
+class economy
+31 ABC DE-G HJK more
+32-34 ABC DE-G HJK
+35 ABC galley HJK
+36 wc - HJK
+wc galley wc
+42 ABC galley HJK more exit
+43-44 ABC - HJK
+45 ABC galley HJK
+46 ABC DEFG HJK more:DEFG
+47-53 ABC DEFG HJK
+54 ABC - HJK
+- wc -
+56 ABC wc HJK more exit
+57 ABC DEFG HJK more:DEFG
+58-64 ABC DEFG HJK
+65 ABC galley HJK
+67 ABC galley HJK more exit
+68 ABC galley HJK
+69 ABC - HJK
+70 ABC galley HJK
+71 ABC - HJK
+72 ABC DEFG HJK more:DEFG
+73-79 ABC DEFG HJK
+80 AB- DEFG -JK
+81-82 - DEFG -JK
+83 - DEFG -
+exit
+84 - DEFG -
+galley wc -
+- - wc
+- wc -
+deck upper
+exit
+10-12 AB - JK
+15 AB - JK more exit
+16-17 AB - JK
+18 - - JK

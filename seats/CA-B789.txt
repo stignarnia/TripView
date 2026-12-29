@@ -1,0 +1,38 @@
+# Boeing 787-9: 293 seats
+airline CA
+type B789
+from 2017-02-07
+until 2025-09-16
+wing 34-46
+source seatguru.com/airlines/Air_China/Air_China_Boeing_787-9.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+11-13 AC DH JL
+14 AC DH JL dark:AL
+15 AC DH JL
+wc galley wc
+exit
+- galley -
+class premium
+31 A-C DEH J-L more
+32-34 ABC DEH JKL
+class economy
+35 ABC - JKL more
+36 ABC DEH JKL more:DEH
+37-46 ABC DEH JKL
+wc galley wc
+exit
+47 ABC galley JKL more exit
+48 ABC DEH JKL more:DEH
+49-57 ABC DEH JKL
+58 ABC DEH JKL dark:AL
+59 ABC DEH JKL
+60 A-C DEH J-L
+61 wc DEH wc
+- galley -
+exit
+galley - galley
+- galley -

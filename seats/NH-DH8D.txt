@@ -1,0 +1,14 @@
+# Bombardier Q400: 74 seats
+airline NH
+type DH8D
+from 2019-08-20
+until 2025-10-16
+wing 7-12
+source seatguru.com/airlines/ANA/ANA_NH_Bombardier_Q400_Domestic.php, as the Internet Archive kept it
+
+- wc
+exit
+1 AB - exit
+2 AB CD exit:CD
+3-19 AB CD
+exit

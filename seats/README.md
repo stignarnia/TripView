@@ -14,4 +14,4 @@ One text file for each layout: `<airline>-<type>.txt`, with `-2` and so on if th
 - `class business` (`first`, `premium`, `economy`): what begins there. `deck upper`, `deck main`: another deck begins.
 - `exit`: doors on both sides. `wc` and `galley` stand where a group of seats would be, `-` for nothing.
 
-Most are from SeatGuru, which closed in 2025, as the Internet Archive kept it. Only the facts are taken, never its drawings or words: `tools/seats/` does it. A layout written by hand says so (`by hand` in its head), and is then never replaced.
+Nearly all are from SeatGuru, which closed in 2025, as Common Crawl or the Internet Archive kept it: each says which. Left out are pages that only speak of some seats, and those with a seat in the wrong place. Only the facts are taken, never its drawings or words: `tools/seats/` does it. A layout written by hand says so (`by hand` in its head), and is then never replaced.

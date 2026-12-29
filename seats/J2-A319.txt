@@ -1,0 +1,21 @@
+# Airbus A319: 116 seats
+airline J2
+type A319
+from 2019-08-17
+until 2025-09-08
+wing 6-12
+source seatguru.com/airlines/Azerbaijan_Airlines/Azerbaijan_Airlines_Boeing_A319-111.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-2 AC DF
+class economy
+3 ABC DEF more
+4-8 ABC DEF
+9 ABC DEF more exit
+10-20 ABC DEF
+wc wc
+exit
+galley galley

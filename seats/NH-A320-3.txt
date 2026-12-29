@@ -1,0 +1,12 @@
+# Airbus A320: 110 seats
+airline NH
+type A320
+from 2013-01-23
+until 2015-01-11
+source seatguru.com/airlines/ANA/ANA_Airbus_A320_B.php, as the Internet Archive kept it
+
+class business
+1-5 AC HK
+class economy
+11 ABC HJK more
+12-25 ABC HJK

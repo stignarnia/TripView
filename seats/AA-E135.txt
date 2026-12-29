@@ -1,0 +1,16 @@
+# Embraer ERJ-140: 44 seats
+airline AA
+type E135
+from 2013-01-23
+until 2025-09-06
+wing 9-14
+source seatguru.com/airlines/American_Airlines/American_Airlines_Embraer_ERJ-140.php, as the Internet Archive kept it
+
+- wc
+- galley
+1 A galley exit
+2 A -
+3-10 A BC
+exit
+11 A BC more exit
+12-16 A BC

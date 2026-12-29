@@ -1,0 +1,26 @@
+# Boeing 777-300: 364 seats
+airline TG
+type B773
+from 2013-05-20
+until 2013-12-05
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_777-300_77R.php, as Common Crawl kept it
+
+class business
+11 AB D-F JK
+12 AB DEF JK
+14-16 AB DEF JK
+class economy
+31 AB-- - -HJK
+32-41 ABC- DEF -HJK
+42 ABCD EFH --JK
+43 AB-- CDE FHJK
+44 ABC- DEF -
+46 - DEF -
+47 ABC- DEF -HJK more:BCHJ exit:ABCHJK
+48-56 ABC- DEF -HJK
+57 AB-- DEF --JK
+58-59 AB-- - --JK
+60 AB-- - --JK more:BJ exit
+61 AB-- - --JK
+62-70 ABC- DEF -HJK
+71-72 AB-- DEF --JK

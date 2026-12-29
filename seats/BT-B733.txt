@@ -1,0 +1,16 @@
+# Boeing 737-300: 144 seats
+airline BT
+type B733
+from 2019-07-21
+until 2025-09-08
+wing 9-17
+source seatguru.com/airlines/Air_Baltic/AirBaltic_Boeing_737-300.php, as the Internet Archive kept it
+
+- galley
+exit
+1-11 ABC DEF
+exit
+12 ABC DEF more exit
+14-25 ABC DEF
+exit
+galley galley

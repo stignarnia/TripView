@@ -1,0 +1,30 @@
+# Boeing 777-300ER: 402 seats
+airline SU
+type B77W
+from 2013-11-15
+until 2025-07-20
+wing 19-31
+source seatguru.com/airlines/Aeroflot_Russian_Airlines/Aeroflot_Russian_Airlines_Boeing_777-300ER.php, as the Internet Archive kept it
+
+galley galley -
+exit
+class business
+1-5 AC DG HK
+- galley -
+galley galley -
+class premium
+11-16 AC DEFG HK
+class economy
+17 A-C DEFG H-K more:DEFG
+18 ABC DEFG HJK more:CH
+19-23 ABC DEFG HJK
+24 ABC DEFG HJK more:ABCHJK dark:AK exit
+25-36 ABC DEFG HJK
+37 - DEFG -
+wc galley wc
+38 ABC galley HJK more exit
+39-46 ABC DEFG HJK
+47-50 A-C DEFG H-K
+51 wc DEFG -
+- galley -
+exit

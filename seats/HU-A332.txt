@@ -1,0 +1,18 @@
+# Airbus A330-200: 222 seats
+airline HU
+type A332
+from 2016-05-27
+until 2025-06-13
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+11-12 AC DG HK
+15-18 AC DG HK
+class economy
+31-40 AC DEFG HK
+41 AC DEFG HK more exit
+42-47 AC DEFG HK
+48 AC DEFG HK more:ACHK
+49-50 AC DEFG HK
+51-53 AC DE-G HK
+54 AC DE-G -

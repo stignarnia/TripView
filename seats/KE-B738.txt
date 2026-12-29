@@ -1,0 +1,16 @@
+# Boeing 737-800: 147 seats
+airline KE
+type B738
+from 2013-12-08
+until 2025-10-06
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_737-800_A.php, as Common Crawl kept it
+
+class business
+7-9 AB DE
+class economy
+28 ABC DEF more
+29-34 ABC DEF
+35 ABC DEF more exit
+36 ABC DEF more
+37-49 ABC DEF
+50 ABC -

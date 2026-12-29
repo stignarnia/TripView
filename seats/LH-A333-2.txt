@@ -1,0 +1,32 @@
+# Airbus A330-300: 236 seats
+airline LH
+type A333
+from 2015-01-29
+until 2025-06-22
+wing 10-26
+source seatguru.com/airlines/Lufthansa/Lufthansa_Airbus_A330-300_B.php, as the Internet Archive kept it
+
+exit
+galley galley galley
+class first
+1-2 A DG K
+class business
+3-4 AC DG HK
+- galley -
+exit
+wc galley -
+10-12 AC DG HK
+class premium
+20-22 AC DEG HK
+class economy
+23 AC DE-G HK
+24-27 AC DEFG HK
+28 AC - HK
+- - wc
+exit
+29 - DEFG - more exit
+30 AC DEFG HK more:ACHK exit:ACHK
+31-40 AC DEFG HK
+41-46 AC DE-G HK
+exit
+- galley -

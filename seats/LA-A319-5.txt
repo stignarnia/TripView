@@ -1,0 +1,14 @@
+# Airbus A319: 138 seats
+airline LA
+type A319
+from 2014-07-23
+until 2016-06-21
+source seatguru.com/airlines/LAN_Airlines/LAN_Airlines_Airbus_A319_V2.php, as Common Crawl kept it
+
+class premium
+1-3 AC JL
+class economy
+4 ABC JKL more
+5-9 ABC JKL
+10 ABC JKL more exit
+11-24 ABC JKL

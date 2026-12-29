@@ -1,0 +1,13 @@
+# Boeing 737-800: 164 seats
+airline HU
+type B738
+from 2014-03-07
+until 2025-09-08
+source seatguru.com/airlines/Hainan_Airlines/Hainan_Airlines_Boeing_737-800.php, as Common Crawl kept it
+
+class first
+1-2 AC DE
+class economy
+3-11 ABC DEF
+12-13 ABC DEF more exit
+14-28 ABC DEF

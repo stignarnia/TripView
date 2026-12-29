@@ -1,0 +1,29 @@
+# Airbus A330-200: 271 seats
+airline AD
+type A332
+from 2016-05-19
+until 2025-09-13
+wing 9-21
+source seatguru.com/airlines/Azul_Airlines/Azul_Airlines_Airbus_A330-200.php, as the Internet Archive kept it
+
+wc - galley
+exit
+- galley -
+class business
+1 C EF H
+2 A DG K
+3 C EF H
+4 A DG K
+5 C EF H
+wc galley -
+class economy
+6 - DEFG - more
+7-18 AC DEFG HK more
+19-23 AC DEFG HK
+wc - -
+24 AC DEFG HK exit
+25-33 AC DEFG HK
+34-37 AC D-FG HK
+38 - D-FG -
+exit
+- galley -

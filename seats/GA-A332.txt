@@ -1,0 +1,16 @@
+# Airbus A330-200: 222 seats
+airline GA
+type A332
+from 2017-02-24
+until 2025-08-10
+source seatguru.com/airlines/Garuda_Indonesia/Garuda_Indonesia_Airbus_A330-200.php, as Common Crawl kept it
+
+class business
+6-11 AC DG HK
+class economy
+21-23 AC DEFG HK
+25-31 AC DEFG HK
+32 AC DEFG HK more exit
+33-41 AC DEFG HK
+42-44 AC DE-G HK
+45 AC DE-G -

@@ -1,0 +1,16 @@
+# RJ-100 Avroliner SWISS: 97 seats
+airline LX
+type RJ1H
+from 2013-05-21
+until 2017-12-18
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_RJ100.php, as Common Crawl kept it
+
+class business
+1 AC DEF more
+2-6 AC DEF
+7 AC DEF dark:AF
+8 AC DEF
+class economy
+9-12 AC DEF
+14-20 AC DEF
+21 AC -

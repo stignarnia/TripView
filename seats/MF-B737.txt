@@ -1,0 +1,14 @@
+# Boeing 737-700: 128 seats
+airline MF
+type B737
+from 2017-12-17
+until 2025-08-15
+source seatguru.com/airlines/Xiamen_Airlines/Xiamen_Airlines_Boeing_737-700.php, as Common Crawl kept it
+
+class business
+11-12 AC JL
+class economy
+41 ABC JKL more
+42-47 ABC JKL
+48 ABC JKL more exit
+49-60 ABC JKL

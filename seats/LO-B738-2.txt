@@ -1,0 +1,16 @@
+# Boeing 737-800: 176 seats
+airline LO
+type B738
+from 2018-04-22
+until 2019-08-23
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Boeing_737-800.php, as Common Crawl kept it
+
+class business
+1-5 AC DF
+class premium
+6-8 ABC DEF
+class economy
+9-13 ABC DEF
+14 ABC DEF more exit
+15 ABC DEF more
+16-31 ABC DEF

@@ -1,0 +1,35 @@
+# Airbus A350-900: 311 seats
+airline OZ
+type A359
+from 2018-08-25
+until 2025-10-07
+wing 10-26
+source seatguru.com/airlines/Asiana/Asiana_Airbus_A350-900.php, as the Internet Archive kept it
+
+wc - -
+exit
+- galley -
+- - wc
+class business
+1 A EF K
+2 A DG K
+3 A EF K
+4 A DG K
+5 A EF K
+6 A DG K
+7 A EF K
+- galley -
+galley galley wc
+class economy
+10-12 ABC DEG HJK
+14-27 ABC DEG HJK
+wc wc wc
+28 - DEG - more
+29 -BC DEG HJ- more:BCHJ exit:BCHJ
+30 ABC DEG HJK more:AK
+31-42 ABC DEG HJK
+exit
+43 - DEG -
+wc galley wc
+galley - galley
+- galley -

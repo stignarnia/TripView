@@ -1,0 +1,21 @@
+# Boeing 737-800: 158 seats
+airline MU
+type B738
+from 2014-09-20
+until 2025-08-24
+wing 35-45
+source seatguru.com/airlines/China_Eastern/China_Eastern_Boeing_737_800_V4.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+6-10 AC JL
+class economy
+31-36 ABC JKL
+37 ABC JKL more exit
+38-53 ABC JKL
+wc wc
+exit
+galley galley

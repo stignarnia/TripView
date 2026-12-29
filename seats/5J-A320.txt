@@ -1,0 +1,17 @@
+# Airbus A320: 180 seats
+airline 5J
+type A320
+from 2016-03-14
+until 2025-10-06
+wing 10-19
+source seatguru.com/airlines/Cebu_Pacific/Cebu_Pacific_A320-200.php, as the Internet Archive kept it
+
+galley wc
+exit
+1 ABC DEF more exit
+2-12 ABC DEF
+14 ABC DEF more exit
+15-31 ABC DEF
+wc wc
+exit
+galley galley

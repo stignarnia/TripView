@@ -1,0 +1,31 @@
+# Airbus A330-200: 268 seats
+airline KL
+type A332
+from 2018-04-30
+until 2025-10-18
+wing 10-23
+source seatguru.com/airlines/KLM/KLM_Airbus_A330-200_V2.php, as the Internet Archive kept it
+
+- galley -
+exit
+wc - wc
+class business
+1-3 AB DG HJ
+galley galley galley
+exit
+- galley -
+class economy
+6 AB DEFG HJ more
+7-9 AB DEFG HJ
+10 AB DEFG HJ dark:AJ
+11-12 AB DEFG HJ
+14-24 AB DEFG HJ
+wc wc wc
+exit
+30 AB DEFG HJ more exit
+31-39 AB DEFG HJ
+40-42 AB DE-G HJ
+43 - DE-G HJ
+wc galley -
+exit
+- galley -

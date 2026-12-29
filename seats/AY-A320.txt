@@ -1,0 +1,22 @@
+# Airbus A320: 158 seats
+airline AY
+type A320
+from 2016-02-20
+until 2025-09-15
+wing 9-17
+source seatguru.com/airlines/Finnair/Finnair_Airbus_A320.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1 AC - more
+2 AC DF more:DF
+3-4 AC DF
+class economy
+5-10 ABC DEF
+11-12 ABC DEF more exit
+13-28 ABC DEF
+wc wc
+exit
+galley galley

@@ -5,7 +5,7 @@
 //! The seat maps in `seats/` are found in the same way: there a picture is a text that `seats.rs` reads.
 use jiff::civil::Date;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::{collections::BTreeMap, path::{Path, PathBuf}, sync::{Arc, Mutex}};
 
 /// How near the picture is to the plane one flew on. What is not the same is said on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,11 +34,12 @@ pub struct Pictures { own: Vec<Own>, /// An airline's type without tail number o
 
 impl Pictures {
     /// The folder is beside the app, or above it.
-    pub fn nearby() -> Self {
-        Self::beside("planes")
-    }
-    pub fn beside(folder: &str) -> Self {
-        crate::beside(folder, "index.json").map(|p| Self::open(&p)).unwrap_or_default()
+    pub fn nearby() -> Arc<Self> { Self::beside("planes") }
+    /// Read once, and kept while the app runs: there are thousands of them, and `Data` is made anew at every change.
+    pub fn beside(folder: &str) -> Arc<Self> {
+        static READ: Mutex<BTreeMap<PathBuf, Arc<Pictures>>> = Mutex::new(BTreeMap::new());
+        let Some(p) = crate::beside(folder, "index.json") else { return Default::default() };
+        READ.lock().unwrap_or_else(|e| e.into_inner()).entry(p).or_insert_with_key(|p| Arc::new(Self::open(p))).clone()
     }
     pub fn open(folder: &Path) -> Self {
         let index: Value = std::fs::read(folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("{}/index.json: {e}", folder.display())).ok()).unwrap_or_default();
@@ -51,10 +52,11 @@ impl Pictures {
             else if picture.path.extension().is_some_and(|e| e == "txt") { all.like.push(picture) }
             else { log::warn!("planes: {name} is not a tail number and a date") }
         }
+        let names: std::collections::HashSet<String> = all.own.iter().map(|o| &o.picture).chain(&all.like).chain(all.blank.iter().map(|b| &b.1)).filter_map(|p| Some(p.path.file_stem()?.to_str()?.to_string())).collect();
         for l in index["links"].as_array().into_iter().flatten() {
             let s = |k: &str| l[k].as_str().map(String::from);
             let link = Days::of(l).zip(s("to")).map(|(days, to)| Link { tail: s("tail"), kind: s("airline").zip(s("type")), days, same: l["same"] == true, to });
-            match link { Some(l) if (l.tail.is_some() || l.kind.is_some()) && all.named(&l.to).is_some() => all.links.push(l), _ => log::warn!("planes: a link leads nowhere: {l}") }
+            match link { Some(l) if (l.tail.is_some() || l.kind.is_some()) && names.contains(&l.to) => all.links.push(l), _ => log::warn!("planes: a link leads nowhere: {l}") }
         }
         all
     }

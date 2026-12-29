@@ -1,0 +1,10 @@
+# Airbus A320: 174 seats
+airline AB
+type A320
+from 2013-04-22
+until 2014-10-18
+source seatguru.com/airlines/Air_Berlin/Air_Berlin_Airbus_A320-200.php, as the Internet Archive kept it
+
+1-11 ABC DEF
+12 ABC DEF more
+13-29 ABC DEF

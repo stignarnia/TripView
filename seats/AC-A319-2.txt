@@ -1,0 +1,23 @@
+# Airbus A319-100: 120 seats
+airline AC
+type A319
+from 2013-01-12
+until 2025-10-16
+wing 13-20
+source seatguru.com/airlines/Air_Canada/Air_Canada_Airbus_A319.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+1 - DF
+2 AC DF more:AC
+3-4 AC DF
+class economy
+12-15 ABC DEF
+exit
+16 -BC DE- more dark exit
+17 ABC DEF more exit
+18-29 ABC DEF
+wc -
+exit
+galley galley

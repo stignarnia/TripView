@@ -1,0 +1,21 @@
+# Boeing 787-9: 298 seats
+airline TG
+type B789
+from 2018-02-19
+until 2025-10-06
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+11-12 A EF K
+14-18 A EF K
+19 A - K
+class economy
+31 ABC DEF HJK more
+32-46 ABC DEF HJK
+48 ABC - HJK more exit
+49 ABC DEF HJK more:DEF
+50-58 ABC DEF HJK
+59 ABC DEF HJK dark:AK
+60 ABC DEF HJK
+61 -BC DEF HJ-
+62 - DEF -

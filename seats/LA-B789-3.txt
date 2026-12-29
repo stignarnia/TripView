@@ -1,0 +1,18 @@
+# Boeing 787-9: 313 seats
+airline LA
+type B789
+from 2017-12-17
+until 2019-10-17
+source seatguru.com/airlines/LATAM_Chile/LAN_Airlines_Boeing_787-900.php, as Common Crawl kept it
+
+class business
+1-5 AC DH JL
+class economy
+12-28 ABC DFH JKL
+29 ABC - -
+30 ABC DFH JKL more dark:AL exit
+31-40 ABC DFH JKL
+41 ABC DFH JKL dark:AL
+42 ABC DFH JKL
+43 A-C DFH J-L
+44 - DFH -

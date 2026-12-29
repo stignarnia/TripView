@@ -1,0 +1,29 @@
+# Airbus A330-200: 254 seats
+airline JU
+type A332
+from 2017-07-17
+until 2025-07-14
+wing 10-23
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_A330-200_A.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1-6 A D K
+exit
+galley galley wc
+class economy
+7 - DEFG HK more
+8 AC DEFG HK more:AC
+9-12 AC DEFG HK
+14-24 AC DEFG HK
+wc wc wc
+exit
+25 - DEFG - more exit
+26 AC DEFG HK more:ACHK exit:ACHK
+27-32 AC DEFG HK
+33-38 AC DEF- HK
+wc galley wc
+exit
+galley - galley

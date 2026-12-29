@@ -1,0 +1,21 @@
+# Fokker F-70 KLM: 80 seats
+airline KL
+type F70
+from 2013-01-23
+until 2017-02-08
+wing 8-15
+source seatguru.com/airlines/KLM/KLM_Fokker_70.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1-5 AC DEF
+class economy
+6-10 AC DEF
+exit
+11 AC DEF more
+12 AC DEF
+14-17 AC DEF
+wc galley

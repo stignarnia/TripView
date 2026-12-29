@@ -1,0 +1,16 @@
+# Airbus A321: 220 seats
+airline LA
+type A321
+from 2016-06-21
+until 2016-06-26
+source seatguru.com/airlines/LATAM_Airlines/LAN_Airlines_Airbus_A321.php, as the Internet Archive kept it
+
+1-9 ABC JKL
+10 -BC JK-
+11 -BC JK- more
+12 ABC JKL more:AL
+13-23 ABC JKL
+24 -BC JK-
+25 -BC JK- more
+26 ABC JKL more:AKL
+27-38 ABC JKL

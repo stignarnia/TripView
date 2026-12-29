@@ -1,0 +1,29 @@
+# Boeing 777-200ER: 262 seats
+airline OZ
+type B772
+from 2014-05-16
+until 2025-09-10
+wing 16-25
+source seatguru.com/airlines/Asiana/Asiana_Boeing_777-200_ER_D.php, as the Internet Archive kept it
+
+exit
+- wc -
+class first
+1-2 A DG K
+class business
+5-6 AC DEG HK
+wc galley wc
+- galley -
+7-8 AC DEG HK
+class economy
+10-12 ABC DEG HJK
+14 ABC DEG HJK
+15 ABC DEG HJK dark:AK
+16-23 ABC DEG HJK
+24 - DEG -
+25 ABC galley HJK more exit
+26-35 ABC DEG HJK
+36 AB- DEG HJ-
+37 wc DEG -
+exit
+galley - -

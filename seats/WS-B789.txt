@@ -1,0 +1,20 @@
+# Boeing 787-9 WestJet: 320 seats
+airline WS
+type B789
+from 2018-12-09
+until 2025-10-16
+source seatguru.com/airlines/Westjet/WestJet_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1-4 A DF K
+class premium
+5-8 AC DEF HK
+class economy
+9 ABC DEF HJK more:DEF exit:DEF
+10-24 ABC DEF HJK
+25 - DEF - more exit
+26 ABC DEF HJK more:ABCHJK exit
+27-36 ABC DEF HJK
+37 ABC DEF HJK dark:AK
+38-39 ABC DEF HJK
+40 - DEF -

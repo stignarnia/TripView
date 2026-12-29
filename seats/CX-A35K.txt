@@ -1,0 +1,34 @@
+# Airbus A350-1000: 334 seats
+airline CX
+type A35K
+from 2019-07-09
+until 2025-08-26
+wing 31-48
+source seatguru.com/airlines/Cathay_Pacific_Airways/Cathay_Pacific_Airbus_A350-1000.php, as the Internet Archive kept it
+
+galley - galley
+exit
+- galley -
+wc - -
+class business
+11 - DG -
+12 A DG K
+14-23 A DG K
+- galley -
+galley galley wc
+wc - -
+class premium
+30-33 AC DEFG HK
+class economy
+39 - DEG - more
+40 ABC DEG HJK more:ABCHJK
+41-49 ABC DEG HJK
+wc - wc
+wc wc wc
+59 A-C DEG H-K more exit
+60 ABC DEG HJK more:AK exit:AK
+61-76 ABC DEG HJK
+77 galley DEG galley
+- galley -
+exit
+- galley -

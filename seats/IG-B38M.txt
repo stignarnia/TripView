@@ -1,0 +1,13 @@
+# Boeing 737 MAX 8: 178 seats
+airline IG
+type B38M
+from 2018-12-10
+until 2020-01-29
+source seatguru.com/airlines/Meridiana_Airlines/Air_Italy_IG_Boeing_737_MAX_8.php, as Common Crawl kept it
+
+class business
+1-4 AC DF
+class economy
+5-13 ABC DEF
+14-15 ABC DEF more exit
+16-31 ABC DEF

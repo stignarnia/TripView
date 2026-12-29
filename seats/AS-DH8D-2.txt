@@ -1,0 +1,12 @@
+# Bombardier Q400 Alaska Airlines: 78 seats
+airline AS
+type DH8D
+from 2013-04-26
+until 2016-08-05
+source seatguru.com/airlines/Alaska_Airlines/Alaska_Airlines_Q400.php, as the Internet Archive kept it
+
+1 AB - more exit
+2 AB DE more:DE exit:DE
+3-10 AB DE
+11 AB DE dark:AE
+12-20 AB DE

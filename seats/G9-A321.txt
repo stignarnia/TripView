@@ -1,0 +1,18 @@
+# Airbus A321: 216 seats
+airline G9
+type A321
+from 2019-08-17
+until 2025-10-16
+wing 10-16
+source seatguru.com/airlines/Air_Arabia/Air_Arabia_Airbus_A321.php, as the Internet Archive kept it
+
+wc galley
+exit
+1 ABC DEF more
+2-16 ABC DEF
+exit
+17 ABC DEF more exit
+18-36 ABC DEF
+wc wc
+exit
+galley galley

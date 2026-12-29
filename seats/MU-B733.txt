@@ -1,0 +1,11 @@
+# Boeing 737-300: 148 seats
+airline MU
+type B733
+from 2014-09-20
+until 2016-07-29
+source seatguru.com/airlines/China_Eastern/China_Eastern_Boeing_737-300_V1.php, as the Internet Archive kept it
+
+1-11 ABC DEF
+12 AB- -EF
+13 ABC DEF more:CD
+14-25 ABC DEF

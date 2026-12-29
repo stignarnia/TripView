@@ -1,0 +1,21 @@
+# Airbus A330-300: 313 seats
+airline FJ
+type A333
+from 2017-12-17
+until 2025-06-21
+source seatguru.com/airlines/Fiji_Airways/Fiji_Airways_Airbus_A330-300.php, as Common Crawl kept it
+
+class business
+1-4 AB DE JK
+class economy
+5 AB DEFG JK more
+6-7 AB DEFG JK
+8 AB DEFG JK more
+9-12 AB DEFG JK
+14-25 AB DEFG JK
+26 - DEFG - more exit
+27 AB DEFG JK more:ABJK exit:ABJK
+28-38 AB DEFG JK
+39-41 AB D-FG JK
+42 AB D-FG -
+43 - D-FG -

@@ -1,0 +1,24 @@
+# Boeing 787-8: 329 seats
+airline TR
+type B788
+from 2019-09-18
+until 2025-08-09
+source seatguru.com/airlines/Scoot_Airlines/Scoot_Airlines_Boeing_787-8_V2.php, as Common Crawl kept it
+
+class business
+1 AC - HK
+2 AC DEF HK more:DEF
+3 AC DEF HK
+class economy
+4 ABC DEF HJK more
+5 ABC DEF HJK
+6-7 ABC DEF -
+8 - DEF -
+9 - DEF - more exit
+10 ABC DEF HJK more:ABCHJK exit:ABCHJK
+11-27 ABC DEF HJK
+28 ABC - HJK
+29 - DEF - more exit
+30 ABC DEF HJK more:ABCHJK exit:ABCHJK
+31-39 ABC DEF HJK
+40-41 A-C DEF H-K

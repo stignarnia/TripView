@@ -1,0 +1,24 @@
+# Airbus A340-600: 339 seats
+airline IB
+type A346
+from 2013-11-01
+until 2015-02-08
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A340-600.php, as the Internet Archive kept it
+
+class business
+1-7 AC DH JL
+class economy
+10 AC - JL more exit
+11 AC DEGH JL more:DEGH
+12 AC DEGH JL
+14-20 AC DEGH JL
+21 - DEGH -
+22 AC DEGH JL more:CDEGHJ exit
+23 AC DEGH JL dark:AL
+24-35 AC DEGH JL
+36 - DEGH -
+37 AC - JL more:CJ exit
+38 AC DEGH JL more:DEGH
+39-47 AC DEGH JL
+48-49 AC DEG- JL
+50 - DEG- -

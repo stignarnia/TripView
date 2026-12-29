@@ -1,0 +1,21 @@
+# Boeing 777-200ER: 393 seats
+airline N4
+type B772
+from 2017-12-18
+until 2025-08-05
+source seatguru.com/airlines/Nordwind_Airlines/Nordwind_Airlines_Boeing_777-200ER.php, as Common Crawl kept it
+
+class business
+1 AC DG HK
+class economy
+5 - DEFG -
+6-12 ABC DEFG HJK
+14 - - HJK
+20 AB- - -JK
+21 ABC DEFG HJK more:CH
+22-38 ABC DEFG HJK
+39 AB- - -JK
+45 ABC - HJK more exit
+46-53 ABC DEFG HJK
+54-57 AB- DEFG -JK
+58 - DEFG -

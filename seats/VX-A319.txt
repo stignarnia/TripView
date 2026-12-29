@@ -1,0 +1,17 @@
+# Airbus A319: 119 seats
+airline VX
+type A319
+from 2013-06-18
+until 2018-09-19
+source seatguru.com/airlines/Virgin_America/Virgin_America_Airbus_A319.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2 AC DF
+class economy
+3 ABC DEF more
+4-7 ABC DEF
+8 ABC DEF more exit
+9-20 ABC DEF
+21 ABC -

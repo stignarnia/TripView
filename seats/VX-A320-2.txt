@@ -1,0 +1,17 @@
+# Airbus A320: 149 seats
+airline VX
+type A320
+from 2013-05-19
+until 2017-12-17
+source seatguru.com/airlines/Virgin_America/Virgin_America_Airbus_A320.php, as Common Crawl kept it
+
+class business
+1 AC DF
+class first
+2 AC DF
+class economy
+3 ABC DEF more
+4-8 ABC DEF
+9-10 ABC DEF more exit
+11-25 ABC DEF
+26 ABC -

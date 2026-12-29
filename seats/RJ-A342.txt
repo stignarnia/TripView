@@ -1,0 +1,19 @@
+# Airbus A340-200: 254 seats
+airline RJ
+type A342
+from 2015-03-30
+until 2016-06-26
+source seatguru.com/airlines/Royal_Jordanian/Royal_Jordanian_Airbus_A340.php, as Common Crawl kept it
+
+class business
+1-4 AB CG HJ
+class economy
+5 AB - HJ more
+6 AB CDFG HJ more:CDFG
+7-20 AB CDFG HJ
+21 - CDFG -
+22 - CDFG - more
+23 AB CDFG HJ more:ABHJ
+24-30 AB CDFG HJ
+31-34 AB CEG HJ
+35-36 - CEG -

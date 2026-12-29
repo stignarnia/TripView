@@ -1,0 +1,12 @@
+# Airbus A320: 180 seats
+airline PR
+type A320
+from 2019-06-16
+until 2025-07-16
+source seatguru.com/airlines/Philippine_Airlines/Philippine_Airlines_Airbus_A320_C.php, as Common Crawl kept it
+
+21-22 ABC HJK
+31-39 ABC HJK
+40 ABC HJK more exit
+41 ABC HJK more
+42-58 ABC HJK

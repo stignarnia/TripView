@@ -1,0 +1,26 @@
+# Airbus A321LR: 184 seats
+airline EI
+type A21N
+from 2019-08-17
+until 2025-08-15
+wing 12-19
+source seatguru.com/airlines/Aer_Lingus/Aer_Lingus_EI_Airbus_A321LR.php, as the Internet Archive kept it
+
+wc galley
+exit
+class business
+2 AC HK
+3 A- -K
+4 AC HK
+5 A- -K
+6 AC HK
+class economy
+7-13 ABC DEF
+exit
+14 ABC DEF more exit
+exit
+15 ABC DEF more exit
+16-34 ABC DEF
+wc galley
+exit
+wc galley

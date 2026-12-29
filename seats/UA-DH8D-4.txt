@@ -1,0 +1,15 @@
+# Bombardier Q400: 71 seats
+airline UA
+type DH8D
+from 2013-05-21
+until 2013-06-19
+source seatguru.com/airlines/United_Airlines/United_Airlines_Q400_A.php, as Common Crawl kept it
+
+class business
+1 A - more
+2 A CD more:CD
+class first
+3 A CD
+class economy
+4-12 AB CD
+14-20 AB CD

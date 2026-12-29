@@ -1,0 +1,20 @@
+# Embraer E-190: 97 seats
+airline KC
+type E190
+from 2019-08-17
+until 2025-08-18
+wing 13-34
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Embraer_E-190.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1-3 A HK
+class economy
+11-17 AC HK
+exit
+31 AC HK more exit
+32-45 AC HK
+exit
+- galley

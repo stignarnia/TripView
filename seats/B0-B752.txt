@@ -1,0 +1,15 @@
+# Boeing 757-200: 74 seats
+airline B0
+type B752
+from 2018-03-23
+until 2019-10-16
+source seatguru.com/airlines/La_Compagnie/La_Compagnie_Boeing_757-200.php, as Common Crawl kept it
+
+1 - DF
+2 AC DF more:AC
+3-5 AC DF
+6 AC DF more exit
+7-12 AC DF
+14-15 AC DF
+16 AC DF more exit
+17-20 AC DF

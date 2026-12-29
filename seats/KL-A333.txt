@@ -1,0 +1,30 @@
+# Airbus A330-300: 292 seats
+airline KL
+type A333
+from 2015-08-29
+until 2025-10-16
+wing 14-28
+source seatguru.com/airlines/KLM/KLM_Airbus_A330-300.php, as the Internet Archive kept it
+
+- galley -
+exit
+wc - wc
+class business
+1-5 AB DG HJ
+- galley galley
+exit
+galley galley galley
+class economy
+10 AB DEFG HJ more
+11-12 AB DEFG HJ
+14-28 AB DEFG HJ
+wc wc wc
+exit
+30 - DEFG HJ more:HJ exit:HJ
+31 AB DEFG HJ more:AB
+32-41 AB DEFG HJ
+42-44 AB DE-G HJ
+45 wc DE-G wc
+- galley -
+exit
+- galley -

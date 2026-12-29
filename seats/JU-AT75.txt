@@ -1,0 +1,14 @@
+# ATR 72-500: 70 seats
+airline JU
+type AT75
+from 2017-07-17
+until 2025-08-16
+wing 7-10
+source seatguru.com/airlines/Air_Serbia/Air_Serbia_ATR_72-500A.php, as the Internet Archive kept it
+
+exit
+1 AC DF more
+2-17 AC DF
+18 AC galley
+exit
+wc -

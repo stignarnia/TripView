@@ -1,0 +1,20 @@
+# McDonnell Douglas MD-90: 160 seats
+airline DL
+type MD90
+from 2013-08-25
+until 2017-09-10
+source seatguru.com/airlines/Delta_Airlines/Delta_Airlines_MD-90.php, as the Internet Archive kept it
+
+class first
+1-4 AB CD
+class economy
+10 AB CDE more
+11-24 AB CDE
+25 -B CD-
+26 AB CDE more:AE
+27 AB CDE more
+28-33 AB CDE
+34-35 - CDE
+36 AB CDE more:AB
+37-38 AB CDE
+39 AB CDE dark

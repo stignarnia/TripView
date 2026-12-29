@@ -1,0 +1,19 @@
+# Boeing 787-9: 304 seats
+airline BR
+type B789
+from 2019-08-17
+until 2025-10-07
+source seatguru.com/airlines/Eva_Airways/Eva_Airways_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1 A - K
+2-3 A DG K
+5-8 A DG K
+class economy
+20 ABC DEF GHJ more
+21-36 ABC DEF GHJ
+40 - DEF - more exit
+41 ABC DEF GHJ more:ABCGHJ exit:ABCGHJ
+42-43 ABC DEF GHJ
+45-54 ABC DEF GHJ
+55 - DEF GH-

@@ -1,0 +1,20 @@
+# Boeing 787-8: 252 seats
+airline LO
+type B788
+from 2014-07-25
+until 2025-07-19
+source seatguru.com/airlines/LOT_Polish_Airlines/LOT_Polish_Airlines_Boeing_787-8.php, as Common Crawl kept it
+
+class business
+1-3 AB CD EF
+class premium
+4 AB CDE FG more:G exit:G
+5-6 AB CDE FG
+class economy
+7 ABC DEF GHJ more
+8-19 ABC DEF GHJ
+20 ABC DEF GHJ more dark:AJ exit
+21-26 ABC DEF GHJ
+27 ABC DEF GHJ dark:AJ
+28-29 ABC DEF GHJ
+30-31 - DEF -

@@ -1,0 +1,17 @@
+# Boeing 737-500: 126 seats
+airline NH
+type B735
+from 2019-08-20
+until 2025-08-17
+wing 8-14
+source seatguru.com/airlines/ANA/ANA_NH_Boeing_737-500_Domestic.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+1-9 ABC DEF
+exit
+10 ABC DEF more exit
+11-21 ABC DEF
+exit
+- galley

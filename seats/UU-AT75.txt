@@ -1,0 +1,12 @@
+# ATR 72-500: 64 seats
+airline UU
+type AT75
+from 2019-08-17
+until 2025-10-13
+wing 7-12
+source seatguru.com/airlines/Air_Austral/Air_Austral_ATR_72-500.php, as the Internet Archive kept it
+
+wc -
+1-12 AC DF
+14-17 AC DF
+galley galley

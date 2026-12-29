@@ -1,0 +1,33 @@
+# Boeing 747-400: 389 seats
+airline TG
+type B744
+from 2013-05-20
+until 2025-10-10
+source seatguru.com/airlines/Thai_Airways/Thai_Airways_Boeing_747-400_7442.php, as Common Crawl kept it
+
+deck main
+class first
+1-2 AB - JK
+4 AB EF JK
+class business
+22 AB - - exit
+23-26 AB EF -
+class economy
+31 ABC - - more:BC exit
+32-34 ABC - HJK
+35-42 ABC DEFG HJK
+43 ABC - HJK more:BCHJ exit
+44 ABC - HJK
+45-51 ABC DEFG HJK
+52 ABC - HJK
+53 ABC - HJK more:BCHJ exit
+54-55 ABC - HJK
+56-57 ABC DEFG HJK
+61-67 ABC DEFG HJK
+68-70 AB- DEFG -JK
+71 - DEFG -
+deck upper
+11-12 AB - JK
+14-15 AB - JK
+16 AB - JK more exit
+17-19 AB - JK

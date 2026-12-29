@@ -1,0 +1,23 @@
+# Boeing 777-300: 305 seats
+airline SV
+type B773
+from 2014-11-28
+until 2025-06-18
+source seatguru.com/airlines/Saudia/Saudia_Boeing_777-300.php, as Common Crawl kept it
+
+class first
+1-4 AC DH JL
+class business
+15-20 AC DH JL
+class economy
+30-31 ABC DEH JKL
+32 AB- DEH -KL
+33 ABC DEH JKL more exit
+34-44 ABC DEH JKL
+45 ABC DEH -
+46 - DEH -
+47 ABC - JKL more exit
+48 ABC DEH JKL more:DEH
+49-56 ABC DEH JKL
+57-58 ABC - JKL
+59 AB- - -KL

@@ -1,0 +1,32 @@
+# Airbus A330-200: 288 seats
+airline IB
+type A332
+from 2016-05-17
+until 2025-05-20
+wing 11-26
+source seatguru.com/airlines/Iberia/Iberia_Airbus_A330-200.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+class business
+1 C EG J
+2 A DH L
+3 C EG J
+4 A DH L
+5 C EG wc
+- galley -
+class economy
+6 AC galley JL more exit
+7 AC - JL dark:AL
+8 AC DEGH JL more:DEGH
+9-12 AC DEGH JL
+14-25 AC DEGH JL
+26 AC DEGH -
+wc wc wc
+27 AC DEGH JL more exit
+28-37 AC DEGH JL
+38-41 AC DE-H JL
+42 - DE-H -
+exit
+- galley -

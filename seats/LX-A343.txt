@@ -1,0 +1,28 @@
+# Airbus A340-300: 223 seats
+airline LX
+type A343
+from 2020-02-27
+until 2025-05-15
+source seatguru.com/airlines/Swiss_Airlines/Swiss_Airlines_A340-300_B.php, as Common Crawl kept it
+
+class first
+1-2 A DG K
+class business
+4 A- DG K
+5 AB DG K
+6 A- DG K
+7 AB DG K
+8 A- DG K
+9 AB DG K
+10 A- DG K
+11 AB DG K
+12 A- DG K
+14 AB DG K
+15 - DG -
+class economy
+23 AB DEFG JK more
+24-27 AB DEFG JK
+29 - DEFG - more
+30 AB DEFG JK more:ABJK
+31-41 AB DEFG JK
+42-45 AB DE-G JK

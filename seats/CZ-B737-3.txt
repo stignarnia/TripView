@@ -1,0 +1,24 @@
+# Boeing 737-700: 120 seats
+airline CZ
+type B737
+from 2014-12-31
+until 2025-08-16
+wing 35-42
+source seatguru.com/airlines/China_Southern/China_Southern_Boeing_737-700A.php, as the Internet Archive kept it
+
+exit
+wc galley
+exit
+- galley
+class business
+1-2 AC HK
+class premium
+31-34 ABC HJK
+class economy
+35-36 ABC HJK
+37 -BC HJ- more exit
+38 ABC HJK more:AK
+39-49 ABC HJK
+wc wc
+exit
+- galley

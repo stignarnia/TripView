@@ -1,0 +1,23 @@
+# Boeing 787-9: 269 seats
+airline KE
+type B789
+from 2018-10-16
+until 2025-07-19
+source seatguru.com/airlines/Korean_Air/Korean_Air_Boeing_787-9.php, as Common Crawl kept it
+
+class business
+1 AB DE HJ
+7 AB DE HJ
+8 AB DE HJ dark:AJ
+9 AB DE HJ
+class economy
+28 - DEF - more
+29 ABC DEF GHJ more:ABCGHJ
+30-42 ABC DEF GHJ
+43 ABC - GHJ
+44 AB- - -HJ more exit
+45 ABC - GHJ more:CG
+46 ABC DEF GHJ more:DEF
+47-55 ABC DEF GHJ
+56 -BC DEF GH-
+57 - DEF -

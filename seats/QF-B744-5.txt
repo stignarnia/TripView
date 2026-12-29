@@ -1,0 +1,34 @@
+# Boeing 747-438: 415 seats
+airline QF
+type B744
+from 2013-05-22
+until 2013-12-12
+source seatguru.com/airlines/Qantas_Airways/Qantas_Airways_Boeing_747-400_2.php, as Common Crawl kept it
+
+deck main
+class business
+1 - ABJK -
+2-3 A- -BJ- -K
+4 AB EF JK
+23-24 AB DEF JK
+class economy
+26 ABC DEFG HJK more
+27 ABC DEFG HJK
+28 ABC - HJK dark:AK
+29 ABC - - more:BC
+30-33 ABC - -
+34-36 ABC DEFG HJK
+37-39 ABC DEFG HJK dark:AK
+40 ABC DEFG HJK
+41 ABC - HJK dark:AK
+46 ABC - HJK more:BCHJ
+47-55 ABC DEFG HJK
+56 ABC - HJK dark:AK
+58 ABC - HJK more:BCHJ
+59-62 ABC - HJK
+63-69 ABC DEFG HJK
+70-73 AB- DEFG -JK more:ABJK dark:AK
+74-75 - DEFG -
+deck upper
+11-13 AB - JK
+16-18 AB - JK

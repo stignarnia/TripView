@@ -1,0 +1,22 @@
+# Airbus A320neo: 148 seats
+airline KC
+type A20N
+from 2019-08-17
+until 2025-08-21
+wing 12-33
+source seatguru.com/airlines/Air_Astana/Air_Astana_KC_Airbus_A320neo.php, as the Internet Archive kept it
+
+- galley
+exit
+class business
+1-4 AB CD
+class economy
+11-15 ABC DEF
+exit
+16 ABC DEF more exit
+exit
+17 ABC DEF more exit
+31-45 ABC DEF
+wc -
+exit
+galley galley

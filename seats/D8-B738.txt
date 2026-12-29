@@ -1,0 +1,10 @@
+# Boeing 737-800: 180 seats
+airline D8
+type B738
+from 2019-08-17
+until 2025-08-12
+source seatguru.com/airlines/Djibouti_Air/Norwegian_Air_International_Boeing_737_800.php, as the Internet Archive kept it
+
+1-13 ABC DEF
+14-15 ABC DEF more exit
+17-31 ABC DEF

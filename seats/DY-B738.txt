@@ -1,0 +1,15 @@
+# Boeing 737-800: 186 seats
+airline DY
+type B738
+from 2013-12-07
+until 2025-08-13
+source seatguru.com/airlines/Norwegian_Air_Shuttle/Norwegian_Air_Shuttle_Boeing_737-800.php, as Common Crawl kept it
+
+1 ABC DEF more
+2-9 ABC DEF
+10 ABC DEF dark:A
+11 ABC DEF dark:AF
+12-13 ABC DEF
+14 ABC DEF more exit
+15 ABC DEF exit
+16-31 ABC DEF

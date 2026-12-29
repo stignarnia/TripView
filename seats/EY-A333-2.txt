@@ -1,0 +1,39 @@
+# Airbus A330-300: 231 seats
+airline EY
+type A333
+from 2014-01-22
+until 2017-06-25
+wing 8-22
+source seatguru.com/airlines/Etihad_Airways/Etihad_Airways_Airbus_A330-300.php, as the Internet Archive kept it
+
+wc galley -
+exit
+- galley -
+- - wc
+class first
+1-2 A DG K
+class business
+5 C DG H
+6 A EF K
+galley galley galley
+exit
+wc galley wc
+7 A EF K more
+8 C DG H
+9 A EF K
+10 C DG H
+11 A EF K
+12 C DG H
+class economy
+15 AC DEFG HK more
+16-22 AC DEFG HK
+wc wc wc
+exit
+23 AC DEFG HK more exit:ACHK
+24-34 AC DEFG HK
+35-38 AC D-FG HK
+39 - D-FG -
+- galley -
+exit
+galley - -
+- galley -

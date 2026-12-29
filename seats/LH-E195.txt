@@ -1,0 +1,24 @@
+# Embraer E-195 Lufthansa: 112 seats
+airline LH
+type E195
+from 2013-01-23
+until 2025-05-26
+wing 10-19
+source seatguru.com/airlines/Lufthansa/Lufthansa_Embraer_195.php, as the Internet Archive kept it
+
+wc galley
+exit
+- galley
+class business
+1 C D
+2 A F
+3 C D
+4 A F
+class economy
+5-12 AC DF
+exit
+14 AC DF more exit
+15-16 AC DF
+18-32 AC DF
+exit
+wc galley

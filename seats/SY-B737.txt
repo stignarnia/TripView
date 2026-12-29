@@ -1,0 +1,15 @@
+# Boeing 737-700: 126 seats
+airline SY
+type B737
+from 2017-12-18
+until 2019-02-21
+source seatguru.com/airlines/Sun_Country/Sun_Country_Boeing_737-700.php, as Common Crawl kept it
+
+class first
+1-3 AC DF
+class economy
+4-6 ABC DEF
+7 ABC DEF dark:AF
+8-9 ABC DEF
+13 ABC DEF more
+14-25 ABC DEF

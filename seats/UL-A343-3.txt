@@ -1,0 +1,19 @@
+# Airbus A340-300: 243 seats
+airline UL
+type A343
+from 2017-12-12
+until 2019-07-19
+source seatguru.com/airlines/SriLankan_Airlines/SriLankan_Airlines_Airbus_340-300_v2.php, as Common Crawl kept it
+
+class business
+1-2 A- DG -K
+11-12 AC DG HK
+15-17 AC DG HK
+class economy
+30 - DEFG HK
+31-39 AC DEFG HK
+40 AC - -
+54 AC DEFG HK more exit
+55-64 AC DEFG HK
+65-69 AC DE-G HK
+70 AC - -

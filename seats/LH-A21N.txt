@@ -1,0 +1,28 @@
+# Airbus A321neo: 199 seats
+airline LH
+type A21N
+from 2019-07-19
+until 2025-08-08
+wing 12-21
+source seatguru.com/airlines/Lufthansa/Lufthansa_LH_Airbus_A321neo.php, as the Internet Archive kept it
+
+wc galley
+exit
+galley -
+class business
+1-8 AC DF
+class economy
+9-12 ABC DEF
+14-16 ABC DEF
+exit
+18 ABC DEF more exit
+exit
+19 ABC DEF more exit
+20-26 ABC DEF
+27-28 ABC -
+exit
+29 ABC DE- more exit
+30-39 ABC DEF
+- wc
+exit
+galley galley
