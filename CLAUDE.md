@@ -58,7 +58,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | # | What | Where to look |
 |---|---|---|
 | 1 | Editing everything, moving an item to another trip, deleting, undo | page of an item, trip or person |
-| 10 | Hand baggage | page of a flight to come |
 | 11 | Compensation for a missed connection | flights of one booking |
 | 12 | Card on the desktop, and its rounds while the app is closed | `tripview widget`; not on KDE yet |
 | 14 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
