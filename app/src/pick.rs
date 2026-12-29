@@ -93,7 +93,7 @@ pub fn currencies(d: &Data) -> Vec<String> {
     for c in d.prices() { *used.entry(c.into()).or_default() += 1 }
     let mut all: Vec<_> = used.into_iter().collect(); all.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut out: Vec<String> = all.into_iter().map(|u| u.0).collect();
-    for c in ["EUR", "GBP", "USD", "CHF"].into_iter().chain(money::RATED.split(' ')) { if !out.iter().any(|o| o == c) { out.push(c.into()) } }
+    for c in ["EUR", "GBP", "USD", "CHF"].into_iter().chain(money::USUAL.split(' ')) { if !out.iter().any(|o| o == c) { out.push(c.into()) } }
     out
 }
 pub fn currency_typed(text: &str) -> String { let c: String = text.chars().filter(|c| !c.is_ascii_digit() && !c.is_whitespace() && !".,".contains(*c)).collect(); match c.as_str() { "€" => "EUR".into(), "£" => "GBP".into(), "$" => "USD".into(), c => c.to_uppercase() } }

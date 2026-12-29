@@ -1,20 +1,18 @@
-//! The money of each country, and what it is worth in the user's own: from the European Central Bank, which gives its reference rates to everyone, once each working day.
-//! One file for the whole world is fetched: nothing says which money is wanted, or for which day. A trip that is over keeps the rates of the day it began, for good.
+//! The money of each country, and what it is worth in the user's own: from the Bank of Italy, which gives everyone the reference rates of nearly every money there is, once each working day.
+//! One question brings the whole world: it says nothing of which money is wanted. For a day that is over the bank is told that day, and never why.
+//! What is worked out with its rates is ours, not the bank's: its terms ask that this be said.
 use crate::{data::Data, lacking::Why, words::{Language, language}};
 use jiff::{Timestamp, civil::Date};
 use serde_json::{Value, json};
 use std::time::Duration;
-use tripview_core::{airports, kinds::Shape};
+use tripview_core::{Record, airports, kinds::Shape};
 
 pub const ANSWER: &str = "answer:money";
-pub const CREDIT: &str = "European Central Bank";
-pub const SITE: &str = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html";
+pub const CREDIT: &str = "Banca d'Italia";
+pub const SITE: &str = "https://tassidicambio.bancaditalia.it";
 /// The money the user counts in, the same on every device.
 pub const HOME: &str = "setting:money";
-const SERVICE: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
-/// The same for each working day of the last 90, and since 1999: under 1 MB, packed.
-const LATELY: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml";
-const EVER: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml";
+const SERVICE: &str = "https://tassidicambio.bancaditalia.it/terzevalute-wf-web/rest/v1.0/";
 const FIRST: Date = jiff::civil::date(1999, 1, 4);
 /// Money that is no more, the country, and the first day it had another. The bank gave a rate for all of them.
 const ONCE: [(&str, &str, &str, &str, Date); 12] = {
@@ -24,8 +22,8 @@ const ONCE: [(&str, &str, &str, &str, Date); 12] = {
      ("CY", "CYP", "Cypriot Pound", "sterlina cipriota", date(2008, 1, 1)), ("MT", "MTL", "Maltese Lira", "lira maltese", date(2008, 1, 1)), ("SI", "SIT", "Slovenian Tolar", "tallero sloveno", date(2007, 1, 1)),
      ("RO", "ROL", "Old Romanian Leu", "vecchio leu rumeno", date(2005, 7, 1)), ("TR", "TRL", "Old Turkish Lira", "vecchia lira turca", date(2005, 1, 1)), ("GR", "GRD", "Greek Drachma", "dracma greca", date(2001, 1, 1))]
 };
-/// Those the bank gives a rate for.
-pub const RATED: &str = "USD JPY CZK DKK GBP HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR ILS INR KRW MXN MYR NZD PHP SGD THB ZAR";
+/// Those offered first: of the others there are some 120.
+pub const USUAL: &str = "USD JPY CZK DKK GBP HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR ILS INR KRW MXN MYR NZD PHP SGD THB ZAR AED";
 /// Minutes after which they are asked again, or where the user asks for it, and days after which they are not shown any more.
 pub const FRESH: i64 = 24 * 60;
 pub const PRESSED: i64 = 60;
@@ -41,6 +39,8 @@ pub fn of(land: &str) -> Option<Money> {
     include_str!("money.tsv").lines().find_map(|l| { let mut c = l.split('\t'); let m = Money { code: c.next()?, english: c.next()?, italian: c.next()? }; c.next()?.split(' ').any(|x| x == land).then_some(m) })
 }
 
+/// All there are, by their codes.
+pub fn all() -> impl Iterator<Item = &'static str> { include_str!("money.tsv").lines().filter_map(|l| l.split('\t').next()) }
 /// By its code.
 pub fn called(code: &str) -> Option<Money> { include_str!("money.tsv").lines().find_map(|l| { let mut c = l.split('\t'); let m = Money { code: c.next()?, english: c.next()?, italian: c.next()? }; (m.code == code).then_some(m) }) }
 
@@ -55,22 +55,26 @@ pub fn lands(d: &Data, trip: &str) -> Vec<String> {
     out
 }
 
-/// Whether to ask now: a trip under way or soon goes where the money is another, one that the bank knows.
+/// Whether to ask now: a trip under way or soon goes where the money is another, or something is priced in one.
 /// `open`: the country of the airport whose page is open, whether a trip goes there or not.
 pub fn due(d: &Data, now: Timestamp, today: Date, fresh: i64, open: Option<&str>) -> bool {
     let asked = d.get(ANSWER).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
-    asked.is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60)
-        && (open.and_then(of).is_some_and(|m| foreign(d, m)) || d.trips.iter().filter(|t| near(d, &t.id, today)).any(|t| lands(d, &t.id).iter().filter_map(|l| of(l)).any(|m| foreign(d, m))))
+    // The bank before this one knew only thirty.
+    (asked.is_none_or(|t| now.duration_since(t).as_secs() >= fresh * 60) || !by_this(d.get(ANSWER)))
+        && (d.sums_abroad().iter().any(|s| s.0 >= today) || open.and_then(of).is_some_and(|m| foreign(d, m)) || d.trips.iter().filter(|t| near(d, &t.id, today)).any(|t| lands(d, &t.id).iter().filter_map(|l| of(l)).any(|m| foreign(d, m))))
 }
+fn by_this(r: Option<&Record>) -> bool { r.and_then(|r| r.get("answer")).is_some_and(|a| a["by"] == CREDIT) }
+/// The rates of that day are there, or this bank was asked and has none for it.
+fn has(d: &Data, day: Date, code: &str) -> bool { let r = d.get(&day_id(day)); by_this(r) || r.and_then(|r| r.get("answer")).is_some_and(|a| code == "EUR" || a["rates"][code].is_number()) }
 fn foreign(d: &Data, m: Money) -> bool { m.code != home(d) && rated(m.code) }
-/// The days whose rates a trip that is over still lacks.
+/// The days whose rates are still missing: of trips that are over, and of what was priced or is owed in another money.
 pub fn long_ago(d: &Data, today: Date) -> Vec<Date> {
-    let all: std::collections::BTreeSet<Date> = d.trips.iter().filter_map(|t| Some((t, began(d, &t.id, today).filter(|b| *b >= FIRST && d.get(&day_id(*b)).is_none())?)))
-        .filter(|(t, day)| lands(d, &t.id).iter().filter_map(|l| then(l, *day)).any(|m| foreign(d, m))).map(|x| x.1).collect();
+    let trips = d.trips.iter().filter_map(|t| Some((t, began(d, &t.id, today)?))).flat_map(|(t, day)| lands(d, &t.id).into_iter().filter_map(move |l| then(&l, day)).filter(|m| foreign(d, *m)).map(move |m| (day, m.code.to_string())));
+    let all: std::collections::BTreeSet<Date> = trips.chain(d.sums_abroad().into_iter().filter(|s| s.0 < today)).filter(|(day, code)| *day >= FIRST && !(has(d, *day, code) && has(d, *day, home(d)))).map(|x| x.0).collect();
     all.into_iter().collect()
 }
-/// Whether the bank gives a rate for it, or did once.
-pub fn rated(code: &str) -> bool { code == "EUR" || code == "RUB" || RATED.split(' ').any(|c| c == code) || ONCE.iter().any(|o| o.1 == code) }
+/// Whether it is money the bank knows, or knew once.
+pub fn rated(code: &str) -> bool { called(code).is_some() || ONCE.iter().any(|o| o.1 == code) }
 /// That of a country on that day.
 fn then(land: &str, day: Date) -> Option<Money> {
     match ONCE.iter().find(|o| o.0 == land && day < o.4) { Some(o) => Some(Money { code: o.1, english: o.2, italian: o.3 }), None => of(land) }
@@ -84,7 +88,7 @@ fn day_id(day: Date) -> String { format!("answer:rates-{day}") }
 /// A trip under way, or that begins soon.
 pub fn near(d: &Data, trip: &str, today: Date) -> bool { d.trip(trip).is_some_and(|t| t.end.is_none_or(|e| e >= today) && t.start.is_some_and(|s| s <= today.saturating_add(jiff::Span::new().days(AHEAD)))) }
 
-pub struct Worth { /** "100 DKK = 13.38 €" */ pub text: String, pub day: Date }
+pub struct Worth { /** "100 DKK = 13.38 €" */ pub text: String, pub day: Date, /** Whose rate it is. */ pub by: String }
 /// A money that is not the user's own, and what it is worth, or why that is not known.
 pub struct Line { pub money: Money, pub worth: Result<Worth, Why> }
 /// Of these countries, today. `near`: it is asked for.
@@ -103,47 +107,62 @@ fn lines(d: &Data, all: impl Iterator<Item = Money>, said: Option<&Value>, witho
     let rate = |code: &str| if code == "EUR" { Some(1.) } else { said?["rates"][code].as_f64() };
     let all: std::collections::BTreeSet<_> = all.filter(|m| m.code != home).collect();
     all.into_iter().map(|money| Line { money, worth: if !rated(money.code) { Err(Why::Unsaid) } else if let Some(a) = said {
-        (|| Some(Worth { text: told(money.code, home, rate(money.code)? / rate(home)?)?, day: a["day"].as_str()?.parse().ok()? }))().ok_or(Why::Unsaid)
+        (|| Some(Worth { text: told(money.code, home, rate(money.code)? / rate(home)?)?, day: a["day"].as_str()?.parse().ok()?, by: a["by"].as_str()?.into() }))().ok_or(Why::Unsaid)
     } else { Err(without) } }).collect()
 }
+/// Such a sum in the user's own money, by the rates of that day, or the last there are for one that is not over.
+pub fn in_own(d: &Data, amount: f64, code: &str, day: Date) -> Option<String> {
+    let home = home(d);
+    let own = if code == home { amount } else {
+        let last = d.get(ANSWER).and_then(|r| r.get("answer")).filter(|a| a["day"].as_str().and_then(|x| x.parse::<Date>().ok()).is_some_and(|x| x <= day));
+        let said = d.get(&day_id(day)).and_then(|r| r.get("answer")).or(last)?;
+        let rate = |c: &str| if c == "EUR" { Some(1.) } else { said["rates"][c].as_f64().filter(|r| *r > 0.) };
+        amount / rate(code)? * rate(home)?
+    };
+    // Whole where it is, or where cents do not matter.
+    let text = if own >= 1000. || (own - own.round()).abs() < 0.005 { crate::words::thousands(own.round() as u64) } else { format!("{own:.2}") };
+    Some(format!("{} {}", if language() == Language::Italian && text.contains('.') && own < 1000. { text.replace('.', ",") } else { text }, sign(home)))
+}
+fn sign(code: &str) -> &str { if code == "EUR" { "€" } else { code } }
 /// A round sum of it that is worth one or more of the user's own. `rate`: how much of it is one of those.
 fn told(code: &str, home: &str, rate: f64) -> Option<String> {
     if !(rate.is_finite() && rate > 0.) { return None }
     let mut sum = 1u64; while (sum as f64) < rate && sum < 100_000_000 { sum *= 10 }
     let own = format!("{:.2}", sum as f64 / rate);
-    Some(format!("{} {code} = {} {}", crate::words::thousands(sum), if language() == Language::Italian { own.replace('.', ",") } else { own }, if home == "EUR" { "€" } else { home }))
+    Some(format!("{} {code} = {} {}", crate::words::thousands(sum), if language() == Language::Italian { own.replace('.', ",") } else { own }, sign(home)))
 }
 
-pub async fn ask(now: Timestamp) -> Result<Value, String> { read(&fetch(SERVICE).await?, now).ok_or_else(|| "not a list of rates".into()) }
-/// All at once, in one file that is the same whatever is wanted of it.
-pub async fn ask_long_ago(days: &[Date], today: Date, now: Timestamp) -> Result<Vec<(String, Value)>, String> {
-    let lately = days.iter().all(|d| today.duration_since(*d).as_hours() < 80 * 24);
-    read_long_ago(&fetch(if lately { LATELY } else { EVER }).await?, days, now).ok_or_else(|| "not the rates of those days".into())
+pub async fn ask(now: Timestamp) -> Result<Value, String> { read(&fetch(&client()?, "latestRates?lang=en").await?, now).ok_or_else(|| "not a list of rates".into()) }
+/// For each day its rates, or those of the last working day before it. Not more than some at once: the rest is for the next time.
+pub async fn ask_long_ago(days: &[Date], now: Timestamp) -> Result<Vec<(String, Value)>, String> {
+    let (client, mut out) = (client()?, vec![]);
+    for day in days.iter().take(12) {
+        let mut said = None;
+        for back in 0..STALE {
+            let on = day.saturating_sub(jiff::Span::new().days(back));
+            // It is closed at weekends.
+            if on.weekday().to_monday_zero_offset() > 4 { continue }
+            said = read(&fetch(&client, &format!("dailyRates?referenceDate={on}&currencyIsoCode=EUR&lang=en")).await?, now);
+            if said.is_some() { break }
+        }
+        out.push((day_id(*day), said.ok_or("no rates of that day")?));
+    }
+    Ok(out)
 }
-async fn fetch(service: &str) -> Result<String, String> {
-    use std::io::Read;
-    let lost = |e: reqwest::Error| e.without_url().to_string();
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
-    let r = client.get(service).header("Accept-Encoding", "gzip").send().await.map_err(lost)?;
+fn lost(e: reqwest::Error) -> String { e.without_url().to_string() }
+fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost) }
+async fn fetch(client: &reqwest::Client, what: &str) -> Result<Value, String> {
+    let r = client.get(format!("{SERVICE}{what}")).header("Accept", "application/json").send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
     let bytes = r.bytes().await.map_err(lost)?;
-    let mut text = String::new();
-    if bytes.starts_with(&[0x1f, 0x8b]) { flate2::read::GzDecoder::new(&bytes[..]).take(64 << 20).read_to_string(&mut text) } else { (&bytes[..]).take(64 << 20).read_to_string(&mut text) }.map_err(|e| e.to_string())?;
-    Ok(text)
+    if bytes.len() > 8 << 20 { return Err("too long".into()) }
+    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
 }
-/// For each day its rates, or those of the last working day before it.
-fn read_long_ago(text: &str, days: &[Date], now: Timestamp) -> Option<Vec<(String, Value)>> {
-    let all: std::collections::BTreeMap<Date, &str> = text.match_indices("<Cube time").filter_map(|(at, _)| { let one = &text[at..]; let one = &one[..one.find("</Cube>")?]; Some((one.get(12..22)?.parse().ok()?, one)) }).collect();
-    days.iter().map(|day| {
-        let (said, one) = all.range(..=*day).next_back().filter(|(said, _)| day.duration_since(**said).as_hours() <= STALE * 24)?;
-        let mut v = read(one, now)?; v["day"] = json!(said.to_string());
-        Some((day_id(*day), v))
-    }).collect()
-}
-fn read(text: &str, now: Timestamp) -> Option<Value> {
-    let quoted = |t: &str, key: &str| { let t = t.split_once(key)?.1.trim_start().strip_prefix('=')?.trim_start(); let q = t.chars().next().filter(|c| ['\'', '"'].contains(c))?; t[1..].split(q).next().map(String::from) };
-    let day: Date = quoted(text, "<Cube time")?.parse().ok()?;
-    let rates: serde_json::Map<String, Value> = text.split("<Cube ").filter_map(|c| Some((quoted(c, "currency")?, json!(quoted(c, "rate")?.parse::<f64>().ok()?)))).collect();
+/// How much of each is one euro. `None`: it has none for that day.
+fn read(said: &Value, now: Timestamp) -> Option<Value> {
+    let (all, key) = match said["latestRates"].as_array() { Some(a) => (a, "eurRate"), None => (said["rates"].as_array()?, "avgRate") };
+    let rates: serde_json::Map<String, Value> = all.iter().filter_map(|r| Some((r["isoCode"].as_str()?.to_string(), json!(r[key].as_str()?.parse::<f64>().ok().filter(|r| *r > 0.)?)))).collect();
+    let day: Date = all.iter().filter_map(|r| r["referenceDate"].as_str()?.parse().ok()).max()?;
     (!rates.is_empty()).then(|| json!({ "by": CREDIT, "asked": now.to_string(), "day": day.to_string(), "rates": rates }))
 }
 
@@ -155,7 +174,7 @@ mod tests {
     fn every_country_has_its_money() {
         for l in include_str!("countries.tsv").lines() { assert!(of(&l[..2]).is_some() || &l[..2] == "AQ", "{l}") }
         assert_eq!(["IT", "DK", "MA", "BG", "GB"].map(|l| of(l).unwrap().code), ["EUR", "DKK", "MAD", "EUR", "GBP"]);
-        for c in RATED.split(' ') { assert!(include_str!("money.tsv").lines().any(|l| l.starts_with(c)), "{c}") }
+        for c in USUAL.split(' ') { assert!(all().any(|a| a == c), "{c}") }
     }
     #[test]
     fn money_is_asked_for_only_where_a_trip_needs_it() {
@@ -174,8 +193,9 @@ mod tests {
         let d = Data::from(&s, folder.clone()).unwrap();
         assert_eq!((lands(&d, "trip:1"), lands(&d, "trip:2")), (vec!["NO".to_string()], vec!["PT".to_string()]));
         assert!(due(&d, now, today, FRESH, None) && !due(&d, now, "2030-01-01".parse().unwrap(), FRESH, None) && !due(&d, now, "2030-04-01".parse().unwrap(), FRESH, None));
-        let raw = "<Cube><Cube time='2030-02-28'><Cube currency='NOK' rate='10.6640'/><Cube currency='GBP' rate='0.83718'/></Cube></Cube>";
-        s.edit(|e| e.set(ANSWER, "answer", read(raw, now).unwrap())).unwrap();
+        let one = |code: &str, rate: &str| json!({ "isoCode": code, "eurRate": rate, "referenceDate": "2030-02-28" });
+        let raw = json!({ "latestRates": [one("NOK", "10.6640"), one("GBP", "0.83718"), one("RUB", "N.A.")] });
+        s.edit(|e| e.set(ANSWER, "answer", read(&raw, now).unwrap())).unwrap();
         let d = Data::from(&s, folder).unwrap();
         assert!(!due(&d, now, today, FRESH, None) && due(&d, now + Duration::from_secs(86400), today, FRESH, None));
         let one = |d: &Data, land: &str, now| now_of(d, &[land.to_string()], true, now).pop().map(|l| l.worth.map(|w| (w.text, w.day.to_string())));
@@ -184,7 +204,7 @@ mod tests {
         // One who counts in crowns: they are not foreign any more, and the euro is.
         let mut other = s; other.edit(|e| e.set(HOME, "value", "NOK")).unwrap(); let d = Data::from(&other, std::env::temp_dir()).unwrap();
         assert!(one(&d, "NO", now).is_none() && one(&d, "PT", now).unwrap().unwrap().0.starts_with("1 EUR = 10") && one(&d, "GB", now).unwrap().unwrap().0.starts_with("1 GBP = 12"));
-        assert!(read("<html>busy</html>", now).is_none());
+        assert!(read(&json!({ "rates": [] }), now).is_none() && read(&json!("busy"), now).is_none());
         assert!(told("NOK", "EUR", 10.664).unwrap().starts_with("100 NOK = 9") && told("GBP", "EUR", 0.83718).unwrap().starts_with("1 GBP = 1") && told("X", "EUR", 0.).is_none());
     }
     #[test]
@@ -206,11 +226,11 @@ mod tests {
         assert_eq!(days.iter().map(Date::to_string).collect::<Vec<_>>(), ["2022-05-01", "2024-05-05"]);
         let why = |d: &Data, t: &str| of_trip(d, t, now, today).pop().map(|l| (l.money.code, l.worth.map(|w| (w.text, w.day.to_string()))));
         assert_eq!((why(&d, "trip:1"), why(&d, "trip:2"), why(&d, "trip:4")), (Some(("HRK", Err(Why::Again))), None, Some(("NOK", Err(Why::Unsaid)))));
-        // Both are Sundays: Friday counts. The newest is first in the file.
-        let raw = "<Cube><Cube time=\"2024-05-06\"><Cube currency=\"NOK\" rate=\"9\"/></Cube><Cube time=\"2024-05-03\"><Cube currency=\"NOK\" rate=\"12.5\"/></Cube><Cube time=\"2022-04-29\"><Cube currency=\"HRK\" rate=\"8\"/></Cube></Cube>";
-        assert!(read_long_ago(raw, &["2021-01-01".parse().unwrap()], now).is_none());
-        let got = read_long_ago(raw, &days, now).unwrap();
-        s.edit(|e| { for (id, v) in got { e.set(&id, "answer", v)? } Ok(()) }).unwrap();
+        // Croatia by the bank before this one, which knew the kuna: that stays. Norway by this one.
+        let day = |code: &str, rate: f64, by: &str, day: &str| json!({ "by": by, "day": day, "rates": { code: rate } });
+        s.edit(|e| { e.set("answer:rates-2022-05-01", "answer", day("HRK", 8., "European Central Bank", "2022-04-29"))?; e.set("answer:rates-2024-05-05", "answer", day("SEK", 11., "European Central Bank", "2024-05-03")) }).unwrap();
+        assert_eq!(long_ago(&open(&s), today).iter().map(Date::to_string).collect::<Vec<_>>(), ["2024-05-05"], "it did not know this money");
+        s.edit(|e| e.set("answer:rates-2024-05-05", "answer", day("NOK", 12.5, CREDIT, "2024-05-03"))).unwrap();
         let d = open(&s); let said = |t: &str| why(&d, t).unwrap().1.unwrap();
         assert!(long_ago(&d, today).is_empty() && said("trip:1").0.starts_with("10 HRK = 1") && said("trip:3").0.starts_with("100 NOK = 8"));
         assert_eq!((said("trip:1").1, said("trip:3").1), ("2022-04-29".into(), "2024-05-03".into()));
@@ -219,6 +239,6 @@ mod tests {
     #[ignore = "asks the bank"]
     fn the_bank_answers() {
         let days = ["2002-08-10", "2022-05-01", "2024-05-05"].map(|d| d.parse().unwrap());
-        for (id, v) in tokio::runtime::Runtime::new().unwrap().block_on(ask_long_ago(&days, "2026-12-28".parse().unwrap(), Timestamp::now())).unwrap() { println!("{id} {v}") }
+        for (id, v) in tokio::runtime::Runtime::new().unwrap().block_on(ask_long_ago(&days, Timestamp::now())).unwrap() { println!("{id} {v}") }
     }
 }

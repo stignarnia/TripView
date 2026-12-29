@@ -289,8 +289,9 @@ fn what_comes_next_and_what_may_be_owed() {
         Ok(())
     }).unwrap();
     let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-owed-{}", std::process::id()))).unwrap();
-    let owed = |id: &str| d.owed(d.get(&format!("flight:{id}")).unwrap());
-    assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some(("€", 250)), None, Some(("€", 300)), Some(("£", 520)), Some(("€", 600)), None]);
+    let sum = |all: Vec<crate::owed::Owed>| all.first().map(|o| match o.sum { crate::owed::Sum::Of(a, c) => (a, c), _ => panic!() });
+    let owed = |id: &str| sum(d.owed(d.get(&format!("flight:{id}")).unwrap()));
+    assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some((250., "EUR")), None, Some((300., "EUR")), Some((520., "GBP")), Some((600., "EUR")), None]);
     let (a, f) = (d.get("flight:a").unwrap(), d.get("flight:f").unwrap());
     assert_eq!(d.moved(a, f), Some(("Another airport or station: {} → {}", "LHR".into(), "MXP".into())));
     assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
@@ -340,8 +341,9 @@ fn a_missed_connection_counts_to_the_end_of_the_booking() {
         Ok(())
     }).unwrap();
     let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-missed-{}", std::process::id()))).unwrap();
-    let of = |t: &str| { let legs = d.way(&format!("flight:{t}1")); assert_eq!(legs.len(), 2, "{t}"); (d.missed(&legs).is_some(), d.owed_on_the_way(&legs)) };
-    assert_eq!(["a", "b", "c", "d", "e"].map(of), [(false, Some(("€", 600))), (true, Some(("€", 600))), (true, None), (true, None), (true, None)]);
+    let of = |t: &str| { let legs = d.way(&format!("flight:{t}1")); assert_eq!(legs.len(), 2, "{t}"); (d.missed(&legs).is_some(), d.owed_on_the_way(&legs).first().map(|o| o.sum)) };
+    let most = Some(crate::owed::Sum::Of(600., "EUR"));
+    assert_eq!(["a", "b", "c", "d", "e"].map(of), [(false, most), (true, most), (true, None), (true, None), (true, None)]);
 }
 #[test]
 fn another_airport_of_the_same_city_is_a_change_too() {

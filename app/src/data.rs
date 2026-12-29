@@ -22,7 +22,7 @@ pub struct Trip {
     pub ways: Vec<Way>,
     pub picture: Option<PathBuf>,
 }
-pub struct Data { records: BTreeMap<String, Record>, pub trips: Vec<Trip>, /** Years that are not here. */ pub years: Vec<Year>, /** Trips that are here, but are counted with such a year. */ pub summed: BTreeSet<String>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Arc<Pictures>, /** Seat maps. */ cabins: Arc<Pictures>, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
+pub struct Data { pub(crate) records: BTreeMap<String, Record>, pub trips: Vec<Trip>, /** Years that are not here. */ pub years: Vec<Year>, /** Trips that are here, but are counted with such a year. */ pub summed: BTreeSet<String>, pub people: Vec<String>, files: Files, folder: PathBuf, pictures: Arc<Pictures>, /** Seat maps. */ cabins: Arc<Pictures>, /** What `cabins` found for each flight. */ found: Mutex<HashMap<String, Aboard>>, pub logos: Logos }
 
 /// `of`: the fields this line shows, so that a test can tell whether any is missing.
 #[derive(Default)]
@@ -64,12 +64,9 @@ pub enum State { Cancelled, Planned, Moving, Done }
 const ON_CARDS: &[&str] = &["number", "purpose", "service", "airline", "operator", "company", "cancelled", "from", "to", "departs", "departs_expected", "departed", "took_off", "boarding", "check_in", "from_gate", "from_terminal", "from_platform",
     "arrives", "arrives_expected", "arrived", "landed", "to_gate", "to_terminal", "to_platform", "belt", "aircraft", "registration"];
 
-/// Where the European rules on passengers' rights hold, Britain aside.
-const EUROPE: &[&str] = &["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "NO", "LI", "CH", "GP", "MQ", "GF", "RE", "YT", "MF"];
-
 pub fn between_days(a: Date, b: Date) -> i32 { a.until(b).map_or(0, |s| s.get_days()) }
 /// Minutes from one to the other.
-fn between(a: &Moment, b: &Moment) -> i64 {
+pub fn between(a: &Moment, b: &Moment) -> i64 {
     match (a.instant(), b.instant()) { (Some(a), Some(b)) => b.duration_since(a).as_secs() / 60, _ => b.order().duration_since(a.order()).as_secs() / 60 }
 }
 
@@ -215,7 +212,7 @@ impl Data {
     /// The logo an airline has now, by its code.
     pub fn logo_of(&self, code: &str) -> Option<PathBuf> { self.logos.find(airlines::airline(code, None)?.brand.code, None) }
     /// Who flew it, the airline that sold it too, as far as it is certain: as it is said, else by the tail number, else by the code it flew under.
-    fn flew(&self, r: &Record) -> Option<Found> {
+    pub fn flew(&self, r: &Record) -> Option<Found> {
         let on = self.begins(r).map(|m| m.local.date());
         if let Some(o) = r.text("operator") { return airlines::airline(o.strip_prefix("company:")?, on) }
         let sold = self.airline(r)?;
@@ -573,7 +570,11 @@ impl Data {
         let v = r.get(key)?;
         let (name, of) = (t(name).to_string(), vec![(r.id.clone(), key.to_string())]);
         if is == Type::Of("file") { return Some(Line { name, picture: Some(self.path(v.as_str()?)?), of, ..Default::default() }) }
-        let value = self.write(v, is, fixed)?;
+        let mut value = self.write(v, is, fixed)?;
+        // In the user's own money first, and as it was paid.
+        if is == Type::Money && let (Some(a), Some(c)) = (v["amount"].as_f64(), v["currency"].as_str().filter(|c| *c != crate::money::home(self))) && let Some(own) = self.day_of_price(r).and_then(|day| crate::money::in_own(self, a, c, day)) {
+            value = format!("{own} ({value})");
+        }
         let link = match is { Type::Link => v.as_str().filter(|v| v.starts_with("https://") || v.starts_with("http://")).map(Into::into), Type::Phone => Some(format!("tel:{}", value.replace(' ', ""))), Type::Email => Some(format!("mailto:{value}")), _ => None };
         Some(Line { name, value, link, of, ..Default::default() })
     }
@@ -729,53 +730,6 @@ impl Data {
             }
         }
         out
-    }
-    /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
-    /// The reason decides, and that is not known here.
-    pub fn owed(&self, r: &Record) -> Option<(&'static str, u32)> {
-        if r.kind() != "flight" { return None }
-        self.owed_between(&[r], self.end(r, false).late.filter(|_| r.moment("arrived").is_some()))
-    }
-    /// The same for connecting flights of one booking: what counts is how late one came to the end of it, and how far that is from the beginning (Court of Justice, C-11/11 and C-559/16).
-    /// After a missed connection, that is by the next flight there that is in the trip.
-    pub fn owed_on_the_way(&self, legs: &[&Record]) -> Option<(&'static str, u32)> {
-        let (first, last) = (legs.first()?, legs.last()?);
-        let booking = first.text("booking")?;
-        if legs.len() < 2 || !legs.iter().all(|r| r.kind() == "flight" && r.text("booking") == Some(booking)) { return None }
-        let late = match self.missed(legs) {
-            None => self.end(last, false).late.filter(|_| last.moment("arrived").is_some()),
-            Some(came) => {
-                let plan = last.moment("arrives").filter(|m| !m.day_only)?;
-                // Someone of this journey was on it, and it got there.
-                let same = |r: &Record| legs[0].members("people").any(|p| r.members("people").any(|q| p == q));
-                self.records.values().filter(|r| r.kind() == "flight" && r.text("trip") == last.text("trip") && r.text("to") == last.text("to") && !legs.iter().any(|l| l.id == r.id) && same(r))
-                    .filter(|r| self.begins(r).is_some_and(|m| !m.day_only && m.order() >= came.order())).filter_map(|r| r.moment("arrived")).min_by_key(|m| m.order()).map(|m| between(&plan, &m))
-            }
-        };
-        self.owed_between(legs, late)
-    }
-    /// When one came to where the next flight had already left, if that is so.
-    pub fn missed(&self, legs: &[&Record]) -> Option<Moment> {
-        legs.windows(2).find_map(|w| { let (came, left) = (w[0].moment("arrived")?, w[1].moment("departed").or_else(|| w[1].moment("departs_expected")).or_else(|| w[1].moment("departs"))?); (!came.day_only && !left.day_only && between(&left, &came) > 0).then_some(came) })
-    }
-    fn owed_between(&self, legs: &[&Record], late: Option<i64>) -> Option<(&'static str, u32)> {
-        let (first, last) = (legs.first()?, legs.last()?);
-        let cancelled = legs.iter().any(|r| r.get("cancelled") == Some(&Value::Bool(true)));
-        if !cancelled && late.is_none_or(|m| m < 180) { return None }
-        let port = |r: &Record, k: &str| airports::airport(self.code(r.text(k)?)?);
-        let (a, b) = (port(first, "from")?, port(last, "to")?);
-        let apart = self.begins(first)?.local.date() >= jiff::civil::date(2021, 1, 1);
-        let zone = |c: &str| if c == "GB" { Some(if apart { "GB" } else { "EU" }) } else { EUROPE.contains(&c).then_some("EU") };
-        // From there with anyone; to there with an airline of theirs, on every flight. The British accept European ones too.
-        let theirs = |z: &str| legs.iter().all(|r| self.flew(r).or_else(|| self.airline(r)).and_then(airlines::home).is_some_and(|h| !apart || h == z || z == "GB"));
-        let rules = zone(a.country).or_else(|| zone(b.country).filter(|z| theirs(z)))?;
-        let km = distance([a.lon, a.lat], [b.lon, b.lat]);
-        let inside = zone(a.country) == Some("EU") && zone(b.country) == Some("EU") && rules == "EU";
-        let step = if km <= 1500. { 0 } else if km <= 3500. || inside { 1 } else { 2 };
-        // The longest ones, three hours late but not four, are owed half.
-        let half = step == 2 && !cancelled && late.is_some_and(|m| m < 240);
-        let sum = if rules == "GB" { [220, 350, 520][step] } else { [250, 400, 600][step] };
-        Some((if rules == "GB" { "£" } else { "€" }, if half { sum / 2 } else { sum }))
     }
     /// That one leaves from another airport, station or terminal than one came to: which, from, to.
     pub fn moved(&self, a: &Record, b: &Record) -> Option<(&'static str, String, String)> {

@@ -15,7 +15,7 @@ pub struct Chosen {
     counted: Option<(String, Arc<Stats>)>,
     /// When the numbers last changed: columns grow and numbers run from then on.
     pub grown: Instant,
-    unfolded: BTreeSet<usize>,
+    pub(super) unfolded: BTreeSet<usize>,
     pub sifting: bool,
     /// The day being chosen: the first or the last one, and the month on show.
     pub picking: Option<(bool, Date)>,

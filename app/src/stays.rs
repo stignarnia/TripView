@@ -134,7 +134,8 @@ mod tests {
         assert_eq!((d.trips[0].name.as_str(), d.trips[0].items.as_slice(), d.trips[0].end.unwrap().to_string()), ("Lisbona", &[id.clone()][..], "2030-03-04".into()));
         // Portugal has two time zones: that of the city is not known under its Italian name, and none is made up.
         assert_eq!(d.begins(d.get(&id).unwrap()).unwrap().local.to_string(), "2030-03-01T15:00:00");
-        assert!(!st.iter().any(|x| format!("{x:?}").contains("9999")));
+        // As a word of its own: an id, which is random, may hold these four too.
+        assert!(!st.iter().any(|x| format!("{x:?}").split(|c: char| !c.is_alphanumeric()).any(|w| w == "9999")));
         apply(&mut s, &undo).unwrap(); assert!(data(&s).trips.is_empty());
         assert!(check(&Stay::default(), today()).is_err());
         assert_eq!(check(&Stay { name: "A".into(), city: "Oslo".into(), arrives: "1 mar".into(), departs: "2 mar".into(), ..Default::default() }, today()).unwrap().arrives.zone.as_deref(), airports::only_one_in("Oslo").map(|a| a.zone));

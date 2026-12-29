@@ -172,9 +172,9 @@ impl App_ {
         let head = card(look).p_4().child(self.ticket(&legs, look, numbers));
         let title = match a.kind() { "flight" => tr("Flights"), "train" => tr("Trains"), _ => tr("Rides") };
         let rows: Vec<(String, Div, Option<Div>)> = legs.iter().enumerate().map(|(i, r)| (r.id.clone(), div().p_3().child(self.ticket(&[r], look, None)), legs.get(i + 1).map(|n| layover(d, r, n, look)))).collect();
-        let owed = d.owed_on_the_way(&legs).map(|(sign, n)| say(if d.missed(&legs).is_some() { "A connection was missed: you may be owed {} in compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed {} in compensation: ask the airline, unless the cause was out of its control" }, &[&format!("{sign}{n}")]));
+        let owed = owed_card(d, &d.owed_on_the_way(&legs), d.missed(&legs).is_some(), look);
         let mut out = vec![self.come(0, head)];
-        if let Some(o) = owed { let c = late_colour(5, look); out.push(self.come(1, card(look).flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon("clock", 16., c))).child(div().flex_1().min_w_0().child(o)))) }
+        if let Some(o) = owed { out.push(self.come(1, o)) }
         let n = out.len(); out.push(self.heading(n, title, look));
         for (id, inside, change) in rows {
             let n = out.len();
@@ -256,7 +256,7 @@ impl App_ {
         let (head, purpose) = (self.ticket(&[r], look, numbers), d.purpose(r).map(|p| tr(&cap(p)).to_string()));
         // One opened from the board of an airport: the user is not on it, so nothing is owed to them.
         let (looked, asking) = (crate::board::looked_at(r), self.asking_more(item));
-        let owed = d.owed(r).filter(|_| !looked).map(|(sign, n)| format!("{sign}{n}"));
+        let owed = if looked { None } else { owed_card(d, &d.owed(r), false, look) };
         let sky_there = weather::on_arrival(d, r, jiff::Timestamp::now()).map(|w| (w, r.moment("arrives_expected").or_else(|| d.ends(r)).is_some_and(|m| m.order() < jiff::Timestamp::now())));
         let hindered = self.delay_card(d, item, look, info);
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
@@ -318,11 +318,11 @@ impl App_ {
         let mut notes = vec![];
         if let Some(((code, c), past)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say(if past { "{}, {} when you arrived" } else { "{}, {} when you arrive" }, &[tr(word), &warm(c)]))) }
         if sky_waits { notes.push(("cloud", look.soft, tr("Weather on arrival: …").into())) }
-        if let Some(o) = owed { notes.push(("clock", late_colour(5, look), say("You may be owed {} in compensation: ask the airline, unless the cause was out of its control", &[&o]))) }
         if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
         if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
         if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
+        if let Some(o) = owed { let n = out.len(); out.push(self.come(n, o)) }
         if let Some(hindered) = hindered {
             let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
             out.push(self.come(n + 1, hindered));

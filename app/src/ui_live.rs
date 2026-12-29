@@ -573,11 +573,10 @@ impl App_ {
         let now = jiff::Timestamp::now();
         let (due, past) = (money::due(d, now, self.today, if self.round.is_some() { money::PRESSED } else { money::FRESH }, match &self.page { Page::Airport(p) => d.airport(p).map(|a| a.country), _ => None }), money::long_ago(d, self.today));
         if !due && past.is_empty() { return }
-        let today = self.today;
         self.shown.money = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let got = runtime.spawn(async move { if due { Ok(vec![(money::ANSWER.to_string(), money::ask(now).await?)]) } else { money::ask_long_ago(&past, today, now).await } }).await.unwrap_or_else(|e| Err(e.to_string()));
+            let got = runtime.spawn(async move { if due { Ok(vec![(money::ANSWER.to_string(), money::ask(now).await?)]) } else { money::ask_long_ago(&past, now).await } }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.money = false;
                 let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in v { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });

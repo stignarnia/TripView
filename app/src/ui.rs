@@ -30,6 +30,9 @@ mod edit_page;
 mod airport_page;
 #[path = "money_page.rs"]
 mod money_page;
+#[path = "owed_page.rs"]
+mod owed_page;
+use owed_page::owed_card;
 #[path = "aboard_page.rs"]
 mod aboard_page;
 #[path = "above_page.rs"]

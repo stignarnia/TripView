@@ -290,7 +290,7 @@ impl App_ {
 
     /// The statistics from top to bottom, unfolded, filtered, and in the dark.
     pub(super) fn play_stats(&mut self, t: f32, window: &mut Window, cx: &mut Context<Self>) {
-        let owed = self.data.as_ref().ok().and_then(|d| d.flown(ME, self.today).find(|r| d.owed(r).is_some()).map(|r| r.id.clone()));
+        let owed = self.data.as_ref().ok().and_then(|d| d.flown(ME, self.today).find(|r| !d.owed(r).is_empty()).map(|r| r.id.clone()));
         let page = if t > 62. { Page::Trips } else if let Some(o) = owed.filter(|_| t > 59.) { Page::Item(o) } else if t > 52. { Page::Card(ME.into()) } else if (46. ..48.).contains(&t) { Page::Flights("2019".into(), self.tally(ME).map(|s| s.flights.clone()).unwrap_or_default()) } else { Page::Stats(ME.into()) };
         if self.page != page { self.go(page, window, cx) }
         if (t > 22.) != self.dark { self.switch_style(cx) }
