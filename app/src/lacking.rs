@@ -1,12 +1,12 @@
 //! What a page could tell and does not, and why: nothing that can be fetched is left out in silence.
 //! `Why::Again` is said only where pressing sync really asks for it once more.
-use crate::{airlines, archive, bags, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
+use crate::{archive, bags, data::{Data, State}, live::{self, Shop}, money, places, track, weather, words::{say, t}};
 use jiff::{Timestamp, civil::Date};
 use serde_json::Value;
 use tripview_core::{Record, kinds::Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan, NotHere }
+pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail, NoNumber, NoHour, NoGoal, NoPlan }
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
@@ -24,7 +24,6 @@ impl Why {
             Why::NoHour => t("The hour or the place is not known"),
             Why::NoGoal => t("The flight services cannot be asked: it is not known yet where it goes"),
             Why::NoPlan => t("The flight services cannot be asked: the planned hour is not known"),
-            Why::NotHere => t("Not in the app yet for this airline"),
         }
     }
 }
@@ -94,7 +93,6 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     }
     if !left && let Some(a) = d.airline(r) {
         if bags::of(d, a.brand.code).is_none() { out.push(lack("business", t("Hand baggage"), if bags::has_come(d) { Why::Unsaid } else { Why::Again })) }
-        if airlines::before(a.brand.code).is_none() { out.push(lack("clock", t("When bags and gate close"), Why::NotHere)) }
     }
     out
 }

@@ -273,7 +273,6 @@ impl App_ {
             }
         }
         let sky_waits = sky_there.is_none() && gone.iter().any(|l| l.sign == "cloud" && l.why == crate::lacking::Why::Again);
-        let deadlines = d.deadlines(r, jiff::Timestamp::now());
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
         self.counting = next.is_some() || check.is_some();
@@ -332,12 +331,6 @@ impl App_ {
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));
             for p in riders { let n = out.len(); let c = self.rider(item, p, flight, look, cx); out.push(self.come(n, c)) }
-        }
-        if let Some((all, page)) = deadlines {
-            let n = out.len(); out.push(self.heading(n, tr("At the airport"), look));
-            let inside = div().p_3().flex().flex_col().gap_2().children(all.into_iter().map(|(name, at)| div().flex().items_center().justify_between().text_sm().child(tr(name).to_string()).child(div().font_weight(FontWeight::BOLD).child(at))))
-                .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(div().flex_1().min_w_0().child(tr("As the airline said in December 2026: see its page").to_string())).child(icon("open", 14., look.soft)));
-            out.push(self.press_row(n + 1, id_of(&Button::Link(page.into())), look, inside, move |_, _, cx| cx.open_url(page), cx));
         }
         if let Some(b) = bags {
             let n = out.len(); out.push(self.heading(n, tr("Hand baggage"), look));

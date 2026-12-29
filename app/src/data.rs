@@ -730,13 +730,6 @@ impl Data {
         }
         out
     }
-    /// Until when the bags are taken, and one must be at the gate: counted from the hour on the ticket, for a delay may be made up again. Only where the airline says it.
-    pub fn deadlines(&self, r: &Record, now: jiff::Timestamp) -> Option<(Vec<(&'static str, String)>, &'static str)> {
-        if r.kind() != "flight" || self.state(&[r], now) != State::Planned { return None }
-        let (b, m) = (airlines::before(self.airline(r)?.brand.code)?, r.moment("departs").filter(|m| !m.day_only)?);
-        let at = |min: i64| m.local.saturating_sub(jiff::Span::new().minutes(min)).strftime("%H:%M").to_string();
-        Some((b.bags.map(|b| ("Bags handed in by", at(b))).into_iter().chain([("At the gate by", at(b.gate))]).collect(), b.page))
-    }
     /// What may be owed for a flight that came three hours late or was cancelled, by the European rules (EC 261/2004) or the British ones, which were the same until 2021.
     /// The reason decides, and that is not known here.
     pub fn owed(&self, r: &Record) -> Option<(&'static str, u32)> {

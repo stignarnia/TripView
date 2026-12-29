@@ -121,16 +121,6 @@ fn the_card_on_the_desktop_shows_what_is_needed_next() {
     assert_eq!(["2030-01-01T10:00:00Z", "2030-03-01T10:00:00Z", "2030-03-01T11:20:00Z", "2030-03-02T09:30:00Z", "2030-03-07T10:00:00Z", "2030-04-01T10:00:00Z"].map(of), [Some("flight:1"), Some("flight:1"), Some("flight:1"), Some("stay:1"), Some("flight:2"), None]);
 }
 #[test]
-fn one_is_told_when_to_be_at_the_gate() {
-    let mut s = Store::in_memory().unwrap();
-    s.edit(|e| { for (id, c) in [("flight:1", "FR"), ("flight:2", "SK")] { e.set(id, "airline", format!("company:{c}"))?; e.set(id, "departs", serde_json::json!({ "local": "2030-03-01T00:20:00", "zone": "Europe/Rome" }))? } Ok(()) }).unwrap();
-    let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-gate-{}", std::process::id()))).unwrap();
-    let of = |id: &str, now: &str| d.deadlines(d.get(id).unwrap(), now.parse().unwrap()).map(|x| x.0);
-    // Before midnight for a flight just after it. Nothing once it has left, nor for an airline that does not say it clearly.
-    assert_eq!(of("flight:1", "2030-02-28T12:00:00Z").unwrap(), [("Bags handed in by", "23:20".to_string()), ("At the gate by", "23:50".into())]);
-    assert_eq!((of("flight:1", "2030-03-02T12:00:00Z"), of("flight:2", "2030-02-28T12:00:00Z")), (None, None));
-}
-#[test]
 fn a_flight_has_three_parts_once_all_its_times_are_known() {
     let mut s = Store::in_memory().unwrap();
     let mut put = |k: &str, t: &str, z: &str| { s.edit(|e| e.set("flight:1", k, serde_json::json!({ "local": format!("2030-03-01T{t}:00"), "zone": z }))).unwrap(); Data::from(&s, std::env::temp_dir().join(format!("tripview-phases-{}", std::process::id()))).unwrap() };

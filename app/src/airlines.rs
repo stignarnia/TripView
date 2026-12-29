@@ -87,19 +87,6 @@ const CHECK_IN_PAGES: &[(&str, &str)] = &[
 ];
 pub fn check_in_page(brand: &str) -> Option<&'static str> { CHECK_IN_PAGES.iter().find(|c| c.0 == brand).map(|c| c.1) }
 
-/// Minutes before leaving at which one must be at the gate, and must have handed in the bags, with the page that says so (27 December 2026).
-/// Where it depends on the airport, the earliest of them. easyJet, TAP and the bags of Ryanair were read there; the gates of Ryanair, Wizz Air and Vueling as a search engine quotes their help pages, which refuse programs.
-/// SAS, ITA Airways and British Airways contradict themselves, or it depends too much on the airport: they are left out.
-pub struct Before { pub gate: i64, pub bags: Option<i64>, pub page: &'static str }
-static BEFORE: &[(&str, Before)] = &[
-    ("FR", Before { gate: 30, bags: Some(60), page: "https://help.ryanair.com/hc/en-gb/sections/12502774638865-Estimated-Times-at-the-Airport" }),
-    ("U2", Before { gate: 30, bags: Some(60), page: "https://www.easyjet.com/en/help/booking-and-check-in/check-in" }),
-    ("TP", Before { gate: 30, bags: Some(60), page: "https://www.flytap.com/en-us/check-in/check-in-times" }),
-    ("W6", Before { gate: 30, bags: None, page: "https://www.wizzair.com/en-gb/help-centre/check-in-and-boarding/boarding/boarding-process" }),
-    ("VY", Before { gate: 20, bags: None, page: "https://help.vueling.com/hc/en-gb/articles/19798808253201-Airport-Check-in-Open-and-Closing-Times" }),
-];
-pub fn before(brand: &str) -> Option<&'static Before> { BEFORE.iter().find(|c| c.0 == brand).map(|c| &c.1) }
-
 /// Which alliance a brand belonged to, from when, until when.
 static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
     ("SkyTeam", &[("AR", date(2012, 8, 29), None), ("AM", date(2000, 6, 22), None), ("UX", date(2007, 9, 4), None), ("AF", date(2000, 6, 22), None), ("MU", date(2011, 6, 21), None), ("DL", date(2000, 6, 22), None),
@@ -133,8 +120,6 @@ pub fn airline(code: &str, on: Option<Date>) -> Option<Found> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn bags_are_handed_in_before_the_gate() { for (code, b) in BEFORE { assert!(BRANDS.iter().any(|x| x.code == *code) && b.page.starts_with("https://") && b.bags.is_none_or(|m| m > b.gate), "{code}") } }
     #[test]
     fn every_code_is_one_airline_and_every_part_has_its_brand() {
         let mut seen = std::collections::BTreeSet::new();

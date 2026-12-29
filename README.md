@@ -7,8 +7,7 @@
 > trips, people, statistics, the map, live flight status, what may delay a flight, airports with their
 > departures, arrivals and floors, adding and editing, documents, the weather, and sync with a WebDAV
 > server.
-> **Not finished yet:** checked baggage, bag drop and gate times for most airlines, and reminders while the
-> app is closed on Android.
+> **Not finished yet:** checked baggage, and reminders while the app is closed on Android.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
