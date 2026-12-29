@@ -135,10 +135,10 @@ fn a_flight_has_three_parts_once_all_its_times_are_known() {
     let mut s = Store::in_memory().unwrap();
     let mut put = |k: &str, t: &str, z: &str| { s.edit(|e| e.set("flight:1", k, serde_json::json!({ "local": format!("2030-03-01T{t}:00"), "zone": z }))).unwrap(); Data::from(&s, std::env::temp_dir().join(format!("tripview-phases-{}", std::process::id()))).unwrap() };
     put("departed", "10:00", "Europe/Lisbon"); put("took_off", "10:14", "Europe/Lisbon");
-    let d = put("landed", "13:20", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap()).is_none());
-    let d = put("arrived", "13:26", "Europe/Rome"); assert_eq!(d.phases(d.get("flight:1").unwrap()).unwrap().map(|p| p.1), [14, 126, 6]);
+    let d = put("landed", "13:20", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap())[2].1.is_none());
+    let d = put("arrived", "13:26", "Europe/Rome"); assert_eq!(d.phases(d.get("flight:1").unwrap()).map(|p| p.1), [Some(14), Some(126), Some(6)]);
     // At the gate before it landed: one of them is wrong, and nobody knows which.
-    let d = put("arrived", "13:10", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap()).is_none());
+    let d = put("arrived", "13:10", "Europe/Rome"); assert!(d.phases(d.get("flight:1").unwrap())[2].1.is_none());
 }
 #[test]
 fn a_flight_added_late_is_looked_for_once() {

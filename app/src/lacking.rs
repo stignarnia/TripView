@@ -79,8 +79,8 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
     if r.kind() != "flight" { return out }
     let state = d.state(&[r], h.now);
     let (left, over) = (state != State::Planned, state == State::Done);
-    let names: Vec<&str> = [("aircraft", t("plane"), true), ("registration", t("tail number"), true), ("from_terminal", t("departure terminal"), true), ("from_gate", t("departure gate"), true), ("departed", t("real departure"), left),
-        ("to_terminal", t("arrival terminal"), true), ("to_gate", t("arrival gate"), left), ("arrived", t("real arrival"), over), ("belt", t("baggage belt"), left)]
+    let names: Vec<&str> = [("aircraft", t("plane"), true), ("registration", t("tail number"), true), ("from_terminal", t("departure terminal"), true), ("from_gate", t("departure gate"), true), ("departed", t("real departure"), left), ("took_off", t("real take-off"), left),
+        ("to_terminal", t("arrival terminal"), true), ("to_gate", t("arrival gate"), left), ("landed", t("real landing"), over), ("arrived", t("real arrival"), over), ("belt", t("baggage belt"), left)]
         .into_iter().filter(|(k, _, when)| *when && r.get(k).is_none()).map(|x| x.1).collect();
     if !names.is_empty() {
         let all = names.join(", ");
@@ -97,6 +97,14 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
         if airlines::before(a.brand.code).is_none() { out.push(lack("clock", t("When bags and gate close"), Why::NotHere)) }
     }
     out
+}
+
+/// Of how the time went from gate to gate: the times nobody said, and why. None while it has not left, or if all are there.
+pub fn untimed(d: &Data, r: &Record, h: &Here) -> Option<Lack> {
+    let state = d.state(&[r], h.now);
+    let (left, over) = (state != State::Planned, state == State::Done);
+    let names: Vec<&str> = [("departed", t("real departure"), left), ("took_off", t("real take-off"), left), ("landed", t("real landing"), over), ("arrived", t("real arrival"), over)].into_iter().filter(|(k, _, when)| *when && r.moment(k).is_none_or(|m| m.day_only)).map(|x| x.1).collect();
+    (!names.is_empty()).then(|| lack("clock", names.join(", "), unsaid(d, r, h)))
 }
 
 /// Of a trip: the weather of its days, its places, and its money.
@@ -150,6 +158,9 @@ mod tests {
         assert_eq!(whys(&d, "flight:1", &shop, false), [("cloud", Why::Again), ("flight", Why::Again), ("flight", Why::Again), ("clock", Why::Again)]);
         assert_eq!(whys(&d, "flight:2", &shop, false), [("cloud", Why::Again), ("flight", Why::Old), ("flight", Why::NoTail)]);
         assert_eq!(whys(&d, "flight:3", &shop, false)[0], ("cloud", Why::Early));
+        // How the time went: every time nobody said, and why. Nothing of a flight still to come.
+        let h = Here { now, today, shops: &shop, month: "2030-03", seen: false };
+        assert_eq!([1, 2, 3].map(|n| untimed(&d, d.get(&format!("flight:{n}")).unwrap(), &h).map(|l| (l.name.split(", ").count(), l.why))), [Some((4, Why::Again)), Some((4, Why::Old)), None]);
         // What is said to be asked again is what the weather asks about.
         assert!(weather::due(&d, now, today, weather::PRESSED, None, |_| false).is_some());
         let h = Here { now, today, shops: &shop, month: "2030-03", seen: false };

@@ -262,7 +262,10 @@ impl App_ {
         let seen = self.shown.digging.as_deref() == Some(item) || self.shown.flight == item && self.shown.track.is_some() || self.live.aloft.as_ref().is_some_and(|a| a.0 == item);
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
         let left = matches!(d.state(&[r], jiff::Timestamp::now()), State::Moving | State::Done);
-        let phases = d.phases(r).map(|a| a.map(|p| (p.0, Some(p.1), p.2))).or_else(|| (filling && left).then(|| d.phases_so_far(r)));
+        // Of every flight that has left, however little is known of it: what is missing is said.
+        let phases = (flight && left && r.get("cancelled") != Some(&serde_json::Value::Bool(true))).then(|| d.phases(r));
+        let untimed = self.lacking(seen, |d, h| crate::lacking::untimed(d, r, h).into_iter().collect()).pop().map(|l| say("Missing: {}. {}", &[&l.name, l.why.words()]))
+            .or_else(|| (d.state(&[r], jiff::Timestamp::now()) == State::Done && phases.as_ref().is_some_and(|p| p.iter().any(|p| p.1.is_none()))).then(|| tr("The times that were said contradict each other").into()));
         if filling {
             for (end, keys) in [(&mut from, [("from_terminal", "Terminal"), ("from_gate", "Gate"), ("", "")]), (&mut to, [("to_terminal", "Terminal"), ("to_gate", "Gate"), ("belt", "Baggage belt")])] {
                 for (k, n) in keys.into_iter().filter(|k| !k.0.is_empty()) { if !end.signs.iter().any(|s| s.0 == k) { end.signs.push((k, tr(n).into(), "–".into())) } }
@@ -311,7 +314,7 @@ impl App_ {
             let bar = div().flex().gap_1().h(px(8.)).children(all.map(|(_, m, up)| { let mut e = div().h_full().min_w(px(6.)).rounded_full().bg(if m.is_some() { ink(up) } else { look.line }); e.style().flex_grow = Some(m.map_or(0.34, |m| m as f32 / whole)); e.style().flex_basis = Some(px(0.).into()); e }));
             let words = div().pt_2().flex().justify_between().gap_2().children(all.into_iter().enumerate().map(|(i, (name, m, _))| div().when(i == 1, |e| e.text_center()).when(i == 2, |e| e.text_right())
                 .child(div().text_sm().font_weight(FontWeight::BOLD).child(m.map_or("–".into(), |m| length(m as u64)))).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))));
-            out.push(self.come(n + 1, card(look).child(bar).child(words)));
+            out.push(self.come(n + 1, card(look).child(bar).child(words).children(untimed.map(|s| div().pt_2().text_sm().text_color(look.soft).child(s)))));
         }
         let mut notes = vec![];
         if let Some(((code, c), past)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say(if past { "{}, {} when you arrived" } else { "{}, {} when you arrive" }, &[tr(word), &warm(c)]))) }

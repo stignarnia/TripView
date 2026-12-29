@@ -620,13 +620,8 @@ impl Data {
         let called = if r.kind() == "place" { Some(self.town(id)) } else { self.called(r) };
         if !lines.is_empty() { out.push(Section { name: [Some(name.into()), called].into_iter().flatten().collect::<Vec<_>>().join(" · "), lines }) }
     }
-    /// How the time of a flight went, from gate to gate: a name, minutes, and whether in the air. Nothing if a time is missing, or if they do not follow one another.
-    pub fn phases(&self, r: &Record) -> Option<[(&'static str, i64, bool); 3]> {
-        let [a, b, c] = self.phases_so_far(r);
-        Some([(a.0, a.1?, a.2), (b.0, b.1?, b.2), (c.0, c.1?, c.2)])
-    }
-    /// The same while times are still missing.
-    pub fn phases_so_far(&self, r: &Record) -> [(&'static str, Option<i64>, bool); 3] {
+    /// How the time of a flight went, from gate to gate: a name, minutes, and whether in the air. No minutes where a time is missing, or where two do not follow one another.
+    pub fn phases(&self, r: &Record) -> [(&'static str, Option<i64>, bool); 3] {
         let at = |k: &str| r.moment(k).filter(|m| !m.day_only);
         let took = |a: &str, z: &str, most: i64| Some(between(&at(a)?, &at(z)?)).filter(|m| *m > 0 && *m < most);
         [("To the runway", took("departed", "took_off", 240), false), ("In the air", took("took_off", "landed", i64::MAX), true), ("To the gate", took("landed", "arrived", 240), false)]
