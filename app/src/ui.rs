@@ -333,7 +333,7 @@ impl App_ {
                     } else { Some((at, user, password)) } }
                 None => {
                     let saved = this.update(cx, |a, _| { let kept = |k: &str| a.store.as_ref()?.here(k).ok()?.filter(|t| !t.is_empty()); Some((kept("dav_address")?, kept("dav_user").unwrap_or_default())) }).ok().flatten();
-                    match saved { Some((at, user)) => { let read = cx.update(|_, cx| cx.read_credentials(&at)); let password = match read { Ok(r) => r.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()), Err(_) => return }; let _ = this.update(cx, |a, _| if password.is_none() { a.sync.bad = Some(tr("The password is not in the keyring: enter it again.").into()) }); password.map(|p| (at, user, p)) } None => None }
+                    match saved { Some((at, user)) => { let read = cx.update(|_, cx| cx.read_credentials(&at)); let password = match read { Ok(r) => r.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()), Err(_) => return }.or_else(|| user.is_empty().then(String::new)); let _ = this.update(cx, |a, _| if password.is_none() { a.sync.bad = Some(tr("The password is not in the keyring: enter it again.").into()) }); password.map(|p| (at, user, p)) } None => None }
                 }
             };
             if let Some((at, user, password)) = login { let _ = this.update(cx, |a, cx| {

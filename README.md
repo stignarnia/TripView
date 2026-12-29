@@ -95,7 +95,7 @@ There is no TripView account and no TripView server. Your devices sync through *
 - **Sparing with your keys.** Every answer from a flight data service is shared between your devices, so none of them asks twice. The settings show what each service says is left, and the app stops before it runs out.
 
 > [!IMPORTANT]
-> The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS.
+> The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS. A plain `http://` address works only for a server in your own network or VPN. On Android 17 and later, the app asks for permission to reach a server in your local network.
 >
 > Sync is not a backup: a deletion reaches every device. Keep backups of your server.
 

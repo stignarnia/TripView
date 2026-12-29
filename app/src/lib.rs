@@ -124,6 +124,45 @@ extern "C" fn Java_xyz_stignarnia_tripview_TripActivity_nativeKeyboard(_env: *mu
     if let Some(w) = KEYBOARD_WAITS.lock().unwrap().take() { w.wake() }
 }
 
+/// Whether Android lets the app into the local network: from 17 on that is a permission of its own.
+#[cfg(target_os = "android")]
+pub(crate) fn home_allowed() -> bool {
+    use gpui_mobile::android::jni::{activity, find_app_class, with_env};
+    use jni::{jni_sig, jni_str};
+    with_env(|env| {
+        let class = find_app_class(env, "xyz.stignarnia.tripview.TripActivity")?;
+        let activity = activity(env)?;
+        env.call_static_method(&class, jni_str!("homeAllowed"), jni_sig!("(Landroid/content/Context;)Z"), &[(&activity).into()]).and_then(|v| v.z()).map_err(|e| { env.exception_clear(); e.to_string() })
+    }).unwrap_or_else(|e| { log::error!("the local network: {e}"); true })
+}
+#[cfg(not(target_os = "android"))]
+pub(crate) fn home_allowed() -> bool { true }
+
+/// Who waits for what the user says to `ask_for_home`.
+#[cfg(target_os = "android")]
+static HOME_WAITS: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>> = std::sync::Mutex::new(None);
+/// Android asks the user for the local network. Ends once they have answered, or at once if they refused for good.
+#[cfg(target_os = "android")]
+pub(crate) async fn ask_for_home() {
+    use gpui_mobile::android::jni::{activity, find_app_class, with_env};
+    use jni::{jni_sig, jni_str};
+    let (said, waits) = tokio::sync::oneshot::channel();
+    *HOME_WAITS.lock().unwrap() = Some(said);
+    let asked = with_env(|env| {
+        let class = find_app_class(env, "xyz.stignarnia.tripview.TripActivity")?;
+        let activity = activity(env)?;
+        env.call_static_method(&class, jni_str!("askForHome"), jni_sig!("(Landroid/app/Activity;)V"), &[(&activity).into()]).map(|_| ()).map_err(|e| { env.exception_clear(); e.to_string() })
+    });
+    match asked { Ok(()) => { let _ = waits.await; } Err(e) => log::error!("the local network: {e}") }
+}
+#[cfg(not(target_os = "android"))]
+pub(crate) async fn ask_for_home() {}
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+extern "C" fn Java_xyz_stignarnia_tripview_TripActivity_nativeHomeSaid(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void) {
+    if let Some(s) = HOME_WAITS.lock().unwrap().take() { let _ = s.send(()); }
+}
+
 /// Hands a picture to `Pictures.java`: to share it, or to keep it among the pictures of the phone.
 #[cfg(target_os = "android")]
 pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> {

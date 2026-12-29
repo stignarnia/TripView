@@ -6,7 +6,7 @@ android {
     defaultConfig {
         applicationId = "xyz.stignarnia.tripview"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 37 // The newest, always. A target has no minor version, as compileSdk has.
         versionCode = 5
         versionName = "0.5"
         ndk { abiFilters += "arm64-v8a" }

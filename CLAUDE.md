@@ -86,6 +86,8 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
+| 28 | Android 17 as the target: bars, keyboard and back button, and the question for a server at home | the phone; built, never run there |
+| 29 | Without https only in one's own network, and servers without a login | settings, sync |
 
 ## Model
 
@@ -154,6 +156,7 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 
 - Linux: `cargo run --release`. Prefix `env -u DISPLAY` to prove it is native Wayland.
 - Tests: `cargo test --lib`
+- **Android's `compileSdk` and `targetSdk` are always the newest there is** (`app/android/app/build.gradle.kts`): 37.2 and 37 now, for a target has no minor version. Never leave the target behind: when a new one comes, read what changes for apps that target it. `minSdk` is 26, Android 8. The back button comes as a key only because of `enableOnBackInvokedCallback="false"` in the manifest: Google calls that temporary, and gpui-mobile has nothing for the newer way yet.
 - Android needs the NDK, `cargo-ndk`, and `app/android/local.properties` with `sdk.dir`:
   1. `ANDROID_NDK_HOME=/opt/android-ndk RUST_FONTCONFIG_DLOPEN=on cargo ndk -t arm64-v8a --platform 26 build --profile small --lib`, then copy only `../target/aarch64-linux-android/small/libtripview.so` to `android/app/src/main/jniLibs/arm64-v8a/`.
      To try things, `--profile phone` builds only what changed (some 12 seconds); its library is in `phone/` instead of `small/`.
@@ -172,6 +175,8 @@ Run in `app/`. `core/` is the data: `cargo test -p tripview-core`.
 ## Sync and API calls
 
 - On the user's WebDAV server, not encrypted: the server is. Everything lies in **parcels** (`core/src/parcels.rs`), one file for each parcel and device, and a device writes only its own.
+- **Without https only a server in the user's own network is spoken to** (`client` in `dav.rs`, which makes every connection to it): this computer, private addresses, and VPNs such as Tailscale. It is the address really connected to that counts, not the name, and no proxy is used. A server without a login (no name, no password) is told none.
+- From Android 17 on, a server in the local network needs a permission. It is asked for by "Check and save", only for such a server (`ask_for_home` in `lib.rs`). Android just lets the connection time out without it, so a failure looks whether it is missing (`unreached`).
 - `records/now.<device>.jsonl` is **always synced**: settings, people, places, trips under way and to come with everything in them, and a few lines about each year that is over (`year:2024`, worked out by `app/src/years.rs` on a device that holds that year whole), for the lists, the globe and the counts. A trip leaves it 7 days after its end (`AFTER`).
 - **Fetched when it is opened** (`app/src/away_page.rs`): `records/2024.<device>.jsonl`, the trips of a year with their flights, weather and answers; `looked/LIN-2026-12.<device>.jsonl`, the flights only looked at, by airport and month; documents, tracks and floors, one by one. The page says so while it comes, or that it is not here. The same rule holds for every device: whether one keeps everything is a switch in the settings (`keep_all`), off unless the user turns it on. The first run holds what was there before.
 - No limit of size, and nothing is taken off a device by itself. The button "Make room" does (`leaving`, `verify`, `free` in `sync.rs`), only what the server has in full, asked at that moment.

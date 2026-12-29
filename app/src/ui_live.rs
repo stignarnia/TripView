@@ -273,10 +273,18 @@ impl App_ {
         self.server = Server::Asking; cx.notify();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            // Left empty, it is the one in the keyring.
-            let password = if typed.is_empty() { let Ok(read) = cx.update(|_, cx| cx.read_credentials(url.as_str())) else { return }; read.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()).unwrap_or_default() } else { typed.clone() };
+            // Left empty, it is the one in the keyring. Without a name too, the server wants no login.
+            let nameless = typed.is_empty() && user.is_empty();
+            let password = if nameless { String::new() } else if typed.is_empty() { let Ok(read) = cx.update(|_, cx| cx.read_credentials(url.as_str())) else { return }; read.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()).unwrap_or_default() } else { typed.clone() };
+            // Android asks the user only now that such a server is wanted. What they say shows in the answer.
+            if !crate::home_allowed() {
+                let at = url.clone();
+                if runtime.spawn(async move { dav::at_home(&at).await }).await.unwrap_or(false) { crate::ask_for_home().await }
+            }
             let answer = { let (url, user, password) = (url.clone(), user.clone(), password.clone()); runtime.spawn(async move { dav::check(url, &user, &password).await }).await };
             let kept = if matches!(answer, Ok(Ok(_))) && !typed.is_empty() { let Ok(write) = cx.update(|_, cx| cx.write_credentials(url.as_str(), &user, password.as_bytes())) else { return }; write.await } else { Ok(()) };
+            // An old password would be sent again after the next start.
+            if nameless && matches!(answer, Ok(Ok(_))) && let Ok(gone) = cx.update(|_, cx| cx.delete_credentials(url.as_str())) && let Err(e) = gone.await { log::warn!("the keyring: {e:#}") }
             let _ = this.update_in(cx, |a, w, cx| {
                 let mut found = None;
                 a.server = match answer {

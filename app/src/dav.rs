@@ -1,6 +1,6 @@
 //! The user's WebDAV server: is it there, does it let us in, can it do what sync needs, and the few things sync asks of it.
 use reqwest::{Client, Method, StatusCode, redirect::Policy};
-use std::time::Duration;
+use std::{error::Error, net::{IpAddr, SocketAddr, ToSocketAddrs}, sync::Arc, time::Duration};
 
 /// What is wrong, in words for the user, with what the server said if that helps.
 #[derive(Debug, PartialEq)]
@@ -23,6 +23,62 @@ pub fn address(text: &str) -> Result<reqwest::Url, Problem> {
     Ok(url)
 }
 
+/// In a network of one's own: at home, or a VPN such as Tailscale (100.64.0.0/10).
+fn is_local(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(a) => a.is_private() || a.is_link_local() || a.octets()[0] == 100 && a.octets()[1] & 0xc0 == 64,
+        IpAddr::V6(a) => a.is_unique_local() || a.is_unicast_link_local(),
+    }
+}
+/// The host, if it is written as a number.
+fn number(url: &reqwest::Url) -> Option<IpAddr> { url.host_str()?.trim_matches(['[', ']']).parse().ok() }
+async fn look_up(name: String) -> std::io::Result<Vec<SocketAddr>> {
+    tokio::task::spawn_blocking(move || (name.as_str(), 0).to_socket_addrs().map(Iterator::collect)).await.map_err(std::io::Error::other)?
+}
+/// Whether the server is in the local network, for which Android 17 wants a permission.
+pub async fn at_home(url: &reqwest::Url) -> bool {
+    if let Some(ip) = number(url) { return is_local(ip) }
+    let Some(name) = url.host_str() else { return false };
+    // Names that only a local network knows: to look them up may be what is forbidden.
+    if name.ends_with(".local") || !name.contains('.') && name != "localhost" { return true }
+    look_up(name.into()).await.is_ok_and(|all| all.iter().any(|a| is_local(a.ip())))
+}
+
+const OPEN: &str = "Without https, only a server in your own network can be used.";
+#[derive(Debug)]
+struct Open;
+impl std::fmt::Display for Open { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str(OPEN) } }
+impl Error for Open {}
+/// Finds only addresses that may be spoken to without https. What it finds is what is connected to, so a name cannot lead elsewhere afterwards.
+struct OnlyOwn;
+impl reqwest::dns::Resolve for OnlyOwn {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async move {
+            let mut all = look_up(name.as_str().into()).await?;
+            all.retain(|a| may_be_open(a.ip()));
+            if all.is_empty() { return Err(Open.into()) }
+            Ok(Box::new(all.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+fn may_be_open(ip: IpAddr) -> bool { ip.to_canonical().is_loopback() || is_local(ip) }
+
+/// Every connection to the server is made by this one. Without https it reaches only the user's own network, and goes through no proxy, which could be anywhere.
+fn client(url: &reqwest::Url, limits: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder) -> Result<Client, Problem> {
+    // A redirect could send the password somewhere else.
+    let mut b = limits(Client::builder()).redirect(Policy::none()).user_agent("TripView");
+    if url.scheme() != "https" {
+        // A number is not looked up, so it is checked here.
+        if number(url).is_some_and(|ip| !may_be_open(ip)) { return Err(no(OPEN)) }
+        b = b.no_proxy().dns_resolver(Arc::new(OnlyOwn));
+    }
+    b.build().map_err(|e| Problem("The server cannot be reached.", e.to_string()))
+}
+/// A server without a login is told none: it may refuse an empty one.
+fn signed(r: reqwest::RequestBuilder, user: &str, password: &str) -> reqwest::RequestBuilder {
+    if user.is_empty() && password.is_empty() { r } else { r.basic_auth(user, Some(password)) }
+}
+
 /// A file in a folder there. `tag` changes whenever its contents do; not every server gives one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Listed { pub name: String, pub tag: Option<String>, pub size: Option<u64> }
@@ -34,14 +90,14 @@ pub struct Server { client: Client, url: reqwest::Url, user: String, password: S
 impl Server {
     pub fn new(url: reqwest::Url, user: &str, password: &str) -> Result<Self, Problem> {
         // No limit on the whole: a large document may take its time, as long as something moves.
-        let client = Client::builder().connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)).redirect(Policy::none()).user_agent("TripView").build().map_err(|e| Problem("The server cannot be reached.", e.to_string()))?;
+        let client = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?;
         Ok(Self { client, url, user: user.into(), password: password.into() })
     }
     pub fn url(&self) -> &str { self.url.as_str() }
 
     async fn ask(&self, method: &str, path: &str, more: impl FnOnce(reqwest::RequestBuilder) -> reqwest::RequestBuilder) -> Result<reqwest::Response, Problem> {
         let url = self.url.join(path).map_err(|_| no("This is not a web address."))?;
-        let answer = more(self.client.request(Method::from_bytes(method.as_bytes()).unwrap(), url).basic_auth(&self.user, Some(&self.password))).send().await.map_err(lost)?;
+        let answer = match more(signed(self.client.request(Method::from_bytes(method.as_bytes()).unwrap(), url), &self.user, &self.password)).send().await { Ok(a) => a, Err(e) => return Err(unreached(&self.url, e).await) };
         match answer.status() {
             StatusCode::UNAUTHORIZED => Err(no("The name or the password is wrong.")),
             s if s.is_redirection() => Err(no("The server sends us to another address: use that one.")),
@@ -113,14 +169,21 @@ fn listed(xml: &str) -> Result<Vec<Listed>, Problem> {
     Ok(doc.descendants().filter(|n| n.tag_name().name() == "response").filter_map(one).collect())
 }
 
-fn lost(e: reqwest::Error) -> Problem { Problem("The server cannot be reached.", if e.is_timeout() { "timeout".into() } else { std::error::Error::source(&e).map_or(e.to_string(), |s| s.to_string()) }) }
+/// No connection: Android only lets it time out when the permission is missing, so that is looked at here.
+async fn unreached(url: &reqwest::Url, e: reqwest::Error) -> Problem {
+    if !crate::home_allowed() && at_home(url).await { return no("Android does not let TripView into your local network. Allow it in the settings of the phone, under nearby devices.") }
+    lost(e)
+}
+fn lost(e: reqwest::Error) -> Problem {
+    if std::iter::successors(e.source(), |e| (*e).source()).any(|e| e.is::<Open>()) { return no(OPEN) }
+    Problem("The server cannot be reached.", if e.is_timeout() { "timeout".into() } else { e.source().map_or(e.to_string(), |s| s.to_string()) })
+}
 
 /// Writes a small file there, tries to write it again, reads it and removes it.
 pub async fn check(url: reqwest::Url, user: &str, password: &str) -> Result<Works, Problem> {
-    // A redirect could send the password somewhere else.
-    let client = Client::builder().timeout(Duration::from_secs(20)).redirect(Policy::none()).user_agent("TripView").build().map_err(|e| Problem("The server cannot be reached.", e.to_string()))?;
-    let ask = |method: &str, url: reqwest::Url| client.request(Method::from_bytes(method.as_bytes()).unwrap(), url).basic_auth(user, Some(password));
-    let answer = ask("PROPFIND", url.clone()).header("Depth", "0").send().await.map_err(lost)?.status();
+    let client = client(&url, |b| b.timeout(Duration::from_secs(20)))?;
+    let ask = |method: &str, url: reqwest::Url| signed(client.request(Method::from_bytes(method.as_bytes()).unwrap(), url), user, password);
+    let answer = match ask("PROPFIND", url.clone()).header("Depth", "0").send().await { Ok(a) => a.status(), Err(e) => return Err(unreached(&url, e).await) };
     match answer {
         StatusCode::MULTI_STATUS => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(no("The name or the password is wrong.")),
@@ -159,6 +222,8 @@ pub mod pretend {
         /// Such as `PUT /dav/sync/a.jsonl`.
         pub asked: Vec<String>,
         pub careful: bool, pub writable: bool, pub no_tags: bool,
+        /// It wants no login, and refuses one.
+        pub nameless: bool,
         /// Requests whose line contains this get an error 500.
         pub fails: Option<String>,
     }
@@ -178,12 +243,13 @@ pub mod pretend {
     fn answer(mut s: std::net::TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
         let mut r = BufReader::new(s.try_clone()?);
         let mut line = String::new(); r.read_line(&mut line)?; if line.is_empty() { return Ok(()) }
-        let (mut size, mut auth, mut only_new) = (0, false, false);
-        loop { let mut h = String::new(); r.read_line(&mut h)?; let h = h.trim().to_string(); if h.is_empty() { break } let (k, v) = h.split_once(':').unwrap(); match k.to_lowercase().as_str() { "content-length" => size = v.trim().parse().unwrap(), "authorization" => auth = v.trim() == "Basic YW5uOnNlY3JldA==", "if-none-match" => only_new = true, _ => {} } }
+        let (mut size, mut auth, mut only_new) = (0, None, false);
+        loop { let mut h = String::new(); r.read_line(&mut h)?; let h = h.trim().to_string(); if h.is_empty() { break } let (k, v) = h.split_once(':').unwrap(); match k.to_lowercase().as_str() { "content-length" => size = v.trim().parse().unwrap(), "authorization" => auth = Some(v.trim() == "Basic YW5uOnNlY3JldA=="), "if-none-match" => only_new = true, _ => {} } }
         let mut body = vec![0; size]; r.read_exact(&mut body)?;
         let w: Vec<_> = line.split(' ').collect(); let (m, p) = (w[0], w[1].to_string());
         let mut k = state.lock().unwrap();
         k.asked.push(format!("{m} {p}"));
+        let auth = if k.nameless { auth.is_none() } else { auth == Some(true) };
         let parent = |p: &str| p.trim_end_matches('/').rsplit_once('/').map(|x| format!("{}/", x.0)).unwrap_or_default();
         let mut tag = None;
         let (status, out) = if !auth { ("401 No", vec![]) } else if k.fails.as_ref().is_some_and(|f| line.contains(f.as_str())) { ("500 Broken", vec![]) } else { match m {
@@ -230,6 +296,48 @@ mod tests {
         assert_eq!(run("http://127.0.0.1:9/", "secret").unwrap_err().0, "The server cannot be reached.");
         assert_eq!(run("ftp://example.org", "secret").unwrap_err().0, "This is not a web address.");
         assert_eq!(address("cloud.example.org/dav").unwrap().as_str(), "https://cloud.example.org/dav/");
+    }
+    #[test]
+    fn a_server_without_a_login_is_told_none() {
+        let p = Pretend::new(true, true); p.state().nameless = true;
+        let go = |user: &str, password: &str| tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap().block_on(async {
+            let url = address(&p.at)?;
+            check(url.clone(), user, password).await?;
+            Server::new(url, user, password)?.write("a.txt", vec![1]).await
+        });
+        assert!(go("", "").is_ok());
+        assert_eq!(go("ann", "secret").unwrap_err().0, "The name or the password is wrong.");
+    }
+    #[test]
+    fn without_https_only_the_own_network_is_spoken_to() {
+        for (ip, local) in [("192.168.1.191", true), ("10.0.0.2", true), ("172.16.0.1", true), ("169.254.1.1", true), ("100.64.0.1", true), ("fd00::1", true), ("fe80::1", true), ("::ffff:192.168.1.2", true),
+            ("127.0.0.1", false), ("::1", false), ("100.128.0.1", false), ("172.32.0.1", false), ("93.184.216.34", false), ("2606:4700::1111", false), ("::ffff:93.184.216.34", false)] {
+            let ip: IpAddr = ip.parse().unwrap();
+            assert_eq!(is_local(ip), local, "{ip}");
+            assert_eq!(may_be_open(ip), local || ip.to_canonical().is_loopback(), "{ip}");
+        }
+        for at in ["http://93.184.216.34/", "http://[2606:4700::1111]/", "http://1572395042/"] {
+            assert_eq!(run(at, "secret").unwrap_err().0, OPEN, "{at}");
+            assert_eq!(Server::new(address(at).unwrap(), "ann", "secret").err().unwrap().0, OPEN, "{at}");
+        }
+        assert!(Server::new(address("https://93.184.216.34/").unwrap(), "ann", "secret").is_ok());
+        // By its name, one of the own computer is let through.
+        let at = Pretend::new(true, true).at.replace("127.0.0.1", "localhost");
+        assert!(run(&at, "secret").is_ok());
+    }
+    /// What the look-up refuses is told apart from a server that is not there, however deep reqwest puts it.
+    #[test]
+    fn a_refused_name_is_told_as_such() {
+        struct Never;
+        impl reqwest::dns::Resolve for Never { fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving { Box::pin(async { Err(Open.into()) }) } }
+        let e = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(Client::builder().no_proxy().dns_resolver(Arc::new(Never)).build().unwrap().get("http://example.org/").send()).unwrap_err();
+        assert_eq!(lost(e).0, OPEN);
+    }
+    #[test]
+    fn a_server_at_home_is_known() {
+        let at_home = |at: &str| tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(super::at_home(&address(at).unwrap()));
+        for at in ["http://nas.local:5000/", "nas", "https://192.168.1.2/", "http://[fd00::1]/"] { assert!(at_home(at), "{at}") }
+        for at in ["https://93.184.216.34/", "http://127.0.0.1/", "http://localhost/"] { assert!(!at_home(at), "{at}") }
     }
     #[test]
     fn listings_of_different_servers_are_understood() {

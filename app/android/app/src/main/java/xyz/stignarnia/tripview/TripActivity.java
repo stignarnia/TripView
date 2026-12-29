@@ -1,6 +1,10 @@
 package xyz.stignarnia.tripview;
 
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
@@ -26,6 +30,27 @@ public final class TripActivity extends GpuiInputActivity {
             return view.onApplyWindowInsets(insets);
         });
     }
+
+    /** The local network has a permission of its own from Android 17 on. */
+    public static boolean homeAllowed(Context context) {
+        return Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static void askForHome(Activity activity) {
+        activity.runOnUiThread(() -> {
+            if (homeAllowed(activity)) nativeHomeSaid();
+            else activity.requestPermissions(new String[] {Manifest.permission.ACCESS_LOCAL_NETWORK}, HOME);
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == HOME) nativeHomeSaid();
+    }
+
+    private static final int HOME = 1;
+
+    private static native void nativeHomeSaid();
 
     private static native void nativeKeyboard(int high);
 }
