@@ -30,6 +30,8 @@ mod edit_page;
 mod airport_page;
 #[path = "money_page.rs"]
 mod money_page;
+#[path = "days_page.rs"]
+mod days_page;
 #[path = "legs_page.rs"]
 mod legs_page;
 #[path = "owed_page.rs"]
@@ -85,7 +87,7 @@ const PANEL: f32 = 420.;
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** What leaves and lands there. */ Board(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, Add, Paste, FromFile, AddFlights }
+enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
@@ -105,7 +107,7 @@ struct Live { keys: Vec<live::Key>, shop: usize, tried: Server, busy: bool, rest
     aloft: Option<(String, live::Aloft)>, seeking: bool, sought: Option<Instant>, /** For which flight the way of its plane is asked. */ following: Option<String>, /** What was kept on this device is read. */ recalled: bool }
 /// The real way of the flight on the page.
 #[derive(Default)]
-struct Shown { flight: String, /** The way of a flight is looked up. */ ways: bool, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** And what may be taken on board. */ bags: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
+struct Shown { flight: String, /** The way of a flight is looked up. */ ways: bool, /** The last days of a number are being asked for. */ days: bool, track: Option<Track>, /** It is still flying: when all of it was fetched last. */ whole: Option<Instant>, /** Being fetched. */ busy: bool, /** The weather of some place is being asked. */ sky: bool, /** And what money is worth. */ money: bool, /** And what may be taken on board. */ bags: bool, /** When a place was last asked about. */ found: Option<Instant>, /** The trip whose map is being fetched, how many tiles are there, and of how many. */ map: Option<(String, Arc<std::sync::atomic::AtomicUsize>, usize)>, /** The room the kept maps take. */ maps: Option<u64>, /** The point under the pointer, or pressed. */ at: Option<usize>, /** The last one there was, while its card folds up. */ was: Option<usize>, /** The flight looked for in the archive now. */ digging: Option<String>, /** A place is being looked for. */ finding: bool,
     /** Not to be tried again before. */ rest: BTreeMap<String, Instant> }
 struct Toast { text: String, undo: Vec<Step>, since: Instant }
 

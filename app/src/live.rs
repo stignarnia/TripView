@@ -122,6 +122,11 @@ pub async fn legs(key: &Key, number: &str, flight: &Record, now: Timestamp, left
     if shop.today { return Ok(hear(format!("{}?access_key={}&flight_iata={number}", shop.at, plain(&key.key)), None, left).await?.map_or(json!([]), |r| same_words(&r))) }
     Ok(hear(format!("{}/flights/number/{number}/{day}", shop.at), Some((shop.header, key.key.clone())), left).await?.unwrap_or(json!([])))
 }
+/// All flights under this number from one day to another, seven days at most: it costs three times the question about one.
+pub async fn days(key: &Key, number: &str, from: jiff::civil::Date, to: jiff::civil::Date, left: &mut Option<Value>) -> Result<Value, Trouble> {
+    let shop = key.shop();
+    Ok(hear(format!("{}/flights/number/{}/{from}/{to}", shop.at, plain(number)), Some((shop.header, key.key.clone())), left).await?.unwrap_or(json!([])))
+}
 /// Asks under each number in turn until one of them is this flight. Returns what to write down, how often it asked, and what the service says is left.
 pub async fn ask(key: Key, flight: Record, numbers: Vec<String>, now: Timestamp) -> (Result<Option<Value>, Trouble>, u64, Option<Value>) {
     let (mut asked, mut left) = (0, None);

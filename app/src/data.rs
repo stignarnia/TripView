@@ -414,6 +414,14 @@ impl Data {
         let (left, of) = told.iter().fold((0, 0), |a, t| (a.0 + t.0, a.1 + t.1));
         if told.len() == all.len() { say("Not asked: {} has {} of {} left, and the last third is kept for flights to come", &[shop.service_name(), &left.to_string(), &of.to_string()]) } else { say("Not asked: the last third of {} is kept for flights to come", &[shop.service_name()]) }
     }
+    /// How often AeroDataBox can still be asked something that costs that much, all its keys together, without the last third, and the key to ask with. The last: whether the services themselves said the numbers. None: there is no key.
+    pub fn times_left(&self, cost: u64, month: &str, now: jiff::Timestamp) -> Option<(u64, live::Key, bool)> {
+        let keys: Vec<_> = self.in_turn(now).into_iter().filter(|k| k.shop().service == "aerodatabox").collect();
+        let left = |k: &live::Key| { let (n, of) = self.spent(k.shop(), month, now); of.saturating_sub(n) };
+        let first = keys.iter().find(|k| left(k) >= cost).or(keys.first())?.clone();
+        let (n, of) = self.purse(first.shop(), month, now);
+        Some(((of - of / 3).saturating_sub(n).checked_div(cost)?.min(keys.iter().map(|k| left(k) / cost).sum()), first, keys.iter().all(|k| self.told(k.shop(), now).is_some())))
+    }
     /// Whether plenty is left, for what is not about a flight: in all shops of the service together, and something in this one.
     pub fn spare(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> bool { let ((own, most), (n, of)) = (self.spent(shop, month, now), self.purse(shop, month, now)); own + shop.cost <= most && n + of / 3 < of }
     /// What these fields say in all things of a kind, or of any, and how often.

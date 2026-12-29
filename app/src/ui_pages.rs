@@ -339,6 +339,7 @@ impl App_ {
             let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
             out.push(self.come(n + 1, hindered));
         }
+        self.last_days(item, &mut out, look, cx);
         self.lacks(gone, &mut out, look, cx);
         if !riders.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("On board"), look));

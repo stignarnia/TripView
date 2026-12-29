@@ -906,7 +906,7 @@ impl App_ {
     }
 
     /// Writes down what a service says is left.
-    fn heard(&mut self, shop: &live::Shop, left: Option<serde_json::Value>) {
+    pub(super) fn heard(&mut self, shop: &live::Shop, left: Option<serde_json::Value>) {
         if let (Some(left), Some(s)) = (left, &mut self.store) && let Err(e) = s.edit(|e| e.set(&live::said_id(shop), "said", left)) { log::error!("live: {e:#}") }
     }
     pub(super) fn check_key(&mut self, window: &Window, cx: &mut Context<Self>) {

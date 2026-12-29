@@ -223,6 +223,7 @@ impl App_ {
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("delay:").map(String::from)) { return self.play_delay(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("where:").map(String::from)) { return self.play_where(&one, t, window, cx) }
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("board:").map(String::from)) { return self.play_board(&one, t, window, cx) }
+        if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("days:").map(String::from)) { return self.play_days(&one, t, window, cx) }
         // `TRIP_SCRIPT=leg:<flight>`: its page, and after eight seconds the leg that comes after it is pressed: that asks SkyLink. With `TRIP_WAYS=1` its way is looked up. Only on a copy of the data.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("leg:").map(String::from)) {
             if t < 8. { if self.page != Page::Item(one.clone()) { self.go(Page::Item(one), window, cx) } } else if t < 8.3 && !self.boards_busy() && self.page == Page::Item(one.clone()) { self.open_leg(&one, false, window, cx) }
