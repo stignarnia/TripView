@@ -48,7 +48,17 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 16. [ ] Hard, or in need of something we do not have: automatic check-in, a video of the year, a live link anyone can open (needs a server).
 17. [ ] Last, and done properly: the minimum connection time of each airport, by terminal and by kind of connection. Until then the limits are fixed (`layover` in `ui_parts.rs`).
 
-Not wanted: tips from travellers, calendars in or out, messages to family by WhatsApp or Telegram, friends' flights arriving by themselves, a choice of app icons, anything sold.
+18. [ ] **Out of a look at Flighty** (4.12.7, looked at on 29 December 2026 for what it can do; nothing of it is copied). The user wants these. None is started, and none is to be started without their word:
+    - **Searching past flights in one's own words**, without any AI: "longest this year", "via Oslo", "from Newark in business". Fixed rules, in English and Italian, on the device itself, over what is in the data. It shows how it understood the words, and what it did not understand.
+    - **Public holidays**: a word on the page of a flight when the day it leaves is a public holiday where it leaves from, for queues and transport. From Nager.Date (no key, answered on 29 December 2026), one question for each country and year, for all devices. Holidays of one region only are named as such, and a country it does not have is said to be missing. Read its terms first.
+    - **Other flights to the same place**, when one is cancelled or very late: from the boards of the airport, the one at hand first. Flights that land on the way count in both ways: one that only stops here and goes on there (EK209 in Athens, for Newark), and one that gets there after a stop, though the board names only the stop (EK209 in Dubai, for Newark: `whole` in `routes.rs`).
+    - **Rain and snow on the map**, from RainViewer (no key, for personal use, answered on 29 December 2026), turned on and off together with the clouds: no button of its own. The map has room for one layer of pictures, so it goes into `Above`. Where no radar looks, that is not the same as no rain, and it is said. Its credit on the screen.
+    When one is built, its source goes into the licences and the README's thanks.
+19. [ ] **Federation**, later. Friends who use TripView too, each with their own data and server. First: comparing oneself with a friend (countries, distance, hours in the air), side by side.
+
+To decide by the user, not to be built before: gates foretold from those of the last days, how often a flight is late, a map of delays at the airports of the world, the steps of a change of planes, the way a flight is likely to take, wind and turbulence at the height of the flight, the weather reports of airports (METAR), crew mode.
+
+Not wanted: planes around you, when to leave home, any AI in the search, tips from travellers, calendars in or out, messages to family by WhatsApp or Telegram, friends' flights arriving by themselves, a choice of app icons, anything sold.
 
 The licences of everything built in are in the app (`licences_page.rs`, from the settings). `python3 -I app/licences.py` gathers them, for Linux and Android, and must be run again whenever `Cargo.lock` changes: a test tells.
 

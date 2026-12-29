@@ -7,7 +7,9 @@
 > trips, people, statistics, the map, live flight status, what may delay a flight, airports with their
 > departures, arrivals and floors, adding and editing, documents, the weather, and sync with a WebDAV
 > server.
-> **Not finished yet:** checked baggage, and reminders while the app is closed on Android.
+> **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
+> flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
+> the map, and comparing yourself with friends.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
@@ -37,6 +39,7 @@ On Android:
 
 - **A globe that goes down to the street.** Spin the world, tap a trip, and fly down to the 3D buildings around your hotel.
 - **A timeline beside the map.** Each day in order, with local times everywhere. Choose something in one and the other follows.
+- **Rain, snow and clouds** on the map, with one button.
 - **What you need, when you need it.** Gate, seat, confirmation code or address at the top. Every other detail is one scroll away.
 - **All kinds of travel.** Flights, trains, buses, ferries, transfers, cars, stays, activities and notes.
 - **Your documents with it.** Tickets, boarding passes and confirmation emails sit next to the booking they belong to.
@@ -48,6 +51,8 @@ Delays, gates, terminals, baggage belts and actual times, with an alert when som
 - **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
 - **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of the countries it links and the day each was read.
 - **Where the plane is.** One button opens the flight your plane is on now, with its track.
+- **Another way there.** When a flight is cancelled or very late: the other flights to the same place, those with a stop on the way too.
+- **Public holidays.** A word when you leave on one, for queues and transport.
 - **Any flight.** Type a number in the search, or press a line on the board of an airport. One that lands on the way and goes on, such as Dubai, Athens, Newark, shows all its legs.
 
 ### Airports
@@ -59,10 +64,11 @@ A page for each airport in the world: its departures and arrivals, how late thin
 - See who is travelling now and who is next, and follow their flights on the map.
 - Each person has their own trips, seats, loyalty numbers and documents.
 - Look back at the trips you took together.
+- Compare yourself with friends who use TripView too: countries, distance, hours in the air.
 
 ### Your travel history
 
-Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers.
+Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers. Search it in your own words: "longest this year", "from Newark in business". No AI, and nothing leaves your device.
 
 ### What you say wins
 
