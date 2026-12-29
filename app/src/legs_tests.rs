@@ -65,6 +65,28 @@ fn real_flights_with_a_stop() {
     for (n, a, b, way) in [("EK209", "DXB", "EWR", "DXB ATH EWR"), ("EK205", "MXP", "JFK", "DXB MXP JFK"), ("TP51", "LIS", "MAO", "LIS BEL MAO"), ("SQ26", "FRA", "JFK", "SIN FRA JFK"), ("QF1", "SYD", "LHR", "SYD SIN LHR"), ("EK146", "AMS", "DXB", "")] { assert_eq!(ask(n, a, b).join(" "), way, "{n}") }
     std::fs::remove_dir_all(dir).unwrap();
 }
+#[test]
+fn a_missing_hour_is_looked_for_at_the_other_end() {
+    let mut s = ticket();
+    s.edit(|e| { e.set("flight:1", "from", "place:ATH")?; e.set("flight:1", "departs", json!({ "local": "2030-03-01T17:10:00", "zone": "Europe/Athens" }))?; e.set("flight:1", "arrives", Value::Null) }).unwrap();
+    let d = data(&s);
+    let (there, other, arrivals, field, from) = missing_end(d.get("flight:1").unwrap()).unwrap();
+    assert_eq!((there.code, other, arrivals, field), ("EWR", "ATH", true, "arrives"));
+    // 15:10 in Greenwich, and some nine hours in the air.
+    assert!((8..=10).contains(&from.duration_since("2030-03-01T15:10:00Z".parse::<Timestamp>().unwrap()).as_hours()), "{from}");
+    assert!(missing_end(data(&ticket()).get("flight:1").unwrap()).is_none(), "both are known");
+}
+/// `TRIP_SKY=<key>`: when the EK209 that leaves Athens today is to land.
+#[test]
+#[ignore = "asks SkyLink"]
+fn a_real_landing() {
+    let Ok(k) = std::env::var("TRIP_SKY") else { return };
+    let now = Timestamp::now();
+    let day = jiff::tz::TimeZone::get("Europe/Athens").unwrap().to_datetime(now).date();
+    let mut s = ticket();
+    s.edit(|e| { e.set("flight:1", "from", "place:ATH")?; e.set("flight:1", "departs", json!({ "local": format!("{day}T17:10:00"), "zone": "Europe/Athens" }))?; e.set("flight:1", "arrives", Value::Null) }).unwrap();
+    println!("{:?}", tokio::runtime::Runtime::new().unwrap().block_on(other_hour(&Key::read(&format!("SkyLink {k}")).unwrap(), data(&s).get("flight:1").unwrap(), now)));
+}
 /// `TRIP_SKY=<key>`: the hours at Athens of the EK209 of today, for some two questions to SkyLink.
 #[test]
 #[ignore = "asks SkyLink"]

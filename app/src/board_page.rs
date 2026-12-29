@@ -171,13 +171,19 @@ impl App_ {
         self.boards.asking = Some(id.clone()); self.boards.asked.insert(id.clone(), Instant::now());
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let got = runtime.spawn(board::ask_more(key, r, now)).await.unwrap_or_else(|e| Err(live::Trouble::Other(e.to_string())));
+            let (got, asked) = runtime.spawn(async move {
+                match board::ask_more(key.clone(), r.clone(), now).await {
+                    // Of a flight with a stop it may speak of the other leg: the hour is on the board of the other airport.
+                    Ok(None) => match crate::legs::other_hour(&key, &r, now).await { Ok((hour, n)) => (Ok(hour.map(|h| (vec![h], None))), 1 + n), Err(e) => (Err(e), 2) },
+                    other => (other.map(|o| o.map(|(hours, answer)| (hours, Some(answer)))), 1),
+                }
+            }).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), 1));
             let _ = this.update_in(cx, |a, window, cx| {
-                a.boards.asking = None; a.asked_sky(1);
+                a.boards.asking = None; a.asked_sky(asked);
                 if got.is_ok() && let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "asked": now.as_second() }))) { log::error!("a flight of the board: {e:#}") }
                 match got {
                     Ok(Some((hours, answer))) => {
-                        if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&live::answer_id(&id, "skylink"), "answer", answer)) { log::error!("a flight of the board: {e:#}") }
+                        if let (Some(s), Some(answer)) = (&mut a.store, answer) && let Err(e) = s.edit(|e| e.set(&live::answer_id(&id, "skylink"), "answer", answer)) { log::error!("a flight of the board: {e:#}") }
                         // Only what is new is written.
                         let steps: Vec<_> = match a.data.as_ref().ok().and_then(|d| d.get(&id)) { Some(r) => hours.into_iter().filter(|(k, v)| r.get(k) != Some(v)).map(|(k, v)| Step::Set(id.clone(), k, v)).collect(), None => vec![] };
                         if steps.is_empty() { a.reload(window, cx) } else { a.keep_steps(&steps, window, cx); }

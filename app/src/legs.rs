@@ -112,6 +112,22 @@ pub async fn seek(key: &Key, code: &str, arrivals: bool, number: &str, from: Tim
     Ok((None, asked))
 }
 
+/// Where to look for the hour that is missing: which airport, whether among its arrivals, and from when on. As the crow flies, at the speed of a jet: an hour before that.
+fn missing_end(flight: &Record) -> Option<(&'static Airport, &'static str, bool, &'static str, Timestamp)> {
+    let port = |k: &str| airports::airport(flight.text(k)?.strip_prefix("place:")?);
+    let (from, to) = (port("from")?, port("to")?);
+    let hour = |k: &str| flight.moment(k).filter(|m| !m.day_only).and_then(|m| m.instant());
+    let flies = jiff::SignedDuration::from_mins((airports::distance([from.lon, from.lat], [to.lon, to.lat]) / 850. * 60.) as i64 + 30);
+    let early = jiff::SignedDuration::from_mins(60);
+    match (hour("departs"), hour("arrives")) { (Some(t), None) => Some((to, from.code, true, "arrives", t + flies - early)), (None, Some(t)) => Some((from, to.code, false, "departs", t - flies - early)), _ => None }
+}
+/// The hour that neither the board it was found on nor the service says, for it speaks of another leg: it is on the board of the airport at the other end.
+pub async fn other_hour(key: &Key, flight: &Record, now: Timestamp) -> Result<(Option<(String, Value)>, u64), Trouble> {
+    let (Some((there, other, arrivals, field, from)), Some(number)) = (missing_end(flight), flight.text("number").map(plain)) else { return Ok((None, 0)) };
+    let (row, asked) = seek(key, there.code, arrivals, &number, from, now).await?;
+    Ok((row.filter(|r| r.code == other).map(|r| (field.into(), moment(r.plan, there))), asked))
+}
+
 /// What belongs to the end of a flight, and goes with its last leg.
 const LANDING: [&str; 7] = ["to", "to_terminal", "to_gate", "belt", "arrives", "arrived", "landed"];
 /// `r`: as it is in the store, without what the services said, for that is never copied.
