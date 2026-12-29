@@ -90,7 +90,7 @@ pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String)
 enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
-enum Ask { Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), Delete(String) }
+enum Ask { Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), /** A flight that was only looked at, into a trip. */ Add(String), Delete(String) }
 /// Meeting the other devices on the user's server.
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
@@ -430,6 +430,13 @@ impl App_ {
     fn back(&mut self, window: &Window, cx: &mut Context<Self>) {
         if let Some((page, at)) = self.past.pop() { self.enter(page, at, window, cx) }
     }
+    /// Closes what is open on the page first, such as a point on the way of a plane, and only then leaves it. False if there was nothing to close or leave.
+    fn step_back(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        if self.close_modal(cx) || self.ask.take().is_some() || std::mem::take(&mut self.splitting) || self.shown.at.take().is_some() { cx.notify(); return true }
+        if self.past.is_empty() { return false }
+        self.back(window, cx);
+        true
+    }
     fn enter(&mut self, page: Page, scroll: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         self.counting = false;
         self.chosen.forget();
@@ -529,7 +536,7 @@ impl Render for App_ {
             let id = id_of(&Button::Back);
             let level = self.level(id);
             div().h(px(46.)).flex().items_center().gap_3()
-                .child(div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| a.back(w, cx)))))
+                .child(div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| { a.step_back(w, cx); }))))
                 .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
         };
         let mut asked = self.asked(look, window, cx);
@@ -714,9 +721,7 @@ impl Render for App_ {
             .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
                 // Also the back button of Android, which closes the app unless told that something came of it.
                 "escape" => {
-                    let open = a.close_modal(cx) || a.ask.take().is_some() || std::mem::take(&mut a.splitting) || a.shown.at.take().is_some();
-                    if open { cx.notify() } else if a.past.is_empty() { return } else { a.back(w, cx) }
-                    cx.stop_propagation();
+                    if a.step_back(w, cx) { cx.stop_propagation() }
                 }
                 "f" if e.keystroke.modifiers.secondary(cx) => { a.go(Page::Trips, w, cx); a.scroll.set_offset(Point::default()); w.focus(&a.search.read(cx).focus.clone(), cx) }
                 "z" if e.keystroke.modifiers.secondary(cx) => a.undo(w, cx),

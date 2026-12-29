@@ -516,12 +516,16 @@ impl App_ {
                 picks.push(("away".into(), tr("Take it away from here").into(), String::new()));
                 (tr("What is it?"), None, None)
             }
-            Ask::Move(item) => {
+            Ask::Move(item) | Ask::Add(item) => {
                 let (this, from) = (d.get(item)?, d.begins(d.get(item)?).map(|m| m.local.date()));
-                let far = |t: &Trip| match (t.start, from) { (Some(a), Some(b)) => a.since(b).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
+                // The days from it to the nearest day of the trip.
+                let far = |t: &Trip| match (t.start.or(t.end), t.end.or(t.start), from) { (Some(a), Some(z), Some(on)) => on.since(on.clamp(a, z.max(a))).map_or(i32::MAX, |s| s.get_days().abs()), _ => i32::MAX };
                 let mut near: Vec<_> = d.trips.iter().filter(|t| t.away.is_none() && Some(t.id.as_str()) != this.text("trip")).collect();
                 near.sort_by_key(|t| far(t));
+                let these = near.iter().take_while(|t| far(t) <= 1).count().min(12);
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
+                // Below the trips of those days, above all others.
+                if matches!(ask, Ask::Add(_)) { picks.insert(these, ("new".into(), tr("A new trip").into(), this.text("to").map(|p| d.city(p)).unwrap_or_default())) }
                 (tr("Into which trip?"), None, None)
             }
             Ask::Delete(id) => {
@@ -540,7 +544,9 @@ impl App_ {
                 let Ok(d) = &a.data else { return };
                 let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)),
                     Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) => return,
-                    Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)), Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
+                    Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)),
+                    Ask::Add(item) => match crate::correct::take_in(d, item, Some(id.as_str()).filter(|t| *t != "new"), a.today) { Ok(steps) => (tr("Flight added.").to_string(), steps), Err(e) => return a.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx) },
+                    Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
                 // The page of what was edited is over.
                 if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
                 a.change(text, steps, w, cx)
@@ -562,11 +568,13 @@ impl App_ {
                 .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
     }
 
-    /// To correct a thing, and its booking if it has one.
+    /// To correct a thing, and its booking if it has one. A flight that was only looked at is nobody's: it is added to a trip first.
     pub(super) fn edit_pills(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
         let booking = self.data.as_ref().ok().and_then(|d| Some(d.get(d.get(item)?.text("booking")?)?.id.clone()));
         let id = item.to_string();
-        let change = self.pill(Button::Edit(id.clone()), tr("Edit"), false, look, move |a, w, cx| a.go(Page::Edit(id.clone()), w, cx), cx);
+        let looked = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(crate::board::looked_at));
+        let change = if looked { self.pill(Button::Edit(id.clone()), tr("Add"), true, look, move |a, w, cx| a.ask(Ask::Add(id.clone()), w, cx), cx) }
+            else { self.pill(Button::Edit(id.clone()), tr("Edit"), false, look, move |a, w, cx| a.go(Page::Edit(id.clone()), w, cx), cx) };
         (change, booking.map(|b| self.pill(Button::Edit(b.clone()), tr("Booking"), false, look, move |a, w, cx| a.go(Page::Edit(b.clone()), w, cx), cx)))
     }
     pub(super) fn item_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {

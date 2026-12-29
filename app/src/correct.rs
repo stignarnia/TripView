@@ -5,7 +5,7 @@ use anyhow::Result;
 use jiff::{ToSpan, civil::Date};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use tripview_core::{Moment, Record, airports, kinds::{self, Shape, TRAVELLER, Type}, new_id};
+use tripview_core::{Moment, Record, airports, kinds::{self, ME, Shape, TRAVELLER, Type}, new_id};
 
 /// How a field is typed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -282,6 +282,24 @@ pub fn hand_over(d: &Data, item: &str, trip: &str) -> Vec<Step> {
     stretch(d, trip, Some((item, first, on(d.ends(r)).or(first))), &mut out);
     out
 }
+/// Puts a flight that was only looked at into a trip, with all who are on that, or into a new one of the user's own, named after where it goes.
+pub fn take_in(d: &Data, item: &str, trip: Option<&str>, today: Date) -> Result<Vec<Step>> {
+    let Some(r) = d.get(item).filter(|r| r.text("trip").is_none()) else { return Ok(vec![]) };
+    let (mut out, who) = match trip.and_then(|t| d.trip(t)) {
+        Some(t) => (hand_over(d, item, &t.id), t.people.clone()),
+        None => {
+            let on = |m: Option<Moment>| m.map(|m| m.local.date());
+            let (first, last) = (on(d.begins(r)), on(d.ends(r)));
+            let first = first.or(last).unwrap_or(today);
+            let (to, mut out) = (r.text("to").unwrap_or_default(), vec![]);
+            let trip = crate::add::in_trip(d, None, first, last.unwrap_or(first).max(first), d.city(to), to, ME, &mut out)?;
+            out.push(set(item, "trip", json!(trip)));
+            (out, vec![ME.to_string()])
+        }
+    };
+    out.extend(who.iter().map(|p| set(item, &format!("people/{p}"), json!(true))));
+    Ok(out)
+}
 /// Takes it away, a trip with all that is in it. It can be brought back.
 pub fn delete(d: &Data, id: &str) -> Vec<Step> {
     let mut out: Vec<Step> = d.trip(id).into_iter().flat_map(|t| &t.items).cloned().map(Step::Delete).collect();
@@ -294,7 +312,7 @@ pub fn delete(d: &Data, id: &str) -> Vec<Step> {
 mod tests {
     use super::*;
     use crate::edit::apply;
-    use tripview_core::{Store, kinds::ME};
+    use tripview_core::Store;
     fn data(s: &Store) -> Data { Data::from(s, std::env::temp_dir().join(format!("tripview-correct-{}", std::process::id()))).unwrap() }
     fn store() -> Store {
         let mut s = Store::in_memory().unwrap();
@@ -323,6 +341,29 @@ mod tests {
     }
     fn local(s: &Store, id: &str, k: &str) -> String { let m = s.record(id).unwrap().unwrap().moment(k).unwrap(); format!("{} {}", m.local.strftime("%d %H:%M"), m.zone.unwrap_or_default()) }
 
+    #[test]
+    fn a_flight_looked_at_goes_into_a_trip() {
+        let mut s = store(); let id = "flight:board-XX5-2030-03-09-LIN";
+        s.edit(|e| { e.set("trip:1", "people/person:b", true)?; e.set(id, "number", "XX5")?; e.set(id, "from", "place:LIN")?; e.set(id, "to", "place:OSL")?; e.set(id, "departs", json!({ "local": "2030-03-09T10:00:00", "zone": "Europe/Rome" })) }).unwrap();
+        let today: Date = "2030-03-09".parse().unwrap();
+        let on = |d: &Data| d.get(id).unwrap().members("people").map(String::from).collect::<Vec<_>>();
+        // Into one that is there: it grows by a day, and all who are on it are on the flight.
+        let steps = take_in(&data(&s), id, Some("trip:1"), today).unwrap(); let undo = apply(&mut s, &steps).unwrap();
+        let d = data(&s); let t = d.trip("trip:1").unwrap();
+        assert_eq!((t.end.unwrap().to_string().as_str(), t.items.contains(&id.to_string()), on(&d)), ("2030-03-09", true, vec!["person:b".to_string(), ME.to_string()]));
+        // One that is in a trip is not taken again.
+        assert!(take_in(&d, id, None, today).unwrap().is_empty());
+        apply(&mut s, &undo).unwrap();
+        let d = data(&s);
+        assert!(crate::board::looked_at(d.get(id).unwrap()) && on(&d).is_empty() && d.trip("trip:1").unwrap().end.unwrap().to_string() == "2030-03-08");
+        // Into a new one.
+        let before = d.trips.len();
+        let undo = apply(&mut s, &take_in(&d, id, None, today).unwrap()).unwrap();
+        let d = data(&s); let t = d.trip(d.get(id).unwrap().text("trip").unwrap()).unwrap();
+        assert_eq!((d.trips.len(), t.name.as_str(), t.owner.as_str(), t.start, t.end, on(&d)), (before + 1, "OSL", ME, Some(today), Some(today), vec![ME.to_string()]));
+        apply(&mut s, &undo).unwrap();
+        assert_eq!(data(&s).trips.len(), before);
+    }
     #[test]
     fn nothing_is_written_that_was_not_changed() {
         let mut s = store(); let before = s.record("flight:1").unwrap();
