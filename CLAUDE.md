@@ -6,6 +6,7 @@ This is a fresh start. The old HTML/JS/Python prototype is only in git history (
 ## Decisions
 
 - **This file is the plan.** `README.md` is for people and describes the finished app: keep it true to the plan, and look here for what exists. Both are brought up to date with every change that makes a line of them untrue, in the same commit.
+- **Work goes straight to `main`.** No branches and no pull requests, in cloud sessions too, unless the user asks for one.
 - **Linux and Android**, from the same code. A good build is opened on the PC, and installed on the user's phone when it is connected.
 - **The trip is the unit, not the flight.** Friends and family are an area of their own, not a label.
 - **Serverless.** No backend. Devices sync through the user's own WebDAV server.
