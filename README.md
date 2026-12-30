@@ -90,7 +90,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"now","argu
 
 ## Your data stays yours
 
-There is no TripView account and no TripView server. Your devices sync through **your own WebDAV server**, such as Nextcloud.
+There is no TripView account and no TripView server. Your devices sync through **your own server**: a WebDAV folder, such as Nextcloud's, or [Cloudreve](https://github.com/cloudreve/cloudreve).
 
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Files anyone can read.** On your server and in the export, each trip is one plain JSON file. Make your own view of your trips out of them: [FORMAT.md](FORMAT.md) tells how.
@@ -109,7 +109,7 @@ There is no TripView account and no TripView server. Your devices sync through *
 ## Getting started
 
 1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
-2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them.
+2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them, or sign in to your Cloudreve, where an admin registers TripView once.
 3. For live flights, open **Settings → Flights to come** and enter your key once. Your other devices receive it through sync.
 
 ### Finding your way on the map

@@ -1,11 +1,12 @@
-//! The user's WebDAV server: is it there, does it let us in, can it do what sync needs, and the few things sync asks of it.
+//! The user's server: is it there, does it let us in, can it do what sync needs, and the few things sync asks of it. Here for WebDAV; a Cloudreve does the same in `cloud.rs`.
+use crate::cloud::Cloud;
 use reqwest::{Client, Method, StatusCode, redirect::Policy};
 use std::{error::Error, net::{IpAddr, SocketAddr, ToSocketAddrs}, sync::Arc, time::Duration};
 
 /// What is wrong, in words for the user, with what the server said if that helps.
 #[derive(Debug, PartialEq)]
 pub struct Problem(pub &'static str, pub String);
-fn no(what: &'static str) -> Problem { Problem(what, String::new()) }
+pub(crate) fn no(what: &'static str) -> Problem { Problem(what, String::new()) }
 
 #[derive(Debug, PartialEq)]
 pub struct Works {
@@ -64,7 +65,7 @@ impl reqwest::dns::Resolve for OnlyOwn {
 fn may_be_open(ip: IpAddr) -> bool { ip.to_canonical().is_loopback() || is_local(ip) }
 
 /// Every connection to the server is made by this one. Without https it reaches only the user's own network, and goes through no proxy, which could be anywhere.
-fn client(url: &reqwest::Url, limits: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder) -> Result<Client, Problem> {
+pub(crate) fn client(url: &reqwest::Url, limits: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder) -> Result<Client, Problem> {
     // A redirect could send the password somewhere else.
     let mut b = limits(Client::builder()).redirect(Policy::none()).user_agent("TripView");
     if url.scheme() != "https" {
@@ -85,14 +86,17 @@ pub struct Listed { pub name: String, pub tag: Option<String>, pub size: Option<
 
 /// The server, once it is known to work. "It is not there" is an answer (None); that the server cannot be asked is a problem.
 #[derive(Clone)]
-pub struct Server { client: Client, url: reqwest::Url, user: String, password: String, shared: bool }
+pub struct Server { client: Client, url: reqwest::Url, user: String, password: String, shared: bool, cloud: Option<Arc<Cloud>> }
 
 impl Server {
     pub fn new(url: reqwest::Url, user: &str, password: &str) -> Result<Self, Problem> {
         // No limit on the whole: a large document may take its time, as long as something moves.
         let client = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?;
-        Ok(Self { client, url, user: user.into(), password: password.into(), shared: false })
+        Ok(Self { client, url, user: user.into(), password: password.into(), shared: false, cloud: None })
     }
+    /// A Cloudreve, spoken to in its own way. Its address has a mark, so that nobody takes it for the WebDAV folder there.
+    pub fn of_cloud(cloud: Arc<Cloud>) -> Result<Self, Problem> { let mut url = cloud.base().clone(); url.set_fragment(Some("cloudreve")); let mut s = Self::new(url, "", "")?; (s.shared, s.cloud) = (true, Some(cloud)); Ok(s) }
+    pub fn cloud(&self) -> Option<&Arc<Cloud>> { self.cloud.as_ref() }
     pub fn url(&self) -> &str { self.url.as_str() }
 
     async fn ask(&self, method: &str, path: &str, more: impl FnOnce(reqwest::RequestBuilder) -> reqwest::RequestBuilder) -> Result<reqwest::Response, Problem> {
@@ -107,6 +111,7 @@ impl Server {
 
     /// The files in a folder, without the folders in it. None if there is no such folder.
     pub async fn list(&self, folder: &str) -> Result<Option<Vec<Listed>>, Problem> {
+        if let Some(c) = &self.cloud { return c.list(folder).await }
         const WANTED: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getcontentlength/></d:prop></d:propfind>"#;
         let answer = self.ask("PROPFIND", &format!("{folder}/"), |r| r.header("Depth", "1").header("Content-Type", "application/xml; charset=utf-8").body(WANTED)).await?;
         match answer.status() {
@@ -117,6 +122,7 @@ impl Server {
     }
 
     pub async fn make_folder(&self, folder: &str) -> Result<(), Problem> {
+        if let Some(c) = &self.cloud { return c.make_folder(folder).await }
         match self.ask("MKCOL", &format!("{folder}/"), |r| r).await?.status() {
             s if s.is_success() || s == StatusCode::METHOD_NOT_ALLOWED => Ok(()), // the latter: another device was faster
             StatusCode::NOT_FOUND | StatusCode::CONFLICT => Err(no("There is no such folder on the server.")),
@@ -125,6 +131,7 @@ impl Server {
     }
 
     pub async fn read(&self, path: &str) -> Result<Option<Vec<u8>>, Problem> {
+        if let Some(c) = &self.cloud { return c.read(path).await }
         let answer = self.ask("GET", path, |r| r).await?;
         match answer.status() {
             StatusCode::OK => Ok(Some(answer.bytes().await.map_err(lost)?.to_vec())),
@@ -135,6 +142,7 @@ impl Server {
 
     /// Returns the tag of what was written, if the server says it.
     pub async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<Option<String>, Problem> {
+        if let Some(c) = &self.cloud { return c.write(path, bytes).await }
         let answer = self.ask("PUT", path, |r| r.body(bytes)).await?;
         if !answer.status().is_success() { return Err(Problem("The folder can be read but not written.", answer.status().to_string())) }
         Ok(answer.headers().get("ETag").and_then(|t| t.to_str().ok()).map(Into::into))
@@ -147,6 +155,7 @@ impl Server {
     pub fn is_shared(&self) -> bool { self.shared }
     /// Writes a file that was made from the version with this tag, or from none. None: another device was first. Where each device has its own files, there is nobody to be first.
     pub async fn write_over(&self, path: &str, bytes: Vec<u8>, from: Option<&str>) -> Result<Option<Option<String>>, Problem> {
+        if let Some(c) = &self.cloud { return c.write_over(path, bytes, from).await }
         if !self.shared { return self.write(path, bytes).await.map(Some) }
         let answer = self.ask("PUT", path, |r| match from { Some(t) => r.header("If-Match", t), None => r.header("If-None-Match", "*") }.body(bytes)).await?;
         match answer.status() {
@@ -158,6 +167,7 @@ impl Server {
 
     /// Writes a file only if there is none. False: another device was faster.
     pub async fn claim(&self, path: &str, bytes: Vec<u8>) -> Result<bool, Problem> {
+        if let Some(c) = &self.cloud { return c.claim(path, bytes).await }
         match self.ask("PUT", path, |r| r.header("If-None-Match", "*").body(bytes)).await?.status() {
             s if s.is_success() => Ok(true),
             StatusCode::PRECONDITION_FAILED => Ok(false),
@@ -166,6 +176,7 @@ impl Server {
     }
     /// It does not matter if it is gone already.
     pub async fn remove(&self, path: &str) -> Result<(), Problem> {
+        if let Some(c) = &self.cloud { return c.remove(path).await }
         match self.ask("DELETE", path, |r| r).await?.status() {
             s if s.is_success() || s == StatusCode::NOT_FOUND => Ok(()),
             s => Err(Problem("Files cannot be removed from the folder.", s.to_string())),
@@ -186,11 +197,11 @@ fn listed(xml: &str) -> Result<Vec<Listed>, Problem> {
 }
 
 /// No connection: Android only lets it time out when the permission is missing, so that is looked at here.
-async fn unreached(url: &reqwest::Url, e: reqwest::Error) -> Problem {
+pub(crate) async fn unreached(url: &reqwest::Url, e: reqwest::Error) -> Problem {
     if !crate::home_allowed() && at_home(url).await { return no("Android does not let TripView into your local network. Allow it in the settings of the phone, under nearby devices.") }
     lost(e)
 }
-fn lost(e: reqwest::Error) -> Problem {
+pub(crate) fn lost(e: reqwest::Error) -> Problem {
     if std::iter::successors(e.source(), |e| (*e).source()).any(|e| e.is::<Open>()) { return no(OPEN) }
     Problem("The server cannot be reached.", if e.is_timeout() { "timeout".into() } else { e.source().map_or(e.to_string(), |s| s.to_string()) })
 }

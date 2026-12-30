@@ -37,6 +37,7 @@ mod maps;
 mod motion;
 mod export;
 mod sync;
+mod cloud;
 mod two;
 mod ui;
 mod taps;

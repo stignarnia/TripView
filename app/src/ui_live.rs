@@ -133,6 +133,7 @@ impl App_ {
             };
             let _ = this.update_in(cx, |a, w, cx| {
                 a.sync.busy = false;
+                a.keep_login(w, cx);
                 if !still(a) { return a.sync_now(w, cx) }
                 let again = a.sync.dirty; // changed while we were talking
                 match done.and_then(|s| match (s, &a.store) { (Some(s), Some(store)) => sync::sent(store, &url, &s).map(|_| Some(s)).map_err(|e| format!("{e:#}")), _ => Ok(None) }) {
@@ -285,7 +286,7 @@ impl App_ {
                         match (saved, kept) {
                             (Some(Err(e)), _) => Server::Bad(say("That did not work: {}", &[&format!("{e:#}")])),
                             (_, Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
-                            _ => { found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good("It works, and it is saved.") }
+                            _ => { a.forget_cloud(cx); found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good("It works, and it is saved.") }
                         }
                     }
                     Ok(Err(p)) => Server::Bad(if p.1.is_empty() { tr(p.0).into() } else { format!("{} ({})", tr(p.0), p.1) }),
@@ -296,16 +297,6 @@ impl App_ {
             });
         }).detach();
     }
-    pub(super) fn forget(&mut self, cx: &mut Context<Self>) {
-        let Some(s) = &self.store else { return };
-        if let Ok(Some(old)) = s.here("dav_address") { if !old.is_empty() { cx.delete_credentials(&old).detach_and_log_err(cx) } }
-        for k in ["dav_address", "dav_user"] { if let Err(e) = s.set_here(k, "") { log::error!("{e:#}") } }
-        for f in [&self.address, &self.user, &self.password] { f.update(cx, |f, cx| f.set("", cx)) }
-        self.sync = Sync { busy: self.sync.busy, dirty: true, ..Default::default() };
-        self.server = Server::Good("Forgotten.");
-        cx.notify();
-    }
-
     pub(super) fn watch_flights(&mut self, window: &Window, cx: &mut Context<Self>) {
         // A tour for photographs asks nobody.
         // What is asked for a flight of a board is the same question: its answer first.

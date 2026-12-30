@@ -15,7 +15,7 @@ use tripview_core::{Files, Store, parcels::{self, NOW}};
 
 pub(crate) const FILES: &str = "files";
 const TAKEN: &str = "taken";
-/// So many files are asked for at once.
+/// So many files are asked for at once. A Cloudreve is written to one after the other: with SQLite below it, it refuses two at the same moment.
 const AT_ONCE: usize = 6;
 
 /// What this device remembers of the server. All of it may be forgotten: then more is asked than needed, and nothing is lost.
@@ -25,6 +25,8 @@ pub struct Seen {
     tags: BTreeMap<String, String>,
     /// What the files hold there that this device writes, by their paths: its own, or on a shared server all it holds.
     mine: BTreeMap<String, String>,
+    /// Files all devices share that could not be read, with their tags: whoever knows what is in them writes them anew. One that was just made is empty for a moment.
+    broken: BTreeMap<String, String>,
     /// Files of a newer version of the app, which are not touched.
     closed: BTreeSet<String>,
     /// The parcels that lie there, held here or not.
@@ -42,9 +44,9 @@ impl Seen {
         if v["at"] != url { return Ok(Self::default()) } // another server knows other things
         let map = |k: &str| v[k].as_object().into_iter().flatten().filter_map(|(k, t)| Some((k.clone(), t.as_str()?.to_string()))).collect();
         let set = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
-        Ok(Self { tags: map("tags"), mine: map("mine"), closed: set("closed"), there: set("there"), whole: set("whole"), files: set("files"), list: v["list"].as_str().unwrap_or_default().into() })
+        Ok(Self { tags: map("tags"), mine: map("mine"), broken: map("broken"), closed: set("closed"), there: set("there"), whole: set("whole"), files: set("files"), list: v["list"].as_str().unwrap_or_default().into() })
     }
-    fn save(&self, store: &Store, url: &str) -> Result<()> { store.set_here(SEEN, &json!({ "at": url, "tags": self.tags, "mine": self.mine, "closed": self.closed, "there": self.there, "whole": self.whole, "files": self.files, "list": self.list }).to_string()) }
+    fn save(&self, store: &Store, url: &str) -> Result<()> { store.set_here(SEEN, &json!({ "at": url, "tags": self.tags, "mine": self.mine, "broken": self.broken, "closed": self.closed, "there": self.there, "whole": self.whole, "files": self.files, "list": self.list }).to_string()) }
 }
 const SEEN: &str = "seen";
 
@@ -99,9 +101,9 @@ pub(crate) fn open(path: &str, bytes: &[u8]) -> Result<format::Sheet> {
     Ok(s)
 }
 /// Several things at once, in no order. The first problem ends it.
-async fn all<T: Send + 'static, F: Future<Output = Result<T, Problem>> + Send + 'static>(todo: Vec<F>) -> Result<Vec<T>, Problem> {
+async fn all<T: Send + 'static, F: Future<Output = Result<T, Problem>> + Send + 'static>(at_once: usize, todo: Vec<F>) -> Result<Vec<T>, Problem> {
     let (mut out, mut on, mut todo) = (vec![], tokio::task::JoinSet::new(), todo.into_iter());
-    for f in todo.by_ref().take(AT_ONCE) { on.spawn(f); }
+    for f in todo.by_ref().take(at_once) { on.spawn(f); }
     while let Some(done) = on.join_next().await {
         out.push(done.map_err(|e| Problem("The server cannot be reached.", e.to_string()))??);
         if let Some(f) = todo.next() { on.spawn(f); }
@@ -127,7 +129,7 @@ pub async fn pull(server: &Server, want: Want) -> Result<Pulled, Problem> {
             let s = server.clone(); todo.push(async move { Ok((s.read(&path).await?, path, f.tag)) });
         }
     }
-    for (bytes, path, tag) in all(todo).await? {
+    for (bytes, path, tag) in all(AT_ONCE, todo).await? {
         // Gone since it was listed: as if it had not been there.
         let Some(bytes) = bytes else { out.listed.remove(&path); continue };
         out.theirs.push(Theirs { sheet: open(&path, &bytes), path, tag });
@@ -145,6 +147,7 @@ pub fn take_in(store: &mut Store, url: &str, pulled: Pulled, today: Date) -> Res
     seen.tags.retain(|p, _| pulled.unseen(p) || p == LIST || pulled.listed.contains(p));
     seen.mine.retain(|p, _| pulled.unseen(p) || pulled.listed.contains(p));
     seen.closed.retain(|p| pulled.unseen(p) || pulled.listed.contains(p));
+    seen.broken.retain(|p, _| pulled.unseen(p) && pulled.listed.contains(p));
     if !pulled.list.1 { seen.list.clear(); seen.tags.remove(LIST); }
     if let Some((print, tag)) = pulled.list.0 { seen.list = print; match tag { Some(t) => { seen.tags.insert(LIST.into(), t); } None => { seen.tags.remove(LIST); } } }
     seen.there.retain(|p| !pulled.looked && parcels::is_looked(p));
@@ -158,7 +161,7 @@ pub fn take_in(store: &mut Store, url: &str, pulled: Pulled, today: Date) -> Res
         match t.sheet.and_then(|s| { if ours { seen.mine.insert(t.path.clone(), format::print(&s)); } store.merge(&s.entries) }) {
             Ok(c) => { changed.extend(c); match t.tag { Some(tag) => { seen.tags.insert(t.path, tag); } None => { seen.tags.remove(&t.path); } } }
             // One of ours that is damaged is written anew, over the very version that was read. What another device had put there, that device still has.
-            Err(_) if ours && !newer => { seen.mine.insert(t.path.clone(), String::new()); if let (true, Some(tag)) = (pulled.shared, t.tag) { seen.tags.insert(t.path, tag); } else { seen.tags.remove(&t.path); } }
+            Err(_) if ours && !newer => { seen.tags.remove(&t.path); if pulled.shared { seen.mine.remove(&t.path); bad.insert(spot.parcel); if let Some(tag) = t.tag { seen.broken.insert(t.path, tag); } } else { seen.mine.insert(t.path, String::new()); } }
             Err(e) => { if newer { seen.closed.insert(t.path.clone()); } seen.tags.remove(&t.path); bad.insert(spot.parcel); troubles.push(Trouble { file: t.path, why: format!("{e:#}") }) }
         }
     }
@@ -191,7 +194,7 @@ pub fn pack(store: &mut Store, url: &str, shared: bool, look: bool, today: Date)
     let gone = seen.mine.keys().filter(|p| !texts.contains_key(*p) && !seen.closed.contains(*p) && parcel_of(p).is_some_and(|p| p == NOW || held.contains(&p))).cloned().collect();
     let files = texts.into_iter().filter(|(p, t)| !seen.closed.contains(p) && !seen.mine.get(p).is_some_and(|m| format::does(m, &t.1))).map(|(path, (text, print))| {
         let count = |p: &str| p.split(' ').nth(3).and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
-        Sheaf { more: count(&print) > seen.mine.get(&path).map_or(0, |m| count(m)), from: seen.tags.get(&path).cloned(), path, text, print }
+        Sheaf { more: count(&print) > seen.mine.get(&path).map_or(0, |m| count(m)), from: seen.tags.get(&path).or(seen.broken.get(&path)).cloned(), path, text, print }
     }).collect();
     let list = Some(format::list(&records, &format::names(&records), shared, today)?).filter(|l| print(l.as_bytes()) != seen.list);
     let documents: BTreeSet<String> = records.iter().filter(|r| r.kind() == "file" && !r.is_deleted()).map(|r| r.id.clone()).collect();
@@ -223,7 +226,7 @@ pub async fn push(server: &Server, pack: Pack, here: &Files) -> Result<Sent, Pro
     let (more, less): (Vec<_>, Vec<_>) = pack.files.into_iter().partition(|f| f.more);
     for files in [more, less] {
         let todo = files.into_iter().map(|f| { let s = server.clone(); async move { Ok((s.write_over(&f.path, f.text.into_bytes(), f.from.as_deref()).await?, f.path, f.print)) } }).collect();
-        for (done, path, print) in all(todo).await? { match done { Some(tag) => out.mine.push((path, print, tag)), None => out.again = true } }
+        for (done, path, print) in all(if server.is_shared() { 1 } else { AT_ONCE }, todo).await? { match done { Some(tag) => out.mine.push((path, print, tag)), None => out.again = true } }
         if out.again { return Ok(out) }
     }
     for path in pack.gone { server.remove(&path).await?; out.gone.push(path) }
@@ -288,7 +291,7 @@ pub async fn verify(server: &Server, l: Leaving) -> Result<Leaving, Problem> {
     let mut out = Leaving { parcels: vec![], documents: vec![] };
     for (p, files) in l.parcels {
         let todo = files.iter().map(|(path, print)| { let (s, path, print) = (server.clone(), path.clone(), print.clone()); async move { Ok(s.read(&path).await?.is_some_and(|b| open(&path, &b).is_ok_and(|s| holds_the_same(&format::print(&s), &print)))) } }).collect();
-        if all(todo).await?.into_iter().all(|good| good) { out.parcels.push((p, files)) }
+        if all(AT_ONCE, todo).await?.into_iter().all(|good| good) { out.parcels.push((p, files)) }
     }
     let there = sizes(server.list(FILES).await?.unwrap_or_default());
     out.documents = l.documents.into_iter().filter(|(id, size)| there.get(id) == Some(&Some(*size))).collect();
@@ -365,7 +368,7 @@ pub fn sent(store: &Store, url: &str, s: &Sent) -> Result<()> {
     if s.mine.is_empty() && s.gone.is_empty() && s.list.is_none() && s.there.is_none() { return Ok(()) }
     let mut seen = Seen::load(store, url)?;
     for (path, print, tag) in &s.mine {
-        seen.mine.insert(path.clone(), print.clone());
+        seen.mine.insert(path.clone(), print.clone()); seen.broken.remove(path);
         seen.there.extend(parcel_of(path));
         // Without a tag we read our own file once more next time.
         match tag { Some(t) => { seen.tags.insert(path.clone(), t.clone()); } None => { seen.tags.remove(path); } }
@@ -478,6 +481,8 @@ mod tests {
         a.say("trip:1", "name", "X"); a.well(&p); b.well(&p);
         let path = file(&p, &a, "trips/now-1"); let whole = p.state().files[&path].0.clone();
         p.state().files.insert(path.clone(), (b"half".to_vec(), 50)); b.well(&p); assert_eq!(p.state().files[&path].0, whole);
+        // Just made by another device, and not written yet: it is not taken away, and nobody complains.
+        p.state().files.insert("/dav/trips/now-new.json".into(), (vec![], 1)); for _ in 0..2 { a.well(&p); assert!(p.state().files.contains_key("/dav/trips/now-new.json")); } p.state().files.remove("/dav/trips/now-new.json");
         let newer = String::from_utf8(whole).unwrap().replacen("\"tripview\": 2", "\"tripview\": 99", 1).into_bytes();
         p.state().files.insert(path.clone(), (newer.clone(), 60)); b.say("trip:1", "note", "mine");
         for _ in 0..2 { assert_eq!(b.round(&p).unwrap().1.len(), 1); assert_eq!(p.state().files[&path].0, newer); }
@@ -720,6 +725,26 @@ mod tests {
         assert_eq!(wait(tidy(&s, at("2029-01-01T01:00:00Z"))).unwrap(), 1);
         assert_eq!(wait(take(&s, "again", "c", at("2029-01-01T01:00:00Z"))).unwrap(), None);
         assert_eq!(wait(tidy(&s, at("2029-01-01T02:00:00Z"))).unwrap(), 2);
+    }
+    /// The same with a real Cloudreve on this computer, one of one's own to try things on: `TRIP_CLOUD=file` as in `cloud.rs`, with a `refresh` too. Everything in its folder TripView is taken away first.
+    #[test]
+    #[ignore = "needs a copy of real data, and a Cloudreve to try things on"]
+    fn a_copy_of_real_data_lives_on_a_real_cloudreve() {
+        let v: Value = serde_json::from_slice(&std::fs::read(std::env::var("TRIP_CLOUD").unwrap()).unwrap()).unwrap(); let k = |k: &str| v[k].as_str().unwrap();
+        assert!(k("address").contains("127.0.0.1"), "never a server in use"); let today = today();
+        let s = { let c = crate::cloud::Cloud::new(address(k("address")).unwrap(), crate::cloud::App { id: k("id").into(), secret: k("secret").into() }, k("refresh")).unwrap(); Server::of_cloud(std::sync::Arc::new(c)).unwrap() }; let url = s.url().to_string();
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+        rt.block_on(async { for f in [TRIPS, COMMON, SETTINGS, LOOKED, FILES] { let all = s.list(f).await.unwrap().unwrap_or_default().into_iter().map(|x| { let (s, p) = (s.clone(), format!("{f}/{}", x.name)); async move { s.remove(&p).await } }).collect(); super::all(1, all).await.unwrap(); } });
+        let round = |d: &mut Device| for _ in 0..3 {
+            let t0 = std::time::Instant::now(); let pulled = rt.block_on(pull(&s, want(&mut d.store, &url, true, today).unwrap())).unwrap(); let n = pulled.theirs.len();
+            let t = take_in(&mut d.store, &url, pulled, today).unwrap(); assert!(t.troubles.is_empty(), "{:?}", t.troubles);
+            let sent_ = rt.block_on(push(&s, pack(&mut d.store, &url, true, true, today).unwrap(), &d.files)).unwrap(); assert!(sent_.troubles.is_empty() && !sent_.again, "{:?}", sent_.troubles); sent(&d.store, &url, &sent_).unwrap();
+            println!("a round: {n} files read, {} written, {:?}", sent_.mine.len(), t0.elapsed());
+        };
+        let f = PathBuf::from(std::env::var("TRIP_COPY").unwrap()); let mut a = Device { store: Store::open(&f.join("tripview.db")).unwrap(), files: Files::open(f.join("files")).unwrap(), folder: f };
+        round(&mut a); let mut b = device(); b.store.keep_all(true).unwrap(); round(&mut b); round(&mut b);
+        assert!(a.all() == b.all(), "the same"); assert!(a.store.all("file").unwrap().iter().all(|f| a.files.size(&f.id) == b.files.size(&f.id)));
+        std::mem::forget(a);
     }
     /// `TRIP_COPY=folder`, with a copy of real data that may be changed: it is split, a new device gets what is to come, and with every year opened all is there again.
     #[test]
