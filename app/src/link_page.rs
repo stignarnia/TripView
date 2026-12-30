@@ -23,10 +23,15 @@ impl App_ {
         let (Some(c), Some(s), Ok(d)) = (self.cloud_now(), &self.store, &self.data) else { return };
         let (Ok(all), today, now) = (s.records(), crate::sync::today(), jiff::Timestamp::now()) else { return };
         let of = |id: &str| all.iter().find(|r| r.id == id);
-        let (want, gone) = links::lacking(&all, today);
         // Turned off: each link is taken back.
-        let off: Vec<(String, Option<String>)> = of(LINKS).filter(|r| !links::is_on(Some(r))).map(|r| r.fields().filter(|f| *f != "on").map(|f| (f.to_string(), links::told(Some(r), f, "link").map(Into::into))).collect()).unwrap_or_default();
+        let told = |f: &str, what: &str| links::told(of(LINKS), f, what).map(String::from);
+        let off: Vec<(String, Option<String>)> = of(LINKS).filter(|r| !links::is_on(Some(r))).map(|r| r.fields().filter(|f| *f != "on").map(|f| (f.to_string(), told(f, "link"))).collect()).unwrap_or_default();
+        let off_list = told("list", "path").filter(|_| !off.is_empty());
         let mut seen: serde_json::Map<String, Value> = s.here("shared_seen").ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        // Once a day each link is looked at again.
+        let every = seen.get("checked").and_then(|x| x.as_i64()).is_none_or(|t| now.as_second() - t > 86400);
+        let (want, gone) = links::lacking(&all, every, today);
+        let (all_new, checking) = (links::lacking(&all, false, today).0.is_empty(), every && !want.is_empty());
         let (mut write, mut end) = (vec![], vec![]);
         let shared = of(SHARED);
         for id in shared.iter().flat_map(|r| r.fields()) {
@@ -36,12 +41,19 @@ impl App_ {
             // One that is not on this device is kept fresh by those that have it.
             let Some(t) = d.trip(id).filter(|t| t.away.is_none()) else { continue };
             let mut v = links::for_others(d, t); let p = print(&v);
-            let (before, linked) = (seen.get(id).and_then(|x| Some((x[0].as_u64()?, x[1].as_i64()?))), links::told(shared, id, "link").is_some());
-            if linked && !links::is_due(before, p, now, t, today) { continue }
+            let (before, linked) = (seen.get(id).and_then(|x| Some((x[0].as_u64()?, x[1].as_i64()?))), links::told(shared, id, "link").map(String::from));
+            if linked.is_some() && !every && !links::is_due(before, p, now, t, today) { continue }
             v["updated"] = json!(now.to_string());
             write.push((id.to_string(), file.to_string(), v.to_string(), p, linked));
         }
-        if want.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() { return }
+        // The list behind the private link, once each trip in it has its own.
+        let mut list = None;
+        if links::is_on(of(LINKS)) && all_new && let (Some(path), Ok(text)) = (told("list", "path"), crate::format::list(&all, &crate::format::names(&all), true, true, today)) {
+            let (p, link) = (print(&json!(text)), told("list", "link"));
+            if link.is_none() || seen.get("list").and_then(|x| x[0].as_u64()) != Some(p) || checking { list = Some((path, text, p, link)) }
+        }
+        if list.is_none() && want.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() { return }
+        let known: std::collections::HashMap<String, (String, String)> = want.iter().filter_map(|w| Some((w.0.clone(), (told(&w.0, "path")?, told(&w.0, "link")?)))).collect();
         self.cloud.tending = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -50,14 +62,22 @@ impl App_ {
                 let work = async {
                     for (id, file) in end { c.remove(&file).await?; steps.push((SHARED, id, Value::Null)) }
                     for (field, link) in off { if let Some(l) = link { c.unlink(&l).await? } steps.push((LINKS, field, Value::Null)) }
+                    if let Some(p) = off_list { c.remove(&p).await? }
+                    if let Some((path, text, p, linked)) = list {
+                        c.write(&path, text.into_bytes()).await?;
+                        let l = c.link(std::slice::from_ref(&path)).await?;
+                        if linked.as_ref() != Some(&l[0]) { steps.push((LINKS, "list".into(), json!({ "path": path, "link": l[0] }))) }
+                        fresh.push(("list".into(), p));
+                    }
                     for (id, file, text, p, linked) in write {
                         c.write(&file, text.into_bytes()).await?;
-                        if !linked { let l = c.link(std::slice::from_ref(&file)).await?; steps.push((SHARED, id.clone(), json!({ "file": file, "link": l[0] }))) }
+                        let l = c.link(std::slice::from_ref(&file)).await?;
+                        if linked.as_ref() != Some(&l[0]) { steps.push((SHARED, id.clone(), json!({ "file": file, "link": l[0] }))) }
                         fresh.push((id, p));
                     }
                     for part in want.chunks(20) {
                         let l = c.link(&part.iter().map(|p| p.1.clone()).collect::<Vec<_>>()).await?;
-                        for ((field, path), link) in part.iter().zip(l) { steps.push((LINKS, field.clone(), json!({ "path": path, "link": link }))) }
+                        for ((field, path), link) in part.iter().zip(l) { if known.get(field) != Some(&(path.clone(), link.clone())) { steps.push((LINKS, field.clone(), json!({ "path": path, "link": link }))) } }
                     }
                     for f in gone { steps.push((LINKS, f, Value::Null)) }
                     Ok(())
@@ -68,6 +88,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, w, cx| {
                 a.cloud.tending = false;
                 let Ok((steps, fresh, bad)) = done else { return };
+                if every && bad.is_none() { seen.insert("checked".into(), json!(now.as_second())); }
                 for (id, p) in fresh { seen.insert(id, json!([p, now.as_second()])); }
                 if let Some(s) = &a.store && let Err(e) = s.set_here("shared_seen", &Value::Object(seen).to_string()) { log::error!("{e:#}") }
                 a.cloud.trouble = bad.map(|p| if p.1.is_empty() { tr(p.0).to_string() } else { format!("{} ({})", tr(p.0), p.1) });
@@ -88,9 +109,8 @@ impl App_ {
         let id = trip.to_string();
         Some(self.pill(Button::Stat("share by link".into()), tr("Share by link"), false, look, move |a, w, cx| {
             if a.cloud_now().is_none() { return a.say_so(tr("Sharing by link needs a Cloudreve as your server: sign in to it in the settings."), cx) }
-            // Nobody can guess it.
-            let Ok(name) = (0..2).map(|_| tripview_core::new_id("s").map(|i| i[2..].to_string())).collect::<anyhow::Result<String>>() else { return };
-            a.wish(SHARED, vec![(id.clone(), json!({ "file": format!("shared/{name}.json") }))], w, cx); a.tend(w, cx);
+            let Ok(file) = links::secret_name() else { return };
+            a.wish(SHARED, vec![(id.clone(), json!({ "file": file }))], w, cx); a.tend(w, cx);
         }, cx))
     }
     pub(super) fn shared_card(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
@@ -168,6 +188,9 @@ impl App_ {
         if on { match link { Some(l) => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } None => out = out.child(div().pt_2().child(soft(tr("The link is being made…")))) } }
         else if link.is_some() { out = out.child(div().pt_2().child(soft(tr("The link is being taken back. Until your server can be reached, it still works.")))) }
         if let Some(t) = self.cloud.trouble.clone() { out = out.child(div().pt_2().text_color(rgb(0xe11d48)).child(t)) }
-        Some(out.child(div().pt_2().flex().child(self.pill(Button::Stat("private link".into()), tr(if on { "Take it back" } else { "Make a private link" }), false, look, move |a, w, cx| { a.wish(LINKS, vec![("on".into(), if on { Value::Null } else { json!(true) })], w, cx); a.tend(w, cx) }, cx))))
+        Some(out.child(div().pt_2().flex().child(self.pill(Button::Stat("private link".into()), tr(if on { "Take it back" } else { "Make a private link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
+            if !on { let Ok(p) = links::secret_name() else { return }; to.push(("list".into(), json!({ "path": p }))) }
+            a.wish(LINKS, to, w, cx); a.tend(w, cx)
+        }, cx))))
     }
 }

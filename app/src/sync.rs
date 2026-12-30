@@ -196,7 +196,7 @@ pub fn pack(store: &mut Store, url: &str, shared: bool, look: bool, today: Date)
         let count = |p: &str| p.split(' ').nth(3).and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
         Sheaf { more: count(&print) > seen.mine.get(&path).map_or(0, |m| count(m)), from: seen.tags.get(&path).or(seen.broken.get(&path)).cloned(), path, text, print }
     }).collect();
-    let list = Some(format::list(&records, &format::names(&records), shared, today)?).filter(|l| print(l.as_bytes()) != seen.list);
+    let list = Some(format::list(&records, &format::names(&records), shared, false, today)?).filter(|l| print(l.as_bytes()) != seen.list);
     let documents: BTreeSet<String> = records.iter().filter(|r| r.kind() == "file" && !r.is_deleted()).map(|r| r.id.clone()).collect();
     let ahead = if store.keeps_all()? { documents.clone() } else { parcels::at_hand(&records, &homes).intersection(&documents).cloned().collect() };
     Ok(Pack { files, gone, list, documents, ahead, there: seen.files, look })

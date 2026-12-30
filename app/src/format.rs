@@ -274,9 +274,10 @@ pub fn does(there: &str, wanted: &str) -> bool {
 }
 
 /// The list of all trips, newest first: what a program looks at to know which there are. It is made only out of what every device has. Where each device writes its own files, a trip has several: then `file` is what their names begin with.
-pub fn list(all: &[Record], names: &Names, shared: bool, today: Date) -> Result<String> {
+/// `links`: the one behind the private link, in which each trip has its own. The other has none.
+pub fn list(all: &[Record], names: &Names, shared: bool, links: bool, today: Date) -> Result<String> {
     let mut out: BTreeMap<String, (Option<String>, Value)> = BTreeMap::new();
-    let links = all.iter().find(|r| r.id == crate::links::LINKS && crate::links::is_on(Some(r)));
+    let links = all.iter().find(|r| links && r.id == crate::links::LINKS && crate::links::is_on(Some(r)));
     let mut put = |id: &str, name: &str, start: Option<&str>, end: Option<&str>, people: Vec<&str>, owner: Option<&str>, parcel: &str| {
         let people: Vec<Value> = people.into_iter().map(|p| json!({ "id": p, "name": name_of(p, names) })).collect();
         let file = format!("{TRIPS}/{parcel}-{}{}", id.trim_start_matches("trip:"), if shared { ".json" } else { "" });

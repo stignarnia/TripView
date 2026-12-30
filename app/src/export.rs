@@ -83,7 +83,7 @@ pub async fn write(server: Option<&Server>, mine: Local, to: &Path, far: &Far, n
         if base.starts_with(TRIPS) { parcels.extend(read_path(&format::path(&base, None)).map(|s| s.parcel)); }
         zip.start_file(format::path(&base, None), how)?; zip.write_all(format::write(&base, None, &own, &names)?.as_bytes())?;
     }
-    zip.start_file(LIST, how)?; zip.write_all(format::list(&records, &names, true, mine.today)?.as_bytes())?;
+    zip.start_file(LIST, how)?; zip.write_all(format::list(&records, &names, true, false, mine.today)?.as_bytes())?;
     for id in &here {
         step();
         let Some(bytes) = files.get(id)? else { continue };

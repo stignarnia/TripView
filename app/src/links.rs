@@ -8,7 +8,10 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use tripview_core::{Record, kinds::{self, Shape}};
 
-/// `on`, `list`, and a field for each trip: `{"path", "link"}`.
+/// The short code in a link of Cloudreve is no secret: it has four or five letters, and nobody limits who tries them all. What protects a file is its name, which has to be right too.
+/// So whatever gets a link has a name nobody can guess: these have 128 bits of chance, and the files of trips 64.
+pub fn secret_name() -> anyhow::Result<String> { Ok(format!("shared/{}.json", (0..2).map(|_| tripview_core::new_id("s").map(|i| i[2..].to_string())).collect::<anyhow::Result<String>>()?)) }
+/// `on`, `list`, and a field for each trip: `{"path", "link"}`. The list is a file of its own, for `common/trips.json` is a name that everybody knows.
 pub const LINKS: &str = "setting:links";
 /// A field for each trip: `{"file", "link"}`, and `over` once it is to end.
 pub const SHARED: &str = "setting:shared";
@@ -22,16 +25,17 @@ pub fn told<'a>(r: Option<&'a Record>, field: &str, what: &str) -> Option<&'a st
 
 /// Every trip that is not deleted, with its file, as the list has them.
 fn files(all: &[Record], today: Date) -> BTreeMap<String, String> {
-    let v: Value = format::list(all, &format::Names::new(), true, today).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let v: Value = format::list(all, &format::Names::new(), true, false, today).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     v["trips"].as_array().into_iter().flatten().filter_map(|t| Some((t["id"].as_str()?.to_string(), t["file"].as_str()?.to_string()))).collect()
 }
 /// What is still to be done for the private link: files that need one, by the field they are kept in, and fields that lead nowhere any more.
 /// A trip that is over gets another file, and with it another link.
-pub fn lacking(all: &[Record], today: Date) -> (Vec<(String, String)>, Vec<String>) {
+/// `every`: all of them, to see whether they still are what is known: a link dies with its file, and the same file gets the same link again.
+pub fn lacking(all: &[Record], every: bool, today: Date) -> (Vec<(String, String)>, Vec<String>) {
     let Some(r) = all.iter().find(|r| r.id == LINKS).filter(|r| is_on(Some(r))) else { return Default::default() };
-    let mut want = files(all, today); want.insert("list".into(), format::LIST.into());
-    let gone = r.fields().filter(|f| *f != "on" && !want.contains_key(*f)).map(Into::into).collect();
-    (want.into_iter().filter(|(k, path)| told(Some(r), k, "path") != Some(path)).collect(), gone)
+    let want = files(all, today);
+    let gone = r.fields().filter(|f| !["on", "list"].contains(f) && !want.contains_key(*f)).map(Into::into).collect();
+    (want.into_iter().filter(|(k, path)| every || told(Some(r), k, "path") != Some(path)).collect(), gone)
 }
 
 /// A trip for other people: where, when, gates and delays. Only what is named here is in it: no booking, seat, name, price, note, document or door code.
@@ -87,16 +91,18 @@ mod tests {
     #[test]
     fn a_link_is_made_once_for_each_file() {
         let mut s = made(); let all = |s: &Store| s.records().unwrap(); let (before, after) = (date(2030, 3, 1), date(2031, 1, 1));
-        assert_eq!(lacking(&all(&s), before), (vec![], vec![]));
+        assert_eq!(lacking(&all(&s), false, before), (vec![], vec![]));
         s.edit(|e| { e.set(LINKS, "on", true)?; e.set(LINKS, "trip:gone", json!({ "path": "x", "link": "y" })) }).unwrap();
-        let (want, gone) = lacking(&all(&s), before); assert_eq!((want, gone), (vec![("list".to_string(), format::LIST.to_string()), ("trip:1".into(), "trips/now-1.json".into())], vec!["trip:gone".to_string()]));
-        s.edit(|e| { e.set(LINKS, "trip:gone", Value::Null)?; e.set(LINKS, "list", json!({ "path": format::LIST, "link": "https://x/f/a" }))?; e.set(LINKS, "trip:1", json!({ "path": "trips/now-1.json", "link": "https://x/f/b" })) }).unwrap();
-        assert_eq!(lacking(&all(&s), before), (vec![], vec![]));
-        let list = format::list(&all(&s), &format::Names::new(), true, before).unwrap(); assert!(list.contains("https://x/f/b"));
+        let (want, gone) = lacking(&all(&s), false, before); assert_eq!((want, gone), (vec![("trip:1".to_string(), "trips/now-1.json".to_string())], vec!["trip:gone".to_string()]));
+        s.edit(|e| { e.set(LINKS, "trip:gone", Value::Null)?; e.set(LINKS, "list", json!({ "path": "shared/a.json", "link": "https://x/f/a" }))?; e.set(LINKS, "trip:1", json!({ "path": "trips/now-1.json", "link": "https://x/f/b" })) }).unwrap();
+        assert_eq!(lacking(&all(&s), false, before), (vec![], vec![]));
+        let list = |links, day| format::list(&all(&s), &format::Names::new(), true, links, day).unwrap(); assert!(list(true, before).contains("https://x/f/b") && !list(false, before).contains("/f/"));
+        assert_eq!(lacking(&all(&s), true, before).0.len(), 1, "looked at again");
         // Over: its file has another name, and the old link is not in the list any more.
         s.edit(|e| e.set("year:2030", "trips", json!([{ "id": "trip:1", "name": "Lisbon", "start": "2030-03-01", "end": "2030-03-08" }]))).unwrap();
-        assert_eq!(lacking(&all(&s), after).0, [("trip:1".to_string(), "trips/2030-1.json".to_string())]);
-        assert!(!format::list(&all(&s), &format::Names::new(), true, after).unwrap().contains("https://x/f/b"));
+        assert_eq!(lacking(&all(&s), false, after).0, [("trip:1".to_string(), "trips/2030-1.json".to_string())]);
+        assert!(!format::list(&all(&s), &format::Names::new(), true, true, after).unwrap().contains("https://x/f/b"));
+        let (a, b) = (secret_name().unwrap(), secret_name().unwrap()); assert!(a != b && a.len() == "shared/.json".len() + 32, "{a}");
     }
     #[test]
     fn it_is_written_again_when_it_must_be() {
