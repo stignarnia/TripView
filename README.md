@@ -9,8 +9,9 @@
 > server.
 > **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
-> the map, wind and turbulence, the weather reports of airports, and
-> comparing yourself with friends.
+> the map, wind and turbulence, the weather reports of airports,
+> comparing yourself with friends, and Cloudreve as a server, with trips shared by link and open to
+> your own programs and assistants.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
