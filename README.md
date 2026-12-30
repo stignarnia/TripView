@@ -97,7 +97,8 @@ There is no TripView account and no TripView server. Your devices sync through *
 > [!IMPORTANT]
 > The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS. A plain `http://` address works only for a server in your own network or VPN. On Android 17 and later, the app asks for permission to reach a server in your local network.
 >
-> Sync is not a backup: a deletion reaches every device. Keep backups of your server.
+> Sync is not a backup: a deletion reaches every device. **Settings → Export and import** puts everything into one zip
+> file, also what is only on your server, and takes it in again. It works without a server too. The file is not encrypted.
 
 ## Getting started
 

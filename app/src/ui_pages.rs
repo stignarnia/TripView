@@ -490,8 +490,9 @@ impl App_ {
             let away = self.pill(Button::ForgetMaps, tr("Take away"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
             div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Maps kept for your trips: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
         });
-        let licences = self.row(16, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your money").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("New places").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), licences]
+        let moving = self.moving_card(look, cx); let moving = self.growing("moving", true, moving.text_sm(), look, cx);
+        let licences = self.row(20, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your money").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("New places").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), self.heading(18, tr("Export and import").to_string(), look), self.come(19, moving), licences]
     }
 
     /// What is being asked, over the panel.
@@ -503,7 +504,9 @@ impl App_ {
         let ask = self.asked.clone()?;
         let Ok(d) = &self.data else { return None };
         let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
+        let taking = self.import_words();
         let (title, note, typed) = match &ask {
+            Ask::Import => { let (what, note) = taking.as_ref()?; picks.push(("yes".into(), tr("Import it").into(), what.clone())); (tr("Import this file?"), Some(note.as_str()), None) }
             Ask::Name(r) => (tr("Rename"), None, Some(if r.starts_with("person:") { tr("Name of the person") } else { tr("Name of the trip") })),
             Ask::Merge(trip) => {
                 let this = d.trip(trip)?;
@@ -544,9 +547,10 @@ impl App_ {
             let inside = div().px_3().py_2().flex().items_center().gap_3().when(person, |e| e.child(face(&id, &name, 28.))).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).truncate().child(name.clone())).when(!sub.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).truncate().child(sub))));
             let ask = ask.clone();
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
+                if ask == Ask::Import { return a.import_now(w, cx) }
                 let Ok(d) = &a.data else { return };
                 let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) => return,
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) | Ask::Import => return,
                     Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)),
                     Ask::Add(item) => match crate::correct::take_in(d, item, Some(id.as_str()).filter(|t| *t != "new"), a.today) { Ok(steps) => (tr("Flight added.").to_string(), steps), Err(e) => return a.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx) },
                     Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };

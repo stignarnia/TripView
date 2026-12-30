@@ -125,11 +125,7 @@ impl App_ {
                 a.sync.bad = taken.troubles.first().map(|t| say("{} could not be read or sent: {}", &[&t.file, &t.why]));
                 if !taken.changed.is_empty() || taken.opened {
                     a.show_again(w, cx); a.bring_what_is_shown(w, cx);
-                    if let Ok(d) = &a.data {
-                        if let Some(l) = d.get("setting:language").and_then(|r| by_code(r.text("value")?)) { speak(l) }
-                        use_miles(d.get("setting:distances").and_then(|r| r.text("value")) == Some("miles"));
-                        use_fahrenheit(d.get(weather::DEGREES).and_then(|r| r.text("value")) == Some("F"));
-                    }
+                    a.heed_settings();
                 }
                 if !taken.back.is_empty() { a.say_so(tr("A trip deleted on another device is back: something in it was changed meanwhile."), cx) }
                 if taken.more { a.sync.more = true }
@@ -174,6 +170,13 @@ impl App_ {
         }).detach();
     }
 
+    /// The language and the units, which may have come from another device or out of a file.
+    pub(super) fn heed_settings(&self) {
+        let Ok(d) = &self.data else { return };
+        if let Some(l) = d.get("setting:language").and_then(|r| by_code(r.text("value")?)) { speak(l) }
+        use_miles(d.get("setting:distances").and_then(|r| r.text("value")) == Some("miles"));
+        use_fahrenheit(d.get(weather::DEGREES).and_then(|r| r.text("value")) == Some("F"));
+    }
     /// Reads everything again, and shows the page as it is now.
     pub(super) fn show_again(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(s) = &self.store else { return };

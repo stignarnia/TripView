@@ -35,6 +35,7 @@ mod above;
 mod logos;
 mod maps;
 mod motion;
+mod export;
 mod sync;
 mod two;
 mod ui;
@@ -174,6 +175,20 @@ pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String>
         let path = env.new_string(path.to_string_lossy()).map_err(|e| e.to_string())?;
         env.call_static_method(&class, if share { jni_str!("share") } else { jni_str!("keep") }, jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"), &[(&activity).into(), (&path).into()])
             .map(|_| ()).map_err(|e| { env.exception_clear(); e.to_string() })
+    })
+}
+
+/// Puts a file among the downloads of the phone. False: this Android is too old for that, and it was offered to other apps, which still have to read it.
+#[cfg(target_os = "android")]
+pub(crate) fn download(path: &std::path::Path) -> Result<bool, String> {
+    use gpui_mobile::android::jni::{activity, find_app_class, with_env};
+    use jni::{jni_sig, jni_str};
+    with_env(|env| {
+        let class = find_app_class(env, "xyz.stignarnia.tripview.Pictures")?;
+        let activity = activity(env)?;
+        let path = env.new_string(path.to_string_lossy()).map_err(|e| e.to_string())?;
+        env.call_static_method(&class, jni_str!("download"), jni_sig!("(Landroid/content/Context;Ljava/lang/String;)Z"), &[(&activity).into(), (&path).into()])
+            .and_then(|v| v.z()).map_err(|e| { env.exception_clear(); e.to_string() })
     })
 }
 

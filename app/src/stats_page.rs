@@ -27,6 +27,8 @@ pub struct Chosen {
 }
 impl Default for Chosen { fn default() -> Self { Self { sieve: Sieve::default(), counted: None, grown: Instant::now(), unfolded: BTreeSet::new(), sifting: false, picking: None, tails: false, far: false, card: None, drawing: false, turned: false, turn: 0 } } }
 impl Chosen {
+    /// For the script `planes`.
+    pub fn by_tail(&mut self) { self.tails = true }
     /// For the tour: every list open, or none.
     pub fn unfold(&mut self, all: bool) { if !all { self.unfolded.clear() } else { self.unfolded.extend(["country", "airport", "route", "airline", "operator", "alliance", "model"].map(|k| id_of(&("fold", k)))) } }
     pub fn forget(&mut self) { (self.counted, self.grown, self.card, self.drawing) = (None, Instant::now(), None, false); self.turn += 1 }
@@ -327,7 +329,12 @@ impl App_ {
             return out;
         }
         let blue = mix(BLUE, 0x8db4ffff, look.night); let orange: Hsla = rgba(ORANGE).into();
-        let mut block = |a: &Self, title: String, inside: Div| { let n = out.len(); out.push(a.heading(n, title, look)); out.push(a.come(n + 1, card(look).p_2().child(inside))) };
+        let mut block = |a: &Self, title: String, inside: Div| {
+            let n = out.len();
+            // The planes are one section, by model as by tail number.
+            let name = title.split(" · ").next().unwrap_or_default(); let name = if name == tr("Tail numbers") { tr("Planes") } else { name }.to_string();
+            out.push(a.heading_as(n, &name, title, look)); out.push(a.come(n + 1, card(look).p_2().child(inside)))
+        };
         let flights = tr("flights").to_string();
 
         // Flights: how many, at home and abroad, when.
@@ -414,7 +421,8 @@ impl App_ {
             let tails = self.chosen.tails && !s.tails.is_empty() || s.models.is_empty();
             let all = if tails { &s.tails } else { &s.models };
             let which = self.choice(vec![("Models", !tails), ("Tail numbers", tails)], look, |a, i, _, cx| { a.chosen.tails = i == 1; cx.notify() }, cx);
-            let picture = self.data.as_ref().ok().and_then(|d| all[0].flights.iter().rev().find_map(|f| d.plane(d.get(f)?)?.picture)).map(|p| div().px_2().pt_2().flex().justify_center().child(drawing(p.path, 350., (p.high / p.wide * 350.).round())));
+            // A model is of no airline: without a livery. A tail number is that very plane.
+            let picture = self.data.as_ref().ok().and_then(|d| all[0].flights.iter().rev().find_map(|f| { let r = d.get(f)?; if tails { d.plane(r)?.picture } else { d.bare(r) } })).map(|p| div().px_2().pt_2().flex().justify_center().child(drawing(p.path, 350., (p.high / p.wide * 350.).round())));
             let title = all[0].name.clone();
             let top = self.figure(title.clone(), &format!("{} · {}", tr(if tails { "Top plane" } else { "Top model" }), count(all[0].flights.len(), "flight")), &title, &all[0].flights, look, cx);
             let most = all[0].flights.len(); let mut rows = vec![];

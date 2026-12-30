@@ -25,6 +25,7 @@ rxing.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 unicode-segmentation.workspace = true
+zip.workspace = true
 [dev-dependencies]
 rxing = { workspace = true, features = ["encoders"] }
 [target.'cfg(not(target_os = "android"))'.dependencies]

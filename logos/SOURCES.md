@@ -1,7 +1,7 @@
 # Logos
 
 One picture for each airline in `app/src/airlines.rs`, and for those parts of a brand that have a logo of their own (Malta Air, Buzz), 400 × 400 and transparent, named by its code there: `FR.png`.
-Railways and buses are named as in `GROUND` in `app/src/logos.rs`: `trenitalia.png`.
+Railways, buses and ferries are named as in `GROUND` in `app/src/logos.rs`: `trenitalia.png`.
 Where a logo changed, `AZA-2005.png` or `AZA-2015-06.png` is how it looked from that year or month on, and the plain name how it looked before.
 Whose they are and what they may be used for is in `LICENSE`.
 
@@ -44,3 +44,39 @@ Whose they are and what they may be used for is in `LICENSE`.
 | `amtrak`, Amtrak | https://commons.wikimedia.org/wiki/File:Amtrak_logo.svg |
 | `flixbus`, FlixBus | https://en.wikipedia.org/wiki/File:Flixbus_logo.svg |
 | `alsa`, ALSA | https://en.wikipedia.org/wiki/File:ALSA_2019_logo.svg |
+| `caronte`, Caronte & Tourist | https://it.wikipedia.org/wiki/File:Logo_Caronte&Tourist.svg |
+| `blujet`, Blu Jet | https://commons.wikimedia.org/wiki/File:Logo_Blu_Jet.svg |
+| `bluferries`, Bluferries | https://it.wikipedia.org/wiki/File:Logo_Bluferries.svg |
+| `libertylines`, Liberty Lines | https://www.libertylines.it/wp-content/uploads/2023/02/LOGO-LIBERTY-LINES.png |
+| `siremar`, Siremar | https://commons.wikimedia.org/wiki/File:Logo_Siremar.svg |
+| `gnv`, Grandi Navi Veloci | https://commons.wikimedia.org/wiki/File:GNV_logo.svg |
+| `moby`, Moby | https://www.moby.it/export/system/modules/it.moby.sito/resources/images/logo.svg |
+| `tirrenia`, Tirrenia | https://commons.wikimedia.org/wiki/File:Tirrenia_di_Navigazione_logo.svg |
+| `toremar`, Toremar | https://commons.wikimedia.org/wiki/File:Toremar_-_Logo_2012.svg |
+| `grimaldi`, Grimaldi Lines | https://www.grimaldi-lines.com/wp-content/uploads/2019/05/LOGO.png |
+| `snav`, SNAV | https://www.snav.it/wp-content/uploads/2016/06/snav-logo.png |
+| `corsicaferries`, Corsica Ferries, Sardinia Ferries | https://www.corsica-ferries.fr/html/2017/img/logo/corsica-logo_it.png |
+| `corsicalinea`, Corsica Linea | https://www.corsicalinea.com/app/uploads/2025/09/logotype.png |
+| `medmar`, Medmar | https://www2.medmargroup.it/images/logo.svg |
+| `nlg`, NLG | https://www.nlg.it/wp-content/uploads/2022/04/cropped-logo-favicon-270x270.png |
+| `dfds`, DFDS | https://images.ctfassets.net/mivicpf5zews/lclMg7Y3VmKooau2Us0mm/7bdb689690af6f381065282df6f48ada/DFDS_Logo_Positiv_2016_RGB.png |
+| `po`, P&O Ferries | https://en.wikipedia.org/wiki/File:Po_ferries_new_logo.svg |
+| `brittany`, Brittany Ferries | https://storage.googleapis.com/dd-front-static-dd-prod-5ab1/assets/logo-full-horizontal.svg |
+| `color`, Color Line | https://www.colorline.com/build/images/color_line_logo_horizontal.svg |
+| `minoan`, Minoan Lines | https://www.minoan.gr/_nuxt/img/logo-minoan.bb0ba05.svg |
+| `bluestar`, Blue Star Ferries | https://commons.wikimedia.org/wiki/File:Blue_star_ferries_logo.svg |
+| `seajets`, Seajets | https://www.seajets.com/images/logo.png |
+| `calmac`, CalMac | https://www.calmac.co.uk/media/5jloi203/calmac-logo.svg |
+| `stena`, Stena Line | https://commons.wikimedia.org/wiki/File:Stena_line_logo.svg |
+| `finnlines`, Finnlines | https://commons.wikimedia.org/wiki/File:Finnlines-logo.svg |
+| `fjordline`, Fjord Line | https://commons.wikimedia.org/wiki/File:Fjordline_logo.svg |
+| `redfunnel`, Red Funnel | https://en.wikipedia.org/wiki/File:Red_Funnel_logo.svg |
+| `silja`, Silja Line | https://en.wikipedia.org/wiki/File:Silja_Line_Logo_2012.svg |
+| `ttline`, TT-Line | https://en.wikipedia.org/wiki/File:Tt_line_logo.svg |
+| `bcferries`, BC Ferries | https://en.wikipedia.org/wiki/File:BC_Ferries_Logo.svg |
+| `wightlink`, Wightlink | https://commons.wikimedia.org/wiki/File:Wightlink_new_logo.svg |
+| `irish`, Irish Ferries | https://commons.wikimedia.org/wiki/File:Irish_ferries_logo.svg |
+| `scandlines`, Scandlines | https://commons.wikimedia.org/wiki/File:Scandlines_logo.svg |
+| `tallink`, Tallink | https://commons.wikimedia.org/wiki/File:Tallink_logo.svg |
+| `trasmediterranea`, Trasmediterránea | https://commons.wikimedia.org/wiki/File:Transmediterr%C3%A1nea_2018_Logo.svg |
+| `balearia`, Baleària | https://commons.wikimedia.org/wiki/File:LOGO-BALEARIA.png |

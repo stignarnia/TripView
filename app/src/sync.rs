@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}};
 use tripview_core::{Entry, Files, Store, parcels::{self, NOW}};
 
-const RECORDS: &str = "records";
-const LOOKED: &str = "looked";
-const BEFORE: &str = "sync";
-const FILES: &str = "files";
+pub(crate) const RECORDS: &str = "records";
+pub(crate) const LOOKED: &str = "looked";
+pub(crate) const BEFORE: &str = "sync";
+pub(crate) const FILES: &str = "files";
 const TAKEN: &str = "taken";
 
 /// What this device remembers of the server. All of it may be forgotten: then more is asked than needed, and nothing is lost.
@@ -50,9 +50,9 @@ pub struct Trouble { pub file: String, pub why: String }
 
 fn print(bytes: &[u8]) -> String { let mut h = DefaultHasher::new(); bytes.hash(&mut h); format!("{:016x}", h.finish()) }
 fn folder_of(parcel: &str) -> &'static str { if parcels::is_looked(parcel) { LOOKED } else { RECORDS } }
-fn path_of(parcel: &str, device: &str) -> String { format!("{}/{parcel}.{device}.jsonl", folder_of(parcel)) }
+pub(crate) fn path_of(parcel: &str, device: &str) -> String { format!("{}/{parcel}.{device}.jsonl", folder_of(parcel)) }
 /// The parcel, if it is of one, and the device.
-fn read_path(path: &str) -> Option<(Option<&str>, &str)> {
+pub(crate) fn read_path(path: &str) -> Option<(Option<&str>, &str)> {
     let (folder, name) = path.split_once('/')?;
     let name = name.strip_suffix(".jsonl")?;
     let (parcel, device) = if folder == BEFORE { (None, name) } else { let (p, d) = name.split_once('.')?; (Some(p).filter(|p| parcels::is_name(p) && folder_of(p) == folder)?.into(), d) };
@@ -94,7 +94,7 @@ pub struct Taken { /// The records that changed.
     pub more: bool, /// A parcel is here that was not before.
     pub opened: bool }
 
-fn open(path: &str, bytes: &[u8]) -> Result<Vec<Entry>> {
+pub(crate) fn open(path: &str, bytes: &[u8]) -> Result<Vec<Entry>> {
     let (device, all) = tripview_core::sync::read(std::str::from_utf8(bytes)?)?;
     ensure!(read_path(path).is_some_and(|p| p.1 == device), "it says it is from {device}");
     Ok(all)

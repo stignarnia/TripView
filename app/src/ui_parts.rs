@@ -110,6 +110,15 @@ impl App_ {
             if t > 12. { cx.quit() }
             return
         }
+        if let Some((what, file)) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.split_once(':').filter(|w| w.0 == "export" || w.0 == "import").map(|w| (w.0.to_string(), w.1.to_string()))) { return self.play_moving(&what, &file, t, window, cx) }
+        // `TRIP_SCRIPT=planes`: the planes in the statistics, `TRIP_DOWN=<points>` down, by model and from the sixth second on by tail number.
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "planes") {
+            if self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) }
+            if t > 6. { self.chosen.by_tail() }
+            self.scroll.set_offset(point(px(0.), -px(std::env::var("TRIP_DOWN").ok().and_then(|d| d.parse().ok()).unwrap_or(2000.)).min(self.scroll.max_offset().y)));
+            if t > 12. { cx.quit() }
+            return
+        }
         // The settings, with each list unfolded.
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "settings") {
             if self.page != Page::Settings { self.go(Page::Settings, window, cx) }
@@ -343,7 +352,14 @@ impl App_ {
     }
     pub(super) fn heading(&self, n: usize, text: impl Into<SharedString>, look: Look) -> AnyElement {
         let text = text.into();
-        let mut head = div(); head.interactivity().element_id = Some(("head", id_of(&text.as_ref())).into());
+        // Without the number behind it: what is under it stays the same thing when that changes.
+        let name = text.split(" · ").next().unwrap_or_default().to_string();
+        self.heading_as(n, &name, text, look)
+    }
+    /// One whose words change while what is under it is still the same: `name` stays.
+    pub(super) fn heading_as(&self, n: usize, name: &str, text: impl Into<SharedString>, look: Look) -> AnyElement {
+        let text = text.into();
+        let mut head = div(); head.interactivity().element_id = Some(("head", id_of(&name)).into());
         self.come(n, head.pt_3().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text))
     }
 

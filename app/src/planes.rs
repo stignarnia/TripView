@@ -76,8 +76,10 @@ impl Pictures {
             let own = self.own.iter().find(|o| Some(o.tail.as_str()) == tail && o.picture.path == p.path);
             return Some(Picture { near: if l.same { Match::Same } else if let Some(o) = own { Match::Then(o.day) } else if p.near == Match::Blank { Match::Blank } else { Match::Similar }, ..p.clone() })
         }
-        self.blank.iter().find(|b| Some(b.0.as_str()) == kind).map(|b| b.1.clone())
+        self.bare(kind?)
     }
+    /// A type without the livery of any airline.
+    pub fn bare(&self, kind: &str) -> Option<Picture> { self.blank.iter().find(|b| b.0 == kind).map(|b| b.1.clone()) }
     /// Where one airline has several for one type at one time, as with seats: all that may be meant. Those for this very tail number, else those of the type, else a similar one.
     pub fn all(&self, airline: Option<&str>, kind: Option<&str>, tail: Option<&str>, day: Option<Date>) -> Vec<Picture> {
         let mine = |l: &&Link| l.same && l.days.hold(day) && l.kind.as_ref().is_some_and(|(a, k)| Some(a.as_str()) == airline && Some(k.as_str()) == kind);

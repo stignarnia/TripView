@@ -283,6 +283,8 @@ impl Data {
         }
         Ok(all)
     }
+    /// Its type, without the livery of any airline.
+    pub fn bare(&self, r: &Record) -> Option<Picture> { self.pictures.bare(type_code(r)?) }
     pub fn plane(&self, r: &Record) -> Option<Plane> {
         if r.kind() != "flight" { return None }
         let (aircraft, registration) = (r.text("aircraft"), r.text("registration"));
