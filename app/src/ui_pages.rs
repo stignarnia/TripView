@@ -91,6 +91,7 @@ impl App_ {
         buttons.push(self.edit_pills(&id, look, cx).0);
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
+        buttons.extend(self.share_pill(trip, look, cx));
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
         if let Some(folder) = kept_maps(&self.cache) {
             let going = self.shown.map.as_ref().map(|(t, done, of)| (t == trip, done.load(std::sync::atomic::Ordering::Relaxed) * 100 / (*of).max(1)));
@@ -99,6 +100,7 @@ impl App_ {
             buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
         }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
+        if let Some(c) = self.shared_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
         let monies = self.data.as_ref().map(|d| money::of_trip(d, trip, jiff::Timestamp::now(), self.today)).unwrap_or_default();
         if let Some(m) = self.money_of(monies, look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }

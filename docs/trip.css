@@ -1,0 +1,26 @@
+:root { --back: #f4f5f7; --card: #fff; --text: #111827; --soft: #64748b; --line: #0000001a; --blue: #2563eb; --green: #15803d; --amber: #b45309; --red: #e11d48 }
+@media (prefers-color-scheme: dark) { :root { --back: #11161c; --card: #1c222d; --text: #fff; --soft: #94a3b8; --line: #ffffff1a; --blue: #60a5fa; --green: #4ade80; --amber: #fbbf24; --red: #fb7185 } }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: var(--back); color: var(--text); font: 16px/1.4 Inter, system-ui, sans-serif }
+#map { position: fixed; inset: 0 0 0 420px }
+#panel { width: 420px; min-height: 100%; padding: 20px 16px 32px }
+h1 { font-size: 1.5rem; margin: 0 }
+h2 { font-size: .85rem; color: var(--soft); margin: 22px 4px 6px }
+p { margin: 0 }
+.soft { color: var(--soft); font-size: .9rem }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 0 0 8px }
+.soft + div + .card { margin-top: 12px }
+.card.now { border-color: var(--blue); border-width: 2px }
+.big { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.row { display: flex; justify-content: space-between; gap: 12px }
+.row > :last-child { text-align: right }
+.time { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.was { text-decoration: line-through; color: var(--soft); font-weight: 400; font-size: .95rem; margin-right: 6px }
+.good { color: var(--green) } .amber { color: var(--amber) } .bad { color: var(--red) }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px }
+.facts b { font-size: 1.1rem }
+footer { margin: 24px 4px 0 } a { color: var(--blue) }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; box-shadow: 0 0 4px #0008 }
+.dot span { position: absolute; left: 14px; top: -5px; font: 700 12px Inter, system-ui, sans-serif; color: var(--text); text-shadow: 0 0 3px var(--back), 0 0 3px var(--back); white-space: nowrap }
+.dot.small { width: 9px; height: 9px } .dot.small span { left: 11px; top: 5px; font-weight: 400 }
+@media (max-width: 800px) { #map { position: relative; inset: auto; height: 38vh } #panel { width: 100%; min-height: 0 } }

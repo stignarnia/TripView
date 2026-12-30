@@ -47,6 +47,8 @@ mod above_page;
 mod away_page;
 #[path = "cloud_page.rs"]
 mod cloud_page;
+#[path = "link_page.rs"]
+mod link_page;
 #[path = "board_page.rs"]
 mod board_page;
 #[path = "find_page.rs"]

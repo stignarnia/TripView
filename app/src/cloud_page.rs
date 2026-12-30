@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// What is typed for a Cloudreve, and what goes on with it.
-pub(super) struct CloudForm { pub on: bool, pub address: Entity<Field>, pub app: Entity<Field>, pub secret: Entity<Field>, signing: Option<Ear>, state: Server }
+pub(super) struct CloudForm { pub on: bool, pub address: Entity<Field>, pub app: Entity<Field>, pub secret: Entity<Field>, signing: Option<Ear>, state: Server, /** Links are being made or taken back. */ pub tending: bool, /** What did not work with them. */ pub trouble: Option<String>, pub assistants: link_page::Assistants }
 /// Something that goes on in the background until nobody wants it any more.
 pub(super) struct Ear(tokio::task::AbortHandle);
 impl Drop for Ear { fn drop(&mut self) { self.0.abort() } }
@@ -17,7 +17,7 @@ fn login(app: &App, refresh: &str) -> Vec<u8> { json!({ "secret": app.secret, "r
 impl CloudForm {
     pub fn new(on: bool, address: &str, app: &str, cx: &mut Context<App_>) -> Self {
         let field = |text: &str, secret: bool, cx: &mut Context<App_>| cx.new(|cx| Field::new(text, "", secret, cx));
-        Self { on, address: field(address, false, cx), app: field(app, false, cx), secret: field("", true, cx), signing: None, state: Server::Unasked }
+        Self { on, address: field(address, false, cx), app: field(app, false, cx), secret: field("", true, cx), signing: None, state: Server::Unasked, tending: false, trouble: None, assistants: Default::default() }
     }
     pub fn fields(&self) -> [&Entity<Field>; 3] { [&self.address, &self.app, &self.secret] }
 }
@@ -113,7 +113,7 @@ impl App_ {
                     Ok(s)
                 });
                 a.cloud.state = match kept {
-                    Ok(s) => { a.sync = Sync { server: Some(s), dirty: true, busy: a.sync.busy, ..Default::default() }; a.sync_now(w, cx); a.hear(w, cx); Server::Good("Signed in. Your devices meet in the folder TripView.") }
+                    Ok(s) => { a.sync = Sync { server: Some(s), dirty: true, busy: a.sync.busy, ..Default::default() }; a.sync_now(w, cx); a.hear(w, cx); a.cloud.assistants = Default::default(); Server::Unasked }
                     Err(e) => Server::Bad(e),
                 };
                 cx.notify();
@@ -144,6 +144,7 @@ impl App_ {
 
     /// The part of the settings about the server.
     pub(super) fn syncing(&mut self, look: Look, cx: &mut Context<Self>) -> Div {
+        let readers = if self.cloud.on { self.readers(look, cx) } else { None };
         let kept = |k: &str| self.store.as_ref().and_then(|s| s.here(k).ok().flatten()).filter(|t| !t.is_empty());
         let (dav, cloud) = (kept("dav_address"), kept("cloud_address"));
         let on = self.cloud.on;
@@ -170,7 +171,7 @@ impl App_ {
             .when(http, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr(if on { "Without https, others on the way can read everything, the sign-in too." } else { "Without https, the password can be read by others on the way." }))))
             .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(keeping).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))
-            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Everything you change is there within seconds, and what your other devices change comes here within a minute.")))
+            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Everything you change is there within seconds, and what your other devices change comes here within a minute."))).children(readers)
     }
     fn cloud_fields(&mut self, look: Look, buttons: &mut Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());

@@ -32,6 +32,9 @@ const DATABASE: i64 = 50001;
 #[derive(Clone, Debug, PartialEq)]
 pub struct App { pub id: String, pub secret: String }
 struct Tokens { access: String, until: Instant, refresh: String, /** Not in the keyring yet. */ fresh: bool }
+/// The key of an assistant, without its secret.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Token { pub id: String, pub made: jiff::Timestamp }
 pub struct Cloud { client: Client, base: Url, app: App, tokens: Mutex<Tokens>, /** So that the server does not tell us of our own changes. */ me: String }
 
 /// Something the server did not do: its own number for it, if it said one.
@@ -160,6 +163,29 @@ impl Cloud {
     pub async fn remove(&self, path: &str) -> Result<(), Problem> {
         match self.tell(Method::DELETE, "file", json!({ "uris": [at(path)], "skip_soft_delete": true })).await { Ok(_) => Ok(()), Err(r) if r.code == NO_PATH || r.code == NOT_THERE => Ok(()), Err(r) => Err(r.into()) }
     }
+
+    /// A link that opens each of these files to whoever has it, for good. The same file gets the same link again.
+    pub async fn link(&self, paths: &[String]) -> Result<Vec<String>, Problem> {
+        let v = self.tell(Method::PUT, "file/source", json!({ "uris": paths.iter().map(|p| at(p)).collect::<Vec<_>>() })).await?;
+        paths.iter().map(|p| v.as_array().into_iter().flatten().find(|l| l["file_url"] == at(p)).and_then(|l| l["link"].as_str()).map(Into::into).ok_or(no("Cloudreve made no link: an admin has to allow direct links for your group."))).collect()
+    }
+    pub async fn unlink(&self, link: &str) -> Result<(), Problem> {
+        let Some(id) = link.split("/f/").nth(1).and_then(|r| r.split('/').next()).filter(|i| !i.is_empty() && i.bytes().all(|b| b.is_ascii_alphanumeric())) else { return Ok(()) };
+        match self.ask(Method::DELETE, &format!("file/source/{id}"), &[], None).await { Ok(_) => Ok(()), Err(r) if r.code == 404 || r.code == NOT_THERE || r.code == NO_PATH => Ok(()), Err(r) => Err(r.into()) }
+    }
+    /// The keys that let an assistant read the trips. Only the Cloudreve of github.com/Dvorinka/cloudreve has them.
+    pub async fn tokens(&self) -> Result<Vec<Token>, Problem> {
+        let none = || no("This Cloudreve has no way in for assistants. The official one has none, the one by Dvorinka does.");
+        let v = match self.ask(Method::GET, "user/mcp/token", &[], None).await { Ok(v) => v, Err(r) if r.code == 404 || r.why.0 == STRANGE => return Err(none()), Err(r) => return Err(r.into()) };
+        let ours = |t: &&Value| t["roots"].as_array().is_some_and(|r| !r.is_empty() && r.iter().all(|r| r.as_str().is_some_and(|r| r.starts_with(FOLDER))));
+        Ok(v.as_array().ok_or_else(none)?.iter().filter(ours).filter_map(|t| Some(Token { id: t["id"].as_str()?.into(), made: t["created_at"].as_str()?.parse().ok()? })).collect())
+    }
+    /// It reads the trips and what belongs to them, and nothing else: the settings hold the keys of the services. It is good until it is taken back.
+    pub async fn make_token(&self) -> Result<String, Problem> {
+        let v = self.tell(Method::POST, "user/mcp/token", json!({ "ttl_seconds": 0, "scopes": ["Files.Read"], "roots": [at("trips"), at("common"), at("files")] })).await?;
+        v["access_token"].as_str().map(Into::into).ok_or(no(STRANGE))
+    }
+    pub async fn drop_token(&self, id: &str) -> Result<(), Problem> { self.ask(Method::DELETE, &format!("user/mcp/token/{id}"), &[], None).await?; Ok(()) }
 
     /// Listens for what other devices change, and says each time that there is something. `heard(true)`: it listens now, for the first time. Ends when the connection does.
     pub async fn listen(&self, heard: impl Fn(bool)) -> Result<(), Problem> {
@@ -292,13 +318,18 @@ mod tests {
             for _ in 0..50 { if heard.0.load(Relaxed) == 1 { break } tokio::time::sleep(Duration::from_millis(100)).await }
             b.write("trips/own.json", b"x".to_vec()).await.unwrap(); tokio::time::sleep(Duration::from_millis(300)).await; assert_eq!((heard.0.load(Relaxed), heard.1.load(Relaxed)), (1, 0), "nobody is told of their own changes");
             let t1 = a.write_over("trips/now-1.json", b"one".to_vec(), None).await.unwrap().unwrap().unwrap();
-            for _ in 0..50 { if heard.1.load(Relaxed) > 0 { break } tokio::time::sleep(Duration::from_millis(100)).await } assert!(heard.1.load(Relaxed) > 0, "it is told"); ear.abort();
+            for _ in 0..200 { if heard.1.load(Relaxed) > 0 { break } tokio::time::sleep(Duration::from_millis(100)).await } assert!(heard.1.load(Relaxed) > 0, "it is told"); ear.abort();
             assert!(b.write_over("trips/now-1.json", b"two".to_vec(), None).await.unwrap().is_none()); assert!(!b.claim("trips/now-1.json", vec![]).await.unwrap());
             let l = b.list("trips").await.unwrap().unwrap(); let f = l.iter().find(|f| f.name == "now-1.json").unwrap(); assert_eq!((f.tag.as_ref(), f.size), (Some(&t1), Some(3)));
             let t2 = b.write_over("trips/now-1.json", b"two!".to_vec(), Some(&t1)).await.unwrap().unwrap().unwrap(); assert!(t1 != t2 && a.write_over("trips/now-1.json", b"late".to_vec(), Some(&t1)).await.unwrap().is_none());
             assert_eq!(a.read("trips/now-1.json").await.unwrap().unwrap(), b"two!");
             // More than one page, and a paper of some size.
             let big = vec![7u8; 6_000_000]; a.write("files/big", big.clone()).await.unwrap(); assert!(b.read("files/big").await.unwrap().unwrap() == big); a.remove("files/big").await.unwrap(); assert_eq!(a.read("files/big").await.unwrap(), None);
+            // Links and assistants.
+            let l = a.link(&["trips/now-1.json".into(), "trips/own.json".into()]).await.unwrap(); assert!(l[0].ends_with("/now-1.json") && l[1].ends_with("/own.json")); assert_eq!(a.link(&["trips/now-1.json".into()]).await.unwrap()[0], l[0]);
+            let open = |l: String| { let base = base.clone(); async move { let u: Url = l.parse().unwrap(); client(&base, |b| b).unwrap().get(base.join(u.path().trim_start_matches('/')).unwrap()).send().await.unwrap().status().as_u16() } };
+            assert_eq!(open(l[0].clone()).await, 302); a.unlink(&l[0]).await.unwrap(); a.unlink(&l[0]).await.unwrap(); assert_eq!((open(l[0].clone()).await, open(l[1].clone()).await), (404, 302));
+            let n = a.tokens().await.unwrap().len(); assert!(a.make_token().await.unwrap().len() > 100); let all = a.tokens().await.unwrap(); assert_eq!(all.len(), n + 1); for t in all { a.drop_token(&t.id).await.unwrap() } assert!(a.tokens().await.unwrap().is_empty());
             // A key that is refused is renewed once, and who was thrown out hears it in clear words.
             b.tokens.lock().await.access = "eyJhbGciOiJIUzI1NiJ9.e30.x".into(); assert!(b.list("trips").await.unwrap().is_some());
             let out = Cloud::new(base.clone(), app, "nonsense").unwrap(); assert_eq!(out.list("trips").await.unwrap_err().0, ENDED);

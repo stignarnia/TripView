@@ -276,9 +276,14 @@ pub fn does(there: &str, wanted: &str) -> bool {
 /// The list of all trips, newest first: what a program looks at to know which there are. It is made only out of what every device has. Where each device writes its own files, a trip has several: then `file` is what their names begin with.
 pub fn list(all: &[Record], names: &Names, shared: bool, today: Date) -> Result<String> {
     let mut out: BTreeMap<String, (Option<String>, Value)> = BTreeMap::new();
+    let links = all.iter().find(|r| r.id == crate::links::LINKS && crate::links::is_on(Some(r)));
     let mut put = |id: &str, name: &str, start: Option<&str>, end: Option<&str>, people: Vec<&str>, owner: Option<&str>, parcel: &str| {
         let people: Vec<Value> = people.into_iter().map(|p| json!({ "id": p, "name": name_of(p, names) })).collect();
-        out.insert(id.into(), (start.or(end).map(Into::into), json!({ "id": id, "name": name, "start": start, "end": end, "owner": owner.unwrap_or(kinds::ME), "people": people, "file": format!("{TRIPS}/{parcel}-{}{}", id.trim_start_matches("trip:"), if shared { ".json" } else { "" }) })));
+        let file = format!("{TRIPS}/{parcel}-{}{}", id.trim_start_matches("trip:"), if shared { ".json" } else { "" });
+        let mut t = json!({ "id": id, "name": name, "start": start, "end": end, "owner": owner.unwrap_or(kinds::ME), "people": people, "file": file });
+        // For programs that cannot sign in, once the user wants that.
+        if let Some(l) = crate::links::told(links, id, "link").filter(|_| crate::links::told(links, id, "path") == Some(&file)) { t["link"] = json!(l) }
+        out.insert(id.into(), (start.or(end).map(Into::into), t));
     };
     for y in all.iter().filter(|r| r.kind() == "year" && !r.is_deleted()) { for t in y.get("trips").and_then(Value::as_array).into_iter().flatten() {
         let s = |k: &str| t[k].as_str();

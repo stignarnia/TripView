@@ -152,7 +152,11 @@ impl App_ {
                         }
                         let old: Vec<String> = a.sync.taken.extract_if(.., |t| t.1.elapsed().as_secs() as i64 > sync::PATIENCE).map(|t| t.0).collect();
                         if !old.is_empty() { let s = server.clone(); a.runtime.spawn(async move { for p in old { if let Err(e) = s.remove(&p).await { log::warn!("a question taken: {e:?}") } } }); }
-                        if again || std::mem::take(&mut a.sync.more) { a.sync_soon(w, cx) }
+                        // Something was opened, or told by the server, while this round went on: it is not in it.
+                        let more = std::mem::take(&mut a.sync.more);
+                        if more { a.sync.dirty = true }
+                        if again || more { a.sync_soon(w, cx) }
+                        a.tend(w, cx);
                     }
                     Err(e) => { log::warn!("sync: {e}"); a.sync.dirty = true; a.sync.bad = Some(e.trim().into()) }
                 }

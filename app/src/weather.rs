@@ -48,7 +48,7 @@ pub fn days(d: &Data, trip: &str, today: Date) -> Vec<(Date, String)> { between(
 /// All the days of a trip, those still too far ahead too.
 pub fn all_days(d: &Data, trip: &str) -> Vec<(Date, String)> { between(d, trip, Date::MIN, Date::MAX) }
 /// An airport nobody flew to is not in the data, but it is known where it lies.
-fn spot(d: &Data, place: &str) -> Option<Spot> { d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat))) }
+pub fn spot(d: &Data, place: &str) -> Option<Spot> { d.spot(place).or_else(|| d.airport(place).map(|a| (a.lon, a.lat))) }
 /// Why the weather of a day is not there. None: it is not known where that is.
 pub fn why(d: &Data, place: &str, day: Date, today: Date) -> Option<Why> {
     d.spot(place)?;

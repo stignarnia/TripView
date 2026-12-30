@@ -80,20 +80,21 @@ What a flight service answers is shown only where you have said nothing. Whateve
 
 ### Ask an assistant
 
-On the desktop, an assistant of your choice can read your trips and answer questions about them: `tripview mcp` speaks the Model Context Protocol. It opens no port and can change nothing. Booking codes, tickets and door codes are told only when they are asked for. What it reads goes to the assistant you connect.
+With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assistant of your choice can read your trips and answer questions about them, on your phone too. The settings make the key for it, which can only read, and take it back. Your settings and keys stay closed to it. What it reads goes to the assistant you connect.
 
-Your own programs can read your trips the same way, for a widget on your desktop, say. This tells what comes next, as JSON:
+### Share a trip
 
-```sh
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"now","arguments":{}}}' | tripview mcp
-```
+One press makes a link for WhatsApp or anything else. Whoever opens it sees the trip on a map, with gates, delays and a countdown, and needs no app and no account. Names, seats, bookings, prices, notes and documents are not in it. It follows the trip until you stop sharing. This needs Cloudreve as your server, reached over HTTPS.
+
+### Make your own view
+
+Your trips are plain files that any program can read: a widget, a script, a web page. [FORMAT.md](FORMAT.md) tells how, and how a program gets in.
 
 ## Your data stays yours
 
 There is no TripView account and no TripView server. Your devices sync through **your own server**: a WebDAV folder, such as Nextcloud's, or [Cloudreve](https://github.com/cloudreve/cloudreve).
 
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
-- **Files anyone can read.** On your server and in the export, each trip is one plain JSON file. Make your own view of your trips out of them: [FORMAT.md](FORMAT.md) tells how.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
 - **Deleted by mistake?** Restore a trip with everything that was in it.
 - **The floors of an airport** are asked once of OpenStreetMap (Overpass), when the map comes close to it. It is told where the airport is, and nothing else.

@@ -4,7 +4,6 @@ mod codes;
 mod correct;
 mod mail;
 #[cfg(not(target_os = "android"))]
-pub mod mcp;
 mod pass;
 mod pdf;
 mod places;
@@ -38,6 +37,7 @@ mod motion;
 mod export;
 mod sync;
 mod cloud;
+mod links;
 mod two;
 mod ui;
 mod taps;
