@@ -93,6 +93,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"now","argu
 There is no TripView account and no TripView server. Your devices sync through **your own WebDAV server**, such as Nextcloud.
 
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
+- **Files anyone can read.** On your server and in the export, each trip is one plain JSON file. Make your own view of your trips out of them: [FORMAT.md](FORMAT.md) tells how.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
 - **Deleted by mistake?** Restore a trip with everything that was in it.
 - **The floors of an airport** are asked once of OpenStreetMap (Overpass), when the map comes close to it. It is told where the airport is, and nothing else.

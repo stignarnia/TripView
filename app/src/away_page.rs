@@ -116,9 +116,10 @@ impl App_ {
         if self.fetching.freeing || self.script.is_some() { return }
         let Some(server) = self.sync.server.clone() else { return self.say_so(tr("Your devices do not meet yet: enter a server in the settings."), cx) };
         if self.sync.busy || self.sync.dirty { self.sync_now(window, cx); return self.say_so(tr("Your devices are meeting now. Try again in a moment."), cx) }
-        let (folder, today) = (self.folder.join("files"), jiff::ZonedDateTime::now().date());
+        let (folder, today) = (self.folder.join("files"), sync::today());
+        let shared = server.is_shared();
         let Some(s) = &mut self.store else { return };
-        let list = match tripview_core::Files::open(folder.clone()).and_then(|f| sync::leaving(s, &f, today)) { Ok(l) => l, Err(e) => { log::error!("making room: {e:#}"); return } };
+        let list = match tripview_core::Files::open(folder.clone()).and_then(|f| sync::leaving(s, &f, shared, today)) { Ok(l) => l, Err(e) => { log::error!("making room: {e:#}"); return } };
         self.fetching.freeing = true;
         let (runtime, url) = (self.runtime.clone(), server.url().to_string());
         cx.notify();
@@ -127,7 +128,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.fetching.freeing = false;
                 let Some(s) = &mut a.store else { return };
-                let done = match sure { Ok(Ok(l)) => tripview_core::Files::open(folder).and_then(|f| sync::free(s, &f, &url, l, today)).map_err(|e| format!("{e:#}")), Ok(Err(p)) => Err(format!("{} {}", tr(p.0), p.1)), Err(e) => Err(e.to_string()) };
+                let done = match sure { Ok(Ok(l)) => tripview_core::Files::open(folder).and_then(|f| sync::free(s, &f, &url, shared, l, today)).map_err(|e| format!("{e:#}")), Ok(Err(p)) => Err(format!("{} {}", tr(p.0), p.1)), Err(e) => Err(e.to_string()) };
                 match done {
                     Ok(bytes) => { a.show_again(window, cx); a.say_so(&say("Room made: {} MB of documents, and the years they belong to.", &[&format!("{:.1}", bytes as f64 / 1e6)]), cx) }
                     Err(e) => a.say_so(&say("That did not work: {}", &[e.trim()]), cx),

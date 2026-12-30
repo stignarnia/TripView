@@ -54,7 +54,7 @@ impl App_ {
     pub(super) fn export_to(&mut self, to: PathBuf, window: &Window, cx: &mut Context<Self>) {
         let Some(store) = &mut self.store else { return };
         let now = jiff::ZonedDateTime::now();
-        let local = match export::local(store, &self.folder, now.date()) { Ok(l) => l, Err(e) => return self.moved(Err(format!("{e:#}")), cx) };
+        let local = match export::local(store, &self.folder, crate::sync::today()) { Ok(l) => l, Err(e) => return self.moved(Err(format!("{e:#}")), cx) };
         let (server, runtime, far) = (self.sync.server.clone(), self.runtime.clone(), Far::default());
         self.moving = Moving { busy: Some("out"), far: far.clone(), ..Default::default() };
         cx.notify();
@@ -127,7 +127,7 @@ impl App_ {
             let (found, papers) = papers.await;
             let _ = this.update_in(cx, |a, w, cx| {
                 let Some(store) = &mut a.store else { return };
-                let done = papers.and_then(|(n, bad)| Ok((export::take_in(store, &found.entries, jiff::ZonedDateTime::now().date())?, n, bad)));
+                let done = papers.and_then(|(n, bad)| Ok((export::take_in(store, &found.entries, crate::sync::today())?, n, bad)));
                 // Android gives a copy of the file that was chosen.
                 if cfg!(target_os = "android") { let _ = std::fs::remove_file(&found.path); }
                 if done.is_ok() { a.show_again(w, cx); a.heed_settings(); a.sync.dirty = true; a.sync_soon(w, cx) }

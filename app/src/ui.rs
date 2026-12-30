@@ -10,7 +10,7 @@ use gpui_maps::{
 };
 use jiff::civil::Date;
 use serde_json::json;
-use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::{Path, PathBuf}, sync::Arc, time::{Duration, Instant}};
+use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc, time::{Duration, Instant}};
 use tripview_core::{Record, Store, kinds::{ME, Shape, UNNAMED}};
 
 #[path = "stats_page.rs"]
@@ -94,7 +94,8 @@ enum Ask { /** What an exported file holds. */ Import, Name(String), Merge(Strin
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
     dirty: bool, tried: Option<Instant>, /// The last time all went well, and when that was by the clock.
-    good: Option<(Instant, String)>, devices: usize, bad: Option<String>, /// Questions taken, to be given back once every device has the answer.
+    good: Option<(Instant, String)>, /// How many meet there, where that can be known.
+    devices: Option<usize>, bad: Option<String>, /// Questions taken, to be given back once every device has the answer.
     taken: Vec<(String, Instant)>, /** When the documents and the flights looked at were counted last. */ looked: Option<Instant>, /** Another round, at once. */ more: bool }
 
 enum Server { Unasked, Asking, /** Said in English here, and translated when it is shown. */ Good(&'static str), Bad(String) }
@@ -259,7 +260,7 @@ impl App_ {
     pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = data;
         let opened = std::fs::create_dir_all(&folder).map_err(anyhow::Error::from).and_then(|_| Store::open(&folder.join("tripview.db")));
-        let (store, data) = match opened { Ok(s) => { keep_sync_file(&s, &folder); let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
+        let (store, data) = match opened { Ok(s) => { let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
         let data = data.map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
         speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));

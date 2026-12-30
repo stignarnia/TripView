@@ -6,7 +6,6 @@ pub mod parcels;
 mod record;
 mod stamp;
 mod store;
-pub mod sync;
 mod when;
 
 pub use files::Files;

@@ -1,12 +1,12 @@
-//! All the data in one zip, and back. In it everything lies as on the server: `records/`, `looked/`, `sync/` and `files/`, so it could be unpacked onto one.
+//! All the data in one zip, and back. In it everything lies as on a server that all devices share (`format.rs`), so it could be unpacked onto one, and anyone can read it.
 //! What this device holds is taken from here, and the rest from the server, without keeping it here. Without a server it is what is here.
 //! What should be in it and could not be had is named in `about.json`, and said.
-use crate::{dav::{Problem, Server}, sync::{BEFORE, FILES, LOOKED, RECORDS, open, path_of, read_path}, words::t};
+use crate::{dav::{Problem, Server}, format::{self, COMMON, LIST, LOOKED, SETTINGS, TRIPS, read_path}, sync::{FILES, open}, words::t};
 use anyhow::{Context, Result, ensure};
 use jiff::civil::Date;
 use serde_json::{Value, json};
 use std::{collections::{BTreeMap, BTreeSet, HashMap}, fs::File, io::{Read, Write}, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicUsize, Ordering::Relaxed}}};
-use tripview_core::{Entry, Files, Store, parcels::NOW};
+use tripview_core::{Entry, Files, Store, parcels};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 const ABOUT: &str = "about.json";
@@ -19,20 +19,8 @@ pub struct Far(Arc<(AtomicUsize, AtomicUsize)>);
 impl Far { pub fn now(&self) -> (usize, usize) { (self.0.0.load(Relaxed), self.0.1.load(Relaxed)) } }
 
 /// What this device puts into it.
-pub struct Local { device: String, /** By the path each has on a server. */ texts: BTreeMap<String, Vec<Entry>>, /** What is known of documents, here and then there. */ papers: Vec<Entry>, /** The years that are over, held here or not. */ years: Vec<String>, files: PathBuf }
-pub fn local(store: &mut Store, folder: &Path, today: Date) -> Result<Local> {
-    let homes = store.settle(today, &BTreeSet::new())?;
-    let (held, device) = (store.held()?, store.device().to_string());
-    let mut texts: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
-    for e in store.entries()? {
-        let mut at: Vec<&str> = homes.get(&e.record).into_iter().flatten().map(String::as_str).filter(|p| *p == NOW || held.contains(*p)).collect();
-        if at.is_empty() { at.push(NOW) }
-        for p in at { texts.entry(path_of(p, &device)).or_default().push(e.clone()) }
-    }
-    let papers = texts.values().flatten().filter(|e| e.record.starts_with("file:")).cloned().collect();
-    let years = store.all("year")?.into_iter().map(|r| r.id.trim_start_matches("year:").to_string()).collect();
-    Ok(Local { device, texts, papers, years, files: folder.join("files") })
-}
+pub struct Local { entries: Vec<Entry>, files: PathBuf, today: Date }
+pub fn local(store: &Store, folder: &Path, today: Date) -> Result<Local> { Ok(Local { entries: store.entries()?, files: folder.join("files"), today }) }
 
 /// What came of it: how large it is, and what is not in it.
 #[derive(Debug, Default, PartialEq)]
@@ -49,26 +37,26 @@ fn by_field(all: Vec<Entry>) -> BTreeMap<(String, String), Entry> {
     out
 }
 
-/// Writes it. The server's files go in as they are, each device's own, but for ours: there, what is here and what is there are laid together.
-pub async fn write(server: Option<&Server>, mut mine: Local, to: &Path, far: &Far, now: jiff::ZonedDateTime) -> Result<Made> {
+/// Writes it: what is here and what is there laid together, field by field.
+pub async fn write(server: Option<&Server>, mine: Local, to: &Path, far: &Far, now: jiff::ZonedDateTime) -> Result<Made> {
     let files = Files::open(mine.files.clone())?;
     let mut made = Made::default();
     let mut there: Vec<(String, String)> = vec![];
     if let Some(s) = server {
-        for folder in [RECORDS, LOOKED, BEFORE, FILES] {
+        for folder in [TRIPS, COMMON, SETTINGS, LOOKED, FILES] {
             match s.list(folder).await { Ok(l) => there.extend(l.into_iter().flatten().map(|f| (folder.to_string(), f.name))), Err(p) => { made.unreached = Some(if p.1.is_empty() || p.0 != "The server cannot be reached." { said(&p) } else { p.1 }); there.clear(); break } }
         }
     }
     let here: BTreeSet<String> = std::fs::read_dir(&mine.files)?.flatten().map(|f| format!("file:{}", f.file_name().to_string_lossy())).filter(|i| files.size(i).is_some()).collect();
-    let away: Vec<String> = there.iter().filter(|f| f.0 != FILES || !here.contains(&format!("file:{}", f.1))).map(|f| format!("{}/{}", f.0, f.1)).collect();
-    far.0.1.store(here.len() + away.len() + mine.texts.len(), Relaxed);
+    let away: Vec<String> = there.iter().map(|f| (f, format!("{}/{}", f.0, f.1))).filter(|(f, p)| if f.0 == FILES { !here.contains(&format!("file:{}", f.1)) } else { read_path(p).is_some() }).map(|f| f.1).collect();
+    far.0.1.store(here.len() + away.len(), Relaxed);
     let step = || { far.0.0.fetch_add(1, Relaxed); };
 
     let mut zip = ZipWriter::new(File::create(to).with_context(|| format!("creating {}", to.display()))?);
     let time = zip::DateTime::try_from(now.datetime()).unwrap_or_default();
     let how = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).last_modified_time(time);
     let mut have = here.clone();
-    let mut parcels: BTreeSet<String> = mine.texts.keys().filter_map(|p| Some(read_path(p)?.0?.to_string())).collect();
+    let mut all = mine.entries;
     for path in &away {
         step();
         let bytes = match server.context("no server")?.read(path).await {
@@ -82,35 +70,30 @@ pub async fn write(server: Option<&Server>, mut mine: Local, to: &Path, far: &Fa
             if name.len() != 64 { continue }
             if Files::id_of(&bytes) != id { made.troubles.push(format!("{path}: damaged on the server")); continue }
             have.insert(id);
+            zip.start_file(path.as_str(), how)?; zip.write_all(&bytes)?;
         } else {
-            let Some((parcel, device)) = read_path(path) else { continue };
-            match open(path, &bytes) {
-                Ok(all) => {
-                    parcels.extend(parcel.map(String::from));
-                    mine.papers.extend(all.iter().filter(|e| e.record.starts_with("file:")).cloned());
-                    if device == mine.device { mine.texts.entry(path.clone()).or_default().extend(all); continue }
-                }
-                Err(e) => made.troubles.push(format!("{path}: {e:#}")),
-            }
+            match open(path, &bytes) { Ok(s) => all.extend(s.entries), Err(e) => made.troubles.push(format!("{path}: {e:#}")) }
         }
-        zip.start_file(path.as_str(), how)?; zip.write_all(&bytes)?;
     }
-    for (path, all) in std::mem::take(&mut mine.texts) {
-        step();
-        let all = by_field(all);
-        zip.start_file(path, how)?; zip.write_all(tripview_core::sync::write_some(&mine.device, &all.values().collect::<Vec<_>>())?.as_bytes())?;
+    let mut store = Store::in_memory()?; store.merge(&all)?;
+    let (entries, records) = (store.entries()?, store.records()?);
+    let names = format::names(&records);
+    let mut parcels = BTreeSet::new();
+    for (base, own) in format::split(&entries, &records, &parcels::homes(&records, mine.today), |_| true, mine.today) {
+        if base.starts_with(TRIPS) { parcels.extend(read_path(&format::path(&base, None)).map(|s| s.parcel)); }
+        zip.start_file(format::path(&base, None), how)?; zip.write_all(format::write(&base, None, &own, &names)?.as_bytes())?;
     }
+    zip.start_file(LIST, how)?; zip.write_all(format::list(&records, &names, true, mine.today)?.as_bytes())?;
     for id in &here {
         step();
         let Some(bytes) = files.get(id)? else { continue };
         zip.start_file(format!("{FILES}/{}", id.trim_start_matches("file:")), how)?; zip.write_all(&bytes)?;
     }
     // Those that another device deleted since are not missing.
-    let mut known = Store::in_memory()?; known.merge(&mine.papers)?;
-    made.documents = known.all("file")?.iter().filter(|d| !have.contains(&d.id)).count();
-    made.years = mine.years.iter().filter(|y| !parcels.contains(*y)).cloned().collect();
+    made.documents = store.all("file")?.iter().filter(|d| !have.contains(&d.id)).count();
+    made.years = store.all("year")?.iter().map(|r| r.id.trim_start_matches("year:").to_string()).filter(|y| !parcels.contains(y)).collect();
     zip.start_file(ABOUT, how)?;
-    zip.write_all(serde_json::to_string_pretty(&json!({ "tripview_export": 1, "made": now.strftime("%Y-%m-%d %H:%M").to_string(), "documents_missing": made.documents, "years_missing": made.years, "not_read": made.troubles, "server_not_reached": made.unreached }))?.as_bytes())?;
+    zip.write_all(serde_json::to_string_pretty(&json!({ "tripview_export": 2, "made": now.strftime("%Y-%m-%d %H:%M").to_string(), "documents_missing": made.documents, "years_missing": made.years, "not_read": made.troubles, "server_not_reached": made.unreached }))?.as_bytes())?;
     zip.finish()?.sync_all()?;
     made.size = std::fs::metadata(to)?.len();
     Ok(made)
@@ -119,7 +102,7 @@ pub async fn write(server: Option<&Server>, mut mine: Local, to: &Path, far: &Fa
 /// What such a file holds, before anything of it is taken in.
 #[derive(Debug, Default)]
 pub struct Found { pub path: PathBuf, pub entries: Vec<Entry>, /** Trips, flights and documents. */ pub counts: [usize; 3], pub made: Option<String>, /** What of it cannot be read. */ pub troubles: Vec<String> }
-/// "records/2024.abc.jsonl", whatever folder it was packed in.
+/// "trips/2024-abc.json", whatever folder it was packed in.
 fn end_of(name: &str) -> Option<String> { let mut p = name.rsplit('/'); let (file, folder) = (p.next()?, p.next()?); (!file.is_empty()).then(|| format!("{folder}/{file}")) }
 fn bytes_of(zip: &mut ZipArchive<File>, n: usize) -> Result<Vec<u8>> {
     let f = zip.by_index(n)?; ensure!(f.size() <= MOST, "too large");
@@ -135,7 +118,7 @@ pub fn look(path: &Path) -> Result<Found> {
         let Some(at) = end_of(&name) else { continue };
         if at.strip_prefix("files/").is_some_and(|h| h.len() == 64) { out.counts[2] += 1 }
         if read_path(&at).is_none() { continue }
-        match bytes_of(&mut zip, n).and_then(|b| open(&at, &b)) { Ok(e) => all.extend(e), Err(e) => out.troubles.push(format!("{at}: {e:#}")) }
+        match bytes_of(&mut zip, n).and_then(|b| open(&at, &b)) { Ok(s) => all.extend(s.entries), Err(e) => out.troubles.push(format!("{at}: {e:#}")) }
     }
     ensure!(!all.is_empty(), "{}", out.troubles.first().map_or("nothing of TripView is in it", |t| t));
     out.entries = by_field(all).into_values().collect();
@@ -189,12 +172,12 @@ mod tests {
             for _ in 0..3 {
                 let pulled = wait(sync::pull(s, sync::want(&mut self.store, s.url(), true, TODAY).unwrap())).unwrap();
                 sync::take_in(&mut self.store, s.url(), pulled, TODAY).unwrap();
-                let sent = wait(sync::push(s, sync::pack(&mut self.store, s.url(), true, TODAY).unwrap(), &self.files())).unwrap();
+                let sent = wait(sync::push(s, sync::pack(&mut self.store, s.url(), s.is_shared(), true, TODAY).unwrap(), &self.files())).unwrap();
                 sync::sent(&self.store, s.url(), &sent).unwrap();
             }
         }
         fn export(&mut self, s: Option<&Server>) -> (PathBuf, Made) {
-            let to = self.folder.join("all.zip"); let l = local(&mut self.store, &self.folder, TODAY).unwrap();
+            let to = self.folder.join("all.zip"); let l = local(&self.store, &self.folder, TODAY).unwrap();
             let made = wait(write(s, l, &to, &Far::default(), jiff::ZonedDateTime::now())).unwrap(); (to, made)
         }
         fn import(&mut self, zip: &Path) -> Found { let f = look(zip).unwrap(); documents(zip, &self.files()).unwrap(); take_in(&mut self.store, &f.entries, TODAY).unwrap(); f }

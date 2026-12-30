@@ -85,13 +85,13 @@ pub struct Listed { pub name: String, pub tag: Option<String>, pub size: Option<
 
 /// The server, once it is known to work. "It is not there" is an answer (None); that the server cannot be asked is a problem.
 #[derive(Clone)]
-pub struct Server { client: Client, url: reqwest::Url, user: String, password: String }
+pub struct Server { client: Client, url: reqwest::Url, user: String, password: String, shared: bool }
 
 impl Server {
     pub fn new(url: reqwest::Url, user: &str, password: &str) -> Result<Self, Problem> {
         // No limit on the whole: a large document may take its time, as long as something moves.
         let client = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?;
-        Ok(Self { client, url, user: user.into(), password: password.into() })
+        Ok(Self { client, url, user: user.into(), password: password.into(), shared: false })
     }
     pub fn url(&self) -> &str { self.url.as_str() }
 
@@ -138,6 +138,22 @@ impl Server {
         let answer = self.ask("PUT", path, |r| r.body(bytes)).await?;
         if !answer.status().is_success() { return Err(Problem("The folder can be read but not written.", answer.status().to_string())) }
         Ok(answer.headers().get("ETag").and_then(|t| t.to_str().ok()).map(Into::into))
+    }
+
+    /// As if it could refuse, for tests.
+    #[cfg(test)]
+    pub fn shared_by_all(mut self) -> Self { self.shared = true; self }
+    /// Whether all devices write the same files here: only where a write is refused if another device was first.
+    pub fn is_shared(&self) -> bool { self.shared }
+    /// Writes a file that was made from the version with this tag, or from none. None: another device was first. Where each device has its own files, there is nobody to be first.
+    pub async fn write_over(&self, path: &str, bytes: Vec<u8>, from: Option<&str>) -> Result<Option<Option<String>>, Problem> {
+        if !self.shared { return self.write(path, bytes).await.map(Some) }
+        let answer = self.ask("PUT", path, |r| match from { Some(t) => r.header("If-Match", t), None => r.header("If-None-Match", "*") }.body(bytes)).await?;
+        match answer.status() {
+            s if s.is_success() => Ok(Some(answer.headers().get("ETag").and_then(|t| t.to_str().ok()).map(Into::into))),
+            StatusCode::PRECONDITION_FAILED => Ok(None),
+            s => Err(Problem("The folder can be read but not written.", s.to_string())),
+        }
     }
 
     /// Writes a file only if there is none. False: another device was faster.
@@ -216,10 +232,10 @@ pub mod pretend {
     use std::{collections::{BTreeMap, BTreeSet}, io::{BufRead, BufReader, Read, Write}, net::TcpListener, sync::{Arc, Mutex, MutexGuard}};
     #[derive(Default)]
     pub struct State {
-        /// By path, such as `/dav/sync/a.jsonl`, with how many times it was written.
+        /// By path, such as `/dav/trips/now-a.json`, with how many times it was written.
         pub files: BTreeMap<String, (Vec<u8>, u32)>,
         pub folders: BTreeSet<String>,
-        /// Such as `PUT /dav/sync/a.jsonl`.
+        /// Such as `PUT /dav/trips/now-a.json`.
         pub asked: Vec<String>,
         pub careful: bool, pub writable: bool, pub no_tags: bool,
         /// It wants no login, and refuses one.
@@ -228,12 +244,12 @@ pub mod pretend {
         pub fails: Option<String>,
     }
     #[derive(Clone)]
-    pub struct Pretend { pub at: String, state: Arc<Mutex<State>> }
+    pub struct Pretend { pub at: String, /** All devices write the same files. */ pub shared: bool, state: Arc<Mutex<State>> }
     impl Pretend {
         /// `careful`: it respects If-None-Match.
         pub fn new(careful: bool, writable: bool) -> Self {
             let l = TcpListener::bind("127.0.0.1:0").unwrap();
-            let me = Self { at: format!("http://{}/dav", l.local_addr().unwrap()), state: Arc::new(Mutex::new(State { careful, writable, folders: ["/dav/".to_string()].into(), ..Default::default() })) };
+            let me = Self { at: format!("http://{}/dav", l.local_addr().unwrap()), shared: false, state: Arc::new(Mutex::new(State { careful, writable, folders: ["/dav/".to_string()].into(), ..Default::default() })) };
             let state = me.state.clone();
             std::thread::spawn(move || for s in l.incoming() { let _ = answer(s.unwrap(), &state); });
             me
@@ -243,8 +259,8 @@ pub mod pretend {
     fn answer(mut s: std::net::TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
         let mut r = BufReader::new(s.try_clone()?);
         let mut line = String::new(); r.read_line(&mut line)?; if line.is_empty() { return Ok(()) }
-        let (mut size, mut auth, mut only_new) = (0, None, false);
-        loop { let mut h = String::new(); r.read_line(&mut h)?; let h = h.trim().to_string(); if h.is_empty() { break } let (k, v) = h.split_once(':').unwrap(); match k.to_lowercase().as_str() { "content-length" => size = v.trim().parse().unwrap(), "authorization" => auth = Some(v.trim() == "Basic YW5uOnNlY3JldA=="), "if-none-match" => only_new = true, _ => {} } }
+        let (mut size, mut auth, mut only_new, mut only_over) = (0, None, false, None);
+        loop { let mut h = String::new(); r.read_line(&mut h)?; let h = h.trim().to_string(); if h.is_empty() { break } let (k, v) = h.split_once(':').unwrap(); match k.to_lowercase().as_str() { "content-length" => size = v.trim().parse().unwrap(), "authorization" => auth = Some(v.trim() == "Basic YW5uOnNlY3JldA=="), "if-none-match" => only_new = true, "if-match" => only_over = Some(v.trim().trim_matches('"').to_string()), _ => {} } }
         let mut body = vec![0; size]; r.read_exact(&mut body)?;
         let w: Vec<_> = line.split(' ').collect(); let (m, p) = (w[0], w[1].to_string());
         let mut k = state.lock().unwrap();
@@ -267,6 +283,7 @@ pub mod pretend {
             "MKCOL" | "PUT" if !k.folders.contains(&parent(&p)) => ("409 No", vec![]),
             "MKCOL" => { k.folders.insert(p); ("201 Made", vec![]) }
             "PUT" if k.careful && only_new && k.files.contains_key(&p) => ("412 No", vec![]),
+            "PUT" if only_over.is_some_and(|o| k.files.get(&p).is_none_or(|f| f.1.to_string() != o)) => ("412 No", vec![]),
             "PUT" => { let n = k.files.get(&p).map_or(1, |f| f.1 + 1); if !k.no_tags { tag = Some(n) } k.files.insert(p, (body, n)); ("201 Made", vec![]) }
             "GET" => k.files.get(&p).map_or(("404 No", vec![]), |f| ("200 OK", f.0.clone())),
             "DELETE" => { k.files.remove(&p); ("204 Gone", vec![]) }
@@ -343,10 +360,10 @@ mod tests {
     fn listings_of_different_servers_are_understood() {
         let nextcloud = r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
             <d:response><d:href>/remote.php/dav/sync/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:getetag>&quot;x&quot;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>
-            <d:response><d:href>/remote.php/dav/sync/ab.jsonl</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;1f&quot;</d:getetag><d:getcontentlength>12</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>"#;
-        assert_eq!(listed(nextcloud).unwrap(), [Listed { name: "ab.jsonl".into(), tag: Some("\"1f\"".into()), size: Some(12) }]);
-        let bare = r#"<multistatus xmlns="DAV:"><response><href>http://x/sync/ab.jsonl</href><propstat><prop><getetag/></prop></propstat></response></multistatus>"#;
-        assert_eq!(listed(bare).unwrap(), [Listed { name: "ab.jsonl".into(), tag: None, size: None }]);
+            <d:response><d:href>/remote.php/dav/trips/ab.json</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;1f&quot;</d:getetag><d:getcontentlength>12</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>"#;
+        assert_eq!(listed(nextcloud).unwrap(), [Listed { name: "ab.json".into(), tag: Some("\"1f\"".into()), size: Some(12) }]);
+        let bare = r#"<multistatus xmlns="DAV:"><response><href>http://x/trips/ab.json</href><propstat><prop><getetag/></prop></propstat></response></multistatus>"#;
+        assert_eq!(listed(bare).unwrap(), [Listed { name: "ab.json".into(), tag: None, size: None }]);
         assert!(listed("<html><p>Log in").is_err());
     }
 }

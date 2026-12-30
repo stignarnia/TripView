@@ -1,16 +1,5 @@
 use super::*;
 
-/// This device's file for the others, as it will lie on the server: `sync/<device>.jsonl`.
-pub(super) fn keep_sync_file(store: &Store, folder: &Path) {
-    let write = || -> anyhow::Result<()> {
-        let (text, dir) = (tripview_core::sync::write(store)?, folder.join("sync"));
-        std::fs::create_dir_all(&dir)?;
-        let part = dir.join("part"); std::fs::write(&part, text)?; // never half a file under a good name
-        Ok(std::fs::rename(part, dir.join(format!("{}.jsonl", store.device())))?)
-    };
-    if let Err(e) = write() { log::error!("the sync file: {e:#}") }
-}
-
 pub(super) fn listening_key(key: &Entity<Field>, window: &mut Window, cx: &mut Context<App_>) -> Subscription {
     cx.subscribe_in(key, window, |a, _, e: &Said, w, cx| match e { Said::Enter => a.check_key(w, cx), Said::Escape => { w.focus(&a.focus, cx); cx.notify() } _ => {} })
 }
@@ -100,8 +89,8 @@ impl App_ {
         // A tour for photographs meets nobody. While busy, what is new waits for the end of this round.
         if self.sync.busy || self.script.is_some() { return }
         let (Some(server), Some(store)) = (self.sync.server.clone(), &mut self.store) else { return };
-        let url = server.url().to_string();
-        let today = jiff::ZonedDateTime::now().date();
+        let (url, shared) = (server.url().to_string(), server.is_shared());
+        let today = sync::today();
         // At the start, when the user asks, and every ten minutes, more is looked at than what changes all the time.
         let look = self.round.is_some() || self.sync.looked.is_none_or(|t| t.elapsed() > Duration::from_secs(600));
         let want = match sync::want(store, &url, look || self.sync.dirty, today) { Ok(w) => w, Err(e) => { log::error!("sync: {e:#}"); return } };
@@ -119,7 +108,7 @@ impl App_ {
                 let pulled = pulled.map_err(|p| anyhow::anyhow!("{} {}", tr(p.0), p.1))?;
                 let folder = a.folder.clone();
                 let Some(store) = &mut a.store else { return Ok(None) };
-                let quiet = pulled.quiet(&sync::Seen::load(store, &url)?, store.device());
+                let quiet = pulled.quiet(&sync::Seen::load(store, &url)?);
                 a.sync.devices = pulled.devices(store.device());
                 let taken = sync::take_in(store, &url, pulled, today)?;
                 a.sync.bad = taken.troubles.first().map(|t| say("{} could not be read or sent: {}", &[&t.file, &t.why]));
@@ -132,7 +121,7 @@ impl App_ {
                 if quiet && !look && !a.sync.dirty && taken.changed.is_empty() { return Ok(None) }
                 let Some(store) = &mut a.store else { return Ok(None) };
                 if let Ok(d) = &a.data && a.sync.bad.is_none() { crate::years::keep(store, d, &sync::here(store)?, today)? }
-                let pack = sync::pack(store, &url, look, today)?;
+                let pack = sync::pack(store, &url, shared, look, today)?;
                 a.sync.dirty = false;
                 Ok(Some((pack, tripview_core::Files::open(folder.join("files"))?)))
             });
@@ -156,6 +145,7 @@ impl App_ {
                         if let Some(s) = s {
                             // Documents that failed, or are still on their way from another device, are looked for again next time.
                             if !s.troubles.is_empty() || s.awaited > 0 { a.sync.dirty = true }
+                            if s.again { (a.sync.dirty, a.sync.more) = (true, true) }
                             if let Some(t) = s.troubles.first() { a.sync.bad = Some(say("{} could not be read or sent: {}", &[&t.file, &t.why])) }
                             if s.files_down > 0 { a.show_again(w, cx) }
                         }
@@ -180,7 +170,6 @@ impl App_ {
     /// Reads everything again, and shows the page as it is now.
     pub(super) fn show_again(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(s) = &self.store else { return };
-        keep_sync_file(s, &self.folder);
         self.data = Data::from(s, self.folder.clone()).map_err(|e| format!("{e:#}"));
         self.counts = Self::counted(&self.data, self.today);
         self.chosen.forget();

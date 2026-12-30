@@ -107,7 +107,7 @@ mod tests {
         // One that was moved there stays in part: it is not counted twice.
         s.edit(|e| { e.set("trip:1", "name", "North")?; e.set("trip:1", "end", "2024-03-08")?; e.set("trip:1", "people/person:me", true)?; e.set("flight:1", "trip", "trip:1")?; e.set("flight:1", "departs", json!({ "local": "2024-03-01T10:00:00", "zone": "Europe/Oslo" }))?; e.set("flight:1", "people/person:me", true) }).unwrap();
         let x = open(&s); assert_eq!((x.count(ME, later).flights, x.trips.len(), x.trip("trip:1").unwrap().away.is_some()), (count.flights, 2, true));
-        s.hold("2024").unwrap(); s.set_here("dav_seen", r#"{"whole":[]}"#).unwrap();
+        s.hold("2024").unwrap(); s.set_here("seen", r#"{"whole":[]}"#).unwrap();
         let x = open(&s); assert_eq!((x.count(ME, later).flights, x.trips.len(), x.trip("trip:1").unwrap().away.is_some()), (count.flights, 2, false));
         assert_eq!(d.years[0].ways, [Way { from: "place:LIN".into(), to: "place:OSL".into(), air: true, times: [(ME.to_string(), 1), (OTHERS.to_string(), 1)].into() }]);
     }
