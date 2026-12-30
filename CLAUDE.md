@@ -81,15 +81,11 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 16 | Rename, merge, split, whose a trip is | page of a trip |
 | 18 | Reminders, and the button to check-in | page of a flight |
 | 19 | Documents: add, sort, take away | page of an item |
-| 20 | Warning of another terminal, airport or station, and from a flight to a train | journeys with a change, page of a trip |
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | `tripview mcp` |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
-| 36 | Export and import of everything | settings, at the end |
-| 37 | The sign of ferries, and logos of ferry companies | a ferry |
-| 38 | Planes in the statistics: no livery by model, and no reload when switching | statistics |
 
 ## Model
 
