@@ -12,7 +12,8 @@ use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, sync::Mutex};
 pub const FOLDER: &str = "cloudreve://my/TripView";
 /// What an admin enters when registering the app. Any port is good for such an address (RFC 8252).
 pub const BACK: &str = "http://127.0.0.1/callback";
-pub const SCOPES: [&str; 6] = ["openid", "offline_access", "Files.Read", "Files.Write", "Shares.Read", "Shares.Write"];
+/// Writing includes reading, and the page of the admin keeps only the one: whoever asks for both is refused.
+pub const SCOPES: [&str; 4] = ["openid", "offline_access", "Files.Write", "Shares.Write"];
 /// So long the user may take in the browser.
 const PATIENCE: Duration = Duration::from_secs(600);
 pub const ENDED: &str = "The sign-in has ended: sign in again in the settings.";
