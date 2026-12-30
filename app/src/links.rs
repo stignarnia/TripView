@@ -1,6 +1,6 @@
 //! What lies open to whoever has its link, on a Cloudreve. Two things, each only once the user has asked for it:
 //! - the private link (`LINKS`), for programs that cannot sign in: the list of trips, in which each trip has a link of its own to its file. It opens everything.
-//! - a trip that is shared (`SHARED`): a copy for other people, with little in it, which one page for everybody shows (`docs/index.html`).
+//! - a trip that is shared (`SHARED`): a copy for other people, with little in it, which one page for everybody shows (`web/index.html`).
 //! The user's wish is in the data, so it holds for all devices. `tend` in `link_page.rs` carries it out, now or once the server can be reached.
 use crate::{data::{Data, Trip}, format, weather};
 use jiff::{Timestamp, civil::Date};
