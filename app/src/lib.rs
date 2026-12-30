@@ -3,7 +3,6 @@ mod format;
 mod codes;
 mod correct;
 mod mail;
-#[cfg(not(target_os = "android"))]
 mod pass;
 mod pdf;
 mod places;
