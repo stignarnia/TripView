@@ -81,7 +81,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 18 | Reminders, and the button to check-in | page of a flight |
 | 19 | Documents: add, sort, take away | page of an item |
 | 20 | Warning of another terminal or airport | flights with a change |
-| 21 | Who operated old flights | page of a flight, statistics |
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | `tripview mcp` |
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
