@@ -87,10 +87,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 25 | What is not available, why, and the button to try again | page of a trip, flight or airport |
 | 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
 | 27 | Seat maps, a map ruled out by a seat, and special seats in the statistics | seat field when editing a flight, statistics |
-| 28 | Android 17 as the target: bars, keyboard and back button, and the question for a server at home | the phone; built, never run there |
-| 29 | Without https only in one's own network, and servers without a login | settings, sync |
-| 30 | "Add" instead of "Edit" on a flight in no trip, into a trip or a new one | a flight opened from a board or the search |
-| 31 | The arrow back closes the point pressed on the way of a plane first, and only then leaves the flight | page of a flight with its track, on the phone |
 
 ## Model
 
