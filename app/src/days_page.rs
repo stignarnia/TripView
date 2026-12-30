@@ -89,9 +89,10 @@ impl App_ {
             });
         }).detach();
     }
-    /// `TRIP_SCRIPT=days:<flight>`: its page, down at its last days. It asks nothing. `TRIP_DOWN=1200`: how far down.
+    /// `TRIP_SCRIPT=days:<flight>`: its page, down at its last days, or that of a trip by its id. It asks nothing. `TRIP_DOWN=1200`: how far down.
     pub(super) fn play_days(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
-        if self.page != Page::Item(one.into()) { self.go(Page::Item(one.into()), window, cx) }
+        let page = if one.starts_with("trip:") { Page::Trip(one.into()) } else { Page::Item(one.into()) };
+        if self.page != page { self.go(page, window, cx) }
         let down = std::env::var("TRIP_DOWN").ok().and_then(|d| d.parse().ok()).unwrap_or(900.);
         if t > 3. { self.scroll.set_offset(point(px(0.), -px(down).min(self.scroll.max_offset().y))) }
         if t > 14. { cx.quit() }

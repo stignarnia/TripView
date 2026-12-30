@@ -168,11 +168,8 @@ impl Data {
     /// and does not go back to where one has been.
     fn ways(&self, items: &[&Record]) -> Vec<Way> {
         let mut out: Vec<Vec<&Record>> = vec![];
-        // The same place, or for flights another airport of the same area, such as Malpensa and Linate.
-        let meet = |a: &Record, b: &Record| match (a.text("to"), b.text("from")) {
-            (Some(x), Some(y)) => x == y || a.kind() == "flight" && self.spot(x).zip(self.spot(y)).is_some_and(|(x, y)| distance(x.into(), y.into()) < 120.),
-            _ => false,
-        };
+        // The same place, or another airport of the same area, such as Malpensa and Linate, or another station of the same town.
+        let meet = |a: &Record, b: &Record| self.apart(a, b).is_some_and(|km| km < if a.kind() == "flight" { 120. } else { 15. });
         for r in items {
             let moves = self.shape(r) == Shape::Journey && r.kind() != "car";
             let before = if moves { out.iter_mut().rfind(|w| self.shape(w[0]) == Shape::Journey && w[0].kind() != "car") } else { None };
@@ -180,6 +177,13 @@ impl Data {
             match before { Some(w) if goes_on(w) => w.push(r), _ => out.push(vec![r]) }
         }
         out.into_iter().map(|w| w.into_iter().map(|r| r.id.clone()).collect()).collect()
+    }
+    /// Kilometres from where one comes to to where the next one leaves, in a straight line.
+    fn apart(&self, a: &Record, b: &Record) -> Option<f64> { let (x, y) = (a.text("to")?, b.text("from")?); if x == y { return Some(0.) } Some(distance(self.spot(x)?.into(), self.spot(y)?.into())) }
+    /// Whether one changes from this to that of another kind, such as from a flight to a train: near enough, and within half a day. They stay two journeys.
+    pub fn changes_over(&self, a: &Record, b: &Record) -> bool {
+        let rides = |r: &Record| self.shape(r) == Shape::Journey && r.kind() != "car";
+        a.kind() != b.kind() && rides(a) && rides(b) && self.apart(a, b).is_some_and(|km| km < 120.) && self.wait(a, b).is_some_and(|m| m < 12 * 60)
     }
     /// Minutes between arriving and leaving again.
     pub fn wait(&self, a: &Record, b: &Record) -> Option<u64> { let known = |m: &Moment| !m.day_only; u64::try_from(self.begins(b).filter(known)?.order().duration_since(self.ends(a).filter(known)?.order()).as_secs() / 60).ok() }
@@ -739,10 +743,20 @@ impl Data {
         }
         out
     }
-    /// That one leaves from another airport, station or terminal than one came to: which, from, to.
+    /// That one leaves from another airport, station or terminal than one came to: which, from, to. A station that belongs to the airport is no other place.
     pub fn moved(&self, a: &Record, b: &Record) -> Option<(&'static str, String, String)> {
         let (x, y) = (a.text("to")?, b.text("from")?);
-        if x != y { let name = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into); return Some(("Another airport or station: {} → {}", name(x), name(y))) }
+        if x != y {
+            let name = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into);
+            let sort = |r: &Record| match r.kind() { "flight" => "airport", "ferry" => "port", _ => "station" };
+            let words = match (sort(a), sort(b)) {
+                ("airport", "airport") => "Another airport: {} → {}", ("station", "station") => "Another station: {} → {}", ("port", "port") => "Another port: {} → {}",
+                ("airport", "station") => "From the airport to the station: {} → {}", ("station", "airport") => "From the station to the airport: {} → {}",
+                ("airport", _) => "From the airport to the port: {} → {}", ("port", "airport") => "From the port to the airport: {} → {}",
+                ("station", _) => "From the station to the port: {} → {}", _ => "From the port to the station: {} → {}",
+            };
+            return (sort(a) == sort(b) || self.apart(a, b).is_none_or(|km| km >= 2.)).then(|| (words, name(x), name(y)))
+        }
         let (x, y) = (a.text("to_terminal")?, b.text("from_terminal")?);
         (!x.trim().eq_ignore_ascii_case(y.trim())).then(|| ("Another terminal: {} → {}", x.into(), y.into()))
     }

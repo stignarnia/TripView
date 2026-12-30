@@ -48,6 +48,27 @@ fn a_change_of_planes_is_one_way_but_coming_back_is_not() {
     let w = d.way("flight:1");
     assert_eq!((d.wait(w[0], w[1]), d.way_minutes(&w)), (Some(150), Some(600)));
 }
+/// Two stations of a town are one change, two towns are not. From a flight to a train is a change between two journeys, and a station at the airport is no other place.
+#[test]
+fn a_change_knows_airports_from_stations() {
+    let mut s = Store::in_memory().unwrap();
+    s.edit(|e| {
+        for (p, x, y) in [("MXP", 8.72, 45.63), ("garibaldi", 9.187, 45.484), ("centrale", 9.204, 45.486), ("malpensa", 8.711, 45.627), ("torino", 7.678, 45.062), ("porto", 8.92, 44.41)] { e.set(&format!("place:{p}"), "at", json!([x, y]))?; e.set(&format!("place:{p}"), "name", p)? }
+        for (id, f, to, a, b) in [("flight:1", "x", "MXP", 8, 10), ("train:2", "garibaldi", "centrale", 12, 13), ("train:3", "garibaldi", "torino", 14, 15), ("train:4", "malpensa", "porto", 12, 13), ("train:5", "torino", "porto", 14, 15), ("ferry:6", "porto", "x", 23, 23)] {
+            e.set(id, "from", format!("place:{f}"))?; e.set(id, "to", format!("place:{to}"))?; e.set(id, "trip", if id == "train:4" { "trip:2" } else { "trip:1" })?;
+            e.set(id, "departs", json!({ "local": format!("2030-03-01T{a:02}:00"), "zone": "UTC" }))?; e.set(id, "arrives", json!({ "local": format!("2030-03-01T{b:02}:30"), "zone": "UTC" }))?;
+        }
+        e.set("trip:2", "name", "B")?; e.set("trip:1", "name", "A")
+    }).unwrap();
+    let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-change-{}", std::process::id()))).unwrap();
+    let r = |i: &str| d.get(i).unwrap(); let moved = |a: &str, b: &str| d.moved(r(a), r(b)).map(|m| m.0);
+    assert_eq!(d.trips.iter().find(|t| t.id == "trip:1").unwrap().ways.iter().map(Vec::len).collect::<Vec<_>>(), [1, 2, 1, 1]);
+    assert_eq!(moved("train:2", "train:3"), Some("Another station: {} → {}"));
+    assert_eq!(moved("flight:1", "train:2"), Some("From the airport to the station: {} → {}"));
+    assert_eq!(moved("flight:1", "train:4"), None);
+    assert_eq!(moved("train:5", "ferry:6"), None);
+    assert!(d.changes_over(r("flight:1"), r("train:2")) && d.changes_over(r("flight:1"), r("train:4")) && !d.changes_over(r("train:2"), r("train:3")) && d.changes_over(r("train:5"), r("ferry:6")));
+}
 /// Every value in the data that no page shows, as "record field: value".
 fn unseen(d: &Data) -> Vec<String> {
     let mut shown: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
@@ -293,7 +314,7 @@ fn what_comes_next_and_what_may_be_owed() {
     let owed = |id: &str| sum(d.owed(d.get(&format!("flight:{id}")).unwrap()));
     assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some((250., "EUR")), None, Some((300., "EUR")), Some((520., "GBP")), Some((600., "EUR")), None]);
     let (a, f) = (d.get("flight:a").unwrap(), d.get("flight:f").unwrap());
-    assert_eq!(d.moved(a, f), Some(("Another airport or station: {} → {}", "LHR".into(), "MXP".into())));
+    assert_eq!(d.moved(a, f), Some(("Another airport: {} → {}", "LHR".into(), "MXP".into())));
     assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
     let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
     assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("In the air, lands in {}", 45)), None]);

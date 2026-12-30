@@ -119,6 +119,9 @@ impl App_ {
                     // It unfolds, and takes the gap between the rows with it.
                     out.push(div().h(px(38. * open)).mt(px(-8. * (1. - open))).opacity(open).overflow_hidden().flex().items_center().gap_2().child(dash()).child(cut).child(dash()).into_any_element());
                 }
+                // From a flight to a train and the like: two journeys, with the change between them.
+                let over = self.data.as_ref().ok().filter(|_| w > 0).and_then(|d| { let (a, b) = (d.get(ways[w - 1].last()?)?, d.get(ways[w].first()?)?); d.changes_over(a, b).then(|| layover(d, a, b, look)) });
+                if let Some(c) = over { out.push(self.come(n + 1, c)) }
                 out.push(self.way_row(n + 1, &ways[w], look, cx));
             }
         }

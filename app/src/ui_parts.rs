@@ -520,14 +520,17 @@ pub(super) fn corner(e: &End, right: bool, large: bool, look: Look) -> Div {
 pub(super) fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
     let Some((m, went)) = d.change(a, b) else { return div() };
     let town = a.text("to").map(|p| d.town(p)).unwrap_or_default();
-    let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
+    let moved = d.moved(a, b);
+    // Of the time to another airport or station nothing is known: so it is never called enough.
+    let away = moved.as_ref().is_some_and(|m| !m.0.starts_with("Another terminal"));
+    let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), _ if away => (late_colour(5, look), "The way there is part of this time"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
     let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
     if d.same_flight(a, b) {
         return card(look).mx_4().border_dashed().child(div().flex().flex_wrap().items_center().gap_x_2().text_sm().child(div().font_weight(FontWeight::BOLD).child(say("{} in {}, same flight", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("Actual time")))))
             .when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
     }
-    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().flex_wrap().items_center().gap_x_2().gap_y_1().child(div().max_w_full().min_w_0().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).truncate().child(say("{} to change in {}", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().flex_shrink_0().text_xs().text_color(look.soft).child(tr("Actual time")))))
-        .children(d.moved(a, b).map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if w.contains("airport") { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
+    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().flex_wrap().items_center().gap_x_2().gap_y_1().child(div().max_w_full().min_w_0().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).truncate().child(if away { say("{} to change", &[&length(m.max(0) as u64)]) } else { say("{} to change in {}", &[&length(m.max(0) as u64), &town]) })).when(went, |e| e.child(div().flex_shrink_0().text_xs().text_color(look.soft).child(tr("Actual time")))))
+        .children(moved.map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if away { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
         .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
 }
 /// Half a row of seats beside the window, with one's own lit. Pointed at, it hops.
