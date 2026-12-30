@@ -3,6 +3,7 @@
 //! A write says which version it was made from (`previous`), and is refused if another device was first. So all devices write the same files.
 //! Read in the source of github.com/Dvorinka/cloudreve and tried on 4.23.30. What is only in that one says so.
 use crate::dav::{Listed, Problem, client, lost, no, unreached};
+use crate::words::{Language, language, t};
 use reqwest::{Client, Method, Url};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -251,6 +252,19 @@ pub async fn sign_in(base: Url, app: App, done: String, open: impl FnOnce(String
     cloud.check().await?;
     Ok(Arc::new(cloud))
 }
+/// What the browser shows at the end, looking like the app. All of it is in the page: whoever answers here is gone a moment later.
+fn shown(done: &str, good: bool) -> String {
+    let logo = include_str!("../linux/tripview.svg");
+    let (sign, colour, text) = if good { ("M5 13l5 5L20 7", "#16a34a", done) } else { ("M6 6l12 12M18 6L6 18", "#e11d48", t("Cloudreve did not let TripView in: it was not allowed.")) };
+    format!(r#"<!doctype html><html lang="{}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>TripView</title><style>
+:root{{--back:#f3f5f8;--card:#fff;--line:#00000014;--text:#18202b;--soft:#5b6a7e}}@media(prefers-color-scheme:dark){{:root{{--back:#12161d;--card:#1d2430;--line:#ffffff1c;--text:#f2f6ff;--soft:#a3b1c6}}}}
+body{{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}}
+main{{width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:32px 28px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 12px 32px #0000001f;text-align:center}}
+header{{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:18px}}header svg{{width:40px;height:40px}}
+.sign{{width:64px;height:64px;margin:28px auto 18px;border-radius:50%;display:grid;place-items:center;background:{colour}}}.sign svg{{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}}
+p{{margin:0;font-weight:700}}
+</style><main><header>{logo}TripView</header><div class="sign"><svg viewBox="0 0 24 24"><path d="{sign}"/></svg></div><p>{text}</p></main></html>"#, if language() == Language::Italian { "it" } else { "en" })
+}
 /// Waits for the browser to come back with the code. Whoever does not know the `state` is not it.
 async fn wait_for(ear: &TcpListener, state: &str, done: &str) -> Result<String, Problem> {
     loop {
@@ -262,8 +276,8 @@ async fn wait_for(ear: &TcpListener, state: &str, done: &str) -> Result<String, 
         let url: Option<Url> = head.strip_prefix("GET ").and_then(|h| h.split(' ').next()).and_then(|p| format!("http://127.0.0.1{p}").parse().ok());
         let word = |k: &str| url.as_ref().filter(|u| u.path() == "/callback").and_then(|u| u.query_pairs().find(|q| q.0 == k).map(|q| q.1.into_owned()));
         let ours = word("state").as_deref() == Some(state);
-        let (status, text) = if ours { ("200 OK", done) } else { ("404 Not Found", "") };
-        let page = format!("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>TripView</title><body style=\"font:1.2rem system-ui;display:grid;place-items:center;height:90vh;text-align:center\"><p>{text}");
+        let status = if ours { "200 OK" } else { "404 Not Found" };
+        let page = if ours { shown(done, word("code").is_some_and(|c| !c.is_empty())) } else { String::new() };
         let _ = s.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{page}", page.len()).as_bytes()).await;
         let _ = s.shutdown().await;
         if !ours { continue }
@@ -291,6 +305,7 @@ mod tests {
             let ear = TcpListener::bind("127.0.0.1:0").await.unwrap(); let at = ear.local_addr().unwrap();
             let knock = tokio::spawn(async move { let mut said = vec![]; for p in ["/favicon.ico", "/callback?code=bad&state=wrong", "/callback?code=bad", "/callback?code=a%2Bb&state=right"] { said.push(client(&"http://127.0.0.1/".parse().unwrap(), |b| b).unwrap().get(format!("http://{at}{p}")).send().await.unwrap().status().as_u16()) } said });
             assert_eq!(wait_for(&ear, "right", "Done").await.unwrap(), "a+b"); assert_eq!(knock.await.unwrap(), [404, 404, 404, 200]);
+            if let Some(f) = std::env::var_os("TRIP_OUT") { std::fs::write(f, shown("Done. You can go back to TripView.", true)).unwrap() }
         });
     }
     /// A real Cloudreve on this computer. `TRIP_CLOUD=file`: `{"address", "admin": a key of the user's own session, "id", "secret"}`.
