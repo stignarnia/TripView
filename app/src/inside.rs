@@ -17,7 +17,7 @@ impl App_ {
     pub(super) fn watch_the_inside(&mut self, window: &Window, cx: &mut Context<Self>) {
         let p = self.pose(cx);
         let now = (p.lon, p.lat, p.zoom);
-        if self.round_only || self.inside.was == Some(now) { return }
+        if self.inside.was == Some(now) { return }
         self.inside.was = Some(now); self.inside.turn += 1;
         if p.zoom < FAR && self.floors.is_none() { return }
         // Out again: at once, not when the map has come to rest, or it would shrink to a dot first.

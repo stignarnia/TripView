@@ -25,7 +25,6 @@ impl App_ {
     }
     /// What was on when the app was closed is on again.
     pub(super) fn see_as_before(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.round_only { return }
         let given = std::env::var("TRIP_ABOVE").ok();
         let on = |k: &str| given.as_ref().map_or_else(|| self.store.as_ref().and_then(|s| s.here(k).ok()?).as_deref() == Some("yes"), |g| g.split(',').any(|x| x == k));
         let (photo, clouds) = (on("photo"), on("clouds"));

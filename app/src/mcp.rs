@@ -24,7 +24,7 @@ pub fn serve(folder: &Path) {
         if writeln!(out, "{a}").and_then(|()| out.flush()).is_err() { return }
     }
 }
-pub(crate) fn open(folder: &Path) -> Result<Data, String> {
+fn open(folder: &Path) -> Result<Data, String> {
     let d = Store::look(&folder.join("tripview.db")).and_then(|s| Data::from(&s, folder.to_path_buf())).map_err(|e| format!("The trips could not be opened: {e:#}"))?;
     let setting = |k: &str| d.get(k).and_then(|r| r.text("value")).map(String::from);
     speak(setting("setting:language").and_then(|l| by_code(&l)).unwrap_or(of_system()));

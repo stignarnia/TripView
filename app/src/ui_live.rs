@@ -703,7 +703,7 @@ impl App_ {
         self.reload(window, cx);
     }
     pub(super) fn dig(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.shown.digging.is_some() || self.script.is_some() || self.round_only { return }
+        if self.shown.digging.is_some() || self.script.is_some() { return }
         // Another device may have it already, as with the questions about flights.
         if !self.may_ask() { return }
         let Ok(d) = &self.data else { return };

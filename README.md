@@ -79,9 +79,13 @@ What a flight service answers is shown only where you have said nothing. Whateve
 
 ### Ask an assistant
 
-On Linux, `tripview widget` puts a small card on the desktop with what comes next. While the app is closed, it keeps an eye on your flights and reminds you. `top-left`, `bottom-right` and so on choose the corner. It needs a Wayland desktop with layer shell, such as KDE Plasma.
-
 On the desktop, an assistant of your choice can read your trips and answer questions about them: `tripview mcp` speaks the Model Context Protocol. It opens no port and can change nothing. Booking codes, tickets and door codes are told only when they are asked for. What it reads goes to the assistant you connect.
+
+Your own programs can read your trips the same way, for a widget on your desktop, say. This tells what comes next, as JSON:
+
+```sh
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"now","arguments":{}}}' | tripview mcp
+```
 
 ## Your data stays yours
 

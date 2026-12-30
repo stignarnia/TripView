@@ -1,5 +1,4 @@
 mod add;
-mod alone;
 mod codes;
 mod correct;
 mod mail;
@@ -39,8 +38,6 @@ mod export;
 mod sync;
 mod two;
 mod ui;
-#[cfg(target_os = "linux")]
-pub use ui::widget;
 mod taps;
 mod delays;
 mod notices;
@@ -98,7 +95,6 @@ fn runtime() -> tokio::runtime::Handle {
 }
 /// `data` is the folder that holds the user's records and files.
 pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
-    alone::hold(&data);
     let handle = runtime();
     if let Err(e) = cx.text_system().add_fonts(FONTS.map(std::borrow::Cow::Borrowed).to_vec()) { log::error!("the fonts: {e:#}") }
     cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();

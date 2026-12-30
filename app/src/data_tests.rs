@@ -126,22 +126,6 @@ fn a_flight_with_only_its_day_shows_no_hour() {
     assert_eq!((b.planned.as_deref(), d.minutes(day), d.wait(day, night)), (Some("00:00"), None, None));
 }
 #[test]
-fn the_card_on_the_desktop_shows_what_is_needed_next() {
-    let mut s = Store::in_memory().unwrap();
-    s.edit(|e| {
-        let at = |t: &str| serde_json::json!({ "local": t, "zone": "Europe/Oslo" });
-        for (id, a, b) in [("flight:1", "2030-03-01T10:00", "2030-03-01T12:00"), ("stay:1", "2030-03-01T15:00", "2030-03-08T10:00"), ("flight:2", "2030-03-08T14:00", "2030-03-08T16:00"), ("flight:3", "2030-03-02T10:00", "2030-03-02T12:00")] {
-            let t = if id == "flight:3" { "trip:2" } else { "trip:1" };
-            e.set(id, "trip", t)?; e.set(id, if id.starts_with("stay") { "arrives" } else { "departs" }, at(a))?; e.set(id, if id.starts_with("stay") { "departs" } else { "arrives" }, at(b))?;
-        }
-        e.set("trip:1", "people/person:me", true)?; e.set("trip:2", "people/person:x", true)
-    }).unwrap();
-    let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-ahead-{}", std::process::id()))).unwrap();
-    let of = |t: &str| d.ahead(t.parse().unwrap()).map(|r| r.id.as_str());
-    // Weeks before, in the air, at the belt, in the hotel, the day before the way home, and after all. Never the flight of somebody else.
-    assert_eq!(["2030-01-01T10:00:00Z", "2030-03-01T10:00:00Z", "2030-03-01T11:20:00Z", "2030-03-02T09:30:00Z", "2030-03-07T10:00:00Z", "2030-04-01T10:00:00Z"].map(of), [Some("flight:1"), Some("flight:1"), Some("flight:1"), Some("stay:1"), Some("flight:2"), None]);
-}
-#[test]
 fn a_flight_has_three_parts_once_all_its_times_are_known() {
     let mut s = Store::in_memory().unwrap();
     let mut put = |k: &str, t: &str, z: &str| { s.edit(|e| e.set("flight:1", k, serde_json::json!({ "local": format!("2030-03-01T{t}:00"), "zone": z }))).unwrap(); Data::from(&s, std::env::temp_dir().join(format!("tripview-phases-{}", std::process::id()))).unwrap() };

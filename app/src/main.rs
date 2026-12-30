@@ -6,17 +6,6 @@ fn main() {
     use gpui::*;
     // `tripview mcp`: no window, only answers for an assistant on this computer.
     if std::env::args().nth(1).as_deref() == Some("mcp") { return tripview::mcp::serve(&folders().1) }
-    // `tripview widget [top-left]`: only a card on the desktop.
-    #[cfg(target_os = "linux")]
-    if std::env::args().nth(1).as_deref() == Some("widget") {
-        let place = std::env::args().nth(2).unwrap_or_default();
-        return gpui_platform::application().with_assets(tripview::Icons).run(move |cx: &mut App| tripview::widget::open(folders().1, &place, cx));
-    }
-    // `tripview round`: what the app does by itself, once, while it is closed. The card starts it.
-    #[cfg(target_os = "linux")]
-    if std::env::args().nth(1).as_deref() == Some("round") {
-        return gpui_platform::application().with_assets(tripview::Icons).run(|cx: &mut App| { let (home, data) = folders(); tripview::widget::round(data, Some(home.join("cache/tiles")), cx) });
-    }
     gpui_platform::application().with_assets(tripview::Icons).run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
         let (home, data) = folders();

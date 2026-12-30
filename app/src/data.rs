@@ -320,15 +320,6 @@ impl Data {
         self.flights()
             .filter(|r| self.due(r, shop, on, now, pressed)).min_by_key(|r| (live::late(r, now), self.begins(r).map(|m| m.order())))
     }
-    /// What the user needs to know of next: a journey that is under way or near, else where they are staying, else whatever comes first.
-    pub fn ahead(&self, now: jiff::Timestamp) -> Option<&Record> {
-        let mine = self.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| self.get(i)).filter(|r| r.get("cancelled") != Some(&Value::Bool(true)));
-        let mut all: Vec<_> = mine.filter_map(|r| { let b = self.begins(r)?; let e = self.ends(r).unwrap_or_else(|| b.clone()); Some((b.order(), e.order(), r)) }).collect();
-        all.sort_by_key(|x| x.0);
-        // Half an hour after landing one is still looking for the belt.
-        let journey = all.iter().find(|x| self.shape(x.2) == Shape::Journey && x.2.kind() != "car" && now.duration_since(x.1).as_secs() < 1800);
-        journey.filter(|x| x.0.duration_since(now).as_hours() < 36).or_else(|| all.iter().find(|x| self.shape(x.2) == Shape::Stay && x.0 <= now && now < x.1)).or_else(|| all.iter().find(|x| x.0 > now)).or(journey).map(|x| x.2)
-    }
     /// The flight of a trip that is in the air now and whose plane is known, the user's own first: that is shown on the first page.
     pub fn in_the_air(&self, now: jiff::Timestamp) -> Option<&Record> {
         self.flights().filter(|r| r.text("trip").is_some() && r.text("registration").is_some() && self.state(&[r], now) == State::Moving)

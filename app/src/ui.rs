@@ -61,9 +61,6 @@ mod delay_page;
 mod delay_how;
 #[path = "modal.rs"]
 mod modal;
-#[cfg(target_os = "linux")]
-#[path = "widget.rs"]
-pub mod widget;
 #[path = "licences_page.rs"]
 mod licences_page;
 #[path = "ui_map.rs"]
@@ -160,8 +157,6 @@ struct Look { night: f32, back: Hsla, card: Hsla, line: Hsla, text: Hsla, soft: 
 impl Look { fn of(night: f32) -> Self { Self { night, back: mix(0xf3f5f8ff, 0x12161dff, night), card: mix(0xffffffff, 0x1d2430ff, night), line: mix(0x00000014, 0xffffff1c, night), text: mix(0x18202bff, 0xf2f6ffff, night), soft: mix(0x5b6a7eff, 0xa3b1c6ff, night), wave: mix(0x2563eb30, 0xffffff28, night) } } }
 
 pub struct App_ {
-    /// Nobody sees it: it only looks after the trips for a moment.
-    round_only: bool,
     /// Where the map comes from, and the gate that is shown on a page.
     tiles: Arc<dyn gpui_maps::tile_source::TileSource>, at_gate: Option<(Page, Pin)>,
     /// The drawing of an airport's runways: whose, by night, in feet; how high it is; and itself once drawn.
@@ -352,11 +347,9 @@ impl App_ {
         let adding = Adding::new(window, cx);
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
-        // `TRIP_PAGE=flight:…`: begins there.
-        let begin = std::env::var("TRIP_PAGE").ok().filter(|i| data.as_ref().is_ok_and(|d| d.get(i).is_some()));
         Self {
-            round_only: false, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
-            counts, today, past: begin.iter().map(|_| (Page::Trips, Point::default())).collect(), page: begin.map_or(Page::Trips, |i| if i.starts_with("place:") { Page::Airport(i) } else { Page::Item(i) }), scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
+            tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            counts, today, past: vec![], page: Page::Trips, scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, bulge: 0., last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
