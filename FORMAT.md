@@ -19,7 +19,7 @@ Nothing in them has to be worked out from TripView's code. This page describes v
 | `looked/…` | Flights that were only looked at, by airport and month |
 | `settings/settings` | Settings, **and the keys of the flight services**: never give this one away |
 | `files/<hash>` | Documents, pictures, flight tracks and airport floors, as they are |
-| `shared/` | What is open to whoever has its link: trips shared with other people, with little in them, and the list behind the private link |
+| `shared/` | What is open to whoever has its link: trips shared with other people, with little in them, and, while there is a private link, a list and a copy of each trip for it |
 | `taken/` | Notes of the devices to each other. Of no interest |
 
 The names end in `.json`. In the name of a trip's file, `now` means that the trip is under way, to come, or ended no more than 7 days ago. After that the year stands there: `trips/2030-8f3a….json`. So a file changes its name once: go by the list, or by the `id`.
@@ -51,7 +51,7 @@ On WebDAV, `file` is what the names of the trip's files begin with.
 
 - **A program that can sign in** reads the folder over WebDAV, or over the API of Cloudreve.
 - **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → Assistants** gives the address and a key that can only read, and does not open `settings/`.
-- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Private link** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. A link changes when the file does, so go by the list each time.
+- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Private link** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
   Whoever has that link reads everything, booking codes too, until you take it back.
 
 ## A trip

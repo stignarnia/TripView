@@ -283,7 +283,7 @@ pub fn list(all: &[Record], names: &Names, shared: bool, links: bool, today: Dat
         let file = format!("{TRIPS}/{parcel}-{}{}", id.trim_start_matches("trip:"), if shared { ".json" } else { "" });
         let mut t = json!({ "id": id, "name": name, "start": start, "end": end, "owner": owner.unwrap_or(kinds::ME), "people": people, "file": file });
         // For programs that cannot sign in, once the user wants that.
-        if let Some(l) = crate::links::told(links, id, "link").filter(|_| crate::links::told(links, id, "path") == Some(&file)) { t["link"] = json!(l) }
+        if let Some(l) = crate::links::told(links, id, "link") { t["link"] = json!(l) }
         out.insert(id.into(), (start.or(end).map(Into::into), t));
     };
     for y in all.iter().filter(|r| r.kind() == "year" && !r.is_deleted()) { for t in y.get("trips").and_then(Value::as_array).into_iter().flatten() {

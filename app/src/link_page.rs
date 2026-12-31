@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub(super) struct Assistants { /** None: not asked yet. */ all: Option<Result<Vec<Token>, String>>, asking: bool, /** One just made: its secret is told only now. */ fresh: Option<String> }
 
+/// A trip for the private link: where its copy lies, what is to be in it, and its link if it has one. `due`: it says something else than when it was last written.
+struct Copy { id: String, path: String, text: String, print: u64, link: Option<String>, due: bool }
 fn print(v: &Value) -> u64 { let mut h = DefaultHasher::new(); v.to_string().hash(&mut h); h.finish() }
 
 impl App_ {
@@ -23,15 +25,27 @@ impl App_ {
         let (Some(c), Some(s), Ok(d)) = (self.cloud_now(), &self.store, &self.data) else { return };
         let (Ok(all), today, now) = (s.records(), crate::sync::today(), jiff::Timestamp::now()) else { return };
         let of = |id: &str| all.iter().find(|r| r.id == id);
-        // Turned off: each link is taken back.
         let told = |f: &str, what: &str| links::told(of(LINKS), f, what).map(String::from);
-        let off: Vec<(String, Option<String>)> = of(LINKS).filter(|r| !links::is_on(Some(r))).map(|r| r.fields().filter(|f| *f != "on").map(|f| (f.to_string(), told(f, "link"))).collect()).unwrap_or_default();
-        let off_list = told("list", "path").filter(|_| !off.is_empty());
+        // Turned off: every copy goes, and its link with it.
+        let off: Vec<String> = of(LINKS).filter(|r| !links::is_on(Some(r))).map(|r| r.fields().filter(|f| *f != "on").map(Into::into).collect()).unwrap_or_default();
         let mut seen: serde_json::Map<String, Value> = s.here("shared_seen").ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         // Once a day each link is looked at again.
         let every = seen.get("checked").and_then(|x| x.as_i64()).is_none_or(|t| now.as_second() - t > 86400);
-        let (want, gone) = links::lacking(&all, every, today);
-        let (all_new, checking) = (links::lacking(&all, false, today).0.is_empty(), every && !want.is_empty());
+        let (mut copies, mut gone) = (vec![], vec![]);
+        if links::is_on(of(LINKS)) {
+            let (Ok(entries), Ok(held)) = (s.entries(), s.held()) else { return };
+            let (texts, there) = match links::copies(&all, &entries, |p| p == tripview_core::parcels::NOW || held.contains(p), today) { Ok(c) => c, Err(e) => return log::error!("the copies: {e:#}") };
+            gone = of(LINKS).into_iter().flat_map(|r| r.fields()).filter(|f| !["on", "list"].contains(f) && !there.contains(*f)).filter_map(|f| Some((f.to_string(), told(f, "path")?))).collect();
+            for (id, text) in texts {
+                let (p, link) = (print(&json!(text)), told(&id, "link"));
+                let due = link.is_none() || seen.get(&format!("copy:{id}")).and_then(|x| x[0].as_u64()) != Some(p);
+                if !due && !every { continue }
+                let Some(path) = told(&id, "path").or_else(|| links::secret_name().ok()) else { return };
+                copies.push(Copy { id, path, text, print: p, link, due });
+            }
+        }
+        // The files that stay when the private link goes.
+        let keep: std::collections::BTreeSet<String> = of(SHARED).into_iter().flat_map(|r| r.fields()).filter_map(|f| links::told(of(SHARED), f, "file").map(Into::into)).collect();
         let (mut write, mut end) = (vec![], vec![]);
         let shared = of(SHARED);
         for id in shared.iter().flat_map(|r| r.fields()) {
@@ -48,12 +62,11 @@ impl App_ {
         }
         // The list behind the private link, once each trip in it has its own.
         let mut list = None;
-        if links::is_on(of(LINKS)) && all_new && let (Some(path), Ok(text)) = (told("list", "path"), crate::format::list(&all, &crate::format::names(&all), true, true, today)) {
+        if links::is_on(of(LINKS)) && copies.iter().all(|c| c.link.is_some()) && let (Some(path), Ok(text)) = (told("list", "path"), crate::format::list(&all, &crate::format::names(&all), true, true, today)) {
             let (p, link) = (print(&json!(text)), told("list", "link"));
-            if link.is_none() || seen.get("list").and_then(|x| x[0].as_u64()) != Some(p) || checking { list = Some((path, text, p, link)) }
+            if link.is_none() || seen.get("list").and_then(|x| x[0].as_u64()) != Some(p) || every { list = Some((path, text, p, link)) }
         }
-        if list.is_none() && want.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() { return }
-        let known: std::collections::HashMap<String, (String, String)> = want.iter().filter_map(|w| Some((w.0.clone(), (told(&w.0, "path")?, told(&w.0, "link")?)))).collect();
+        if list.is_none() && copies.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() { return }
         self.cloud.tending = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -61,8 +74,11 @@ impl App_ {
                 let (mut steps, mut fresh, mut bad): (Vec<(&'static str, String, Value)>, Vec<(String, u64)>, Option<dav::Problem>) = (vec![], vec![], None);
                 let work = async {
                     for (id, file) in end { c.remove(&file).await?; steps.push((SHARED, id, Value::Null)) }
-                    for (field, link) in off { if let Some(l) = link { c.unlink(&l).await? } steps.push((LINKS, field, Value::Null)) }
-                    if let Some(p) = off_list { c.remove(&p).await? }
+                    if !off.is_empty() {
+                        // Also what another device made at the same moment, and nobody remembers.
+                        for f in c.list("shared").await?.unwrap_or_default() { let p = format!("shared/{}", f.name); if !keep.contains(&p) { c.remove(&p).await? } }
+                        steps.extend(off.into_iter().map(|f| (LINKS, f, Value::Null)));
+                    }
                     if let Some((path, text, p, linked)) = list {
                         c.write(&path, text.into_bytes()).await?;
                         let l = c.link(std::slice::from_ref(&path)).await?;
@@ -75,11 +91,16 @@ impl App_ {
                         if linked.as_ref() != Some(&l[0]) { steps.push((SHARED, id.clone(), json!({ "file": file, "link": l[0] }))) }
                         fresh.push((id, p));
                     }
-                    for part in want.chunks(20) {
-                        let l = c.link(&part.iter().map(|p| p.1.clone()).collect::<Vec<_>>()).await?;
-                        for ((field, path), link) in part.iter().zip(l) { if known.get(field) != Some(&(path.clone(), link.clone())) { steps.push((LINKS, field.clone(), json!({ "path": path, "link": link }))) } }
+                    let there: std::collections::BTreeSet<String> = if every && !copies.is_empty() { c.list("shared").await?.unwrap_or_default().into_iter().map(|f| format!("shared/{}", f.name)).collect() } else { Default::default() };
+                    for part in copies.chunks(20) {
+                        for x in part { if x.due || !there.contains(&x.path) { c.write(&x.path, x.text.clone().into_bytes()).await?; } }
+                        let l = c.link(&part.iter().map(|x| x.path.clone()).collect::<Vec<_>>()).await?;
+                        for (x, link) in part.iter().zip(l) {
+                            if x.link.as_ref() != Some(&link) { steps.push((LINKS, x.id.clone(), json!({ "path": x.path, "link": link }))) }
+                            fresh.push((format!("copy:{}", x.id), x.print));
+                        }
                     }
-                    for f in gone { steps.push((LINKS, f, Value::Null)) }
+                    for (f, path) in gone { c.remove(&path).await?; steps.push((LINKS, f, Value::Null)) }
                     Ok(())
                 };
                 if let Err(e) = work.await { bad = Some(e) }
