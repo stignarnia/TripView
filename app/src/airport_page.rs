@@ -49,7 +49,7 @@ impl App_ {
         let way = way_to(a);
         let there = self.pill(Button::Stat("take me there".into()), tr("Directions"), false, look, move |_, _, cx| cx.open_url(&way), cx);
         let (mut about, mut ground) = (vec![], None);
-        let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(gates).child(there))];
+        let mut out = vec![self.come(0, head), self.come(1, button_rows(None, vec![gates, there]))];
         if let Some(b) = tripview_core::airports::about(&code) {
             let metres = |m: i64| if crate::words::miles() { format!("{} ft", thousands((m.max(0) as f64 / 0.3048).round() as u64)) } else { format!("{} m", if m < 0 { m.to_string() } else { thousands(m as u64) }) };
             let mut facts = vec![];

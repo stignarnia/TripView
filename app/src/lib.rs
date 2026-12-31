@@ -44,6 +44,7 @@ mod web;
 mod camera;
 mod links;
 mod follow;
+mod compare;
 pub mod door;
 mod two;
 mod ui;

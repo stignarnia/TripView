@@ -1,6 +1,6 @@
 //! What a Cloudreve can do beyond sync, where the user meets it: assistants and the private link in the settings, a trip shared by link on its page. And `tend`, which carries out what they asked for.
 use super::*;
-use crate::{cloud::Token, links::{self, LINKS, SHARED}};
+use crate::{cloud::Token, compare::{self, MINE}, links::{self, LINKS, SHARED}};
 use serde_json::{Value, json};
 
 /// What the settings know of the keys for assistants.
@@ -12,8 +12,8 @@ struct Copy { id: String, path: String, text: String, print: u64, link: Option<S
 fn print(v: &Value) -> u64 { let mut h = DefaultHasher::new(); v.to_string().hash(&mut h); h.finish() }
 
 impl App_ {
-    fn cloud_now(&self) -> Option<std::sync::Arc<crate::cloud::Cloud>> { self.sync.server.as_ref()?.cloud().cloned() }
-    fn wish(&mut self, id: &str, fields: Vec<(String, Value)>, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn cloud_now(&self) -> Option<std::sync::Arc<crate::cloud::Cloud>> { self.sync.server.as_ref()?.cloud().cloned() }
+    pub(super) fn wish(&mut self, id: &str, fields: Vec<(String, Value)>, window: &Window, cx: &mut Context<Self>) {
         let steps: Vec<Step> = fields.into_iter().map(|(k, v)| Step::Set(id.into(), k, v)).collect();
         if let Some(s) = &mut self.store && let Err(e) = edit::apply(s, &steps) { log::error!("{e:#}") }
         self.reload(window, cx);
@@ -45,20 +45,28 @@ impl App_ {
             }
         }
         // The files that stay when the private link goes.
-        let keep: std::collections::BTreeSet<String> = of(SHARED).into_iter().flat_map(|r| r.fields()).filter_map(|f| links::told(of(SHARED), f, "file").map(Into::into)).collect();
+        let keep: std::collections::BTreeSet<String> = of(SHARED).into_iter().flat_map(|r| r.fields()).filter_map(|f| links::told(of(SHARED), f, "file").map(Into::into)).chain(links::told(of(MINE), "share", "file").map(Into::into)).collect();
         let (mut write, mut end) = (vec![], vec![]);
         let shared = of(SHARED);
         for id in shared.iter().flat_map(|r| r.fields()) {
             let Some(file) = links::told(shared, id, "file") else { continue };
             let over = shared.and_then(|r| r.get(id)).is_some_and(|v| v["over"] == true) || of(id).is_some_and(|t| t.is_deleted());
-            if over { end.push((id.to_string(), file.to_string())); continue }
+            if over { end.push((SHARED, id.to_string(), file.to_string())); continue }
             // One that is not on this device is kept fresh by those that have it.
             let Some(t) = d.trip(id).filter(|t| t.away.is_none()) else { continue };
             let mut v = match links::for_others(d, t) { Ok(v) => v, Err(e) => { log::error!("a shared trip: {e:#}"); continue } }; let p = print(&v);
             let (before, linked) = (seen.get(id).and_then(|x| Some((x[0].as_u64()?, x[1].as_i64()?))), links::told(shared, id, "link").map(String::from));
             if linked.is_some() && !every && !links::is_due(before, p, now, t, today) { continue }
             v["updated"] = json!(now.to_string());
-            write.push((id.to_string(), file.to_string(), v.to_string(), p, linked));
+            write.push((SHARED, id.to_string(), file.to_string(), v.to_string(), p, linked));
+        }
+        // The user's statistics, where they are all here. Else a device that has them all keeps them fresh.
+        if let Some(file) = links::told(of(MINE), "share", "file") {
+            if of(MINE).and_then(|r| r.get("share")).is_some_and(|v| v["over"] == true) { end.push((MINE, "share".into(), file.into())) }
+            else if let (own, true) = compare::own(d, self.today) {
+                let mut v = compare::file(&own); let (p, linked) = (print(&v), links::told(of(MINE), "share", "link").map(String::from));
+                if linked.is_none() || every || seen.get("share").and_then(|x| x[0].as_u64()) != Some(p) { v["updated"] = json!(now.to_string()); write.push((MINE, "share".into(), file.into(), v.to_string(), p, linked)) }
+            }
         }
         // The list behind the private link, once each trip in it has its own.
         let mut list = None;
@@ -73,7 +81,7 @@ impl App_ {
             let done = runtime.spawn(async move {
                 let (mut steps, mut fresh, mut bad): (Vec<(&'static str, String, Value)>, Vec<(String, u64)>, Option<dav::Problem>) = (vec![], vec![], None);
                 let work = async {
-                    for (id, file) in end { c.remove(&file).await?; steps.push((SHARED, id, Value::Null)) }
+                    for (of, id, file) in end { c.remove(&file).await?; steps.push((of, id, Value::Null)) }
                     if !off.is_empty() {
                         // Also what another device made at the same moment, and nobody remembers.
                         for f in c.list("shared").await?.unwrap_or_default() { let p = format!("shared/{}", f.name); if !keep.contains(&p) { c.remove(&p).await? } }
@@ -85,10 +93,10 @@ impl App_ {
                         if linked.as_ref() != Some(&l[0]) { steps.push((LINKS, "list".into(), json!({ "path": path, "link": l[0] }))) }
                         fresh.push(("list".into(), p));
                     }
-                    for (id, file, text, p, linked) in write {
+                    for (of, id, file, text, p, linked) in write {
                         c.write(&file, text.into_bytes()).await?;
                         let l = c.link(std::slice::from_ref(&file)).await?;
-                        if linked.as_ref() != Some(&l[0]) { steps.push((SHARED, id.clone(), json!({ "file": file, "link": l[0] }))) }
+                        if linked.as_ref() != Some(&l[0]) { steps.push((of, id.clone(), json!({ "file": file, "link": l[0] }))) }
                         fresh.push((id, p));
                     }
                     let there: std::collections::BTreeSet<String> = if every && !copies.is_empty() { c.list("shared").await?.unwrap_or_default().into_iter().map(|f| format!("shared/{}", f.name)).collect() } else { Default::default() };
@@ -135,31 +143,37 @@ impl App_ {
         }, cx))
     }
     pub(super) fn shared_card(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
-        let said = self.data.as_ref().ok()?.get(SHARED)?.get(trip)?.clone();
+        let name = self.data.as_ref().ok().and_then(|d| d.trip(trip)).map(|t| t.name.clone()).unwrap_or_default();
+        self.link_card(SHARED, trip, tr("Shared with a link"), tr("Anyone with this link can see the route, times, gates and delays on a map, with live updates. Names, seats, bookings, prices, notes and documents are not included."), name, look, cx)
+    }
+    /// What is shared, by the field that says so: its link, and what can be done with it. `about`: what others see. `words`: what is sent with the link.
+    pub(super) fn link_card(&mut self, of: &'static str, field: &str, title: &str, about: &str, words: String, look: Look, cx: &mut Context<Self>) -> Option<Div> {
+        let said = self.data.as_ref().ok()?.get(of)?.get(field)?.clone();
+        let mut pills = (None, vec![]);
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
-        let mut out = card(look).p_4().flex().flex_col().gap_2().child(div().font_weight(FontWeight::BOLD).child(tr("Shared with a link")));
+        let mut out = card(look).p_4().flex().flex_col().gap_2().child(div().font_weight(FontWeight::BOLD).child(title.to_string()));
         let trouble = self.cloud.trouble.clone();
         if said["over"] == true { out = out.child(soft(tr("Revoking link. It keeps working until TripView can reach your server."))) }
         else if let Some(link) = said["link"].as_str() {
             match links::page_for(link) {
                 Some(page) => {
-                    out = out.child(soft(tr("Anyone with this link can see the route, times, gates and delays on a map, with live updates. Names, seats, bookings, prices, notes and documents are not included.")));
+                    out = out.child(soft(about));
                     let inside = div().py_1().text_sm().child(page.clone());
                     out = out.child(self.copyable("shared link", page.clone(), look, inside, cx));
-                    let name = self.data.as_ref().ok().and_then(|d| d.trip(trip)).map(|t| t.name.clone()).unwrap_or_default();
-                    let text: String = reqwest::Url::parse_with_params("https://wa.me/", [("text", format!("{name}: {page}"))]).map(Into::into).unwrap_or_default();
+                    let text: String = reqwest::Url::parse_with_params("https://wa.me/", [("text", format!("{words}: {page}"))]).map(Into::into).unwrap_or_default();
                     let copy = { let p = page.clone(); self.pill(Button::Stat("copy shared".into()), tr("Copy link"), true, look, move |a, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(p.clone())); a.say_so(tr("Link copied."), cx) }, cx) };
                     let send = self.pill(Button::Stat("send shared".into()), "WhatsApp", false, look, move |_, _, cx| cx.open_url(&text), cx);
                     let see = self.pill(Button::Stat("see shared".into()), tr("Preview"), false, look, move |_, _, cx| cx.open_url(&page), cx);
-                    out = out.child(div().flex().flex_wrap().gap_2().child(copy).child(send).child(see));
+                    pills = (Some(copy), vec![send, see]);
                 }
                 None => out = out.child(soft(tr("Sharing requires a server with HTTPS."))),
             }
         } else { out = out.child(soft(tr("Creating link…"))) }
         if let Some(t) = trouble { out = out.child(div().text_sm().text_color(rgb(0xe11d48)).child(t)) }
         if said["over"] != true {
-            let (id, file) = (trip.to_string(), said["file"].clone());
-            out = out.child(div().flex().child(self.pill(Button::Stat("stop sharing".into()), tr("Stop sharing"), false, look, move |a, w, cx| { a.wish(SHARED, vec![(id.clone(), json!({ "file": file, "over": true }))], w, cx); a.tend(w, cx) }, cx)));
+            let (id, file) = (field.to_string(), said["file"].clone());
+            pills.1.push(self.pill(Button::Stat("stop sharing".into()), tr("Stop sharing"), false, look, move |a, w, cx| { a.wish(of, vec![(id.clone(), json!({ "file": file, "over": true }))], w, cx); a.tend(w, cx) }, cx));
+            out = out.child(button_rows(pills.0, pills.1));
         }
         Some(out)
     }

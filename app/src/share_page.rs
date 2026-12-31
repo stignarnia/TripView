@@ -49,7 +49,7 @@ impl App_ {
         #[cfg(not(target_os = "android"))]
         let first = self.pill(Button::Stat("copy card".into()), tr("Copy picture"), true, look, move |a, _, cx| if let Some((p, _)) = which(a) { cx.write_to_clipboard(ClipboardItem::new_image(&p)); a.say_so(tr("Picture copied."), cx) }, cx);
         let save = self.pill(Button::Stat("save card".into()), tr("Save picture"), false, look, move |a, _, cx| if let Some((p, name)) = which(a) { a.save_picture(&p, name, cx) }, cx);
-        div().pt_2().flex().justify_center().gap_2().child(first).child(save)
+        div().pt_2().child(button_rows(None, vec![first, save]))
     }
     #[cfg(target_os = "android")]
     fn hand_picture(&mut self, picture: &Image, name: &str, share: bool, cx: &mut Context<Self>) {

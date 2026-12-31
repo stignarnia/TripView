@@ -144,7 +144,7 @@ impl App_ {
         if on_trip { let id = id.to_string(); more.push(self.pill(Button::Pick("move".into()), tr("To another trip"), false, look, move |a, w, cx| a.ask(Ask::Move(id.clone()), w, cx), cx)) }
         let gone = id.to_string();
         more.push(self.pill(Button::Pick("delete".into()), tr("Delete"), false, look, move |a, w, cx| a.ask(Ask::Delete(gone.clone()), w, cx), cx));
-        out.push(self.come(n + 1, div().pt_3().flex().flex_wrap().gap_2().children(more)));
+        out.push(self.come(n + 1, div().pt_3().child(button_rows(None, more))));
         out
     }
 }

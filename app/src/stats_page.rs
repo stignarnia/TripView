@@ -194,20 +194,25 @@ impl App_ {
         div().px_1().child(band).child(names)
     }
 
+    /// All, or one of these years.
+    pub(super) fn year_row(&mut self, years: &[i16], chosen: Option<i16>, look: Look, on: fn(&mut Self, Option<i16>, &mut Window, &mut Context<Self>), cx: &mut Context<Self>) -> Div {
+        let mut chips = vec![(None, tr("All").to_string())]; chips.extend(years.iter().map(|y| (Some(*y), y.to_string())));
+        let mut row = div().id("years").flex().gap_1().overflow_x_scroll();
+        // A finger that goes up or down there is for the page. The wheel of a mouse knows only up and down.
+        if cfg!(target_os = "android") { row = row.restrict_scroll_to_axis() }
+        for (year, name) in chips {
+            let id = id_of(&("year", year)); let level = self.level(id); let lies = chosen == year;
+            let lit = self.springs.to(Kind::Selected, id, if lies { 1. } else { 0. }).clamp(0., 1.);
+            row = row.child(div().id(id).relative().flex_none().h(px(32.)).px_3().rounded(px(16.)).flex().items_center().text_sm().font_weight(FontWeight::BOLD)
+                .bg(mix_h(mix_h(look.card, rgba(BLUE).into(), lit), rgba(ORANGE).into(), 0.18 * level.max(0.))).text_color(mix_h(look.text, white(), lit))
+                .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(name)).on_click(cx.listener(move |a, _, w, cx| on(a, year, w, cx))));
+        }
+        div().child(row)
+    }
     /// Which flights: a year or all of them, and below it the finer choices.
     fn sieve(&mut self, person: &str, s: &Stats, look: Look, cx: &mut Context<Self>) -> Vec<Div> {
         let v = self.chosen.sieve.clone();
-        let mut chips = vec![(None, tr("All").to_string())]; chips.extend(s.all_years.iter().map(|y| (Some(*y), y.to_string())));
-        let mut years = div().id("years").flex().gap_1().overflow_x_scroll();
-        // A finger that goes up or down there is for the page. The wheel of a mouse knows only up and down.
-        if cfg!(target_os = "android") { years = years.restrict_scroll_to_axis() }
-        for (year, name) in chips {
-            let id = id_of(&("year", year)); let level = self.level(id); let on = v.year == year;
-            let lit = self.springs.to(Kind::Selected, id, if on { 1. } else { 0. }).clamp(0., 1.);
-            years = years.child(div().id(id).relative().flex_none().h(px(32.)).px_3().rounded(px(16.)).flex().items_center().text_sm().font_weight(FontWeight::BOLD)
-                .bg(mix_h(mix_h(look.card, rgba(BLUE).into(), lit), rgba(ORANGE).into(), 0.18 * level.max(0.))).text_color(mix_h(look.text, white(), lit))
-                .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(name)).on_click(cx.listener(move |a, _, w, cx| a.sift(|s| s.year = year, w, cx))));
-        }
+        let years = self.year_row(&s.all_years, v.year, look, |a, y, w, cx| a.sift(|s| s.year = y, w, cx), cx);
         let finer = v.from.is_some() || v.to.is_some() || v.purpose.is_some();
         let mut said = vec![];
         if let Some(p) = v.purpose { said.push(tr(&cap(p)).to_string()) }
@@ -217,7 +222,12 @@ impl App_ {
         let whose = person.to_string();
         row.push(self.pill(Button::Stat("card".into()), tr("Card to share"), false, look, move |a, w, cx| a.go(Page::Card(whose.clone()), w, cx), cx));
         if !v.open() { row.push(self.pill(Button::Stat("reset".into()), tr("Reset all"), false, look, |a, w, cx| { a.chosen.picking = None; a.sift(|s| *s = Sieve::default(), w, cx) }, cx)) }
-        let mut out = vec![div().child(years), div().flex().flex_wrap().gap_2().children(row)];
+        let mut share = (person == ME).then(|| self.share_statistics(false, look, cx)).flatten();
+        // Two rows of two, or one that is whole.
+        let first = if (row.len() + usize::from(share.is_some())) % 2 == 1 { share.take() } else { None };
+        row.extend(share);
+        let mut out = vec![years, button_rows(None, row)];
+        if let Some(f) = first { out.push(button_rows(Some(f), vec![])) }
         if self.chosen.sifting {
             let why = self.choice(vec![("Every purpose", v.purpose.is_none()), ("Leisure", v.purpose == Some("leisure")), ("Business", v.purpose == Some("business")), ("Other", v.purpose == Some("other"))], look, |a, i, w, cx| a.sift(|s| s.purpose = [None, Some("leisure"), Some("business"), Some("other")][i], w, cx), cx);
             let mut ends = vec![];
@@ -323,6 +333,7 @@ impl App_ {
         let mut out = vec![];
         if let Some(y) = self.years_away(look, cx) { out.push(self.come(0, y)) }
         for (i, e) in self.sieve(person, &s, look, cx).into_iter().enumerate() { out.push(self.come(i, e)) }
+        if person == ME && let Some(c) = self.statistics_link(look, cx) { out.push(self.come(2, c)) }
         if s.flights.is_empty() {
             let reset = self.pill(Button::Stat("again".into()), tr("Reset all"), true, look, |a, w, cx| a.sift(|s| *s = Sieve::default(), w, cx), cx);
             out.push(self.come(3, card(look).p_4().flex().flex_col().items_center().gap_3().child(div().text_color(look.soft).child(tr("No flight fits these filters."))).child(reset)));

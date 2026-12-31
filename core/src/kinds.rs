@@ -124,7 +124,7 @@ pub static KINDS: &[Kind] = &[
     // And one per service, without a month: what it said itself is left, in one field.
     Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": private "calls" "Calls" Number, private "limit" "Limit" Number, private "said" "Left, as the service says" Long; } },
     // What there was in a year that is over, in a few lines, for devices that do not hold it: `year:2024`. Any device that holds it whole works it out.
-    Kind { id: "year", name: "Year", item: false, shape: Shape::None, fields: fields! { "Year": private "trips" "Trips" Long, private "routes" "Routes" Long, private "people" "People" Long; } },
+    Kind { id: "year", name: "Year", item: false, shape: Shape::None, fields: fields! { "Year": private "trips" "Trips" Long, private "routes" "Routes" Long, private "people" "People" Long, private "mine" "Statistics" Long; } },
     Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": private "value" "Value" Text; } },
 ];
 

@@ -53,6 +53,8 @@ mod cloud_page;
 mod link_page;
 #[path = "follow_page.rs"]
 mod follow_page;
+#[path = "compare_page.rs"]
+mod compare_page;
 #[path = "connect_page.rs"]
 mod connect_page;
 #[path = "board_page.rs"]
@@ -93,12 +95,12 @@ const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
-pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** What leaves and lands there. */ Board(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
+pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** The user beside a friend. */ Compare(String), /** Somebody's statistics, for guests. */ Totals, /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** What leaves and lands there. */ Board(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
 impl Page {
     /// What a line of a trip opens: one thing, or several that are one journey. The rows, the map and the test of what guests can open all take it from here.
     pub(crate) fn of(way: &[String]) -> Page { if way.len() > 1 { Page::Way(way[0].clone()) } else { Page::Item(way[0].clone()) } }
     /// Whoever was sent a trip sees that, and what is in it. A new page has to say here whether it is one of these.
-    pub(crate) fn is_for_guests(&self) -> bool { match self { Page::Trip(..) | Page::Way(..) | Page::Item(..) => true, Page::Trips | Page::People | Page::Settings | Page::Add | Page::Stats(..) | Page::Flights(..) | Page::Card(..) | Page::Pass(..) | Page::Person(..) | Page::Airport(..) | Page::Board(..) | Page::Edit(..) | Page::Licences | Page::Libraries(..) | Page::Licence(..) => false } }
+    pub(crate) fn is_for_guests(&self) -> bool { match self { Page::Trip(..) | Page::Way(..) | Page::Item(..) | Page::Totals => true, Page::Trips | Page::People | Page::Settings | Page::Add | Page::Stats(..) | Page::Compare(..) | Page::Flights(..) | Page::Card(..) | Page::Pass(..) | Page::Person(..) | Page::Airport(..) | Page::Board(..) | Page::Edit(..) | Page::Licences | Page::Libraries(..) | Page::Licence(..) => false } }
 }
 /// The other things that can be pressed.
 #[derive(Hash)]
@@ -466,10 +468,11 @@ impl App_ {
     pub fn show_guest(&mut self, window: &Window, cx: &mut Context<Self>) {
         match crate::guest::store() { Ok(s) => self.store = Some(s), Err(e) => return log::error!("the shared trip: {e:#}") }
         self.show_again(window, cx);
-        if self.past.is_empty() && !matches!(&self.page, Page::Trip(t) if Some(t) == crate::guest::trip().as_ref()) && let Some(t) = crate::guest::trip() {
+        let first = if crate::guest::totals().is_some() { Some(Page::Totals) } else { crate::guest::trip().map(Page::Trip) };
+        if let Some(first) = first.filter(|f| self.past.is_empty() && *f != self.page) {
             // The window has no size yet: `step` begins there once it has.
-            if !self.began { self.page = Page::Trip(t); return }
-            self.enter(Page::Trip(t), point(px(0.), px(0.)), window, cx)
+            if !self.began { self.page = first; return }
+            self.enter(first, point(px(0.), px(0.)), window, cx)
         }
     }
     fn go(&mut self, to: Page, window: &Window, cx: &mut Context<Self>) {
@@ -554,11 +557,11 @@ impl Render for App_ {
         for (f, hint) in [(&self.search, tr("Search trips, airports and flights")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, ""), (&self.cloud.address, "https://…"), (&self.cloud.app, ""), (&self.cloud.secret, ""), (&self.connect.field, "TRIPVIEW-…")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
         self.smooth.inner.set(false);
-        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Board(p) => self.board_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
+        let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Compare(p) => self.compare_page(p, look, cx), Page::Totals => self.totals_page(look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Board(p) => self.board_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };
         let rows = self.smooth(rows, window, cx);
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p) | Page::Board(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Open source libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Compare(_), _) => tr("Comparison").into(), (Page::Totals, _) => crate::guest::totals().map(|t| t.name).filter(|n| !n.is_empty()).unwrap_or(tr("Statistics").into()), (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p) | Page::Board(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Open source libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 

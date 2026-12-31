@@ -16,7 +16,7 @@ pub struct Way { pub from: String, pub to: String, pub air: bool, pub times: BTr
 #[derive(Debug, Default, PartialEq)]
 pub struct Sums { pub flights: usize, pub km: f64, pub airports: BTreeSet<String>, pub airlines: BTreeSet<String> }
 /// A year that is on the server and not here.
-pub struct Year { pub year: String, pub trips: Vec<Trip>, pub ways: Vec<Way>, pub people: BTreeMap<String, Sums> }
+pub struct Year { pub year: String, pub trips: Vec<Trip>, pub ways: Vec<Way>, pub people: BTreeMap<String, Sums>, /** The user's own totals, as `compare.rs` writes them. None: not worked out yet. */ pub mine: Option<Value> }
 
 pub fn id(year: &str) -> String { format!("year:{year}") }
 
@@ -30,6 +30,7 @@ pub fn read(r: &Record) -> Option<Year> {
         trips: list("trips").iter().filter_map(|t| Some(Trip { id: text(t, "id")?, name: text(t, "name")?, start: day(t, "start"), end: day(t, "end"), owner: text(t, "owner").unwrap_or(ME.into()), people: words(&t["people"]).into_iter().collect(), items: vec![], ways: vec![], picture: None, away: Some(year.clone()) })).collect(),
         ways: list("routes").iter().filter_map(|w| Some(Way { from: text(w, "from")?, to: text(w, "to")?, air: w["air"] == true, times: w["times"].as_object()?.iter().filter_map(|(p, n)| Some((p.clone(), n.as_u64()? as usize))).collect() })).collect(),
         people: r.get("people").and_then(Value::as_object).into_iter().flatten().map(|(p, v)| (p.clone(), Sums { flights: v["flights"].as_u64().unwrap_or(0) as usize, km: v["km"].as_f64().unwrap_or(0.), airports: words(&v["airports"]), airlines: words(&v["airlines"]) })).collect(),
+        mine: r.get("mine").filter(|v| v.is_array()).cloned(),
         year,
     })
 }
@@ -61,6 +62,9 @@ pub fn sums(d: &Data, here: &BTreeSet<String>, today: Date) -> Vec<(String, &'st
         let id = id(&year);
         out.push((id.clone(), "trips", trips.iter().map(|t| { let mut p = t.people.clone(); p.sort(); json!({ "id": t.id, "name": t.name, "start": day(t.start), "end": day(t.end), "owner": t.owner, "people": p }) }).collect()));
         out.push((id.clone(), "routes", ways.into_iter().map(|((a, b, air), times)| json!({ "from": a, "to": b, "air": air, "times": times })).collect()));
+        let inside: BTreeSet<&str> = trips.iter().map(|t| t.id.as_str()).collect();
+        let mine = crate::compare::by_year(d, d.flown(ME, today).filter(|f| f.text("trip").is_some_and(|t| inside.contains(t))));
+        out.push((id.clone(), "mine", crate::compare::write(&mine, false)));
         out.push((id, "people", people.into_iter().map(|(p, s)| (p, json!({ "flights": s.flights, "km": s.km.round() as u64, "airports": s.airports, "airlines": s.airlines }))).collect::<serde_json::Map<_, _>>().into()));
     }
     out

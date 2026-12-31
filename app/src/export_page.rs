@@ -28,7 +28,7 @@ impl App_ {
         let into = self.pill(Button::Stat("import".into()), tr(if busy == Some("in") { "Importing…" } else { "Import" }), false, look, |a, w, cx| a.import(w, cx), cx);
         let said = self.moving.said.clone().map(|(s, good)| div().pt_2().text_color(if good { rgb(0x16a34a) } else { rgba(ORANGE) }).child(s));
         div().child(div().text_color(look.soft).child(tr(if there { "Export all your data to a ZIP file, including data stored only on your server. The file is not encrypted and contains your API keys, but not your server password." } else { "Export all data on this device to a ZIP file. The file is not encrypted and contains your API keys." })))
-            .child(div().pt_3().flex().gap_2().child(out).child(into)).children(said)
+            .child(div().pt_3().child(button_rows(None, vec![out, into]))).children(said)
     }
 
     fn export(&mut self, window: &Window, cx: &mut Context<Self>) {

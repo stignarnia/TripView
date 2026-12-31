@@ -6,7 +6,7 @@ use gpui::WindowOptions;
 use std::{path::PathBuf, time::Duration};
 use wasm_bindgen::prelude::*;
 
-const OVER: &str = "This trip is no longer shared.";
+const OVER: &str = "This link is no longer active.";
 const AWAY: &str = "Could not reach the server. TripView will keep trying.";
 
 fn window() -> web_sys::Window { web_sys::window().expect("a page has a window") }

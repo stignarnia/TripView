@@ -80,7 +80,7 @@ impl App_ {
                 (pins, routes) = network(d, d.at_airport(p).into_iter(), "", true);
                 match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }
-            Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
+            Page::Settings | Page::Add | Page::Totals | Page::Compare(_) | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
                 (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)), "", true);
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))

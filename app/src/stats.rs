@@ -83,13 +83,15 @@ pub fn continent(code: &str) -> Option<&'static str> { CONTINENTS.iter().find(|c
 pub fn sovereign(code: &str) -> bool { static ALL: LazyLock<BTreeSet<&str>> = LazyLock::new(|| CONTINENTS.iter().flat_map(|c| c.1.split(' ')).collect()); ALL.contains(code) }
 
 impl Data {
-    pub fn stats(&self, person: &str, today: Date, sieve: &Sieve) -> Stats {
+    pub fn stats(&self, person: &str, today: Date, sieve: &Sieve) -> Stats { self.stats_of(person, self.flown(person, today), sieve) }
+    /// The same over some of this person's flights.
+    pub fn stats_of<'a>(&self, person: &str, flights: impl Iterator<Item = &'a Record>, sieve: &Sieve) -> Stats {
         let mut s = Stats::default();
         let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers, mut special]: [Count; 12] = Default::default();
         let mut others = false;
         let mut years: BTreeMap<i16, Flights> = BTreeMap::new();
         let (mut months, mut weekdays): ([Flights; 12], [Flights; 7]) = Default::default();
-        let mut all: Vec<_> = self.flown(person, today).map(|f| { let m = self.begins(f).unwrap(); (m.local, f, m.day_only) }).collect();
+        let mut all: Vec<_> = flights.map(|f| { let m = self.begins(f).unwrap(); (m.local, f, m.day_only) }).collect();
         all.sort_by_key(|x| x.0);
         s.all_years = all.iter().map(|x| x.0.year()).collect::<BTreeSet<_>>().into_iter().rev().collect();
         for (at, f, day_only) in all {

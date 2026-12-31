@@ -85,9 +85,11 @@ impl App_ {
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
             .child(div().px_1().text_color(look.soft).text_sm().child(dates).when(!crate::guest::is(), |e| e.child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people)))
             .children(purpose.map(|(i, w)| div().flex().items_center().gap_1().child(icon(i, 14., look.soft)).child(w)))))];
-        let mut buttons = vec![];
+        let (mut first, mut buttons) = (None, vec![]);
         let id = trip.to_string();
-        buttons.push(self.aboard_pill(&id, look, cx));
+        // One that is nobody's yet: that comes first.
+        let nobody = self.data.as_ref().is_ok_and(|d| d.trip(trip).is_some_and(|t| t.owner == UNNAMED));
+        let who = self.aboard_pill(&id, look, cx); if nobody { first = Some(who) } else { buttons.push(who) }
         buttons.push(self.edit_pills(&id, look, cx).0);
         buttons.push(self.pill(Button::Rename, tr("Rename"), false, look, { let id = id.clone(); move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx) }, cx));
         buttons.push(self.pill(Button::Merge, tr("Merge"), false, look, move |a, w, cx| a.ask(Ask::Merge(id.clone()), w, cx), cx));
@@ -99,8 +101,8 @@ impl App_ {
             let id = trip.to_string();
             buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
         }
-        out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
-        if crate::guest::is() && let Some(c) = self.guest_card(look, cx) { out.push(self.come(1, c)) }
+        out.push(self.come(1, button_rows(first, buttons)));
+        if crate::guest::is() && let Some(c) = self.guest_card(tr("Add to my Friends and family"), look, cx) { out.push(self.come(1, c)) }
         if let Some(c) = self.live_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(c) = self.shared_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
@@ -311,7 +313,7 @@ impl App_ {
         let where_ = soon.then(|| self.where_pill(item, look, cx));
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
         let mut out: Vec<AnyElement> = [sky, picture.map(|p| photo(p, 170.).mb_1()), Some(head)].into_iter().flatten().map(|e| self.come(0, e)).collect();
-        out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Loading gate…" } else { "Not in your trips" }).to_string())))));
+        out.push(self.come(1, div().child({ let (first, change) = if looked { (Some(change), where_) } else { (where_, Some(change)) }; button_rows(first, change.into_iter().chain(aboard).chain(booked).chain([share]).collect()) }).when(looked, |e| e.child(div().pt_2().child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Loading gate…" } else { "Not in your trips" }).to_string()))))));
 
         // On the page of its trip it says more; one that was moved into another trip says it here.
         let live = self.data.as_ref().ok().and_then(|d| Some((d.followed(item)?, d.get(item)?.text("trip")?.to_string())));
@@ -594,7 +596,7 @@ impl App_ {
         let head = card(look).child(ends).children(address).when(!chips.is_empty(), |e| e.child(div().pt_3().flex().flex_wrap().gap_2().children(chips)));
         let (change, booked) = self.edit_pills(item, look, cx);
         let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));
-        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, div().flex().justify_center().gap_2().child(change).children(aboard).children(booked))];
+        let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 170.))).child(head)), self.come(1, button_rows(None, [change].into_iter().chain(aboard).chain(booked).collect()))];
         self.papers(item, papers, &mut out, look, cx);
         self.all(sections, &mut out, look, cx);
         out
@@ -700,7 +702,7 @@ impl App_ {
         let (together, alone): (Vec<_>, Vec<_>) = (together.iter().map(|t| t.id.clone()).collect(), alone.iter().map(|t| t.id.clone()).collect());
         let (sections, papers) = d.get(person).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
-        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); let (change, _) = self.edit_pills(person, look, cx); out.push(self.come(1, div().flex().justify_center().gap_2().child(change).child(b))) }
+        if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); let (change, _) = self.edit_pills(person, look, cx); let who = person.to_string(); let c = self.pill(Button::Stat("compare".into()), tr("Compare statistics"), false, look, move |a, w, cx| a.go(Page::Compare(who.clone()), w, cx), cx); out.push(self.come(1, button_rows(None, vec![change, b, c]))) }
         if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Flights of an unnamed friend. Open a trip to assign it.")))) }
         if let Some(c) = self.counts.get(person) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(person.into()), look, inside, cx)) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {

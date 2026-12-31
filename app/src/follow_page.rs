@@ -1,17 +1,23 @@
 //! A trip that a friend shares by link, among one's own: the window that asks before it is added, what keeps it fresh, the sign that says so, and the button that cuts the link. What is written is worked out in `follow.rs`.
 //! And the button for guests, on the page of a shared trip in the browser, that opens the app with it.
 use super::*;
-use crate::follow::{self, Copy, FOLLOWED};
+use crate::{compare::{self, Totals}, follow::{self, Copy, FOLLOWED}};
+
+/// What lies behind a link.
+#[derive(Clone)]
+enum Found { Trip(Copy), Statistics(Totals) }
 
 #[derive(Default)]
 pub(super) struct Following {
     /// The link that was opened, and what lies there once it is known.
-    asked: Option<(String, Option<Result<Copy, String>>)>,
+    asked: Option<(String, Option<Result<Found, String>>)>,
     pub busy: bool,
     /// Not to be looked at again before, by trip.
     pub next: BTreeMap<String, Instant>,
     /// When the copy was written, and what was wrong the last time.
     updated: BTreeMap<String, jiff::Timestamp>, bad: BTreeMap<String, String>,
+    /// Which year is compared with a friend's. None: all.
+    pub year: Option<i16>,
     /// A guest has pressed the button.
     tried: bool,
 }
@@ -36,8 +42,8 @@ impl App_ {
         cx.spawn(async move |this, cx| {
             let l = link.clone();
             let found = match runtime.spawn(follow::fetch(l)).await.map_err(anyhow::Error::from).and_then(|r| r) {
-                Ok(Some(b)) => follow::read(&b).map_err(|e| { log::warn!("a shared trip: {e:#}"); tr("This link is not valid.").to_string() }),
-                Ok(None) => Err(tr("This trip is no longer shared.").into()),
+                Ok(Some(b)) => compare::read(&b).map(Found::Statistics).or_else(|_| follow::read(&b).map(Found::Trip)).map_err(|e| { log::warn!("a shared trip: {e:#}"); tr("This link is not valid.").to_string() }),
+                Ok(None) => Err(tr("This link is no longer active.").into()),
                 Err(e) => { log::warn!("a shared trip: {e:#}"); Err(tr("Could not reach the server.").into()) }
             };
             let _ = this.update(cx, |a, cx| if let Some(x) = a.follow.asked.as_mut().filter(|x| x.0 == link) { x.1 = Some(found); cx.notify() });
@@ -50,7 +56,8 @@ impl App_ {
         let copy = match found {
             None => return Some(vec![div().py_6().text_center().child(soft(tr("Loading…"))).into_any_element()]),
             Some(Err(e)) => { let again = self.pill(Button::Stat("follow again".into()), tr("Try again"), false, look, move |a, _, cx| a.open_link(&format!("{}{}", follow::SCHEME, link.trim_start_matches("https://")), cx), cx); return Some(vec![div().py_4().text_center().text_color(rgb(0xe11d48)).child(e).into_any_element(), middle(again)]) }
-            Some(Ok(c)) => c,
+            Some(Ok(Found::Statistics(t))) => return self.whose_totals(&link, &t, look, cx),
+            Some(Ok(Found::Trip(c))) => c,
         };
         let [first, last] = copy.days();
         let name = copy.text("name").unwrap_or(tr("Trip")).to_string();
@@ -69,10 +76,15 @@ impl App_ {
         out.push(middle(self.pill(Button::Stat("follow".into()), tr("Add to Friends and family"), true, look, move |a, w, cx| a.follow_now(w, cx), cx)));
         Some(out)
     }
+    /// The title of the window: a trip, unless it is known to be something else.
+    pub(super) fn found_is(&self) -> &'static str { if matches!(self.follow.asked, Some((_, Some(Ok(Found::Statistics(_)))))) { "Shared statistics" } else if matches!(self.follow.asked, Some((_, Some(Ok(_))))) { "Shared trip" } else { "Shared link" } }
+    /// The statistics that were opened, with their link.
+    pub(super) fn asked_totals(&self) -> Option<(String, Totals)> { match &self.follow.asked { Some((l, Some(Ok(Found::Statistics(t))))) if self.modals.open.is_some() => Some((l.clone(), t.clone())), _ => None } }
     fn stored(&self) -> impl Fn(&str) -> Option<Record> + '_ { |id| self.store.as_ref()?.record(id).ok().flatten() }
     /// Adds it, and asks whose it is: the link does not say, for that is private.
     pub(super) fn follow_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((link, Some(Ok(copy)))) = self.follow.asked.take() else { return };
+        let Some((link, Some(Ok(Found::Trip(copy))))) = self.follow.asked.clone() else { return };
+        self.follow.asked = None;
         let steps = follow::steps(self.stored(), &copy, &link, true);
         self.close_modal(cx);
         self.change(tr("Trip added.").into(), steps, window, cx);
@@ -87,10 +99,10 @@ impl App_ {
 
     /// Looks whether a followed trip has changed: often while it goes on, hourly else, and at once with the sync button. One after the other.
     pub(super) fn keep_following(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.follow.busy || self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "follow") { return }
+        if self.follow.busy || self.script.is_some() && !std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "follow" || s == "compare") { return }
         let Ok(d) = &self.data else { return };
         let due = follow::all(d.get(FOLLOWED)).into_iter().filter(|(t, _)| self.follow.next.get(t).is_none_or(|n| *n <= Instant::now())).find_map(|(t, l)| d.follows(&t, self.today).map(|near| (t, l, near)));
-        let Some((trip, link, near)) = due else { return };
+        let Some((trip, link, near)) = due else { if let Some((p, l)) = self.totals_due() { self.keep_comparing(p, l, window, cx) } return };
         self.follow.busy = true;
         self.follow.next.insert(trip.clone(), Instant::now() + Duration::from_secs(if near { EVERY.0 } else { EVERY.1 }));
         let runtime = self.runtime.clone();
@@ -112,7 +124,7 @@ impl App_ {
         }).detach();
     }
     /// Notes whether it seems to be shared no more. True: it has been so for long enough to be sure.
-    fn unshared(&self, trip: &str, gone: bool) -> bool {
+    pub(super) fn unshared(&self, trip: &str, gone: bool) -> bool {
         let Some(s) = &self.store else { return false };
         let mut all: BTreeMap<String, i64> = s.here(GONE).ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let now = jiff::Timestamp::now().as_second();
@@ -167,25 +179,30 @@ impl App_ {
             let steps = follow::cut(a.data.as_ref().ok().and_then(|d| d.get(FOLLOWED)), &trip);
             a.change(tr("Live updates stopped. The trip stays in TripView.").into(), steps, w, cx)
         }, cx);
-        Some(out.child(div().flex().flex_wrap().gap_2().children(me).child(stop)))
+        Some(out.child(button_rows(None, me.into_iter().chain([stop]).collect())))
     }
 
+    /// For the scripts: every five seconds.
+    pub(super) fn look_often(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let soon = Instant::now() + Duration::from_secs(5);
+        for n in self.follow.next.values_mut() { *n = (*n).min(soon) }
+        self.keep_following(window, cx);
+    }
     /// `TRIP_SCRIPT=follow` with `TRIP_FOLLOW=tripview://share/http://127.0.0.1:<port>/f/t/<file>`: adds the trip that lies there in its fourth second, looks at it every five seconds, and ends after `TRIP_LONG` seconds. Only on a copy of the data.
     pub(super) fn play_follow(&mut self, t: f32, window: &mut Window, cx: &mut Context<Self>) {
         if t > 4. && self.follow.asked.is_some() { self.follow_now(window, cx) }
         if t > 8. {
             if self.ask.is_some() { self.leave_ask(window, cx) }
-            if self.follow.next.values().any(|n| *n > Instant::now() + Duration::from_secs(5)) { for n in self.follow.next.values_mut() { *n = (*n).min(Instant::now() + Duration::from_secs(5)) } }
-            self.keep_following(window, cx);
+            self.look_often(window, cx);
         }
         if t > std::env::var("TRIP_LONG").ok().and_then(|l| l.parse().ok()).unwrap_or(12.) { cx.quit() }
     }
 
-    /// For guests, on the page of the trip: opens TripView on this computer or phone, with this trip.
-    pub(super) fn guest_card(&mut self, look: Look, cx: &mut Context<Self>) -> Option<Div> {
+    /// For guests, on the page of the trip or of the statistics: opens TripView on this computer or phone, with the same.
+    pub(super) fn guest_card(&mut self, words: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let link = crate::guest::app_link()?;
-        let add = self.press_pill(Button::Stat("open in app".into()), tr("Add to my Friends and family"), true, look, move |a, _, cx| { crate::guest::open_app(&link); a.follow.tried = true; cx.notify() }, cx);
-        Some(div().flex().flex_col().gap_2().child(div().flex().child(add))
+        let add = self.press_pill(Button::Stat("open in app".into()), words, true, look, move |a, _, cx| { crate::guest::open_app(&link); a.follow.tried = true; cx.notify() }, cx);
+        Some(div().flex().flex_col().gap_2().child(add)
             .when(self.follow.tried, |e| e.child(div().px_1().text_sm().text_color(look.soft).child(tr("Opening TripView… If nothing happens, install TripView on this device, or copy this page's address and paste it in TripView under +.")))))
     }
 }

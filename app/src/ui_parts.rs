@@ -104,6 +104,7 @@ impl App_ {
         window.request_animation_frame();
         let t = start.elapsed().as_secs_f32();
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "stats") { return self.play_stats(t, window, cx) }
+        if let Some(s) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s == "compare" || s == "statistics") { return self.play_compare(&s, t, window, cx) }
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "follow") { return self.play_follow(t, window, cx) }
         // A finger drawn across the statistics from its fourth second on: `TRIP_SWIPE=x,y,x,y`, from where to where.
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "swipe") {
@@ -448,7 +449,7 @@ impl App_ {
         let id = id_of(&what);
         let level = self.level(id);
         let ink = if strong { white() } else { look.text };
-        div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().justify_center().text_sm().font_weight(FontWeight::BOLD).text_color(ink)
+        div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().justify_center().text_sm().whitespace_nowrap().font_weight(FontWeight::BOLD).text_color(ink)
             .bg(if strong { mix_h(rgba(BLUE).into(), rgba(ORANGE).into(), 0.25 * level.max(0.)) } else { look.card }).border_1().border_color(if strong { transparent_black() } else { mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)) }).shadow(shade(level - 0.7, look.night))
             .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(text.to_string())).on_click(cx.listener(move |a, _, w, cx| on(a, w, cx))).into_any_element()
     }
@@ -593,6 +594,17 @@ pub(super) use crate::words::thousands;
 pub(super) fn numbers(c: &Count, look: Look) -> Div {
     let one = |n: String, what: &'static str| div().flex_1().flex().flex_col().items_center().child(div().font_weight(FontWeight::BOLD).child(n)).child(div().text_xs().text_color(look.soft).child(what));
     div().p_3().flex().child(one(c.trips.to_string(), tr("trips"))).child(one(c.flights.to_string(), tr("flights"))).child(one(thousands(far(c.km).round() as u64), tr(if miles() { "miles flown" } else { "km flown" }))).child(one(c.airports.to_string(), tr("airports"))).child(one(c.airlines.to_string(), tr("airlines")))
+}
+/// Buttons that belong together, as a block with straight edges: two beside each other, all equally wide. `first` has a row of its own, and so has the last if it would be alone. Whoever adds a row of buttons takes this.
+pub(super) fn button_rows(first: Option<AnyElement>, rest: Vec<AnyElement>) -> Div {
+    let mut all = div().w_full().flex().flex_col().gap_2();
+    // What is for the user alone is not there for a guest (`pill`), and no gap in its place.
+    if crate::guest::is() { return all }
+    let cell = |b: AnyElement| div().flex_1().min_w_0().flex().flex_col().child(b);
+    if let Some(b) = first { all = all.child(div().flex().child(cell(b))) }
+    let mut rest = rest.into_iter();
+    while let Some(b) = rest.next() { all = all.child(div().flex().gap_2().child(cell(b)).children(rest.next().map(cell))) }
+    all
 }
 /// A coloured disc with the initials.
 pub(super) fn face(id: &str, name: &str, size: f32) -> Div {

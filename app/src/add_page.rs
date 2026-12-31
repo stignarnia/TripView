@@ -196,7 +196,7 @@ impl App_ {
         let paste = self.pill(Button::Paste, tr("Paste"), false, look, |a, _, cx| if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) { a.adding.text.update(cx, |f, cx| f.set(&t, cx)) }, cx);
         let file = self.pill(Button::FromFile, tr("From a file"), false, look, |a, w, cx| a.pick_flights(w, cx), cx);
         let names_of = (!self.adding.papers.is_empty()).then(|| div().pt_2().flex().flex_col().text_xs().text_color(look.soft).children(self.adding.papers.iter().map(|p| div().truncate().child(p.0.clone()))));
-        let say_it = card(look).child(self.input(tr("Enter a flight or paste a confirmation"), &self.adding.text, look)).child(div().pt_3().flex().flex_wrap().gap_2().child(paste).child(file)).children(names_of);
+        let say_it = card(look).child(self.input(tr("Enter a flight or paste a confirmation"), &self.adding.text, look)).child(div().pt_3().child(button_rows(None, vec![paste, file]))).children(names_of);
         let mut out = vec![self.come(0, say_it)];
         // Several flights in one text: one is on show, all are kept.
         if all.len() > 1 {

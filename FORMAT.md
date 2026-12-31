@@ -14,12 +14,12 @@ Nothing in them has to be worked out from TripView's code. This page describes v
 | `trips/…` | One file for each trip, with everything that belongs to it |
 | `common/people`, `places`, `companies` | People, airports, stations and hotels, airlines and other companies |
 | `common/planes` | What is known of single planes, by tail number |
-| `common/years` | Short lines about each year that is over |
+| `common/years` | Short lines about each year that is over. `mine` holds your own totals, as in [shared statistics](#shared-statistics) |
 | `common/more-…` | What belongs to no single trip: weather by place and day, exchange rates |
 | `looked/…` | Flights that were only looked at, by airport and month |
 | `settings/settings` | Settings, **and the keys of the flight services**: never give this one away |
 | `files/<hash>` | Documents, pictures, flight tracks and airport floors, as they are |
-| `shared/` | What is open to whoever has its link: trips shared with other people, in the format of `trips/` but only with what others may see, and when it was `updated`, and, while there is a private link, a list and a copy of each trip for it |
+| `shared/` | What is open to whoever has its link: trips shared with other people, in the format of `trips/` but only with what others may see, and when it was `updated`, [shared statistics](#shared-statistics), and, while there is a private link, a list and a copy of each trip for it |
 | `taken/` | Notes of the devices to each other. Of no interest |
 
 The names end in `.json`. In the name of a trip's file, `now` means that the trip is under way, to come, or ended no more than 7 days ago. After that the year stands there: `trips/2030-8f3a….json`. So a file changes its name once: go by the list, or by the `id`.
@@ -104,6 +104,34 @@ A `value` that is `null` is empty: show nothing.
 - What can be worked out is not in the files: durations, nights, distances, countdowns, what is next.
 
 All kinds with all their fields are in [`core/src/kinds.rs`](core/src/kinds.rs).
+
+## Shared statistics
+
+**Statistics → Share my statistics** writes one more file into `shared/`, for friends who compare themselves with you. It holds totals, and nothing they were counted from: no dates, flights, routes, trips, seats or other people.
+
+```json
+{
+  "tripview": 2,
+  "app": "0.3.0",
+  "updated": "2030-03-08T19:20:00Z",
+  "statistics": {
+    "name": "Ann",
+    "years": [
+      {
+        "year": 2030, "flights": 2, "km": 3370, "minutes": 340, "untimed": 0,
+        "countries": [{ "code": "IT", "name": "Italy" }, { "code": "PT", "name": "Portugal" }],
+        "airports": [{ "code": "LIN", "name": "Milano Linate" }, { "code": "LIS", "name": "Lisbon" }],
+        "airlines": [{ "code": "TP", "name": "TAP" }]
+      }
+    ]
+  }
+}
+```
+
+- `name` is what you chose to be called there. `years` begins with the newest, and has only years in which you flew.
+- Only flights already flown count. `minutes` is their time from gate to gate, as planned; `untimed` is how many flights are not in it, for their duration is not known.
+- What has no `code` has only a `name`. The names of countries are in English.
+- To count several years, add up the numbers, but join the lists: the same country may be in each.
 
 ## What you can rely on
 
