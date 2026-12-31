@@ -7224,6 +7224,8 @@ dependencies = [
  "gpui-maps",
  "gpui-mobile",
  "gpui_platform",
+ "gpui_platform_web",
+ "gpui_renderer_wgpu",
  "image",
  "jiff 1.1.1",
  "jni 0.22.5",

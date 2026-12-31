@@ -19,6 +19,15 @@ static VERSION: AtomicU64 = AtomicU64::new(0);
 /// GPUI's GPU, once its first window has one.
 pub fn shared_gpu() -> Option<SharedGpu> { GPU.lock().0.clone() }
 pub(crate) fn share(gpu: SharedGpu) { BACKDROP.lock().0 = None; GPU.lock().0 = Some(gpu); }
+static SAVES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// In a browser: the card that saves power, instead of the fastest.
+pub fn save_power(yes: bool) { SAVES.store(yes, Ordering::Relaxed) }
+#[cfg(target_family = "wasm")]
+pub(crate) fn power() -> wgpu::PowerPreference { if SAVES.load(Ordering::Relaxed) { wgpu::PowerPreference::LowPower } else { wgpu::PowerPreference::HighPerformance } }
+static WHEN_LOST: Mutex<Option<fn()>> = Mutex::new(None);
+/// Called when the graphics device is gone for good, such as after a fault of the driver.
+pub fn when_lost(call: fn()) { *WHEN_LOST.lock() = Some(call) }
+pub(crate) fn lost() { let call = *WHEN_LOST.lock(); if let Some(call) = call { call() } }
 /// The texture to show under the interface, at x, y, width, height in device pixels.
 pub fn set_backdrop(view: wgpu::TextureView, rect: [f32; 4]) {
     BACKDROP.lock().0 = Some((view, rect));

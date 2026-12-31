@@ -36,6 +36,8 @@ tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 gpui_platform.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 jiff = { workspace = true, features = ["js", "tzdb-bundle-always"] }
+gpui_platform_web.workspace = true
+gpui_renderer_wgpu.workspace = true
 wasm-bindgen.workspace = true
 web-sys.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]

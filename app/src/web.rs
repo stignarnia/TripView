@@ -48,9 +48,18 @@ async fn pictures() -> Result<()> {
     Ok(())
 }
 
+/// WebGPU on the card that draws the browser too, or WebGL2: `start.js` has tried which of them really shows something.
+fn graphics() -> gpui_platform_web::WebBackendPreference {
+    use gpui_platform_web::WebBackendPreference::{Auto, WebGl};
+    let found = window().document().and_then(|d| d.document_element()).and_then(|e| e.get_attribute("data-graphics"));
+    let saves = match found.as_deref() { Some("low-power") => true, Some("high-performance") => false, _ => return WebGl };
+    gpui_renderer_wgpu::save_power(saves); Auto
+}
+
 #[wasm_bindgen(start)]
 pub fn start() {
     gpui_platform::web_init();
+    gpui_renderer_wgpu::when_lost(|| if let Ok(e) = web_sys::Event::new("graphicslost") { let _ = window().dispatch_event(&e); });
     speak(if window().navigator().language().is_some_and(|l| l.to_lowercase().starts_with("it")) { Language::Italian } else { Language::English });
     system::spawn(async {
         let Ok(url) = address() else { return show(Some(t("This link is not valid."))) };
@@ -70,7 +79,7 @@ async fn wait(seconds: u32) {
     let _ = from.await; drop(call);
 }
 fn run(url: String) {
-    gpui_platform::single_threaded_web().with_assets(crate::Icons).run(move |cx| {
+    gpui::Application::with_platform(std::rc::Rc::new(gpui_platform_web::WebPlatform::new_with_backend(false, graphics()))).with_assets(crate::Icons).run(move |cx| {
         let opened = crate::open_in(WindowOptions::default(), PathBuf::from("data"), None, cx);
         cx.spawn(async move |cx| {
             let w = match opened.await { Ok(w) => w, Err(e) => { log::error!("{e:#}"); return show(Some(&format!("{e:#}"))) } };
