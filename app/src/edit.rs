@@ -1,5 +1,5 @@
 //! What the user changes, as steps that can be undone.
-use crate::data::Data;
+use crate::{data::Data, same};
 use anyhow::Result;
 use serde_json::Value;
 use tripview_core::{Store, new_id};
@@ -29,7 +29,7 @@ pub fn rename(record: &str, name: &str) -> Vec<Step> { vec![set(record, "name", 
 /// Everything of `other` goes to `keep`, which grows to hold it.
 pub fn merge(d: &Data, keep: &str, other: &str) -> Vec<Step> {
     let (Some(a), Some(b)) = (d.trip(keep), d.trip(other)) else { return vec![] };
-    let mut out: Vec<Step> = b.items.iter().map(|i| set(i, "trip", keep)).collect();
+    let mut out: Vec<Step> = b.items.iter().filter_map(|i| d.get(i)).flat_map(|r| match same::in_trip(d, r, keep) { Some(there) => same::one_of(d, there, r), None => vec![set(&r.id, "trip", keep)] }).collect();
     out.extend(b.people.iter().filter(|p| !a.people.contains(p)).map(|p| set(keep, &format!("people/{p}"), true)));
     if let Some(s) = [a.start, b.start].into_iter().flatten().min() { out.push(set(keep, "start", s.to_string())) }
     if let Some(e) = [a.end, b.end].into_iter().flatten().max() { out.push(set(keep, "end", e.to_string())) }
@@ -64,15 +64,23 @@ pub fn aboard(d: &Data, id: &str, who: &[String], new: &str) -> Result<Vec<Step>
     let change = |out: &mut Vec<Step>, r: &tripview_core::Record, gone: &[&String], come: &[&String]| {
         for (list, on) in [(gone, false), (come, true)] { for p in list.iter().filter(|p| has(r, p) != on) { out.push(set(&r.id, &format!("people/{p}"), on)) } }
     };
+    // Who was on the same one by themselves is on this one now.
+    let one = |out: &mut Vec<Step>, items: &[&tripview_core::Record]| {
+        let mut left = std::collections::BTreeSet::new();
+        for r in items { let come: Vec<&str> = all.iter().map(String::as_str).filter(|p| !has(r, p)).collect(); same::joined(d, r, &come, &mut left, out) }
+        let empty = same::emptied(d, &left, out); out.extend(empty);
+    };
     if let Some(t) = d.trip(id) {
         let gone: Vec<&String> = t.people.iter().chain(std::iter::once(&t.owner)).filter(|p| !all.contains(p)).collect();
         let come: Vec<&String> = all.iter().filter(|p| !t.people.contains(p)).collect();
         if t.owner != tripview_core::kinds::ME && !all.contains(&t.owner) { out.push(set(id, "owner", all[0].as_str())) }
         for r in std::iter::once(r).chain(t.items.iter().filter_map(|i| d.get(i))) { change(&mut out, r, &gone, &come) }
+        one(&mut out, &t.items.iter().filter_map(|i| d.get(i)).collect::<Vec<_>>());
     } else {
         let gone: Vec<String> = r.members("people").filter(|p| !all.iter().any(|a| a == p)).map(String::from).collect();
         change(&mut out, r, &gone.iter().collect::<Vec<_>>(), &all.iter().collect::<Vec<_>>());
         if let Some(t) = r.text("trip").and_then(|t| d.get(t)) { change(&mut out, t, &[], &all.iter().collect::<Vec<_>>()) }
+        one(&mut out, &[r]);
     }
     Ok(out)
 }

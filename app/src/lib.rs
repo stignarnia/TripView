@@ -7,6 +7,7 @@ mod pass;
 mod pdf;
 mod places;
 mod rides;
+mod same;
 mod stays;
 mod airlines;
 mod archive;
@@ -185,14 +186,19 @@ extern "C" fn Java_xyz_stignarnia_tripview_TripActivity_nativeHomeSaid(_env: *mu
 
 /// Hands a picture to `Pictures.java`: to share it, or to keep it among the pictures of the phone.
 #[cfg(target_os = "android")]
-pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> {
+pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> { give(if share { jni::jni_str!("share") } else { jni::jni_str!("keep") }, &path.to_string_lossy()) }
+/// Android asks which app gets the text.
+#[cfg(target_os = "android")]
+pub(crate) fn share_text(text: &str) -> Result<(), String> { give(jni::jni_str!("shareText"), text) }
+#[cfg(target_os = "android")]
+fn give(to: &jni::strings::JNIStr, what: &str) -> Result<(), String> {
     use gpui_mobile::android::jni::{activity, find_app_class, with_env};
-    use jni::{jni_sig, jni_str};
+    use jni::jni_sig;
     with_env(|env| {
         let class = find_app_class(env, "xyz.stignarnia.tripview.Pictures")?;
         let activity = activity(env)?;
-        let path = env.new_string(path.to_string_lossy()).map_err(|e| e.to_string())?;
-        env.call_static_method(&class, if share { jni_str!("share") } else { jni_str!("keep") }, jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"), &[(&activity).into(), (&path).into()])
+        let what = env.new_string(what).map_err(|e| e.to_string())?;
+        env.call_static_method(&class, to, jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"), &[(&activity).into(), (&what).into()])
             .map(|_| ()).map_err(|e| { env.exception_clear(); e.to_string() })
     })
 }

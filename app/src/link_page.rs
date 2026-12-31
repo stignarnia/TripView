@@ -160,11 +160,14 @@ impl App_ {
                     out = out.child(soft(about));
                     let inside = div().py_1().text_sm().child(page.clone());
                     out = out.child(self.copyable("shared link", page.clone(), look, inside, cx));
-                    let text: String = reqwest::Url::parse_with_params("https://wa.me/", [("text", format!("{words}: {page}"))]).map(Into::into).unwrap_or_default();
                     let copy = { let p = page.clone(); self.pill(Button::Stat("copy shared".into()), tr("Copy link"), true, look, move |a, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(p.clone())); a.say_so(tr("Link copied."), cx) }, cx) };
-                    let send = self.pill(Button::Stat("send shared".into()), "WhatsApp", false, look, move |_, _, cx| cx.open_url(&text), cx);
+                    // The system asks which app gets it. A desktop has no such thing: there the link is copied.
+                    #[cfg(target_os = "android")]
+                    let send = { let text = format!("{words}: {page}"); Some(self.pill(Button::Stat("send shared".into()), tr("Share"), false, look, move |a, _, cx| if let Err(e) = crate::share_text(&text) { a.say_so(&say("Something went wrong: {}", &[&e]), cx) }, cx)) };
+                    #[cfg(not(target_os = "android"))]
+                    let send = { let _ = &words; None };
                     let see = self.pill(Button::Stat("see shared".into()), tr("Preview"), false, look, move |_, _, cx| cx.open_url(&page), cx);
-                    pills = (Some(copy), vec![send, see]);
+                    pills = (Some(copy), send.into_iter().chain([see]).collect());
                 }
                 None => out = out.child(soft(tr("Sharing requires a server with HTTPS."))),
             }

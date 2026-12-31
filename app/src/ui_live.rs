@@ -204,10 +204,14 @@ impl App_ {
     pub(super) fn change(&mut self, text: String, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = &mut self.store else { return };
         if steps.is_empty() { return }
+        // What was open may become one with another of the same: then that is shown.
+        let open = if let (Page::Item(i), Ok(d)) = (&self.page, &self.data) && steps.contains(&Step::Delete(i.clone())) { d.get(i).cloned() } else { None };
         let (text, undo) = match edit::apply(s, &steps) { Ok(undo) => (text, undo), Err(e) => (say("Something went wrong: {}", &[&format!("{e:#}")]), vec![]) };
         (self.ask, self.splitting) = (None, false);
         window.focus(&self.focus.clone(), cx);
         self.reload(window, cx);
+        let other = open.and_then(|r| { let d = self.data.as_ref().ok()?; steps.iter().find_map(|s| match s { Step::Set(o, ..) if *o != r.id && d.get(o).is_some_and(|o| crate::same::is(d, &r, o)) => Some(o.clone()), _ => None }) });
+        if let Some(o) = other { self.go(Page::Item(o), window, cx) }
         self.say_done(text, undo, cx);
     }
     /// A word at the foot of the panel, for a while.

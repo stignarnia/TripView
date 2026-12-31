@@ -1,9 +1,9 @@
 //! A new flight: read from what was typed or pasted, shown to the user, and only then written.
-use crate::{airlines, data::Data, edit::Step, rides::{self, Ride}, stays::{self, Stay}};
+use crate::{airlines, data::{Data, Trip}, edit::Step, rides::{self, Ride}, stays::{self, Stay}};
 use anyhow::Result;
 use jiff::{ToSpan, civil::{Date, Time}, tz::TimeZone};
 use serde_json::{Value, json};
-use tripview_core::{Moment, airports::{self, Airport}, kinds::{ME, UNNAMED}, new_id};
+use tripview_core::{Moment, Record, airports::{self, Airport}, kinds::{ME, UNNAMED}, new_id};
 
 /// As it stands in the form. What was not found is empty.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -306,13 +306,19 @@ pub fn trips(d: &Data, date: Date) -> Vec<String> {
 }
 /// Too far from each other to be one trip, when nobody says that they are.
 pub fn apart(a: Date, b: Date) -> bool { (b - a).get_days().abs() > 30 }
-/// The same flight of the same day is there already.
-pub fn twice(d: &Data, r: &Ready) -> bool {
+/// The same flight of the same day. The legs of a flight with a stop have one number: where it leaves tells them apart.
+fn is(d: &Data, r: &Ready, x: &Record) -> bool {
+    x.kind() == "flight" && d.begins(x).is_some_and(|m| m.local.date() == r.date) && x.text("from") == Some(&format!("place:{}", r.from.code))
+        && match x.text("number").map(tidy).filter(|n| !n.is_empty() && !r.number.is_empty()) { Some(n) => n == r.number, None => x.text("to") == Some(&format!("place:{}", r.to.code)) }
+}
+/// The one that whoever it is for is on already.
+pub fn there<'a>(d: &'a Data, r: &Ready) -> Option<&'a Record> {
     // Only among the trips of the one it is for: a friend on the same plane has a pass of their own.
     let owner = r.owner(d);
-    d.trips.iter().filter(|t| t.people.contains(&owner)).flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|x| owner == ME || x.members("people").any(|p| p == owner)).any(|x| x.kind() == "flight" && d.begins(x).is_some_and(|m| m.local.date() == r.date)
-        && (!r.number.is_empty() && x.text("number").is_some_and(|n| tidy(n) == r.number) || r.number.is_empty() && x.text("from") == Some(&format!("place:{}", r.from.code)) && x.text("to") == Some(&format!("place:{}", r.to.code))))
+    d.trips.iter().filter(|t| t.people.contains(&owner)).flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|x| owner == ME || x.members("people").any(|p| p == owner)).find(|x| is(d, r, x))
 }
+#[cfg(test)]
+pub fn twice(d: &Data, r: &Ready) -> bool { there(d, r).is_some() }
 
 pub(crate) fn set(id: &str, f: &str, v: Value) -> Step { Step::Set(id.into(), f.into(), v) }
 /// The trip, made longer if need be, or a new one.
@@ -431,7 +437,25 @@ impl New {
 impl Checked {
     pub fn first(&self) -> Date { match self { Checked::Flight(r) => r.date, Checked::Ride(r) => r.first, Checked::Stay(r) => r.first } }
     pub fn owner(&self, d: &Data) -> String { match self { Checked::Flight(r) => r.owner(d), Checked::Ride(r) => r.owner(d), Checked::Stay(_) => ME.into() } }
-    pub fn twice(&self, d: &Data) -> bool { match self { Checked::Flight(r) => twice(d, r), Checked::Ride(r) => rides::twice(d, r), Checked::Stay(r) => stays::twice(d, r) } }
+    /// The one that is there already, for whoever this is for.
+    pub fn there<'a>(&self, d: &'a Data) -> Option<&'a Record> { match self { Checked::Flight(r) => there(d, r), Checked::Ride(r) => rides::there(d, r), Checked::Stay(r) => stays::there(d, r) } }
+    /// The one of a friend, if the user is about to add their own: they may want to join them.
+    pub fn of_a_friend<'a>(&self, d: &'a Data) -> Option<(&'a Record, &'a Trip)> {
+        if self.owner(d) != ME || self.there(d).is_some() { return None }
+        d.trips.iter().filter(|t| !t.people.iter().any(|p| p == ME)).flat_map(|t| t.items.iter().map(move |i| (i, t))).filter_map(|(i, t)| Some((d.get(i)?, t))).find(|(x, _)| match self { Checked::Flight(r) => is(d, r, x), Checked::Ride(r) => rides::is(d, r, x), Checked::Stay(_) => false })
+    }
+    /// Puts the user on that one, or beside it if theirs is another booking. Returns what is theirs now too.
+    pub fn join(&self, d: &Data, friend: &Record, trip: &str) -> Result<(Vec<Step>, String)> {
+        let (steps, id) = self.steps(d, Some(trip))?;
+        let code = |b: &str| steps.iter().find_map(|s| match s { Step::Set(r, f, v) if r == b && f == "code" => v.as_str(), _ => None }).or_else(|| d.get(b)?.text("code")).map(tidy);
+        let mine = steps.iter().find_map(|s| match s { Step::Set(r, f, v) if *r == id && f == "booking" => code(v.as_str()?), _ => None });
+        let theirs = friend.text("booking").and_then(code);
+        let (mut out, id) = if mine.is_some() && theirs.is_some() && mine != theirs { (steps, id) } else { (crate::same::onto(d, friend, &id, steps), friend.id.clone()) };
+        out.push(set(trip, &format!("people/{ME}"), json!(true)));
+        Ok((out, id))
+    }
+    /// What it adds to that one: only what is empty there.
+    pub fn news(&self, d: &Data, keep: &Record) -> Result<Vec<Step>> { let (steps, id) = self.steps(d, keep.text("trip"))?; Ok(crate::same::onto(d, keep, &id, steps)) }
     pub fn steps(&self, d: &Data, trip: Option<&str>) -> Result<(Vec<Step>, String)> { match self { Checked::Flight(r) => steps(d, r, trip), Checked::Ride(r) => rides::steps(d, r, trip), Checked::Stay(r) => stays::steps(d, r, trip) } }
 }
 
@@ -555,7 +579,7 @@ mod tests {
             let t: String = c.into_iter().collect();
             let all = std::panic::catch_unwind(|| { let all = read_all(&t, today()); if let Some((t, _)) = crate::mail::text_of(t.as_bytes()) { read_all(&t, today()); } all });
             let Ok(all) = all else { panic!("this ends the app: {t:?}") };
-            if i % 10 == 0 { let d = Data::from(&Store::in_memory().unwrap(), std::env::temp_dir().join(format!("tripview-odd-{}", std::process::id()))).unwrap(); for x in &all { assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| if let Ok(c) = x.check(&d, today()) { c.twice(&d); c.steps(&d, None).unwrap(); })).is_ok(), "this ends the app when kept: {t:?}") } }
+            if i % 10 == 0 { let d = Data::from(&Store::in_memory().unwrap(), std::env::temp_dir().join(format!("tripview-odd-{}", std::process::id()))).unwrap(); for x in &all { assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| if let Ok(c) = x.check(&d, today()) { c.there(&d); c.steps(&d, None).unwrap(); })).is_ok(), "this ends the app when kept: {t:?}") } }
         }
     }
     #[test]

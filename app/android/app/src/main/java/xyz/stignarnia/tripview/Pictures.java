@@ -20,6 +20,12 @@ public final class Pictures {
     /** Asks which app gets the picture. */
     public static void share(Context context, String path) { share(context, path, "image/png"); }
 
+    /** Asks which app gets the text, such as a link. */
+    public static void shareText(Context context, String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     private static void share(Context context, String path, String type) {
         Uri uri = GpuiOpener.uriFor(context, new File(path));
         Intent send = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

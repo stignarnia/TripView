@@ -3,7 +3,7 @@ use crate::{add::{booking, clock, day, in_trip, set, tidy, without_links, words}
 use anyhow::Result;
 use jiff::{ToSpan, civil::{Date, Time}};
 use serde_json::json;
-use tripview_core::{Moment, airports, kinds::{ME, UNNAMED}, new_id};
+use tripview_core::{Moment, Record, airports, kinds::{ME, UNNAMED}, new_id};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ride {
@@ -172,11 +172,16 @@ impl Ready {
     /// Whose trip it is: the user's if their name is on it, else a friend's.
     pub fn owner(&self, d: &Data) -> String { let k = self.known(d); if k.iter().any(|p| p.0 == ME) { ME.into() } else { k.into_iter().next().map_or(UNNAMED.into(), |p| p.0) } }
 }
-pub fn twice(d: &Data, r: &Ready) -> bool {
+pub fn is(d: &Data, r: &Ready, x: &Record) -> bool {
+    x.kind() == r.kind && d.begins(x).is_some_and(|m| m.local.date() == r.first && (m.local == r.departs.local || m.day_only || r.departs.day_only))
+        && (!r.ride.number.is_empty() && x.text("number").is_some_and(|n| tidy(n) == r.ride.number) || r.ride.number.is_empty() && x.text("from").is_some_and(|p| d.station_called(&r.ride.from).is_some_and(|s| s.id == p)))
+}
+#[cfg(test)]
+pub fn twice(d: &Data, r: &Ready) -> bool { there(d, r).is_some() }
+pub fn there<'a>(d: &'a Data, r: &Ready) -> Option<&'a Record> {
     // Only among the trips of the one it is for: a friend on the same train has a ticket of their own.
     let owner = r.owner(d);
-    d.trips.iter().flat_map(|t| t.items.iter().map(move |i| (t, i))).filter_map(|(t, i)| Some((t, d.get(i)?))).filter(|(t, x)| t.owner == owner || x.members("people").any(|p| p == owner)).any(|(_, x)| x.kind() == r.kind && d.begins(x).is_some_and(|m| m.local.date() == r.first && (m.local == r.departs.local || m.day_only || r.departs.day_only))
-        && (!r.ride.number.is_empty() && x.text("number").is_some_and(|n| tidy(n) == r.ride.number) || r.ride.number.is_empty() && x.text("from").is_some_and(|p| d.station_called(&r.ride.from).is_some_and(|s| s.id == p))))
+    d.trips.iter().flat_map(|t| t.items.iter().map(move |i| (t, i))).filter_map(|(t, i)| Some((t, d.get(i)?))).filter(|(t, x)| t.owner == owner || x.members("people").any(|p| p == owner)).map(|f| f.1).find(|x| is(d, r, x))
 }
 pub fn steps(d: &Data, r: &Ready, trip: Option<&str>) -> Result<(Vec<Step>, String)> {
     let (x, mut out) = (&r.ride, vec![]);

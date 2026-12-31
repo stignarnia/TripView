@@ -85,7 +85,7 @@ With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assis
 
 ### Share a trip
 
-One press makes a link for WhatsApp or anything else. Whoever opens it sees the trip on a map, with gates, delays and a countdown, and needs no app and no account. Who has TripView adds it to their own with one press. Names, seats, bookings, prices, notes and documents are not in it. It follows the trip until you stop sharing. This needs Google Drive, or Cloudreve reached over HTTPS.
+One press makes a link to send with any app. Whoever opens it sees the trip on a map, with gates, delays and a countdown, and needs no app and no account. Who has TripView adds it to their own with one press. Names, seats, bookings, prices, notes and documents are not in it. It follows the trip until you stop sharing. This needs Google Drive, or Cloudreve reached over HTTPS.
 
 ### Make your own view
 

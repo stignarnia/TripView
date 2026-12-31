@@ -1,6 +1,6 @@
 //! What the user corrects in a thing that is there already: its fields as they can be typed, and the steps to write what is not as it was.
 //! Only what was changed is written, so nothing that a service said is ever copied into the record.
-use crate::{add::{self, clock, day, set, tidy, words}, airlines, data::Data, edit::Step, live, track, words::{date, t}};
+use crate::{add::{self, clock, day, set, tidy, words}, airlines, data::Data, edit::Step, live, same, track, words::{date, t}};
 use anyhow::Result;
 use jiff::{ToSpan, civil::Date};
 use serde_json::{Value, json};
@@ -242,6 +242,13 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
         let span = |m: Option<Moment>| m.map(|m| m.local.date());
         let ends = if shape == Shape::Journey { "arrives" } else { "departs" };
         stretch(d, trip, Some((id, span(at(begins)), span(at(ends)).or(span(at(begins))))), &mut out);
+        // Whoever joined and was on the same one by themselves is on this one now. If it became another journey, that is for the next time.
+        if !out.iter().any(|s| matches!(s, Step::Set(r, f, _) if r == id && ["number", "from", "to", "departs"].contains(&f.as_str()))) && let Some(r) = d.get(id) {
+            let come: Vec<String> = out.iter().filter_map(|s| match s { Step::Set(r, f, Value::Bool(true)) if r == id => f.strip_prefix("people/").filter(|p| !p.contains('/')).map(String::from), _ => None }).collect();
+            let mut left = std::collections::BTreeSet::new();
+            same::joined(d, r, &come.iter().map(String::as_str).collect::<Vec<_>>(), &mut left, &mut out);
+            let empty = same::emptied(d, &left, &out); out.extend(empty);
+        }
     }
     Ok(Ok(out))
 }
@@ -274,7 +281,7 @@ fn stretch(d: &Data, trip: &str, changed: Option<(&str, Option<Date>, Option<Dat
 pub fn hand_over(d: &Data, item: &str, trip: &str) -> Vec<Step> {
     let (Some(r), Some(to)) = (d.get(item), d.trip(trip)) else { return vec![] };
     if r.text("trip") == Some(trip) { return vec![] }
-    let mut out = vec![set(item, "trip", json!(trip))];
+    let mut out = match same::in_trip(d, r, trip) { Some(there) => same::one_of(d, there, r), None => vec![set(item, "trip", json!(trip))] };
     out.extend(r.members("people").filter(|p| !to.people.iter().any(|x| x == p)).map(|p| set(trip, &format!("people/{p}"), json!(true))));
     if let Some(old) = r.text("trip") { stretch(d, old, Some((item, None, None)), &mut out) }
     let on = |m: Option<Moment>| m.map(|m| m.local.date());
@@ -285,6 +292,8 @@ pub fn hand_over(d: &Data, item: &str, trip: &str) -> Vec<Step> {
 /// Puts a flight that was only looked at into a trip, with all who are on that, or into a new one of the user's own, named after where it goes.
 pub fn take_in(d: &Data, item: &str, trip: Option<&str>, today: Date) -> Result<Vec<Step>> {
     let Some(r) = d.get(item).filter(|r| r.text("trip").is_none()) else { return Ok(vec![]) };
+    // The user is on it already, or the trip has it.
+    if let Some(there) = trip.and_then(|t| same::in_trip(d, r, t)).or_else(|| same::elsewhere(d, r, ME)) { return Ok(same::one_of(d, there, r)) }
     let (mut out, who) = match trip.and_then(|t| d.trip(t)) {
         Some(t) => (hand_over(d, item, &t.id), t.people.clone()),
         None => {

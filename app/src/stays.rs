@@ -3,7 +3,7 @@ use crate::{add::{booking, clock, day, in_trip, set, tidy, without_links, words}
 use anyhow::Result;
 use jiff::civil::{Date, Time};
 use serde_json::json;
-use tripview_core::{Moment, airports, kinds::ME, new_id};
+use tripview_core::{Moment, Record, airports, kinds::ME, new_id};
 
 /// As it stands in the form, and below it what was read besides.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -80,8 +80,10 @@ pub fn check(s: &Stay, today: Date) -> std::result::Result<Ready, &'static str> 
     Ok(Ready { arrives: at(first, hour(&s.from)?), departs: at(last, hour(&s.until)?), stay: Stay { code: tidy(&s.code), ..s.clone() }, first, last })
 }
 /// The same nights in the same house are there already.
-pub fn twice(d: &Data, r: &Ready) -> bool {
-    d.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|x| x.kind() == "stay" && d.begins(x).is_some_and(|m| m.local.date() == r.first)).any(|x| {
+#[cfg(test)]
+pub fn twice(d: &Data, r: &Ready) -> bool { there(d, r).is_some() }
+pub fn there<'a>(d: &'a Data, r: &Ready) -> Option<&'a Record> {
+    d.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| d.get(i)).filter(|x| x.kind() == "stay" && d.begins(x).is_some_and(|m| m.local.date() == r.first)).find(|x| {
         let code = |f| x.text("booking").and_then(|b| d.get(b)?.text(f)).is_some_and(|c| !r.stay.code.is_empty() && c.split(',').any(|c| tidy(c) == r.stay.code));
         code("code") || code("reference") || x.text("name").is_some_and(|n| n.to_lowercase() == r.stay.name.trim().to_lowercase())
     })
