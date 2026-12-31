@@ -36,7 +36,7 @@ pub const FAVOURITES: &str = "setting:favourites";
 pub struct Reminder { pub key: String, pub item: String, pub text: &'static str, pub minutes: i64 }
 /// A document, or what came attached to the one above it.
 pub struct Paper { pub id: String, pub name: String, pub about: String, pub attached: bool, /// Sorted by the user, or an email.
-    #[cfg_attr(not(test), allow(dead_code))] pub sort: Option<&'static str>, pub picture: Option<PathBuf> }
+    #[cfg(test)] pub sort: Option<&'static str>, pub picture: Option<PathBuf> }
 pub struct Section { pub name: String, pub lines: Vec<Line> }
 #[derive(Default, Debug, PartialEq)]
 pub struct Count { pub trips: usize, pub flights: usize, pub km: f64, pub airports: usize, pub airlines: usize }
@@ -825,7 +825,7 @@ impl Data {
         let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
         let sort = Self::sort(r).filter(|_| !attached);
         let words = [sort.or(r.text("sort")).map(|s| SORTS.iter().find(|x| x.0 == s).map_or(s, |x| t(x.1)).to_string()), Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
-        Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, sort, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
+        Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, #[cfg(test)] sort, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
     }
     /// Keeps a document. Returns its id.
     pub fn keep(&self, bytes: &[u8]) -> Result<String> { self.files.put(bytes) }

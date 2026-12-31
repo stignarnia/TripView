@@ -6,6 +6,10 @@ exclude = ["vendor"]
 # ── Libraries: all of them are declared here, and nowhere else ───────────────
 # `app` and `core` only name those they use. Gradle reads this file too.
 
+# A warning in our own code is an error, on every system and in the tests too. `app` and `core` take this, the libraries in vendor/ do not.
+[workspace.lints.rust]
+warnings = "deny"
+
 [workspace.dependencies]
 tripview-core = { path = "core" }
 anyhow = "1.0.105"

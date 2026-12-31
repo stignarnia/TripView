@@ -2,7 +2,9 @@
 //! Only the code that every airline writes the same way (IATA resolution 792) is taken. All others, such as those that lead to a web page, are passed over.
 use pdf_extract::{ColorSpace, Document, MediaBox, Object, OutputDev, OutputError, Path, PathOp, Stream, Transform, output_doc};
 use resvg::tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Transform as Turn};
-use rxing::{BarcodeFormat, BinaryBitmap, Reader, DecodeHintValue, DecodeHints, Luma8Source, MultiFormatReader, common::HybridBinarizer, multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader}};
+#[cfg(not(target_family = "wasm"))]
+use rxing::Reader;
+use rxing::{BarcodeFormat, BinaryBitmap, DecodeHintValue, DecodeHints, Luma8Source, MultiFormatReader, common::HybridBinarizer, multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader}};
 use std::{collections::HashSet, panic::{AssertUnwindSafe, catch_unwind}};
 
 /// A picture in shades of grey.
@@ -65,6 +67,7 @@ fn decode(p: &image::GrayImage, hints: &DecodeHints) -> Vec<String> {
     reader.decode_multiple_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), hints).unwrap_or_default().iter().map(|r| r.getText().trim_end().to_string()).filter(|t| is_pass(t)).collect()
 }
 /// The secret of another device (`connect.rs`), in what a camera sees: shades of grey, line by line.
+#[cfg(not(target_family = "wasm"))]
 pub fn secret(wide: u32, high: u32, all: &[u8]) -> Option<String> {
     let hints = DecodeHints::default().with(DecodeHintValue::PossibleFormats(HashSet::from([BarcodeFormat::QR_CODE]))).with(DecodeHintValue::TryHarder(true));
     let source = Luma8Source::new(all.to_vec(), wide, high).ok()?;

@@ -2,7 +2,7 @@
 //! `web/build.py` puts it together. Beside the page lie the pictures of planes and logos, which come when they are shown.
 use crate::{guest, system::{self, beside_the_page}, words::{Language, speak, t}};
 use anyhow::{Context, Result, ensure};
-use gpui::{AppContext, WindowOptions};
+use gpui::WindowOptions;
 use std::{path::PathBuf, time::Duration};
 use wasm_bindgen::prelude::*;
 

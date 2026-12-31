@@ -64,6 +64,7 @@ impl reqwest::dns::Resolve for OnlyOwn {
         })
     }
 }
+#[cfg(not(target_family = "wasm"))]
 fn may_be_open(ip: IpAddr) -> bool { ip.to_canonical().is_loopback() || is_local(ip) }
 
 /// Every connection to the server is made by this one. Without https it reaches only the user's own network, and goes through no proxy, which could be anywhere.

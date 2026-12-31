@@ -2,12 +2,12 @@
 //! No picture is kept, and none leaves the device.
 
 /// The camera goes off when this goes.
-#[cfg(not(target_os = "android"))]
+#[cfg(target_os = "linux")]
 pub struct Eye { stop: std::sync::Arc<std::sync::atomic::AtomicBool> }
-#[cfg(not(target_os = "android"))]
+#[cfg(target_os = "linux")]
 impl Drop for Eye { fn drop(&mut self) { self.stop.store(true, std::sync::atomic::Ordering::Relaxed) } }
 /// What the webcam sees, blue, green, red and opacity for each point, as in a mirror; and the secret, once it is in it.
-#[cfg(not(target_os = "android"))]
+#[cfg(target_os = "linux")]
 pub enum Seen { Picture(image::RgbaImage), Secret(String), Failed(String) }
 
 #[cfg(target_os = "linux")]
@@ -18,8 +18,6 @@ pub fn look(on: impl Fn(Seen) + Send + 'static) -> Eye {
     eye
 }
 /// No other system has one here yet.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-pub fn look(on: impl Fn(Seen) + Send + 'static) -> Eye { on(Seen::Failed("no camera".into())); Eye { stop: Default::default() } }
 #[cfg(target_os = "linux")]
 fn see(stop: &std::sync::atomic::AtomicBool, on: &impl Fn(Seen)) -> anyhow::Result<()> {
     use anyhow::{Context, bail};

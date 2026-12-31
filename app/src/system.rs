@@ -1,6 +1,8 @@
 //! What a browser does otherwise than a computer or a phone, so that all else can be the same code. In a browser TripView is only the page for shared trips: see `web.rs`.
 pub use gpui_maps::exec::{Instant, RuntimeHandle as Runtime};
-use std::{future::Future, path::Path, pin::Pin, time::Duration};
+use std::{future::Future, pin::Pin, time::Duration};
+#[cfg(not(target_family = "wasm"))]
+use std::path::Path;
 
 /// What comes later, from the internet. In a browser it stays on the one thread there is.
 #[cfg(not(target_family = "wasm"))]

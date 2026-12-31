@@ -7,12 +7,12 @@ use std::sync::Arc;
 pub(super) struct Connecting {
     mine: Option<(Invite, Arc<Image>)>, making: bool, /** The other device has taken it. */ taken: bool, bad: Option<String>,
     pub field: Entity<Field>, joining: bool, refused: Option<String>,
-    #[cfg(not(target_os = "android"))] eye: Option<crate::camera::Eye>,
-    #[cfg(not(target_os = "android"))] seen: Option<Arc<RenderImage>>,
+    #[cfg(target_os = "linux")] eye: Option<crate::camera::Eye>,
+    #[cfg(target_os = "linux")] seen: Option<Arc<RenderImage>>,
 }
 impl Connecting {
     pub fn new(cx: &mut Context<App_>) -> Self {
-        Self { mine: None, making: false, taken: false, bad: None, field: cx.new(|cx| Field::new("", "", false, cx)), joining: false, refused: None, #[cfg(not(target_os = "android"))] eye: None, #[cfg(not(target_os = "android"))] seen: None }
+        Self { mine: None, making: false, taken: false, bad: None, field: cx.new(|cx| Field::new("", "", false, cx)), joining: false, refused: None, #[cfg(target_os = "linux")] eye: None, #[cfg(target_os = "linux")] seen: None }
     }
 }
 /// Where this device notes a secret that has to go, for the app may be closed before.
@@ -107,12 +107,15 @@ impl App_ {
         self.open_modal(modal::About::Join, cx);
     }
     /// The camera goes off with its window.
-    pub(super) fn close_eye(&mut self) { #[cfg(not(target_os = "android"))] { self.connect.eye = None; self.connect.seen = None; } }
+    pub(super) fn close_eye(&mut self) { #[cfg(target_os = "linux")] { self.connect.eye = None; self.connect.seen = None; } }
     #[cfg(target_os = "android")]
     fn scan(&mut self, window: &Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| if let Some(t) = crate::camera::scan(tr("Scan the QR code on the other device")).await { let _ = this.update_in(cx, |a, w, cx| a.join(t, w, cx)); }).detach();
     }
-    #[cfg(not(target_os = "android"))]
+    /// A guest in the browser connects no device.
+    #[cfg(target_family = "wasm")]
+    fn scan(&mut self, _: &Window, _: &mut Context<Self>) {}
+    #[cfg(target_os = "linux")]
     fn scan(&mut self, window: &Window, cx: &mut Context<Self>) {
         use crate::camera::Seen;
         if self.connect.eye.is_some() { self.close_eye(); return cx.notify() }
@@ -169,9 +172,9 @@ impl App_ {
     pub(super) fn join_window(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
         let mut out = vec![soft(tr("On a device that is already synced, go to Settings > Sync > Connect a new device. Scan the QR code or paste the key.")).into_any_element()];
-        #[cfg(not(target_os = "android"))]
+        #[cfg(target_os = "linux")]
         let (on, seen) = (self.connect.eye.is_some(), self.connect.seen.clone());
-        #[cfg(target_os = "android")]
+        #[cfg(not(target_os = "linux"))]
         let (on, seen) = (false, None::<Arc<RenderImage>>);
         if on { out.push(div().pt_4().flex().justify_center().child(div().w(px(360.)).h(px(270.)).rounded(px(16.)).overflow_hidden().bg(gpui::black()).flex().items_center().justify_center().text_color(white()).map(|d| match seen { Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Cover)), None => d.child(tr("Starting camera…")) })).into_any_element()) }
         out.push(div().pt_4().flex().justify_center().child(self.pill(Button::Stat("scan".into()), tr(if on { "Turn off camera" } else { "Scan QR code" }), !on, look, |a, w, cx| a.scan(w, cx), cx)).into_any_element());

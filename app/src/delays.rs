@@ -137,14 +137,14 @@ async fn plane(tail: &str, hex: Option<String>, lists: Option<PathBuf>, home: &'
     let mut goal = f.to;
     if let (None, None, Some(l), Some(c)) = (goal, down, &lists, &f.callsign) { goal = routes::goal(l, c, f.from, (last.lon, last.lat)).await.unwrap_or(None) }
     let speed = last.knots.unwrap_or(0.) * 1.852;
-    let way = way(home, f.from.code, goal, down, (last.lon, last.lat), last.at, speed, turn(&f.kind), now.as_second() as f64);
+    let way = way(home, f.from.code, goal, down, ((last.lon, last.lat), last.at, speed), turn(&f.kind), now.as_second() as f64);
     Ok(json!({ "tail": tail, "ready": ready(&way) as i64, "from": f.from.code, "goal": goal.map(|g| g.code), "down": down.is_some(), "way": way.iter().map(|s| json!([s.0, s.1, s.2, s.3 as i64, s.4 as i64])).collect::<Vec<_>>() }))
 }
 /// What the plane still has to do, one after the other: "fly" from one airport to another, "turn" around at one, and the last of that, "taxi", which is after it left the gate. From when until when.
 type Step = (&'static str, &'static str, &'static str, f64, f64);
 /// By the straight way and without a pause: it cannot be sooner. Where it goes may be unknown, then as if it came at once.
-#[allow(clippy::too_many_arguments)]
-fn way(home: &Airport, from: &'static str, goal: Option<&Airport>, down: Option<f64>, at: Spot, heard: f64, km_h: f64, turn: i64, now: f64) -> Vec<Step> {
+/// `heard`: where the plane was, when, and how fast it goes.
+fn way(home: &Airport, from: &'static str, goal: Option<&Airport>, down: Option<f64>, (at, heard, km_h): (Spot, f64, f64), turn: i64, now: f64) -> Vec<Step> {
     let spot = |a: &Airport| [a.lon, a.lat];
     let (turn, taxi) = (turn as f64 * 60., TAXI as f64 * 60.);
     let (goal, here) = (goal.unwrap_or(home), [at.0, at.1]);
@@ -470,7 +470,7 @@ mod tests {
     fn a_plane_is_ready_no_sooner_than_it_can_be() {
         let (lin, fco, pmo) = (port("LIN"), port("FCO"), port("PMO"));
         let spot = |a: &Airport| (a.lon, a.lat);
-        let r = |goal, down, at: &Airport, now: f64| ready(&way(lin, "XXX", goal, down, spot(at), 1000., 700., 52, now)) as i64;
+        let r = |goal, down, at: &Airport, now: f64| ready(&way(lin, "XXX", goal, down, (spot(at), 1000., 700.), 52, now)) as i64;
         // Landed here a while ago: 52 minutes, less the way to the runway.
         assert_eq!(r(Some(lin), Some(1000.), lin, 5000.), 1000 + 37 * 60);
         // Over Rome, coming here: some 470 km, half an hour. As much when it is not known where it goes.

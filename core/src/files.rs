@@ -1,4 +1,4 @@
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 
@@ -10,7 +10,7 @@ impl Files {
     #[cfg(target_family = "wasm")]
     pub fn open(folder: PathBuf) -> Result<Self> { Ok(Self(folder)) }
     #[cfg(not(target_family = "wasm"))]
-    pub fn open(folder: PathBuf) -> Result<Self> { fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?; Ok(Self(folder)) }
+    pub fn open(folder: PathBuf) -> Result<Self> { use anyhow::Context; fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?; Ok(Self(folder)) }
     fn path(&self, id: &str) -> Result<PathBuf> {
         let hash = id.strip_prefix("file:").unwrap_or_default();
         ensure!(hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()), "not a file id: {id}");
