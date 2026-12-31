@@ -215,7 +215,7 @@ async fn fetch(service: &str, with: &[(&str, &str)]) -> Result<Value, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
     let mut url: reqwest::Url = service.parse().map_err(|_| "no web address".to_string())?;
     url.query_pairs_mut().extend_pairs(with).append_pair("hourly", "weather_code,temperature_2m,wind_gusts_10m");
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(Duration::from_secs(25), false).map_err(lost)?;
     let r = client.get(url).send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
     serde_json::from_slice(&r.bytes().await.map_err(lost)?).map_err(|e| e.to_string())

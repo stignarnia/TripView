@@ -6,7 +6,27 @@ pub(super) fn mix(a: u32, b: u32, t: f32) -> Hsla {
     rgba(part(24) << 24 | part(16) << 16 | part(8) << 8 | part(0)).into()
 }
 pub(super) fn mix_h(a: Hsla, b: Hsla, t: f32) -> Hsla { if t <= 0. { a } else { let (a, b): (Rgba, Rgba) = (a.into(), b.into()); let m = |x: f32, y: f32| x + (y - x) * t.min(1.); Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into() } }
+/// In a browser a picture comes when it is shown.
+#[cfg(target_family = "wasm")]
+struct Small;
+#[cfg(target_family = "wasm")]
+impl Asset for Small {
+    type Source = (PathBuf, u32);
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+    fn load((path, most): Self::Source, _: &mut App) -> impl Future<Output = Self::Output> + 'static {
+        async move { made_small(crate::system::picture(&path).await, most).map_err(|e| { log::warn!("{}: {e:#}", path.display()); Arc::new(e).into() }) }
+    }
+}
+#[cfg(target_family = "wasm")]
+fn made_small(bytes: anyhow::Result<Vec<u8>>, most: u32) -> anyhow::Result<Arc<RenderImage>> {
+    let mut small = image::load_from_memory(&bytes?)?.resize(most, most, image::imageops::FilterType::Lanczos3).into_rgba8();
+    for p in small.pixels_mut() { p.0.swap(0, 2) }
+    Ok(Arc::new(RenderImage::new(vec![image::Frame::new(small)])))
+}
+#[cfg(target_family = "wasm")]
+pub(super) fn crisp(path: PathBuf, side: f32) -> Img { let most = (side * 2.).round() as u32; img(move |window: &mut Window, cx: &mut App| window.use_asset::<Small>(&(path.clone(), most), cx)) }
 /// A logo at the size it is shown, made smaller with care: the graphics device only looks at some points of a large picture, and lines break. Twice the size, for sharp screens.
+#[cfg(not(target_family = "wasm"))]
 pub(super) fn crisp(path: PathBuf, side: f32) -> Img {
     thread_local! { static MADE: std::cell::RefCell<std::collections::HashMap<(PathBuf, u32), Option<Arc<RenderImage>>>> = Default::default(); }
     let most = (side * 2.).round() as u32;
@@ -26,13 +46,13 @@ impl Asset for Drawn {
     type Source = (PathBuf, u32, u32);
     type Output = Result<Arc<RenderImage>, ImageCacheError>;
     fn load((path, wide, high): Self::Source, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
-        async move { draw_svg(&path, wide, high).map(|p| Arc::new(RenderImage::new(vec![image::Frame::new(p)]))).map_err(|e| { log::warn!("{}: {e:#}", path.display()); Arc::new(e).into() }) }
+        async move { crate::system::picture(&path).await.and_then(|b| draw_svg(&b, wide, high)).map(|p| Arc::new(RenderImage::new(vec![image::Frame::new(p)]))).map_err(|e| { log::warn!("{}: {e:#}", path.display()); Arc::new(e).into() }) }
     }
 }
 /// Its points, blue first, as GPUI wants them.
-pub(super) fn draw_svg(path: &std::path::Path, wide: u32, high: u32) -> anyhow::Result<image::RgbaImage> {
+pub(super) fn draw_svg(bytes: &[u8], wide: u32, high: u32) -> anyhow::Result<image::RgbaImage> {
     use resvg::{tiny_skia, usvg};
-    let tree = usvg::Tree::from_data(&std::fs::read(path)?, &usvg::Options::default(), &usvg::Resolvers::default())?;
+    let tree = usvg::Tree::from_data(bytes, &usvg::Options::default(), &usvg::Resolvers::default())?;
     let mut points = tiny_skia::Pixmap::new(wide, high).ok_or_else(|| anyhow::anyhow!("no room for the picture"))?;
     resvg::render(&tree, tiny_skia::Transform::from_scale(wide as f32 / tree.size().width(), high as f32 / tree.size().height()), &mut points.as_mut());
     let bytes = points.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.blue(), c.green(), c.red(), c.alpha()] }).collect();
@@ -418,6 +438,8 @@ impl App_ {
 
     /// A small button with a word on it.
     pub(super) fn pill(&mut self, what: Button, text: &str, strong: bool, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
+        // Whoever was sent a trip only looks at it: a button changes something or asks somebody. One that is for them too is no pill.
+        if crate::guest::is() { return Empty.into_any_element() }
         let id = id_of(&what);
         let level = self.level(id);
         let ink = if strong { white() } else { look.text };

@@ -37,6 +37,10 @@ mod export;
 mod sync;
 mod cloud;
 mod connect;
+mod system;
+pub mod guest;
+#[cfg(target_family = "wasm")]
+mod web;
 mod camera;
 mod links;
 mod two;
@@ -67,6 +71,9 @@ pub use icons::Icons;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 static UNPACKED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// A folder of the repo that comes with the app: beside it, or above it. `proof` is a file in it.
+#[cfg(target_family = "wasm")]
+fn beside(name: &str, proof: &str) -> Option<PathBuf> { Some(PathBuf::from(name)).filter(|p| system::there(&p.join(proof))) }
+#[cfg(not(target_family = "wasm"))]
 fn beside(name: &str, proof: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().unwrap_or_default();
     UNPACKED.get().map(PathBuf::as_path).into_iter().chain(exe.ancestors()).map(|a| a.join(name)).find(|p| p.join(proof).exists())
@@ -90,17 +97,22 @@ fn unpack(app: &android_activity::AndroidApp, to: PathBuf) -> std::io::Result<()
     Ok(())
 }
 
-fn runtime() -> tokio::runtime::Handle {
+#[cfg(target_family = "wasm")]
+fn runtime() -> system::Runtime { system::Runtime }
+#[cfg(not(target_family = "wasm"))]
+fn runtime() -> system::Runtime {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().expect("runtime");
     let handle = runtime.handle().clone();
     std::mem::forget(runtime); // lives as long as the process
     handle
 }
 /// `data` is the folder that holds the user's records and files.
-pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) {
+pub fn open(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) { open_in(options, data, cache, cx).detach(); }
+/// The same, for who has something to do with the window later.
+fn open_in(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &mut App) -> Task<Result<WindowHandle<App_>>> {
     let handle = runtime();
     if let Err(e) = cx.text_system().add_fonts(FONTS.map(std::borrow::Cow::Borrowed).to_vec()) { log::error!("the fonts: {e:#}") }
-    cx.open_window(options, move |window, cx| cx.new(|cx| App_::new(data, cache, handle, window, cx))).detach();
+    cx.open_window(options, move |window, cx| cx.new(|cx| { let mut a = App_::new(data, cache, handle, window, cx); if guest::is() { a.show_guest(window, cx) } a }))
 }
 
 /// Certificates are checked by Android itself, which has to be told who asks. Without this the first connection ends the app.

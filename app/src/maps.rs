@@ -2,7 +2,7 @@
 //! with at most 3 000 tiles and 50 MB in one, 4 questions at a time, and the name of the app said. The tiles stay on this device and are not synced.
 use crate::data::{Data, Spot};
 use gpui_maps::{basemap::OPENFREEMAP_PLANET_TILE_URL as TILES, geo::TileId, tile_source::TileSource};
-use std::{collections::{BTreeSet, HashSet}, future::Future, path::{Path, PathBuf}, pin::Pin, sync::{Arc, atomic::{AtomicUsize, Ordering}}, time::Duration};
+use std::{collections::{BTreeSet, HashSet}, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicUsize, Ordering}}, time::Duration};
 use tripview_core::airports::distance;
 
 /// A little under what is allowed.
@@ -23,7 +23,7 @@ pub fn is_kept(folder: &Path, trip: &str) -> bool { mark(folder, trip).exists() 
 /// The tiles of the internet, with those that were kept before them. An empty file is a tile that does not exist.
 pub struct Kept { pub folder: PathBuf, pub inner: Arc<dyn TileSource> }
 impl TileSource for Kept {
-    fn fetch<'a, 'b>(&'a self, tile: TileId) -> Pin<Box<dyn Future<Output = anyhow::Result<Option<Vec<u8>>>> + Send + 'b>> where 'a: 'b, Self: 'b {
+    fn fetch<'a, 'b>(&'a self, tile: TileId) -> crate::system::Later<'b, anyhow::Result<Option<Vec<u8>>>> where 'a: 'b, Self: 'b {
         Box::pin(async move {
             let some = |b: Vec<u8>| (!b.is_empty()).then_some(b);
             if let Ok(b) = std::fs::read(file(&self.folder, edition(), tile)) { return Ok(some(b)) }
@@ -71,9 +71,9 @@ pub fn tiles(spots: &[Spot]) -> Vec<TileId> {
 
 /// Fetches what is not there yet, as much as is allowed in one go, and says how many bytes came, and whether that was all: if not, the user may ask for the rest. `done`: how many tiles are through, for the one who waits.
 pub async fn keep(service: &str, folder: PathBuf, trip: &str, tiles: Vec<TileId>, done: Arc<AtomicUsize>) -> Result<(usize, bool), String> {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(40)).user_agent(concat!("TripView/", env!("CARGO_PKG_VERSION"), " (offline maps)")).build().map_err(|e| e.to_string())?;
+    let client = crate::system::client(Duration::from_secs(40), true).map_err(|e| e.to_string())?;
     let mut left = tiles.into_iter().filter(|t| { let there = file(&folder, edition(), *t).exists(); if there { done.fetch_add(1, Ordering::Relaxed); } !there });
-    let (mut going, mut bytes, mut asked) = (tokio::task::JoinSet::new(), 0, 0);
+    let (mut going, mut bytes, mut asked) = (crate::system::JoinSet::new(), 0, 0);
     loop {
         while going.len() < AT_ONCE && bytes < MOST_BYTES && asked < MOST {
             let Some(t) = left.next() else { break };
@@ -108,7 +108,7 @@ pub async fn signs(base: &str, folder: Option<PathBuf>) -> anyhow::Result<gpui_m
     let young = picture.as_ref().and_then(|p| p.metadata().ok()?.modified().ok()?.elapsed().ok()).is_some_and(|t| t < Duration::from_secs(7 * 86400));
     if young && let Some(a) = kept().and_then(|(l, p)| build(&l, &p).ok()) { return Ok(a) }
     let fetch = async {
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).user_agent(concat!("TripView/", env!("CARGO_PKG_VERSION"))).build()?;
+        let client = crate::system::client(Duration::from_secs(30), true)?;
         let mut got = vec![];
         for end in ["json", "png"] { got.push(client.get(format!("{base}@2x.{end}")).send().await?.error_for_status()?.bytes().await?) }
         // Only what can be used is kept.
@@ -139,7 +139,7 @@ mod tests {
     use std::{io::{Read, Write}, net::TcpListener};
     struct Net(Result<Vec<u8>, ()>);
     impl TileSource for Net {
-        fn fetch<'a, 'b>(&'a self, _: TileId) -> Pin<Box<dyn Future<Output = anyhow::Result<Option<Vec<u8>>>> + Send + 'b>> where 'a: 'b, Self: 'b { let r = self.0.clone(); Box::pin(async move { r.map(Some).map_err(|_| anyhow::anyhow!("no net")) }) }
+        fn fetch<'a, 'b>(&'a self, _: TileId) -> crate::system::Later<'b, anyhow::Result<Option<Vec<u8>>>> where 'a: 'b, Self: 'b { let r = self.0.clone(); Box::pin(async move { r.map(Some).map_err(|_| anyhow::anyhow!("no net")) }) }
         fn max_zoom(&self) -> u8 { 14 }
     }
     #[test]

@@ -5,12 +5,16 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https: http://127.0.0.1:* http://localhost:*">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*">
 <title>TripView</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="map/maplibre-gl.css">
-<link rel="stylesheet" href="trip.css">
-<div id="map" aria-hidden="true"></div>
-<main id="panel"></main>
-<script type="module" src="trip.js"></script>
+<link rel="license" href="licences.txt">
+<style>
+  :root { --back: #f3f5f8; --text: #18202b } @media (prefers-color-scheme: dark) { :root { --back: #12161d; --text: #f2f6ff } }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--text); font: 16px/1.5 system-ui, sans-serif }
+  #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center }
+  #wait img { width: 72px }
+</style>
+<div id="wait"><img src="loading.svg" alt=""><div id="say">TripView</div></div>
+<script type="module" src="start.js"></script>
 </html>

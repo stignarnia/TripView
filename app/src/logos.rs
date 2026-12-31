@@ -30,7 +30,7 @@ impl Logos {
         crate::beside("logos", "LICENSE").map(|p| Self::open(&p)).unwrap_or_default()
     }
     pub fn open(folder: &Path) -> Self {
-        let all = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "png"));
+        let all = crate::system::names(folder).into_iter().filter(|p| p.extension().is_some_and(|e| e == "png"));
         Self(all.filter_map(|p| { let (code, from) = p.file_stem()?.to_str()?.split_once('-').unwrap_or((p.file_stem()?.to_str()?, "")); Some(((code.to_string(), from.to_string()), p.clone())) }).collect())
     }
     /// Of a railway, a bus or a ferry, by its name.

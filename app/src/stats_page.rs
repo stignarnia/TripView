@@ -552,7 +552,6 @@ mod tests {
     #[test]
     fn a_number_leads_to_its_flights() {
         // Another test changes the language for a while.
-        let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let f = |n: usize| (0..n).map(|i| format!("flight:{i}")).collect::<Vec<_>>();
         assert!(lead("x", &f(0)).is_none()); assert_eq!(lead("x", &f(1)), Some(Page::Item("flight:0".into()))); assert_eq!(lead("x", &f(2)), Some(Page::Flights("x".into(), f(2))));
         assert_eq!((percent(1, 195), percent(1, 3), days(29 * 60)), ("<1 %".into(), "33 %".into(), "1 d 5 h".into()));

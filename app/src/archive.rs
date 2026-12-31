@@ -42,7 +42,7 @@ impl Source {
     }
 }
 
-fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(120)).connect_timeout(Duration::from_secs(20)).user_agent("TripView").build().map_err(lost) }
+fn client() -> Result<reqwest::Client, String> { crate::system::client(Duration::from_secs(120), true).map_err(lost) }
 fn lost(e: reqwest::Error) -> String { e.without_url().to_string() }
 
 /// Every address is asked for anew: where GitHub sends us to is only good for a while.
@@ -96,7 +96,7 @@ async fn place(day: &Arc<Source>, want: &str) -> Result<Option<usize>, String> {
     let spots = |step: usize, from: usize| (from..day.size()).step_by(step).map(|x| x / 512 * 512);
     let order: Vec<usize> = spots(2 * PIECE, 0).chain(spots(2 * PIECE, PIECE)).chain(spots(PIECE, PIECE / 2)).chain(spots(PIECE / 2, PIECE / 4)).collect();
     for some in order.chunks(8) {
-        let looks: Vec<_> = some.iter().map(|&a| { let day = day.clone(); tokio::spawn(async move { day.read(a, a + LOOK).await.map(|b| (a, b)) }) }).collect();
+        let looks: Vec<_> = some.iter().map(|&a| { let day = day.clone(); crate::system::spawn(async move { day.read(a, a + LOOK).await.map(|b| (a, b)) }) }).collect();
         let mut found = None;
         for l in looks {
             let (a, b) = l.await.map_err(|e| e.to_string())??;

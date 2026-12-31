@@ -154,7 +154,7 @@ pub async fn ask_long_ago(days: &[Date], now: Timestamp) -> Result<Vec<(String, 
     Ok(out)
 }
 fn lost(e: reqwest::Error) -> String { e.without_url().to_string() }
-pub fn client() -> Result<reqwest::Client, String> { reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost) }
+pub fn client() -> Result<reqwest::Client, String> { crate::system::client(Duration::from_secs(60), false).map_err(lost) }
 pub async fn fetch(client: &reqwest::Client, what: &str) -> Result<Value, String> {
     let r = client.get(what).header("Accept", "application/json").send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }

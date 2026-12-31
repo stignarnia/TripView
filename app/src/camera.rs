@@ -17,6 +17,9 @@ pub fn look(on: impl Fn(Seen) + Send + 'static) -> Eye {
     std::thread::spawn(move || if let Err(e) = see(&stop, &on) { if !stop.load(Relaxed) { on(Seen::Failed(e.to_string())) } });
     eye
 }
+/// No other system has one here yet.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+pub fn look(on: impl Fn(Seen) + Send + 'static) -> Eye { on(Seen::Failed("no camera".into())); Eye { stop: Default::default() } }
 #[cfg(target_os = "linux")]
 fn see(stop: &std::sync::atomic::AtomicBool, on: &impl Fn(Seen)) -> anyhow::Result<()> {
     use anyhow::{Context, bail};

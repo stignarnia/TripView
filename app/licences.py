@@ -1,7 +1,7 @@
-"""python3 -I app/licences.py: the licences of every library built into the app, on Linux and on Android, into app/src/licences.json.gz. To be run again whenever Cargo.lock changes: a test tells.
+"""python3 -I app/licences.py: the licences of every library built into the app, on Linux, on Android and in the browser, into app/src/licences.json.gz. To be run again whenever Cargo.lock changes: a test tells.
 {"texts": [...], "libraries": [[name, version, licence, where, [numbers of its texts]], ...], "left": [name and version of what Cargo.lock has besides, which only builds or is for other systems]}"""
 import gzip,json,pathlib,re,subprocess
-R=pathlib.Path(__file__).resolve().parent.parent; TARGETS=('x86_64-unknown-linux-gnu','aarch64-linux-android'); P={}; USED=set()
+R=pathlib.Path(__file__).resolve().parent.parent; TARGETS=('x86_64-unknown-linux-gnu','aarch64-linux-android','wasm32-unknown-unknown'); P={}; USED=set()
 for t in TARGETS:
     m=json.loads(subprocess.run(['cargo','metadata','--locked','--format-version','1','--filter-platform',t],cwd=R,check=True,capture_output=True).stdout)
     P.update({p['id']:p for p in m['packages']}); N={n['id']:n for n in m['resolve']['nodes']}

@@ -54,7 +54,7 @@ impl App_ {
             if over { end.push((id.to_string(), file.to_string())); continue }
             // One that is not on this device is kept fresh by those that have it.
             let Some(t) = d.trip(id).filter(|t| t.away.is_none()) else { continue };
-            let mut v = links::for_others(d, t); let p = print(&v);
+            let mut v = match links::for_others(d, t) { Ok(v) => v, Err(e) => { log::error!("a shared trip: {e:#}"); continue } }; let p = print(&v);
             let (before, linked) = (seen.get(id).and_then(|x| Some((x[0].as_u64()?, x[1].as_i64()?))), links::told(shared, id, "link").map(String::from));
             if linked.is_some() && !every && !links::is_due(before, p, now, t, today) { continue }
             v["updated"] = json!(now.to_string());

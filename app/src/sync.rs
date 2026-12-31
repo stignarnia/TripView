@@ -7,6 +7,7 @@
 //! What is at hand is read by everybody. The files of a year that is over are read by who holds it: a device holds what was opened on it, or everything if the user wants so.
 //! Documents (`files/`) are sent by who has them, and fetched ahead only if they belong to what is at hand (`at_hand`). The others are fetched when they are looked at (`fetch`).
 use crate::{dav::{Listed, Problem, Server}, format::{self, COMMON, LIST, LOOKED, SETTINGS, TRIPS, read_path}};
+use crate::system::Goes;
 use anyhow::{Result, ensure};
 use jiff::civil::Date;
 use serde_json::{Value, json};
@@ -101,8 +102,8 @@ pub(crate) fn open(path: &str, bytes: &[u8]) -> Result<format::Sheet> {
     Ok(s)
 }
 /// Several things at once, in no order. The first problem ends it.
-async fn all<T: Send + 'static, F: Future<Output = Result<T, Problem>> + Send + 'static>(at_once: usize, todo: Vec<F>) -> Result<Vec<T>, Problem> {
-    let (mut out, mut on, mut todo) = (vec![], tokio::task::JoinSet::new(), todo.into_iter());
+async fn all<T: Goes + 'static, F: Future<Output = Result<T, Problem>> + Goes + 'static>(at_once: usize, todo: Vec<F>) -> Result<Vec<T>, Problem> {
+    let (mut out, mut on, mut todo) = (vec![], crate::system::JoinSet::new(), todo.into_iter());
     for f in todo.by_ref().take(at_once) { on.spawn(f); }
     while let Some(done) = on.join_next().await {
         out.push(done.map_err(|e| Problem("Could not reach the server.", e.to_string()))??);

@@ -99,6 +99,13 @@ mod web {
 
     impl std::error::Error for JoinError {}
 
+    // TripView: as tokio's.
+    impl JoinError {
+        pub fn is_cancelled(&self) -> bool {
+            true
+        }
+    }
+
     /// Resolves to the task's output, as tokio's `JoinHandle` does. Dropping
     /// it detaches the task; the task still runs.
     pub struct JoinHandle<T> {
@@ -109,6 +116,11 @@ mod web {
         /// tokio's `abort` is a request; on the page a started task always
         /// runs to its end, so this only detaches.
         pub fn abort(&self) {}
+
+        /// TripView: whether the output, or the end without one, is there.
+        pub fn is_finished(&self) -> bool {
+            !self.rx.is_empty() || self.rx.is_terminated()
+        }
     }
 
     impl<T> Future for JoinHandle<T> {

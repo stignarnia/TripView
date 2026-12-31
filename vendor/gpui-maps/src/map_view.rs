@@ -8016,13 +8016,15 @@ impl MapView {
             return Ok(());
         }
         // TripView: draw on GPUI's own device, so the frame never leaves the GPU.
-        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(not(target_os = "macos"))]
         if let Some(gpu) = gpui_wgpu::shared_gpu() {
             let short = crate::render::gpu::unmet_shader_needs(&gpu.device.limits());
             anyhow::ensure!(short.is_empty(), "this GPU is short on: {}", short.join("; "));
             let max_buffer_size = gpu.device.limits().max_buffer_size;
             let ctx = GpuContext { device: gpu.device, queue: gpu.queue, max_buffer_size };
-            self.install_gpu_state(gpu.instance, gpu.adapter, ctx, wgpu::TextureFormat::Bgra8Unorm);
+            // WebGL2 renders only to RGBA8.
+            let format = if gpu.adapter.get_info().backend == wgpu::Backend::Gl { wgpu::TextureFormat::Rgba8Unorm } else { wgpu::TextureFormat::Bgra8Unorm };
+            self.install_gpu_state(gpu.instance, gpu.adapter, ctx, format);
             self.direct_ready.set(true);
             return Ok(());
         }
@@ -17801,7 +17803,7 @@ impl gpui::Element for MapView {
         {
             self.window_scale_factor = window.scale_factor();
             #[cfg(target_arch = "wasm32")]
-            if self.web_layer_wanted() {
+            if self.web_layer_wanted() && gpui_wgpu::shared_gpu().is_none() {
                 self.paint_web_layer(bounds, placement, window, cx);
                 return;
             }
@@ -17845,18 +17847,17 @@ impl MapView {
         // on the page's only thread never sees resolve: start the request
         // once, draw nothing until it lands, and repaint when it does.
         #[cfg(target_arch = "wasm32")]
-        if self.gpu.borrow().is_none() {
+        if self.gpu.borrow().is_none() && gpui_wgpu::shared_gpu().is_none() {
             self.start_gpu_headless_web(window, cx);
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Err(err) = self.ensure_gpu_headless() {
             if self.offscreen.note_failed() {
                 crate::exec::warn(&format!("gpui-maps: no GPU for the map, it will not render: {err:#}"));
             }
             return;
         }
-        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        #[cfg(not(target_os = "macos"))]
         if self.direct_ready.get() {
             self.direct_now = true;
             let _ = self.paint_gpu_frame(&mut FrameHost::Window(window), FrameTarget::Offscreen(frame), cx);

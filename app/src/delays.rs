@@ -81,11 +81,11 @@ pub fn due(d: &Data, r: &Record, sky: bool, pressed: bool, now: Timestamp) -> Op
 /// Asks all that is due, each on its own, and says how many questions SkyLink had, and which parts did not answer. What fails is left out.
 pub async fn gather(a: Ask, key: Option<Key>, routes: Option<PathBuf>) -> (Vec<(&'static str, Value)>, u64, Vec<&'static str>) {
     let (now, from, to) = (a.now, a.from, a.to);
-    let mut jobs: Vec<(&'static str, tokio::task::JoinHandle<Result<Value, String>>)> = vec![];
-    if let Some((tail, hex)) = a.plane { jobs.push(("plane", tokio::spawn(async move { plane(&tail, hex, routes, from, a.leaves, now).await }))) }
-    if a.held { jobs.push(("held", tokio::spawn(async move { Ok(json!({ "all": held(&text("https://nasstatus.faa.gov/api/airport-status-information").await?, [from.code, to.code], now) })) }))) }
-    if a.forecast { jobs.push(("forecast", tokio::spawn(async move { forecast(from, to).await }))) }
-    if a.warnings { jobs.push(("warnings", tokio::spawn(async move { let v = text("https://aviationweather.gov/api/data/isigmet?format=json").await?; Ok(json!({ "all": warnings(&serde_json::from_str(&v).unwrap_or_default(), (from.lon, from.lat), (to.lon, to.lat), a.leaves, a.lands) })) }))) }
+    let mut jobs: Vec<(&'static str, crate::system::JoinHandle<Result<Value, String>>)> = vec![];
+    if let Some((tail, hex)) = a.plane { jobs.push(("plane", crate::system::spawn(async move { plane(&tail, hex, routes, from, a.leaves, now).await }))) }
+    if a.held { jobs.push(("held", crate::system::spawn(async move { Ok(json!({ "all": held(&text("https://nasstatus.faa.gov/api/airport-status-information").await?, [from.code, to.code], now) })) }))) }
+    if a.forecast { jobs.push(("forecast", crate::system::spawn(async move { forecast(from, to).await }))) }
+    if a.warnings { jobs.push(("warnings", crate::system::spawn(async move { let v = text("https://aviationweather.gov/api/data/isigmet?format=json").await?; Ok(json!({ "all": warnings(&serde_json::from_str(&v).unwrap_or_default(), (from.lon, from.lat), (to.lon, to.lat), a.leaves, a.lands) })) }))) }
     let (mut out, mut asked, mut lost) = (vec![], 0, vec![]);
     if let Some(key) = key {
         let mut questions = vec![];
@@ -122,7 +122,7 @@ async fn text(url: &str) -> Result<String, String> {
 /// And whether it is worth another try: not where it refuses.
 async fn text_once(url: &str, seconds: u64) -> Result<String, (String, bool)> {
     let lost = |e: reqwest::Error| (e.without_url().to_string(), true);
-    let r = reqwest::Client::builder().timeout(Duration::from_secs(seconds)).user_agent("TripView").build().map_err(lost)?.get(url).send().await.map_err(lost)?;
+    let r = crate::system::client(Duration::from_secs(seconds), true).map_err(lost)?.get(url).send().await.map_err(lost)?;
     match r.status().as_u16() { 200 => r.text().await.map_err(lost), 204 => Ok(String::new()), s => Err((format!("the service said {s}"), s >= 500)) }
 }
 

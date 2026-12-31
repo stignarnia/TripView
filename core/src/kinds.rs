@@ -15,7 +15,13 @@ pub enum Type {
 }
 use Type::*;
 
-pub struct Field { pub key: &'static str, pub name: &'static str, pub is: Type, pub section: &'static str }
+/// `shared`: whoever gets a trip by link sees it. Every field has to say `shared` or `private`, or nothing compiles: so a new one is neither forgotten there nor given away by mistake.
+/// Private is what tells about people, what a booking could be changed with, and what was written for oneself.
+pub struct Field { pub key: &'static str, pub name: &'static str, pub is: Type, pub section: &'static str, pub shared: bool }
+#[allow(non_upper_case_globals)]
+const shared: bool = true;
+#[allow(non_upper_case_globals)]
+const private: bool = false;
 
 pub struct Kind {
     pub id: &'static str,
@@ -30,108 +36,108 @@ pub struct Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape { None, Journey, Stay, Visit }
 
-const fn f(section: &'static str, key: &'static str, name: &'static str, is: Type) -> Field { Field { key, name, is, section } }
+const fn f(section: &'static str, open: bool, key: &'static str, name: &'static str, is: Type) -> Field { Field { key, name, is, section, shared: open } }
 
-macro_rules! fields { ($($section:literal: $($key:literal $name:literal $is:expr),+;)+) => { &[$($(f($section, $key, $name, $is)),+),+] } }
+macro_rules! fields { ($($section:literal: $($who:ident $key:literal $name:literal $is:expr),+;)+) => { &[$($(f($section, $who, $key, $name, $is)),+),+] } }
 
 /// Things said of one traveller on one item, under `people/<id>/…`.
 pub const TRAVELLER: &[Field] = fields! { "Travellers":
-    "seat" "Seat" Code, "seat_type" "Seat type" Text, "coach" "Coach" Code, "cabin" "Class" Text, "ticket" "Ticket" Code,
-    "loyalty" "Loyalty number" Code, "boarding_pass" "Boarding pass" Of("file"), "group" "Boarding group" Code;
+    private "seat" "Seat" Code, private "seat_type" "Seat type" Text, private "coach" "Coach" Code, private "cabin" "Class" Text, private "ticket" "Ticket" Code,
+    private "loyalty" "Loyalty number" Code, private "boarding_pass" "Boarding pass" Of("file"), private "group" "Boarding group" Code;
 };
 
 pub static KINDS: &[Kind] = &[
     Kind { id: "trip", name: "Trip", item: false, shape: Shape::None, fields: fields! {
-        "Trip": "name" "Name" Text, "owner" "Traveller" Of("person"), "start" "From" Date, "end" "To" Date, "destination" "Destination" Of("place"),
-            "purpose" "Purpose" Text, "note" "Notes" Long, "cover" "Picture" Of("file");
-        "Travellers": "people" "Travellers" Set("person");
-        "Documents": "files" "Documents" Set("file");
+        "Trip": shared "name" "Name" Text, private "owner" "Traveller" Of("person"), shared "start" "From" Date, shared "end" "To" Date, shared "destination" "Destination" Of("place"),
+            private "purpose" "Purpose" Text, private "note" "Notes" Long, private "cover" "Picture" Of("file");
+        "Travellers": private "people" "Travellers" Set("person");
+        "Documents": private "files" "Documents" Set("file");
     } },
     Kind { id: "flight", name: "Flight", item: true, shape: Shape::Journey, fields: fields! {
-        "Flight": "number" "Flight" Code, "airline" "Airline" Of("company"), "operator" "Operated by" Of("company"),
-            "codeshare" "Also sold as" Text, "status" "Status" Text, "cancelled" "Cancelled" Yes;
-        "Departure": "from" "From" Of("place"), "from_terminal" "Terminal" Code, "from_gate" "Gate" Code, "check_in" "Check-in" Text, "boarding" "Boarding" Moment,
-            "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment, "took_off" "Took off" Moment;
-        "Arrival": "to" "To" Of("place"), "to_terminal" "Terminal" Code, "to_gate" "Gate" Code, "belt" "Baggage belt" Code,
-            "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "landed" "Landed" Moment, "arrived" "Actual" Moment;
-        "Travellers": "people" "Travellers" Set("person"),
+        "Flight": shared "number" "Flight" Code, shared "airline" "Airline" Of("company"), shared "operator" "Operated by" Of("company"),
+            shared "codeshare" "Also sold as" Text, shared "status" "Status" Text, shared "cancelled" "Cancelled" Yes;
+        "Departure": shared "from" "From" Of("place"), shared "from_terminal" "Terminal" Code, shared "from_gate" "Gate" Code, shared "check_in" "Check-in" Text, shared "boarding" "Boarding" Moment,
+            shared "departs" "Scheduled" Moment, shared "departs_expected" "Expected" Moment, shared "departed" "Actual" Moment, shared "took_off" "Took off" Moment;
+        "Arrival": shared "to" "To" Of("place"), shared "to_terminal" "Terminal" Code, shared "to_gate" "Gate" Code, shared "belt" "Baggage belt" Code,
+            shared "arrives" "Scheduled" Moment, shared "arrives_expected" "Expected" Moment, shared "landed" "Landed" Moment, shared "arrived" "Actual" Moment;
+        "Travellers": private "people" "Travellers" Set("person"),
             // Only where it is not the purpose of the whole trip.
-            "purpose" "Purpose" Text;
-        "Aircraft": "aircraft" "Aircraft" Text, "registration" "Registration" Code, "picture" "Picture" Of("file");
-        "Booking": "booking" "Booking" Of("booking");
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
+            private "purpose" "Purpose" Text;
+        "Aircraft": shared "aircraft" "Aircraft" Text, shared "registration" "Registration" Code, private "picture" "Picture" Of("file");
+        "Booking": private "booking" "Booking" Of("booking");
+        "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), shared "trip" "Trip" Of("trip");
     } },
     Kind { id: "train", name: "Train", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "bus", name: "Bus", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "ferry", name: "Ferry", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "transfer", name: "Transfer", item: true, shape: Shape::Journey, fields: GROUND },
     Kind { id: "car", name: "Car", item: true, shape: Shape::Journey, fields: fields! {
-        "Car": "company" "Company" Of("company"), "car_type" "Type" Text, "details" "Details" Long, "cancelled" "Cancelled" Yes;
-        "Pick-up": "from" "Where" Of("place"), "departs" "When" Moment;
-        "Return": "to" "Where" Of("place"), "arrives" "When" Moment;
-        "Travellers": "people" "Drivers and passengers" Set("person");
-        "Booking": "booking" "Booking" Of("booking");
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
+        "Car": shared "company" "Company" Of("company"), private "car_type" "Type" Text, private "details" "Details" Long, shared "cancelled" "Cancelled" Yes;
+        "Pick-up": shared "from" "Where" Of("place"), shared "departs" "When" Moment;
+        "Return": shared "to" "Where" Of("place"), shared "arrives" "When" Moment;
+        "Travellers": private "people" "Drivers and passengers" Set("person");
+        "Booking": private "booking" "Booking" Of("booking");
+        "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), shared "trip" "Trip" Of("trip");
     } },
     Kind { id: "stay", name: "Stay", item: true, shape: Shape::Stay, fields: fields! {
-        "Stay": "name" "Name" Text, "place" "Where" Of("place"), "arrives" "Check-in" Moment, "departs" "Check-out" Moment, "cancelled" "Cancelled" Yes;
-        "Room": "room" "Room" Code, "room_type" "Room type" Text, "rooms" "Rooms" Number, "guests" "Guests" Number, "door" "Door code" Code, "wifi" "Wi-Fi" Text;
-        "Hotel": "phone" "Phone" Phone, "website" "Website" Link, "summary" "Summary" Text, "about" "About" Long, "stars" "Stars" Number, "score" "Score" Number, "reviews" "Reviews" Number, "picture" "Picture" Of("file");
-        "Travellers": "people" "Guests" Set("person");
-        "Booking": "booking" "Booking" Of("booking");
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
+        "Stay": shared "name" "Name" Text, shared "place" "Where" Of("place"), shared "arrives" "Check-in" Moment, shared "departs" "Check-out" Moment, shared "cancelled" "Cancelled" Yes;
+        "Room": private "room" "Room" Code, private "room_type" "Room type" Text, private "rooms" "Rooms" Number, private "guests" "Guests" Number, private "door" "Door code" Code, private "wifi" "Wi-Fi" Text;
+        "Hotel": private "phone" "Phone" Phone, private "website" "Website" Link, private "summary" "Summary" Text, private "about" "About" Long, private "stars" "Stars" Number, private "score" "Score" Number, private "reviews" "Reviews" Number, private "picture" "Picture" Of("file");
+        "Travellers": private "people" "Guests" Set("person");
+        "Booking": private "booking" "Booking" Of("booking");
+        "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), shared "trip" "Trip" Of("trip");
     } },
     Kind { id: "activity", name: "Activity", item: true, shape: Shape::Visit, fields: fields! {
-        "Activity": "name" "Name" Text, "type" "Type" Text, "place" "Where" Of("place"), "arrives" "Starts" Moment, "departs" "Ends" Moment, "phone" "Phone" Phone, "website" "Website" Link, "cancelled" "Cancelled" Yes;
-        "Travellers": "people" "Who" Set("person");
-        "Booking": "booking" "Booking" Of("booking");
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "picture" "Picture" Of("file"), "trip" "Trip" Of("trip");
+        "Activity": shared "name" "Name" Text, shared "type" "Type" Text, shared "place" "Where" Of("place"), shared "arrives" "Starts" Moment, shared "departs" "Ends" Moment, private "phone" "Phone" Phone, private "website" "Website" Link, shared "cancelled" "Cancelled" Yes;
+        "Travellers": private "people" "Who" Set("person");
+        "Booking": private "booking" "Booking" Of("booking");
+        "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), private "picture" "Picture" Of("file"), shared "trip" "Trip" Of("trip");
     } },
     Kind { id: "note", name: "Note", item: true, shape: Shape::Visit, fields: fields! {
-        "Note": "name" "Title" Text, "note" "Text" Long, "arrives" "When" Moment, "place" "Where" Of("place"), "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
+        "Note": private "name" "Title" Text, private "note" "Text" Long, private "arrives" "When" Moment, private "place" "Where" Of("place"), private "files" "Documents" Set("file"), private "trip" "Trip" Of("trip");
     } },
     Kind { id: "booking", name: "Booking", item: false, shape: Shape::None, fields: fields! {
-        "Booking": "code" "Confirmation" Code, "reference" "Agency reference" Code, "booked" "Booked on" Date, "cancelled" "Cancelled" Yes, "site" "Booked with" Of("company"), "phone" "Phone" Phone;
-        "Payment": "price" "Price" Money, "payment" "Paid with" Text;
-        "More": "policies" "Policies" Long, "people" "Names on it" Set("person"), "files" "Emails and documents" Set("file"), "note" "Notes" Long;
+        "Booking": private "code" "Confirmation" Code, private "reference" "Agency reference" Code, private "booked" "Booked on" Date, private "cancelled" "Cancelled" Yes, private "site" "Booked with" Of("company"), private "phone" "Phone" Phone;
+        "Payment": private "price" "Price" Money, private "payment" "Paid with" Text;
+        "More": private "policies" "Policies" Long, private "people" "Names on it" Set("person"), private "files" "Emails and documents" Set("file"), private "note" "Notes" Long;
     } },
     // Airlines, railways, rentals, sites that sell. An airline's id is its code, `company:XX`: the same on every device.
     Kind { id: "company", name: "Company", item: false, shape: Shape::None, fields: fields! {
-        "Company": "name" "Name" Text, "code" "Code" Code, "phone" "Phone" Phone, "website" "Website" Link, "logo" "Logo" Of("file"), "note" "Notes" Long;
+        "Company": shared "name" "Name" Text, shared "code" "Code" Code, private "phone" "Phone" Phone, private "website" "Website" Link, private "logo" "Logo" Of("file"), private "note" "Notes" Long;
     } },
     Kind { id: "person", name: "Person", item: false, shape: Shape::None, fields: fields! {
-        "Person": "name" "Name" Text, "first" "First name" Text, "last" "Last name" Text, "relation" "Relation" Text, "picture" "Picture" Of("file"), "colour" "Colour" Text, "birthday" "Birthday" Date, "follow" "Follow their trips" Yes;
-        "Contact": "phone" "Phone" Phone, "email" "Email" Email;
+        "Person": private "name" "Name" Text, private "first" "First name" Text, private "last" "Last name" Text, private "relation" "Relation" Text, private "picture" "Picture" Of("file"), private "colour" "Colour" Text, private "birthday" "Birthday" Date, private "follow" "Follow their trips" Yes;
+        "Contact": private "phone" "Phone" Phone, private "email" "Email" Email;
         // One field per company: `loyalty/<company id>`.
-        "Loyalty": "loyalty" "Loyalty numbers" Text;
-        "More": "note" "Notes" Long, "files" "Documents" Set("file"), "home" "Home" Of("place");
+        "Loyalty": private "loyalty" "Loyalty numbers" Text;
+        "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), private "home" "Home" Of("place");
     } },
     // An airport's id is its IATA code, `place:XXX`: the same on every device.
     Kind { id: "place", name: "Place", item: false, shape: Shape::None, fields: fields! {
-        "Place": "name" "Name" Text, "type" "Type" Text, "code" "Code" Code, "city" "City" Text, "nearest_airport" "Nearest airport" Code, "country" "Country" Text, "address" "Address" Long,
-            "at" "On the map" Point, "zone" "Time zone" Text, "phone" "Phone" Phone, "website" "Website" Link, "note" "Notes" Long;
+        "Place": shared "name" "Name" Text, shared "type" "Type" Text, shared "code" "Code" Code, shared "city" "City" Text, shared "nearest_airport" "Nearest airport" Code, shared "country" "Country" Text, private "address" "Address" Long,
+            shared "at" "On the map" Point, shared "zone" "Time zone" Text, private "phone" "Phone" Phone, private "website" "Website" Link, private "note" "Notes" Long;
     } },
     // The id is the hash of the contents, so the same file is kept and uploaded once.
     Kind { id: "file", name: "Document", item: false, shape: Shape::None, fields: fields! {
-        "Document": "name" "Name" Text, "type" "Type" Text, "sort" "Sort of document" Text, "bytes" "Size" Number, "from" "From" Text, "received" "Received" Moment, "subject" "Subject" Text, "files" "Attachments" Set("file");
+        "Document": private "name" "Name" Text, private "type" "Type" Text, private "sort" "Sort of document" Text, private "bytes" "Size" Number, private "from" "From" Text, private "received" "Received" Moment, private "subject" "Subject" Text, private "files" "Attachments" Set("file");
     } },
     // One per question put to an online service, so that no device asks it again. Its answer is one field, never half of one.
-    Kind { id: "answer", name: "Saved answer", item: false, shape: Shape::None, fields: fields! { "Answer": "answer" "Answer" Long, "taken" "Being asked by" Text; } },
+    Kind { id: "answer", name: "Saved answer", item: false, shape: Shape::None, fields: fields! { "Answer": private "answer" "Answer" Long, private "taken" "Being asked by" Text; } },
     // One per service and month. Each device counts its own calls in `calls/<device>`, so none is lost in a merge.
     // And one per service, without a month: what it said itself is left, in one field.
-    Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": "calls" "Calls" Number, "limit" "Limit" Number, "said" "Left, as the service says" Long; } },
+    Kind { id: "budget", name: "Calls made", item: false, shape: Shape::None, fields: fields! { "Calls": private "calls" "Calls" Number, private "limit" "Limit" Number, private "said" "Left, as the service says" Long; } },
     // What there was in a year that is over, in a few lines, for devices that do not hold it: `year:2024`. Any device that holds it whole works it out.
-    Kind { id: "year", name: "Year", item: false, shape: Shape::None, fields: fields! { "Year": "trips" "Trips" Long, "routes" "Routes" Long, "people" "People" Long; } },
-    Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": "value" "Value" Text; } },
+    Kind { id: "year", name: "Year", item: false, shape: Shape::None, fields: fields! { "Year": private "trips" "Trips" Long, private "routes" "Routes" Long, private "people" "People" Long; } },
+    Kind { id: "setting", name: "Setting", item: false, shape: Shape::None, fields: fields! { "Setting": private "value" "Value" Text; } },
 ];
 
 const GROUND: &[Field] = fields! {
-    "Journey": "service" "Service" Text, "number" "Number" Code, "company" "Company" Of("company"), "status" "Status" Text, "cancelled" "Cancelled" Yes;
-    "Departure": "from" "From" Of("place"), "from_platform" "Platform" Code, "departs" "Scheduled" Moment, "departs_expected" "Expected" Moment, "departed" "Actual" Moment;
-    "Arrival": "to" "To" Of("place"), "to_platform" "Platform" Code, "arrives" "Scheduled" Moment, "arrives_expected" "Expected" Moment, "arrived" "Actual" Moment;
-    "Travellers": "people" "Travellers" Set("person"), "coach" "Coach" Code;
-    "Booking": "booking" "Booking" Of("booking");
-    "More": "note" "Notes" Long, "files" "Documents" Set("file"), "trip" "Trip" Of("trip");
+    "Journey": shared "service" "Service" Text, shared "number" "Number" Code, shared "company" "Company" Of("company"), shared "status" "Status" Text, shared "cancelled" "Cancelled" Yes;
+    "Departure": shared "from" "From" Of("place"), shared "from_platform" "Platform" Code, shared "departs" "Scheduled" Moment, shared "departs_expected" "Expected" Moment, shared "departed" "Actual" Moment;
+    "Arrival": shared "to" "To" Of("place"), shared "to_platform" "Platform" Code, shared "arrives" "Scheduled" Moment, shared "arrives_expected" "Expected" Moment, shared "arrived" "Actual" Moment;
+    "Travellers": private "people" "Travellers" Set("person"), private "coach" "Coach" Code;
+    "Booking": private "booking" "Booking" Of("booking");
+    "More": private "note" "Notes" Long, private "files" "Documents" Set("file"), shared "trip" "Trip" Of("trip");
 };
 
 /// The user, as a person like any other.

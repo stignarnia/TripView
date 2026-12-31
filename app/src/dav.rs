@@ -1,6 +1,6 @@
 //! The user's server: is it there, does it let us in, can it do what sync needs, and the few things sync asks of it. Here for WebDAV; a Cloudreve does the same in `cloud.rs`.
 use crate::cloud::Cloud;
-use reqwest::{Client, Method, StatusCode, redirect::Policy};
+use reqwest::{Client, Method, StatusCode};
 use std::{error::Error, net::{IpAddr, SocketAddr, ToSocketAddrs}, sync::Arc, time::Duration};
 
 /// What is wrong, in words for the user, with what the server said if that helps.
@@ -51,7 +51,9 @@ struct Open;
 impl std::fmt::Display for Open { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str(OPEN) } }
 impl Error for Open {}
 /// Finds only addresses that may be spoken to without https. What it finds is what is connected to, so a name cannot lead elsewhere afterwards.
+#[cfg(not(target_family = "wasm"))]
 struct OnlyOwn;
+#[cfg(not(target_family = "wasm"))]
 impl reqwest::dns::Resolve for OnlyOwn {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         Box::pin(async move {
@@ -65,9 +67,15 @@ impl reqwest::dns::Resolve for OnlyOwn {
 fn may_be_open(ip: IpAddr) -> bool { ip.to_canonical().is_loopback() || is_local(ip) }
 
 /// Every connection to the server is made by this one. Without https it reaches only the user's own network, and goes through no proxy, which could be anywhere.
-pub(crate) fn client(url: &reqwest::Url, limits: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder) -> Result<Client, Problem> {
+#[cfg(target_family = "wasm")]
+pub(crate) fn client(_: &reqwest::Url, _: Duration, _: bool) -> Result<Client, Problem> { Client::builder().build().map_err(|e| Problem("Could not reach the server.", e.to_string())) }
+/// `whole`: that time is for all of it, else for each part, however long all takes.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) fn client(url: &reqwest::Url, wait: Duration, whole: bool) -> Result<Client, Problem> {
     // A redirect could send the password somewhere else.
-    let mut b = limits(Client::builder()).redirect(Policy::none()).user_agent("TripView");
+    let b = Client::builder();
+    let b = if whole { b.timeout(wait) } else { b.connect_timeout(Duration::from_secs(20)).read_timeout(wait) };
+    let mut b = b.redirect(reqwest::redirect::Policy::none()).user_agent("TripView");
     if url.scheme() != "https" {
         // A number is not looked up, so it is checked here.
         if number(url).is_some_and(|ip| !may_be_open(ip)) { return Err(no(OPEN)) }
@@ -91,7 +99,7 @@ pub struct Server { client: Client, url: reqwest::Url, user: String, password: S
 impl Server {
     pub fn new(url: reqwest::Url, user: &str, password: &str) -> Result<Self, Problem> {
         // No limit on the whole: a large document may take its time, as long as something moves.
-        let client = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?;
+        let client = client(&url, Duration::from_secs(60), false)?;
         Ok(Self { client, url, user: user.into(), password: password.into(), shared: false, cloud: None })
     }
     /// A Cloudreve, spoken to in its own way. Its address has a mark, so that nobody takes it for the WebDAV folder there.
@@ -209,7 +217,7 @@ pub(crate) fn lost(e: reqwest::Error) -> Problem {
 
 /// Writes a small file there, tries to write it again, reads it and removes it.
 pub async fn check(url: reqwest::Url, user: &str, password: &str) -> Result<Works, Problem> {
-    let client = client(&url, |b| b.timeout(Duration::from_secs(20)))?;
+    let client = client(&url, Duration::from_secs(20), true)?;
     let ask = |method: &str, url: reqwest::Url| signed(client.request(Method::from_bytes(method.as_bytes()).unwrap(), url), user, password);
     let answer = match ask("PROPFIND", url.clone()).header("Depth", "0").send().await { Ok(a) => a.status(), Err(e) => return Err(unreached(&url, e).await) };
     match answer {

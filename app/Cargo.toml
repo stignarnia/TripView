@@ -10,7 +10,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tripview-core.workspace = true
 anyhow.workspace = true
-aws-lc-rs.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
 geo-types.workspace = true
@@ -29,10 +28,19 @@ sha2.workspace = true
 tokio.workspace = true
 unicode-segmentation.workspace = true
 zip.workspace = true
+# The page for shared trips has none of these: see `web.rs`.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+aws-lc-rs.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 gpui_platform.workspace = true
-notify-rust.workspace = true
+[target.'cfg(target_family = "wasm")'.dependencies]
+jiff = { workspace = true, features = ["js", "tzdb-bundle-always"] }
+wasm-bindgen.workspace = true
+web-sys.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { workspace = true, features = ["wayland"] }
+notify-rust.workspace = true
 v4l.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity.workspace = true

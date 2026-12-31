@@ -161,7 +161,9 @@ pub async fn load_or_fetch(asset: &'static Asset) -> Option<EquirectImage> {
         return Some(image);
     }
     let fetched = async {
-        let builder = reqwest::Client::builder().user_agent(USER_AGENT);
+        let builder = reqwest::Client::builder();
+        #[cfg(not(target_arch = "wasm32"))]
+        let builder = builder.user_agent(USER_AGENT);
         // No request timeout on the browser's fetch.
         #[cfg(not(target_arch = "wasm32"))]
         let builder = builder.timeout(std::time::Duration::from_secs(120));

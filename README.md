@@ -10,8 +10,8 @@
 > **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
 > the map, wind and turbulence, the weather reports of airports,
-> comparing yourself with friends, and Cloudreve as a server, with trips shared by link and open to
-> your own programs and assistants.
+> comparing yourself with friends, Cloudreve as a server, with trips shared by link and open to
+> your own programs and assistants, and Google Drive, which is planned and not started.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
@@ -80,11 +80,11 @@ What a flight service answers is shown only where you have said nothing. Whateve
 
 ### Ask an assistant
 
-With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assistant of your choice can read your trips and answer questions about them, on your phone too. The settings make the key for it, which can only read, and take it back. Your settings and keys stay closed to it. What it reads goes to the assistant you connect.
+With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assistant of your choice can read your trips and answer questions about them, on your phone too. The settings make the key for it, which can only read, and take it back. With Google Drive, connect the assistant to your Drive in its own settings: it may then see your other files there too, and you disconnect it in the same place. Either way, TripView's settings and your service keys stay closed to it. What it reads goes to the assistant you connect.
 
 ### Share a trip
 
-One press makes a link for WhatsApp or anything else. Whoever opens it sees the trip on a map, with gates, delays and a countdown, and needs no app and no account. Names, seats, bookings, prices, notes and documents are not in it. It follows the trip until you stop sharing. This needs Cloudreve as your server, reached over HTTPS.
+One press makes a link for WhatsApp or anything else. Whoever opens it sees the trip on a map, with gates, delays and a countdown, and needs no app and no account. Names, seats, bookings, prices, notes and documents are not in it. It follows the trip until you stop sharing. This needs Google Drive, or Cloudreve reached over HTTPS.
 
 ### Make your own view
 
@@ -92,7 +92,7 @@ Your trips are plain files that any program can read: a widget, a script, a web 
 
 ## Your data stays yours
 
-There is no TripView account and no TripView server. Your devices sync through **your own server**: a WebDAV folder, such as Nextcloud's, or [Cloudreve](https://github.com/cloudreve/cloudreve).
+There is no TripView account and no TripView server. Your devices sync through a place of **your own**: your Google Drive, a WebDAV folder, such as Nextcloud's, or [Cloudreve](https://github.com/cloudreve/cloudreve). With Google Drive you just sign in, and TripView can open only its own files there.
 
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
@@ -102,16 +102,16 @@ There is no TripView account and no TripView server. Your devices sync through *
 - **Sparing with your keys.** Every answer from a flight data service is shared between your devices, so none of them asks twice. The settings show what each service says is left, and the app stops before it runs out.
 
 > [!IMPORTANT]
-> The files on your server are not encrypted by TripView. They contain booking codes, names and your service keys, so use a server you trust, over HTTPS. A plain `http://` address works only for a server in your own network or VPN. On Android 17 and later, the app asks for permission to reach a server in your local network.
+> The files on your server or Google Drive are not encrypted by TripView. They contain booking codes, names and your service keys, so use a place you trust, and a server over HTTPS. A plain `http://` address works only for a server in your own network or VPN. On Android 17 and later, the app asks for permission to reach a server in your local network.
 >
 > Sync is not a backup: a deletion reaches every device. **Settings → Export and import** puts everything into one zip
-> file, also what is only on your server, and takes it in again. It works without a server too. The file is not encrypted.
+> file, also what is only on your server or Google Drive, and takes it in again. It works without a server too. The file is not encrypted.
 
 ## Getting started
 
 1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
-2. To use more than one device, open **Settings → Sync** on the first and enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
-   On every other device there is nothing to type, whichever is the PC and whichever the phone:
+2. To use more than one device, open **Settings → Sync** on the first and sign in with Google, enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
+   With Google Drive, sign in with the same account on every other device. With WebDAV and Cloudreve there is nothing to type there, whichever is the PC and whichever the phone:
    - On the one that syncs, press **Connect a new device**. It shows a QR code, with a key to copy below it.
    - On the new one, press **Connect to another device** and scan the QR code, or paste the key.
 

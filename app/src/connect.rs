@@ -3,6 +3,7 @@
 //! - Cloudreve: the sign-in lies sealed on the user's own server, behind a link. The secret is that link and the key to it. Whoever takes it deletes it, and so does the next secret: then the old one opens nothing, for anybody.
 //! - WebDAV has no links, so the login is in the secret itself. A file on the server says that it is still good, and TripView refuses one that is not. But whoever read it knows the password: the page says so.
 use crate::{cloud::{self, App, Cloud}, dav::{self, Problem, Server, client, lost, no}, links};
+#[cfg(not(target_family = "wasm"))]
 use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -21,11 +22,20 @@ pub enum Login { Dav { address: String, user: String, password: String }, Cloud 
 #[derive(Clone)]
 pub struct Invite { pub code: String, pub until: Timestamp, pub file: String }
 
+#[cfg(not(target_family = "wasm"))]
 fn key(k: &[u8]) -> Result<LessSafeKey, Problem> { UnboundKey::new(&CHACHA20_POLY1305, k).map(LessSafeKey::new).map_err(|_| no(STRANGE)) }
 /// Every key seals one thing only, so it needs no number of its own for each.
+#[cfg(not(target_family = "wasm"))]
 fn once() -> Nonce { Nonce::assume_unique_for_key([0; 12]) }
+#[cfg(not(target_family = "wasm"))]
 fn seal(k: &[u8], v: &Value) -> Result<Vec<u8>, Problem> { let mut b = v.to_string().into_bytes(); key(k)?.seal_in_place_append_tag(once(), Aad::empty(), &mut b).map_err(|_| no(FAILED))?; Ok(b) }
+#[cfg(not(target_family = "wasm"))]
 fn unseal(k: &[u8], mut b: Vec<u8>) -> Result<Value, Problem> { let open = key(k)?.open_in_place(once(), Aad::empty(), &mut b).map_err(|_| no(STRANGE))?; serde_json::from_slice(open).map_err(|_| no(STRANGE)) }
+// A browser connects no devices.
+#[cfg(target_family = "wasm")]
+fn seal(_: &[u8], _: &Value) -> Result<Vec<u8>, Problem> { Err(no(FAILED)) }
+#[cfg(target_family = "wasm")]
+fn unseal(_: &[u8], _: Vec<u8>) -> Result<Value, Problem> { Err(no(STRANGE)) }
 
 fn write(v: &Value) -> String { format!("{MARK}{}", cloud::base64(v.to_string().as_bytes())) }
 /// What a secret says. Spaces and line breaks that came along with it do no harm.
@@ -69,7 +79,7 @@ pub async fn withdraw(server: &Server, file: &str) -> Result<(), Problem> { serv
 async fn fetch(link: &str) -> Result<Option<Vec<u8>>, Problem> {
     let mut url: reqwest::Url = link.parse().map_err(|_| no(STRANGE))?;
     for _ in 0..4 {
-        let a = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(30)))?.get(url.clone()).send().await.map_err(lost)?;
+        let a = client(&url, Duration::from_secs(30), false)?.get(url.clone()).send().await.map_err(lost)?;
         if a.status().is_redirection() { url = a.headers().get("Location").and_then(|l| l.to_str().ok()).and_then(|l| url.join(l).ok()).ok_or(no(STRANGE))?; continue }
         if a.status().as_u16() == 404 { return Ok(None) }
         if !a.status().is_success() { return Err(Problem("Could not reach the server.", a.status().to_string())) }

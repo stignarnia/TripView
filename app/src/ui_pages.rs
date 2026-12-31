@@ -83,7 +83,7 @@ impl App_ {
         let purpose = d.get(trip).and_then(|r| r.text("purpose")).map(|p| (match p { "business" => "business", "leisure" => "leisure", _ => "more" }, tr(&cap(p)).to_string()));
         let (rest, papers) = d.get(trip).map(|r| (d.rest(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().children(picture.map(|p| photo(p, 150.)))
-            .child(div().px_1().text_color(look.soft).text_sm().child(dates).child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people))
+            .child(div().px_1().text_color(look.soft).text_sm().child(dates).when(!crate::guest::is(), |e| e.child(div().flex().items_center().gap_1().child(icon("person", 14., look.soft)).child(people)))
             .children(purpose.map(|(i, w)| div().flex().items_center().gap_1().child(icon(i, 14., look.soft)).child(w)))))];
         let mut buttons = vec![];
         let id = trip.to_string();
@@ -102,7 +102,7 @@ impl App_ {
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
         if let Some(c) = self.shared_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
-        let monies = self.data.as_ref().map(|d| money::of_trip(d, trip, jiff::Timestamp::now(), self.today)).unwrap_or_default();
+        let monies = self.data.as_ref().ok().filter(|_| !crate::guest::is()).map(|d| money::of_trip(d, trip, jiff::Timestamp::now(), self.today)).unwrap_or_default();
         if let Some(m) = self.money_of(monies, look) { out.push(self.heading(4, tr("Money"), look)); out.push(self.come(5, m)) }
         let gone = self.lacking(false, |d, h| crate::lacking::of_trip(d, trip, h));
         self.lacks(gone, &mut out, look, cx);
@@ -129,6 +129,7 @@ impl App_ {
         }
         self.papers(trip, papers, &mut out, look, cx);
         self.all(rest, &mut out, look, cx);
+        if let Some(t) = crate::guest::updated() { let n = out.len(); out.push(self.come(n, div().pt_3().px_1().text_xs().text_color(look.soft).child(say("Updated {}. Local times.", &[&crate::words::by_the_clock(t)])))) }
         out
     }
 
@@ -164,7 +165,7 @@ impl App_ {
             }
             inside = inside.child(list);
         }
-        let go = if several { Page::Way(way[0].clone()) } else { Page::Item(way[0].clone()) };
+        let go = Page::of(way);
         self.row(n, go, look, inside, cx)
     }
 
@@ -274,7 +275,7 @@ impl App_ {
         let gone = self.lacking(seen, |d, h| crate::lacking::of_item(d, r, h));
         let left = matches!(d.state(&[r], jiff::Timestamp::now()), State::Moving | State::Done);
         // Of every flight that has left, however little is known of it: what is missing is said.
-        let phases = (flight && left && r.get("cancelled") != Some(&serde_json::Value::Bool(true))).then(|| d.phases(r));
+        let phases = (flight && left && !(crate::guest::is() && d.phases(r).iter().any(|p| p.1.is_none())) && r.get("cancelled") != Some(&serde_json::Value::Bool(true))).then(|| d.phases(r));
         let untimed = self.lacking(seen, |d, h| crate::lacking::untimed(d, r, h).into_iter().collect()).pop().map(|l| say("Missing: {}. {}", &[&l.name, l.why.words()]))
             .or_else(|| (d.state(&[r], jiff::Timestamp::now()) == State::Done && phases.as_ref().is_some_and(|p| p.iter().any(|p| p.1.is_none()))).then(|| tr("Conflicting times received").into()));
         if filling {
@@ -289,7 +290,7 @@ impl App_ {
         self.counting = next.is_some() || check.is_some();
         let page = d.check_in_page(r, jiff::Timestamp::now());
         // Only for a flight still to come: what the rules were for an old one is not known.
-        let bags = d.airline(r).filter(|_| d.state(&[r], jiff::Timestamp::now()) == State::Planned).and_then(|f| bags::of(d, f.brand.code).or_else(|| (!bags::has_come(d)).then(|| bags::Cabin { under: Default::default(), above: Default::default(), page: bags::SITE.into(), checked: None })));
+        let bags = d.airline(r).filter(|_| !crate::guest::is() && d.state(&[r], jiff::Timestamp::now()) == State::Planned).and_then(|f| bags::of(d, f.brand.code).or_else(|| (!bags::has_come(d)).then(|| bags::Cabin { under: Default::default(), above: Default::default(), page: bags::SITE.into(), checked: None })));
         let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Go to check-in"), true, look, move |_, _, cx| cx.open_url(u), cx)));
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
@@ -372,7 +373,7 @@ impl App_ {
         let place = end.code.as_ref().map_or(end.town.clone(), |c| format!("{} · {c}", end.town));
         let tile = div().flex_none().size(px(38.)).rounded(px(12.)).flex().items_center().justify_center().bg(colour.opacity(0.13)).child(icon(sign, 20., colour));
         let place = self.copyable(&format!("{leaving} place"), place.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).truncate().child(place), cx);
-        let place = div().flex().items_center().gap_1().child(div().min_w_0().child(place)).children(end.airport.clone().map(|p| {
+        let place = div().flex().items_center().gap_1().child(div().min_w_0().child(place)).children(end.airport.clone().filter(|_| !crate::guest::is()).map(|p| {
             let id = id_of(&(leaving, "airport")); let level = self.level(id).max(0.);
             div().id(id).relative().flex_none().size(px(24.)).rounded_full().flex().items_center().justify_center().cursor_pointer().child(touchable(id, cx.entity(), 12., look.wave)).child(icon("open", 14. + 2. * level, mix_h(mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into(), level))).on_click(cx.listener(move |a, _, w, cx| a.go(Page::Airport(p.clone()), w, cx)))
         }));
@@ -596,6 +597,7 @@ impl App_ {
 
     /// Emails and papers: a press opens them.
     pub(super) fn papers(&mut self, of: &str, papers: Vec<Paper>, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
+        if crate::guest::is() { return }
         out.push(self.heading(out.len(), tr("Documents"), look));
         for p in papers {
             let (n, id) = (out.len(), p.id);

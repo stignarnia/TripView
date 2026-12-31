@@ -3,13 +3,16 @@ use super::*;
 
 pub(super) fn load(dark: bool, cache: &Option<PathBuf>) -> basemaps::LoadedBasemap {
     let kind = if dark { Basemap::SwatDark } else { Basemap::Liberty };
+    #[cfg(target_family = "wasm")]
+    let mut b = basemaps::load(kind).expect("bundled style");
+    #[cfg(not(target_family = "wasm"))]
     let mut b = basemaps::load_with_disk_cache(kind, cache.as_ref().map(|c| DiskCache::new(c, 200 << 20))).expect("bundled style");
     b.style.layers.extend(gates::signs());
     if let Some(folder) = kept_maps(cache) { b.source = Arc::new(maps::Kept { folder, inner: b.source }) }
     b
 }
 /// The small signs of the map, which it is given once they are there.
-pub(super) fn fetch_signs(map: WeakEntity<MapView>, base: String, cache: &Option<PathBuf>, runtime: &tokio::runtime::Handle, cx: &mut App) {
+pub(super) fn fetch_signs(map: WeakEntity<MapView>, base: String, cache: &Option<PathBuf>, runtime: &crate::system::Runtime, cx: &mut App) {
     let folder = cache.as_ref().and_then(|c| Some(c.parent()?.join("signs")));
     let task = runtime.spawn(async move { maps::signs(&base, folder).await });
     let epoch = map.upgrade().map(|m| m.read(cx).style_epoch());
@@ -84,7 +87,7 @@ impl App_ {
             }
             Page::Trip(_) | Page::Way(_) => {
                 let items: Vec<_> = match &self.page { Page::Way(w) => d.way(w), Page::Trip(t) => d.trip(t).into_iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).collect(), _ => vec![] };
-                let way = |i: &str| d.trips.iter().flat_map(|t| &t.ways).find(|w| w.len() > 1 && w.iter().any(|x| x == i)).map(|w| Page::Way(w[0].clone())).filter(|p| *p != self.page);
+                let way = |i: &str| d.trips.iter().flat_map(|t| &t.ways).find(|w| w.len() > 1 && w.iter().any(|x| x == i)).map(|w| Page::of(w)).filter(|p| *p != self.page);
                 for r in &items {
                     routes.extend(route(&r.id));
                     let (a, b) = d.ends_at(r);
@@ -266,7 +269,7 @@ impl App_ {
         let gap = (now - self.last).as_secs_f32();
         self.last = now;
         let still = cx.reduce_motion();
-        if !self.began {
+        if !self.began && window.viewport_size().width > px(0.) {
             self.began = true;
             self.watch_track(window, cx);
             window.focus(&self.focus, cx);

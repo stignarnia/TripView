@@ -3,9 +3,12 @@
 //! however new they are (its Data Policy of 25 November 2025, articles 4 and 5: "Advanced Image Products"), with its credit.
 //! Meteosat sees Europe and Africa every ten minutes. Around it is a picture of the whole ring of satellites, every three hours. Beyond some 75° north and south there is none.
 //! They show how warm what they see is, so the clouds are what is cold: low ones and fog, as warm as the ground, hardly show.
-use gpui_maps::{geo::TileId, tile_source::{TileSource, disk_cache::DiskCache, http::{HttpTileSource, tile_client}, wms::{WmsConfig, WmsSource}}};
+#[cfg(not(target_family = "wasm"))]
+use gpui_maps::tile_source::disk_cache::DiskCache;
+use gpui_maps::{geo::TileId, tile_source::{TileSource, http::{HttpTileSource, tile_client}, wms::{WmsConfig, WmsSource}}};
+use crate::system::Later;
 use image::{Rgba, RgbaImage};
-use std::{collections::HashMap, future::Future, path::PathBuf, pin::Pin, sync::{Arc, Mutex}, time::Duration};
+use std::{collections::HashMap, path::PathBuf, sync::{Arc, Mutex}, time::Duration};
 use tokio::sync::{OnceCell, Semaphore};
 
 const PHOTOS: &str = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg";
@@ -23,7 +26,11 @@ const HELD: usize = 96;
 
 pub fn photos(cache: Option<PathBuf>) -> Arc<dyn TileSource> {
     let s = HttpTileSource::new(PHOTOS, 14, PHOTOS_BY);
+    // A browser keeps what it likes itself.
+    #[cfg(target_family = "wasm")]
+    { let _ = cache; return Arc::new(s) }
     // Old ones may be shown for long when there is no internet: the ground stays.
+    #[cfg(not(target_family = "wasm"))]
     Arc::new(match cache { Some(c) => s.with_disk_cache(DiskCache::new(c, 200 << 20).with_max_stale(Duration::from_secs(90 * 86400))), None => s })
 }
 
@@ -146,8 +153,8 @@ impl Above {
     }
 }
 impl TileSource for Above {
-    fn fetch<'a, 'b>(&'a self, _: TileId) -> Pin<Box<dyn Future<Output = anyhow::Result<Option<Vec<u8>>>> + Send + 'b>> where 'a: 'b, Self: 'b { Box::pin(async { Ok(None) }) }
-    fn fetch_rgba<'a, 'b>(&'a self, tile: TileId, _: u32) -> Pin<Box<dyn Future<Output = anyhow::Result<Option<RgbaImage>>> + Send + 'b>> where 'a: 'b, Self: 'b { Box::pin(async move { self.draw(tile).await.map(Some) }) }
+    fn fetch<'a, 'b>(&'a self, _: TileId) -> Later<'b, anyhow::Result<Option<Vec<u8>>>> where 'a: 'b, Self: 'b { Box::pin(async { Ok(None) }) }
+    fn fetch_rgba<'a, 'b>(&'a self, tile: TileId, _: u32) -> Later<'b, anyhow::Result<Option<RgbaImage>>> where 'a: 'b, Self: 'b { Box::pin(async move { self.draw(tile).await.map(Some) }) }
     fn max_zoom(&self) -> u8 { self.photos.as_ref().map_or(DEEPEST + 1, |p| p.max_zoom()) }
     fn attribution(&self) -> Option<&str> { Some(&self.credit) }
 }

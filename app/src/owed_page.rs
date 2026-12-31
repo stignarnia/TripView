@@ -5,6 +5,8 @@ use crate::owed::{self, LAWS, Law, NEVER, On, Owed, Row, Sum};
 fn land_name(code: &'static str) -> &'static str { if code == "EU" { tr("European Union") } else { country(code) } }
 /// None where nothing is owed. `why`: the (i) that opens the rules.
 pub(super) fn owed_card(d: &Data, all: &[Owed], missed: bool, look: Look, why: AnyElement) -> Option<Div> {
+    // What the traveller may be owed is their own business.
+    if crate::guest::is() { return None }
     if all.is_empty() { return None }
     let c = late_colour(5, look);
     // Whose it is: the user's own, that of friends, or of people nobody here knows.

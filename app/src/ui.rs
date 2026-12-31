@@ -6,11 +6,13 @@ use gpui_maps::{
     map_view::{ExtrusionOverrides, MapView},
     render::{arcs::{ArcInstance, ArcSet, ArcStyle, pack_color}, extrusion::ExtrusionLook},
     style::Rgba as MapColour,
-    tile_source::disk_cache::DiskCache,
 };
 use jiff::civil::Date;
 use serde_json::json;
-use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc, time::{Duration, Instant}};
+#[cfg(not(target_family = "wasm"))]
+use gpui_maps::tile_source::disk_cache::DiskCache;
+use crate::system::Instant;
+use std::{collections::{BTreeMap, BTreeSet}, hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::Arc, time::Duration};
 use tripview_core::{Record, Store, kinds::{ME, Shape, UNNAMED}};
 
 #[path = "stats_page.rs"]
@@ -90,6 +92,12 @@ const PANEL: f32 = 420.;
 /// What the panel shows, and where pressing something leads.
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub enum Page { Trips, People, Settings, /** A new flight. */ Add, Stats(String), /** A title, and the flights below it. */ Flights(String, Vec<String>), /** The picture to share, of a person. */ Card(String), /** A journey as a ticket to share. */ Pass(String), Trip(String), Way(String), Item(String), Person(String), /** By the id of its place. */ Airport(String), /** What leaves and lands there. */ Board(String), /** To correct a thing, by its id. */ Edit(String), /** Of all that is built in. */ Licences, /** Those of one letter. */ Libraries(char), /** The text of one of them. */ Licence(usize) }
+impl Page {
+    /// What a line of a trip opens: one thing, or several that are one journey. The rows, the map and the test of what guests can open all take it from here.
+    pub(crate) fn of(way: &[String]) -> Page { if way.len() > 1 { Page::Way(way[0].clone()) } else { Page::Item(way[0].clone()) } }
+    /// Whoever was sent a trip sees that, and what is in it. A new page has to say here whether it is one of these.
+    pub(crate) fn is_for_guests(&self) -> bool { match self { Page::Trip(..) | Page::Way(..) | Page::Item(..) => true, Page::Trips | Page::People | Page::Settings | Page::Add | Page::Stats(..) | Page::Flights(..) | Page::Card(..) | Page::Pass(..) | Page::Person(..) | Page::Airport(..) | Page::Board(..) | Page::Edit(..) | Page::Licences | Page::Libraries(..) | Page::Licence(..) => false } }
+}
 /// The other things that can be pressed.
 #[derive(Hash)]
 enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
@@ -233,7 +241,7 @@ pub struct App_ {
     grip: Option<Grip>,
     pins: Vec<Pin>,
     routes: Vec<Route>, /** How far they are lifted now. */ bulge: f32,
-    runtime: tokio::runtime::Handle,
+    runtime: crate::system::Runtime,
     cache: Option<PathBuf>,
     dark: bool,
     entered: Instant,
@@ -266,15 +274,18 @@ pub struct App_ {
 
 
 impl App_ {
-    pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: tokio::runtime::Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(data: PathBuf, cache: Option<PathBuf>, runtime: crate::system::Runtime, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = data;
-        let opened = std::fs::create_dir_all(&folder).map_err(anyhow::Error::from).and_then(|_| Store::open(&folder.join("tripview.db")));
+        let opened = if crate::guest::is() { crate::guest::store() } else { std::fs::create_dir_all(&folder).map_err(anyhow::Error::from).and_then(|_| Store::open(&folder.join("tripview.db"))) };
         let (store, data) = match opened { Ok(s) => { let d = Data::from(&s, folder.clone()); (Some(s), d) } Err(e) => (None, Err(e)) };
         let data = data.map_err(|e| { log::error!("{e:#}"); format!("{e:#}") });
         let kept = |k: &str| store.as_ref().and_then(|s| s.here(k).ok().flatten()).unwrap_or_default();
-        speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system()));
+        if !crate::guest::is() { speak(data.as_ref().ok().and_then(|d| by_code(d.get("setting:language")?.text("value")?)).unwrap_or(of_system())); }
         use_miles(data.as_ref().ok().and_then(|d| d.get("setting:distances")?.text("value")) == Some("miles"));
         use_fahrenheit(data.as_ref().ok().and_then(|d| d.get(weather::DEGREES)?.text("value")) == Some("F"));
+        #[cfg(target_family = "wasm")]
+        let dark = crate::web::dark();
+        #[cfg(not(target_family = "wasm"))]
         let dark = kept("dark") == "yes";
         let field = |text: &str, secret: bool, cx: &mut Context<Self>| cx.new(|cx| Field::new(text, "", secret, cx));
         let (search, name, address, user, password) = (field("", false, cx), field("", false, cx), field(&kept("dav_address"), false, cx), field(&kept("dav_user"), false, cx), field("", true, cx));
@@ -316,7 +327,7 @@ impl App_ {
             if this.update(cx, |a: &mut Self, cx| { if a.counting { cx.notify() } a.remind(cx) }).is_err() { break }
         }).detach();
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
-        cx.spawn_in(window, async move |this, cx| {
+        if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| {
             let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx) });
             // Keys handed over in a file, once: `TRIP_KEY=file`, as `{"aviationstack": "…", "RapidAPI": "…"}`.
             let given = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
@@ -360,7 +371,7 @@ impl App_ {
                 if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_bags(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
-        }).detach();
+        }).detach() }
         let now = Instant::now();
         let adding = Adding::new(window, cx);
         let today = jiff::ZonedDateTime::now().date();
@@ -434,8 +445,22 @@ impl App_ {
         cx.notify();
     }
 
+    /// Such as that it is not shared any more: the trip goes.
+    pub fn guest_says(&mut self, text: &str, _: &Window, cx: &mut Context<Self>) { self.data = Err(text.into()); cx.notify() }
+    /// Another trip came, or the same one anew: see `guest.rs`.
+    pub fn show_guest(&mut self, window: &Window, cx: &mut Context<Self>) {
+        match crate::guest::store() { Ok(s) => self.store = Some(s), Err(e) => return log::error!("the shared trip: {e:#}") }
+        self.show_again(window, cx);
+        if self.past.is_empty() && !matches!(&self.page, Page::Trip(t) if Some(t) == crate::guest::trip().as_ref()) && let Some(t) = crate::guest::trip() {
+            // The window has no size yet: `step` begins there once it has.
+            if !self.began { self.page = Page::Trip(t); return }
+            self.enter(Page::Trip(t), point(px(0.), px(0.)), window, cx)
+        }
+    }
     fn go(&mut self, to: Page, window: &Window, cx: &mut Context<Self>) {
         if to == self.page { return }
+        // Nothing a guest can press may lead there: it is said loudly while the app is made, and does nothing later.
+        if crate::guest::is() && !to.is_for_guests() { log::error!("pressed by a guest, and leads nowhere"); debug_assert!(false, "a guest pressed what leads nowhere"); return }
         // The two main areas are beside each other, not one inside the other.
         if matches!(to, Page::Trips | Page::People) { self.past.clear() } else if to == Page::Settings && self.past.iter().any(|p| p.0 == Page::Settings) { return } else { self.past.push((self.page.clone(), self.scroll.offset())) }
         self.enter(to, point(px(0.), px(0.)), window, cx);
@@ -456,9 +481,9 @@ impl App_ {
         (self.page, self.entered, self.pulse, self.hover, self.hover_pin) = (page, Instant::now(), None, None, false);
         (self.ask, self.splitting, self.picking, self.folding, self.which) = (None, false, None, None, 0);
         if let Page::Edit(id) = self.page.clone() { self.begin_editing(&id, window, cx) } else { self.editing = None }
-        if matches!(self.page, Page::Item(_)) { self.watch_plane(cx) }
+        if matches!(self.page, Page::Item(_)) && !crate::guest::is() { self.watch_plane(cx) }
         if matches!(self.page, Page::Airport(_)) { self.look_at_the_sky(window, cx) }
-        self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx); self.look_for_ways(window, cx); self.bring_what_is_shown(window, cx);
+        if !crate::guest::is() { self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx); self.look_for_ways(window, cx); self.bring_what_is_shown(window, cx) }
         self.turns += 1.;
         self.scroll.set_offset(scroll);
         // What was chosen on the map has to be seen.
@@ -548,8 +573,9 @@ impl Render for App_ {
         } else {
             let id = id_of(&Button::Back);
             let level = self.level(id);
+            let first = crate::guest::is() && self.past.is_empty();
             div().h(px(46.)).flex().items_center().gap_3()
-                .child(div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| { a.step_back(w, cx); }))))
+                .children((!first).then(|| div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| { a.step_back(w, cx); })))))
                 .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
         };
         let mut asked = self.asked(look, window, cx);
@@ -573,7 +599,7 @@ impl Render for App_ {
         }
         // On a trip or an item it is a document of that. Anywhere else, flights are looked for in it.
         let onto = match &self.page { Page::Trip(i) | Page::Item(i) => Some(i.clone()), _ => None };
-        let panel = div().relative().flex().flex_col().on_drop(cx.listener(move |a, p: &ExternalPaths, w, cx| match &onto { Some(to) => a.add_papers(to, p.paths(), w, cx), None => a.read_files(p.paths().to_vec(), w, cx) })).when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
+        let panel = div().relative().flex().flex_col().when(!crate::guest::is(), |e| e.on_drop(cx.listener(move |a, p: &ExternalPaths, w, cx| match &onto { Some(to) => a.add_papers(to, p.paths(), w, cx), None => a.read_files(p.paths().to_vec(), w, cx) }))).when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
             .child(div().flex_none().px_4().pt_1().pb_2().child(header))
             .children(below.map(|b| div().flex_none().px_4().pb_2().child(b)))
             // Only up and down: else a finger drawn sideways, over the years, moves the page.

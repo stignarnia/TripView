@@ -19,7 +19,7 @@ Nothing in them has to be worked out from TripView's code. This page describes v
 | `looked/…` | Flights that were only looked at, by airport and month |
 | `settings/settings` | Settings, **and the keys of the flight services**: never give this one away |
 | `files/<hash>` | Documents, pictures, flight tracks and airport floors, as they are |
-| `shared/` | What is open to whoever has its link: trips shared with other people, with little in them, and, while there is a private link, a list and a copy of each trip for it |
+| `shared/` | What is open to whoever has its link: trips shared with other people, in the format of `trips/` but only with what others may see, and when it was `updated`, and, while there is a private link, a list and a copy of each trip for it |
 | `taken/` | Notes of the devices to each other. Of no interest |
 
 The names end in `.json`. In the name of a trip's file, `now` means that the trip is under way, to come, or ended no more than 7 days ago. After that the year stands there: `trips/2030-8f3a….json`. So a file changes its name once: go by the list, or by the `id`.

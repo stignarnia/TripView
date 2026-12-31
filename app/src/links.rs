@@ -1,12 +1,12 @@
 //! What lies open to whoever has its link, on a Cloudreve. Two things, each only once the user has asked for it:
 //! - the private link (`LINKS`), for programs that cannot sign in: the list of trips, in which each trip has a link of its own to its file. It opens everything.
-//! - a trip that is shared (`SHARED`): a copy for other people, with little in it, which one page for everybody shows (`web/index.html`).
+//! - a trip that is shared (`SHARED`): a copy for other people, with little in it, which one page for everybody shows (`web.rs`).
 //! The user's wish is in the data, so it holds for all devices. `tend` in `link_page.rs` carries it out, now or once the server can be reached.
 use crate::{data::{Data, Trip}, format, weather};
 use jiff::{Timestamp, civil::Date};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use tripview_core::{Entry, Record, kinds::{self, Shape}, parcels};
+use tripview_core::{Entry, Record, kinds, parcels};
 
 /// The short code in a link of Cloudreve is no secret: it has four or five letters, and nobody limits who tries them all. What protects a file is its name, which has to be right too.
 /// So whatever gets a link is a copy with a name nobody can guess, made for that link and deleted with it. The files of the trips themselves never get one: whoever had the link once would know their names for good.
@@ -37,24 +37,33 @@ pub fn copies(all: &[Record], entries: &[Entry], held: impl Fn(&str) -> bool, to
     Ok((out, there))
 }
 
-/// A trip for other people: where, when, gates and delays. Only what is named here is in it: no booking, seat, name, price, note, document or door code.
-pub fn for_others(d: &Data, t: &Trip) -> Value {
-    let place = |id: &str| {
-        let mut o = Map::from_iter([("name".into(), json!(d.city(id)))]);
-        if let Some(c) = d.code(id) { o.insert("code".into(), json!(c)); }
-        if let Some((x, y)) = weather::spot(d, id) { o.insert("at".into(), json!([x, y])); }
-        Value::Object(o)
-    };
-    let items: Vec<Value> = t.items.iter().filter_map(|i| d.get(i)).filter(|r| r.kind() != "note").map(|r| {
-        let mut o = Map::from_iter([("kind".into(), json!(r.kind()))]);
-        const PLAIN: [&str; 21] = ["number", "service", "cancelled", "status", "departs", "departs_expected", "departed", "took_off", "arrives", "arrives_expected", "landed", "arrived", "boarding", "check_in", "from_terminal", "from_gate", "to_terminal", "to_gate", "belt", "from_platform", "to_platform"];
-        for k in PLAIN { if let Some(v) = r.get(k) { o.insert(k.into(), v.clone()); } }
-        for k in ["airline", "operator", "company"] { if let Some(n) = r.text(k).map(|c| d.company_name(c)).filter(|n| !n.is_empty()) { o.insert(k.into(), json!(n)); } }
-        if kinds::kind(r.kind()).is_some_and(|k| k.shape != Shape::Journey) && let Some(n) = r.text("name") { o.insert("name".into(), json!(n)); }
-        for k in ["from", "to", "place"] { if let Some(p) = r.text(k) { o.insert(k.into(), place(p)); } }
-        Value::Object(o)
-    }).collect();
-    json!({ "tripview_shared": 1, "name": t.name, "start": t.start, "end": t.end, "items": items })
+/// What services said that a guest sees too: it says nothing of anybody. The rest stays here, such as what a budget has left.
+const SHARED_ANSWERS: [&str; 4] = ["weather", "sky", "delay", "legs"];
+/// A trip for other people, in the format of all trips: of each thing in it the fields that `kinds.rs` calls `shared`, and of places and companies they name the same. Nothing else gets in, and a new field has to say there which it is.
+pub fn for_others(d: &Data, t: &Trip) -> anyhow::Result<Value> {
+    let (mut out, mut todo, mut done): (Vec<Entry>, Vec<&str>, BTreeSet<&str>) = (vec![], std::iter::once(t.id.as_str()).chain(t.items.iter().map(String::as_str)).collect(), BTreeSet::new());
+    // Who changed what, and when, is nobody's business.
+    let mut tell = |id: &str, k: &str, v: &Value| -> anyhow::Result<()> { out.push(serde_json::from_value(json!({ "id": id, "field": k, "value": v, "changed": "2000-01-01T00:00:00.000Z-000000-shared" }))?); Ok(()) };
+    while let Some(id) = todo.pop() {
+        let (Some(r), true) = (d.get(id), done.insert(id)) else { continue };
+        let Some(kind) = kinds::kind(r.kind()) else { continue };
+        // Such as a note: that there is one is private too.
+        if kind.item && kind.fields.iter().all(|f| !f.shared) { continue }
+        for f in kind.fields.iter().filter(|f| f.shared) {
+            let Some(v) = r.get(f.key) else { continue };
+            tell(id, f.key, v)?;
+            if let (kinds::Type::Of(_), Some(to)) = (f.is, v.as_str()) { todo.push(to) }
+        }
+    }
+    let spots: BTreeSet<String> = done.iter().filter(|i| i.starts_with("place:")).filter_map(|p| weather::spot(d, p)).map(weather::key).collect();
+    for a in d.records.values().filter(|r| r.kind() == "answer") {
+        let Some((what, of)) = a.id.trim_start_matches("answer:").split_once('-').filter(|x| SHARED_ANSWERS.contains(&x.0)) else { continue };
+        let ours = if ["weather", "sky"].contains(&what) { spots.iter().any(|s| of.strip_prefix(s.as_str()).is_some_and(|r| r.is_empty() || t.start.zip(t.end.or(t.start)).is_some_and(|(x, y)| r.trim_start_matches('-').parse::<Date>().is_ok_and(|day| x <= day && day <= y)))) } else { t.items.iter().any(|i| i.strip_prefix("flight:") == Some(of)) };
+        if ours && let Some(v) = a.get("answer") { tell(&a.id, "answer", v)?; }
+    }
+    if let Some(v) = d.get(weather::SETTING).and_then(|r| r.get("value")) { tell(weather::SETTING, "value", v)?; }
+    let all: Vec<Record> = d.records.values().cloned().collect();
+    Ok(serde_json::from_str(&format::write("trips/shared", None, &out.iter().collect::<Vec<_>>(), &format::names(&all))?)?)
 }
 /// Whether it is written again: something in it changed, or, while the trip goes on, an hour is over. Then the page can say that this is still how it is.
 pub fn is_due(before: Option<(u64, i64)>, print: u64, now: Timestamp, t: &Trip, today: Date) -> bool {
@@ -82,10 +91,63 @@ mod tests {
         }).unwrap(); s
     }
     #[test]
+    fn a_guest_opens_connecting_flights() {
+        let mut s = Store::in_memory().unwrap();
+        s.edit(|e| {
+            e.set("trip:1", "name", "Hanoi")?; for (p, c) in [("SGN", "Asia/Ho_Chi_Minh"), ("CDG", "Europe/Paris"), ("LIN", "Europe/Rome")] { e.set(&format!("place:{p}"), "code", p)?; e.set(&format!("place:{p}"), "zone", c)? }
+            for (id, a, z, out, back) in [("1", ("SGN", "Asia/Ho_Chi_Minh"), ("CDG", "Europe/Paris"), "2030-02-03T23:25:00", "2030-02-04T06:55:00"), ("2", ("CDG", "Europe/Paris"), ("LIN", "Europe/Rome"), "2030-02-04T10:45:00", "2030-02-04T12:15:00")] {
+                let id = format!("flight:{id}"); e.set(&id, "trip", "trip:1")?; e.set(&id, "from", format!("place:{}", a.0))?; e.set(&id, "to", format!("place:{}", z.0))?; e.set(&id, "departs", json!({ "local": out, "zone": a.1 }))?; e.set(&id, "arrives", json!({ "local": back, "zone": z.1 }))?;
+            }
+            Ok(())
+        }).unwrap();
+        let mut guest = Store::in_memory().unwrap(); guest.merge(&format::read(shared(&s, "trip:1").to_string().as_bytes()).unwrap().entries).unwrap();
+        let d = Data::from(&guest, std::env::temp_dir()).unwrap(); let ways = &d.trip("trip:1").unwrap().ways;
+        assert_eq!((ways.len(), ways[0].len()), (1, 2)); let page = crate::ui::Page::of(&ways[0]); assert!(page == crate::ui::Page::Way("flight:1".into()) && page.is_for_guests());
+    }
+    fn shared(s: &Store, trip: &str) -> Value { let d = Data::from(s, std::env::temp_dir()).unwrap(); for_others(&d, d.trip(trip).unwrap()).unwrap() }
+    #[test]
     fn other_people_see_the_way_and_nothing_private() {
-        let s = made(); let d = Data::from(&s, std::env::temp_dir()).unwrap(); let v = for_others(&d, d.trip("trip:1").unwrap()); let t = v.to_string();
-        assert!(!t.contains("SECRET") && !t.contains("booking") && !t.contains("person"), "{t}");
-        assert_eq!((v["items"].as_array().unwrap().len(), &v["items"][0]["from_gate"], &v["items"][0]["to"]["at"], &v["items"][1]["name"]), (2, &json!("B2"), &json!([-9.13, 38.77]), &json!("Hotel")));
+        let v = shared(&made(), "trip:1"); let t = v.to_string();
+        assert!(!t.contains("SECRET") && !t.contains("booking") && !t.contains("person:me") && !t.contains("note:1") && v.get("plain").is_none(), "{t}");
+        assert_eq!((v["items"].as_array().unwrap().len(), &v["items"][0]["from_gate"]["value"], &v["items"][1]["name"]["value"]), (2, &json!("B2"), &json!("Hotel")));
+    }
+    /// Whatever kinds and fields there are, those of tomorrow too: each that is shared arrives, each that is not stays, and a guest's TripView opens the page of every one.
+    #[test]
+    fn every_kind_of_thing_can_be_shared() {
+        use kinds::{KINDS, TRAVELLER, Type::*};
+        let mut s = Store::in_memory().unwrap(); let at = |h: &str| json!({ "local": format!("2030-03-01T{h}:00"), "zone": "Europe/Rome" });
+        let value = |f: &kinds::Field, id: &str| match f.is {
+            Moment => at(if f.key.starts_with("arrive") || f.key == "landed" { "15:00" } else { "10:00" }), Date => json!("2030-03-01"), Yes => json!(false), Number => json!(3), Point => json!([9.5, 45.5]), Money => json!({ "amount": 5, "currency": "EUR" }),
+            Of("trip") => json!("trip:1"), Of(k) => json!(format!("{k}:{id}-{}", f.key)), _ => json!(if f.shared { format!("open-{}", f.key) } else { format!("SECRET-{}", f.key) }),
+        };
+        s.edit(|e| {
+            for k in KINDS.iter().filter(|k| k.item || ["trip", "place", "company", "person", "booking", "file"].contains(&k.id)) {
+                let own: Vec<String> = if k.id == "trip" { vec!["trip:1".into()] } else if k.item { vec![format!("{}:1", k.id)] } else { KINDS.iter().filter(|i| i.item || i.id == "trip").flat_map(|i| i.fields.iter().map(move |f| (i, f))).filter(|(_, f)| f.is == Of(k.id)).map(|(i, f)| format!("{}:{}-{}", k.id, i.id, f.key)).collect() };
+                for id in own { for f in k.fields {
+                    if let Set(to) = f.is { e.set(&id, &format!("{}/{to}:SECRET", f.key), true)?; if k.item { for t in TRAVELLER { e.set(&id, &format!("{}/{to}:SECRET/{}", f.key, t.key), "SECRET")? } } } else { e.set(&id, f.key, value(f, id.split(':').next().unwrap()))? }
+                } }
+            }
+            Ok(())
+        }).unwrap();
+        let v = shared(&s, "trip:1"); let t = v.to_string(); assert!(!t.contains("SECRET"), "{}", &t[t.find("SECRET").unwrap().saturating_sub(200)..][..260]);
+        let mut guest = Store::in_memory().unwrap(); guest.merge(&format::read(t.as_bytes()).unwrap().entries).unwrap();
+        let d = Data::from(&guest, std::env::temp_dir()).unwrap(); let trip = d.trip("trip:1").unwrap();
+        // Every line of the trip opens, for a guest too: single things, and flights that are one journey.
+        assert!(trip.items.iter().all(|i| trip.ways.iter().any(|w| w.contains(i)))); for w in &trip.ways { assert!(crate::ui::Page::of(w).is_for_guests(), "a guest cannot open {w:?}") }
+        for k in KINDS.iter().filter(|k| k.item) {
+            let (id, open) = (format!("{}:1", k.id), k.fields.iter().filter(|f| f.shared).collect::<Vec<_>>());
+            assert_eq!(trip.items.contains(&id), !open.is_empty(), "{id}"); if open.is_empty() { continue }
+            assert!(open.iter().any(|f| f.key == "trip"), "{}: without `trip` shared a guest never sees it", k.id);
+            let r = d.get(&id).unwrap(); for f in open { assert!(r.get(f.key).is_some(), "{id}: {} did not arrive", f.key); if let Of(to) = f.is { assert!(kinds::kind(to).unwrap().fields.iter().any(|f| f.shared), "{id}: {} is shared, but nothing of a {to} is", f.key); assert!(d.get(r.text(f.key).unwrap()).is_some(), "{id}: {} leads nowhere", f.key) } }
+            assert!(!d.title(r).is_empty() && d.begins(r).is_some(), "{id}"); let (_, _, _) = (d.about(r), d.rest(r), d.subtitle(r)); let (_, _) = (d.end(r, true), d.end(r, false));
+        }
+    }
+    /// `TRIPVIEW_DATA=folder`, a copy of real data, `TRIP=<id>` and `TRIP_OUT=file`: that trip as others get it, for `TRIP_GUEST=file`, or to be put beside the page of `web/`.
+    #[test]
+    #[ignore = "writes a shared trip out of real data"]
+    fn a_shared_trip_to_look_at() {
+        let f = std::path::PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap()); let s = Store::open(&f.join("tripview.db")).unwrap(); let d = Data::from(&s, f).unwrap();
+        let mut v = for_others(&d, d.trip(&std::env::var("TRIP").unwrap()).unwrap()).unwrap(); v["updated"] = json!(Timestamp::now().to_string()); std::fs::write(std::env::var("TRIP_OUT").unwrap(), v.to_string()).unwrap();
     }
     #[test]
     fn the_copies_are_the_trips_and_the_list_leads_to_them() {

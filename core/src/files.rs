@@ -6,6 +6,10 @@ use std::{fs, path::PathBuf};
 pub struct Files(PathBuf);
 
 impl Files {
+    /// A browser has no folders, and none of the files either.
+    #[cfg(target_family = "wasm")]
+    pub fn open(folder: PathBuf) -> Result<Self> { Ok(Self(folder)) }
+    #[cfg(not(target_family = "wasm"))]
     pub fn open(folder: PathBuf) -> Result<Self> { fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?; Ok(Self(folder)) }
     fn path(&self, id: &str) -> Result<PathBuf> {
         let hash = id.strip_prefix("file:").unwrap_or_default();

@@ -7,9 +7,17 @@ use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicBool, AtomicU8, 
 pub enum Language { English, Italian }
 pub const LANGUAGES: [(Language, &str, &str); 2] = [(Language::English, "en", "English"), (Language::Italian, "it", "Italiano")];
 
+#[cfg(not(test))]
 static NOW: AtomicU8 = AtomicU8::new(0);
-pub fn speak(l: Language) { NOW.store(l as u8, Ordering::Relaxed) }
-pub fn language() -> Language { LANGUAGES[NOW.load(Ordering::Relaxed) as usize].0 }
+// Tests run at the same time: each has its own.
+#[cfg(test)]
+thread_local!(static NOW: AtomicU8 = const { AtomicU8::new(0) });
+#[cfg(not(test))]
+fn now<T>(f: impl Fn(&AtomicU8) -> T) -> T { f(&NOW) }
+#[cfg(test)]
+fn now<T>(f: impl Fn(&AtomicU8) -> T) -> T { NOW.with(f) }
+pub fn speak(l: Language) { now(|n| n.store(l as u8, Ordering::Relaxed)) }
+pub fn language() -> Language { LANGUAGES[now(|n| n.load(Ordering::Relaxed)) as usize].0 }
 pub fn by_code(code: &str) -> Option<Language> { LANGUAGES.iter().find(|l| code.to_lowercase().starts_with(l.1)).map(|l| l.0) }
 /// The one the computer is set to.
 pub fn of_system() -> Language { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty())).and_then(|v| by_code(&v)).unwrap_or(Language::English) }
@@ -71,6 +79,8 @@ const DAYS: [&str; 7] = ["lunedì", "martedì", "mercoledì", "giovedì", "vener
 fn month(d: Date, whole: bool) -> String { if language() == Language::Italian { let m = MONTHS[d.month() as usize - 1]; if whole { m } else { &m[..3] }.into() } else { d.strftime(if whole { "%B" } else { "%b" }).to_string() } }
 fn weekday(d: Date, whole: bool) -> String { if language() == Language::Italian { let w = DAYS[d.weekday().to_monday_zero_offset() as usize]; if whole { w } else { &w[..3] }.into() } else { d.strftime(if whole { "%A" } else { "%a" }).to_string() } }
 /// "1 Mar"
+/// A moment by the clock here.
+pub fn by_the_clock(t: jiff::Timestamp) -> String { let z = t.to_zoned_datetime(jiff::tz::TimeZone::system()); format!("{} {}", day(z.date()), z.strftime("%H:%M")) }
 pub fn day(d: Date) -> String { format!("{} {}", d.day(), month(d, false)) }
 pub fn thousands(n: u64) -> String { let s = n.to_string(); s.bytes().enumerate().fold(String::new(), |mut o, (i, b)| { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(b as char); o }) }
 /// "1 Mar 2030"
@@ -230,6 +240,7 @@ const ITALIAN: &[(&str, &str)] = &[
     ("Could not create the QR code.", "Non è stato possibile creare il codice QR."),
     ("This QR code or key has expired or was already used. Generate a new one on the other device.", "Questo codice QR o questa chiave è scaduta o già utilizzata. Generane una nuova sull'altro dispositivo."),
     ("This is not a TripView QR code or key.", "Questo codice QR o questa chiave non è di TripView."),
+    ("Updated {}. Local times.", "Aggiornato {}. Orari locali."), ("This trip is no longer shared.", "Questo viaggio non è più condiviso."), ("This link is not valid.", "Questo link non è valido."), ("Could not reach the server. TripView will keep trying.", "Impossibile raggiungere il server. TripView continuerà a riprovare."),
     ("Your devices sync through this folder. TripView checks it by writing and deleting a small file. Your password is stored in this device's keyring.", "I tuoi dispositivi si sincronizzano tramite questa cartella. TripView la controlla scrivendo e cancellando un piccolo file. La password è salvata nel portachiavi del dispositivo."),
     ("Your changes sync within seconds. Changes from other devices arrive within a minute.", "Le tue modifiche si sincronizzano in pochi secondi. Quelle degli altri dispositivi arrivano entro un minuto."), ("Sync now", "Sincronizza ora"), ("Syncing…", "Sincronizzazione in corso…"), ("Synced at {}", "Sincronizzato alle {}"), ("Synced at {} · {}", "Sincronizzato alle {} · {}"), ("Not in sync: {}", "Non sincronizzato: {}"), ("Password not found in the keyring. Enter it again.", "Password non trovata nel portachiavi. Inseriscila di nuovo."), ("Could not sync {}: {}", "Non è stato possibile sincronizzare {}: {}"), ("A deleted trip was restored because it was edited on another device.", "Un viaggio eliminato è stato ripristinato perché modificato su un altro dispositivo."),
     ("Connected and saved.", "Connessione riuscita e salvata."),
@@ -314,9 +325,6 @@ const ITALIAN: &[(&str, &str)] = &[
     ("window", "finestrino"), ("middle", "centrale"), ("aisle", "corridoio"), ("economy", "economy"), ("other", "altro"), ("leisure", "svago"), ("email", "email"), ("user", "utente"), ("one way", "sola andata"), ("out and back", "andata e ritorno"), ("several cities", "più città"), ("cancel", "cancellazione"), ("airport", "aeroporto"), ("station", "stazione"), ("hotel", "hotel"), ("town", "città"), ("car rental", "autonoleggio"), ("tour", "tour"), ("child", "bambino"),
 ];
 
-/// The language is one for the whole program, so tests that change it take turns.
-#[cfg(test)]
-pub static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
@@ -342,7 +350,6 @@ mod tests {
     }
     #[test]
     fn it_speaks_both() {
-        let _turn = TURN.lock().unwrap();
         let d: Date = "2030-03-01".parse().unwrap();
         speak(Language::Italian);
         assert_eq!((date(d), long_day(d), count(1, "flight"), count(2, "stop"), say("In {} days", &["3"])), ("1 mar 2030".into(), "Venerdì 1 marzo".into(), "1 volo".into(), "2 scali".into(), "Tra 3 giorni".into()));

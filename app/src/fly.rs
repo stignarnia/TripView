@@ -13,6 +13,8 @@ pub struct Flight { from: Pose, to: Pose, w0: f64, u1: f64, dx: f64, r0: f64, le
 impl Flight {
     /// `size` is the larger side of the view, in logical pixels.
     pub fn new(from: Pose, to: Pose, size: f64) -> Self {
+        // A window that has no size yet. Else the flight would have no end.
+        let size = size.max(1.);
         let dx = (to.lon - from.lon + 540.).rem_euclid(360.) / 360. - 0.5;
         let dy = mercator(to.lat) - mercator(from.lat);
         // Turn the short way round.
@@ -67,6 +69,11 @@ pub fn along(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_flight_ends_even_in_a_window_without_a_size() {
+        let (a, b) = (Pose { lon: 9., lat: 45., zoom: 1.2, pitch: 0., bearing: 0. }, Pose { lon: 105., lat: 21., zoom: 2., pitch: 0., bearing: 0. });
+        for size in [-420., 0., 800.] { let f = Flight::new(a, b, size); assert!(f.seconds.is_finite() && f.at(f.seconds).1 && f.at(f.seconds / 2.).0.zoom.is_finite(), "{size}") }
+    }
     #[test]
     fn the_line_over_the_planet_joins_both_ends() {
         let (a, b) = ((12.2, 41.8), (139.8, 35.5));

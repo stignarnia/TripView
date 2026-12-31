@@ -37,7 +37,7 @@ fn each_law_counts_where_and_when_it_holds() {
 }
 #[test]
 fn a_part_of_the_price_is_worked_out_and_in_the_users_money() {
-    let _turn = crate::words::TURN.lock().unwrap(); crate::words::speak(crate::words::Language::English);
+    crate::words::speak(crate::words::Language::English);
     let mut s = Store::in_memory().unwrap();
     s.edit(|e| {
         for p in ["BOG", "CTG", "YYZ", "YVR"] { let a = airports::airport(p).unwrap(); e.set(&format!("place:{p}"), "code", p)?; e.set(&format!("place:{p}"), "at", json!([a.lon, a.lat]))? }
@@ -73,7 +73,7 @@ fn what_is_told_of_each_law_is_whole() {
 }
 #[test]
 fn the_sums_of_israel_rise_with_its_prices() {
-    let _turn = crate::words::TURN.lock().unwrap(); crate::words::speak(crate::words::Language::English);
+    crate::words::speak(crate::words::Language::English);
     let now: jiff::Timestamp = "2026-12-29T10:00:00Z".parse().unwrap();
     // As its calculator answered.
     let said = |to: &str, v: f64| json!({ "answer": { "from_index_date": "2011-12", "to_index_date": to, "to_value": v } });

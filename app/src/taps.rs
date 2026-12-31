@@ -1,6 +1,7 @@
 //! Tells a double tap from two touches that merely follow each other.
 use gpui::{Pixels, Point, TouchPhase};
-use std::time::{Duration, Instant};
+use crate::system::Instant;
+use std::time::Duration;
 
 #[derive(Default)]
 pub struct Taps { last: Option<(Instant, Point<Pixels>)> }

@@ -67,7 +67,7 @@ pub fn missing(d: &Data) -> Vec<Sought> {
 /// What the service said, and the spot if there is one that is certain. An error is no answer: it is asked again later.
 pub async fn ask(service: &str, s: &Sought) -> Result<Value, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(Duration::from_secs(25), false).map_err(lost)?;
     let (mut said, mut at) = (vec![], None);
     for (i, q) in s.questions().into_iter().enumerate() {
         if i > 0 { tokio::time::sleep(Duration::from_millis(1500)).await }

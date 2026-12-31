@@ -422,6 +422,7 @@ impl WgpuContext {
             adapter_info.name,
             device.limits(),
         );
+        crate::backdrop::share(crate::SharedGpu { instance: instance.clone(), adapter: adapter.clone(), device: device.clone(), queue: queue.clone() });
 
         let context = Self {
             instance,

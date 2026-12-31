@@ -267,7 +267,6 @@ pub fn spawn_sprites(
 
 /// Hands `atlas` to `view` unless its style changed since the fetch was
 /// spawned under `epoch` (`MapView::style_epoch`). `false` when dropped.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn sprites_land(
     view: &mut crate::map_view::MapView,
     epoch: Option<u64>,

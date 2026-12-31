@@ -42,7 +42,7 @@ async fn kept(folder: &Path, name: &str, url: String) -> Result<Option<String>, 
     let (file, mark) = (folder.join(name), folder.join(format!("{name}.etag")));
     let lost = |e: reqwest::Error| e.without_url().to_string();
     let had = std::fs::read_to_string(&file).ok();
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(Duration::from_secs(20), true).map_err(lost)?;
     let mut ask = client.get(url);
     if had.is_some() && let Ok(m) = std::fs::read_to_string(&mark) { ask = ask.header("If-None-Match", m) }
     let r = match ask.send().await { Ok(r) => r, Err(e) => return had.map(Some).ok_or_else(|| lost(e)) };

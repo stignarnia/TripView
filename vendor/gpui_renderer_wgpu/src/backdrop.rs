@@ -7,16 +7,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[derive(Clone)]
 pub struct SharedGpu { pub instance: wgpu::Instance, pub adapter: wgpu::Adapter, pub device: wgpu::Device, pub queue: wgpu::Queue }
 
-static GPU: Mutex<Option<SharedGpu>> = Mutex::new(None);
-static BACKDROP: Mutex<Option<(wgpu::TextureView, [f32; 4])>> = Mutex::new(None);
+/// In a browser what belongs to the graphics device may not go to another thread.
+struct Here<T>(T);
+// SAFETY: there is one thread there: `gpui_platform` is built without `multithreaded` for the browser.
+#[cfg(all(target_family = "wasm", not(target_feature = "atomics")))]
+unsafe impl<T> Send for Here<T> {}
+static GPU: Mutex<Here<Option<SharedGpu>>> = Mutex::new(Here(None));
+static BACKDROP: Mutex<Here<Option<(wgpu::TextureView, [f32; 4])>>> = Mutex::new(Here(None));
 static VERSION: AtomicU64 = AtomicU64::new(0);
 
 /// GPUI's GPU, once its first window has one.
-pub fn shared_gpu() -> Option<SharedGpu> { GPU.lock().clone() }
-pub(crate) fn share(gpu: SharedGpu) { *BACKDROP.lock() = None; *GPU.lock() = Some(gpu); }
+pub fn shared_gpu() -> Option<SharedGpu> { GPU.lock().0.clone() }
+pub(crate) fn share(gpu: SharedGpu) { BACKDROP.lock().0 = None; GPU.lock().0 = Some(gpu); }
 /// The texture to show under the interface, at x, y, width, height in device pixels.
 pub fn set_backdrop(view: wgpu::TextureView, rect: [f32; 4]) {
-    *BACKDROP.lock() = Some((view, rect));
+    BACKDROP.lock().0 = Some((view, rect));
     VERSION.fetch_add(1, Ordering::Relaxed);
 }
 
@@ -36,6 +41,7 @@ pub(crate) struct Backdrop { pipeline: wgpu::RenderPipeline, layout: wgpu::BindG
 impl Backdrop {
     pub fn prepare(this: &mut Option<Self>, device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, depth: wgpu::TextureFormat) {
         let current = BACKDROP.lock();
+        let current = &current.0;
         let Some((view, rect)) = current.as_ref() else { *this = None; return };
         if this.as_ref().is_none_or(|b| b.format != format) { *this = Some(Self::new(device, format, depth)) }
         let Some(backdrop) = this else { return };

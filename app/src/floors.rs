@@ -45,7 +45,7 @@ pub async fn ask(at: Spot) -> Result<Vec<u8>, String> {
     let near = |what: &str| ["(around.g:200)", "(around.t:120)"].map(|n| what.replace('@', n)).concat();
     let question = format!("[out:json][timeout:50];node{a}[aeroway=gate]->.g;wr(around.g:80)[aeroway=terminal]->.t;(.g;.t;{});out geom qt;",
         near("nwr@[level];nwr@[indoor];wr@[building];wr@[\"building:part\"];way@[highway=steps];nwr@[highway=elevator];node@[shop];node@[amenity];"));
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).user_agent(concat!("TripView/", env!("CARGO_PKG_VERSION"))).build().map_err(lost)?;
+    let client = crate::system::client(Duration::from_secs(60), true).map_err(lost)?;
     let mut url: reqwest::Url = SERVICE.parse().map_err(|_| "no web address".to_string())?;
     url.query_pairs_mut().append_pair("data", &question);
     let r = client.get(url).send().await.map_err(lost)?;

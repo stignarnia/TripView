@@ -99,7 +99,7 @@ impl App_ {
         if self.page == Page::Settings { cx.notify() }
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let off = |e: tokio::task::JoinError| dav::Problem("Could not reach the server.", e.to_string());
+            let off = |e: crate::system::JoinError| dav::Problem("Could not reach the server.", e.to_string());
             let pulled = { let s = server.clone(); runtime.spawn(async move { sync::pull(&s, want).await }).await.unwrap_or_else(|e| Err(off(e))) };
             // Forgotten or changed on the way: this round is for nothing.
             let still = |a: &Self| a.sync.server.as_ref().is_some_and(|s| s.url() == url);
@@ -357,7 +357,7 @@ impl App_ {
                 });
                 if !matches!(mine, Ok(true)) { return }
             }
-            let lost = |e: tokio::task::JoinError| live::Trouble::Other(e.to_string());
+            let lost = |e: crate::system::JoinError| live::Trouble::Other(e.to_string());
             let mut hours = None;
             let (answer, asked, left) = if via.is_empty() { runtime.spawn(live::ask(key, flight.clone(), numbers, now)).await.unwrap_or_else(|e| (Err(lost(e)), 1, None)) } else {
                 let (said, asked, left) = runtime.spawn(crate::legs::ask(key, flight.clone(), via, numbers, now)).await.unwrap_or_else(|e| (Err(lost(e)), 1, None));
@@ -623,7 +623,9 @@ impl App_ {
     }
     /// What `lacking.rs` needs to know that is not in the data.
     pub(super) fn lacking<T>(&self, seen: bool, of: impl FnOnce(&Data, &crate::lacking::Here) -> Vec<T>) -> Vec<T> {
-        let Ok(d) = &self.data else { return vec![] };
+        let Ok(d) = self.data.as_ref() else { return vec![] };
+        // A guest cannot do anything about it.
+        if crate::guest::is() { return vec![] }
         let shops: Vec<_> = self.live.keys.iter().map(|k| k.shop()).collect();
         of(d, &crate::lacking::Here { now: jiff::Timestamp::now(), today: self.today, shops: &shops, month: &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), seen })
     }

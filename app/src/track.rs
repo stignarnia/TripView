@@ -137,7 +137,7 @@ fn pack(v: &Value) -> Vec<u8> { let mut z = GzEncoder::new(vec![], Compression::
 
 async fn get(url: &str) -> Result<Option<Vec<u8>>, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(40)).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(std::time::Duration::from_secs(40), true).map_err(lost)?;
     let r = client.get(url).send().await.map_err(lost)?;
     match r.status().as_u16() { 200 => Ok(Some(r.bytes().await.map_err(lost)?.to_vec())), 404 => Ok(None), s => Err(format!("{}: {s}", url.split('/').nth(2).unwrap_or_default())) }
 }
@@ -370,7 +370,6 @@ mod tests {
     }
     #[test]
     fn everything_the_plane_said_is_told() {
-        let _turn = crate::words::TURN.lock().unwrap();
         let track = Track::open(&pack(&cut(&[day(T, &[A, B], 0..0)], &leg(A, B, 30.), true).unwrap())).unwrap();
         let (time, all) = track.told(60, Some("Europe/Rome"));
         assert_eq!(time.len(), "10:00:00 · 09:00:00 UTC".len());

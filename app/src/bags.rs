@@ -41,7 +41,7 @@ pub fn due(d: &Data, now: Timestamp, fresh: i64, open: Option<&str>) -> bool {
 }
 pub async fn ask(now: Timestamp) -> Result<Value, String> {
     let lost = |e: reqwest::Error| e.without_url().to_string();
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(60)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(Duration::from_secs(60), false).map_err(lost)?;
     let r = client.get(SERVICE).send().await.map_err(lost)?;
     if r.status().as_u16() != 200 { return Err(format!("the service said {}", r.status().as_u16())) }
     read(&r.bytes().await.map_err(lost)?, now).ok_or_else(|| "not a list of bags".into())

@@ -7,7 +7,7 @@ use std::sync::Arc;
 /// What is typed for a Cloudreve, and what goes on with it.
 pub(super) struct CloudForm { pub on: bool, pub address: Entity<Field>, pub app: Entity<Field>, pub secret: Entity<Field>, signing: Option<Ear>, state: Server, /** Links are being made or taken back. */ pub tending: bool, /** What did not work with them. */ pub trouble: Option<String>, pub assistants: link_page::Assistants }
 /// Something that goes on in the background until nobody wants it any more.
-pub(super) struct Ear(tokio::task::AbortHandle);
+pub(super) struct Ear(crate::system::AbortHandle);
 impl Drop for Ear { fn drop(&mut self) { self.0.abort() } }
 
 /// What the keyring has a Cloudreve under. Not its address alone: the WebDAV folder there may have that.
@@ -55,7 +55,7 @@ impl App_ {
             if say.send(false).is_err() { break }
             tokio::time::sleep(Duration::from_secs(30)).await;
         } });
-        self.sync.ear = Some(Ear(ear.abort_handle()));
+        self.sync.ear = Some(Ear(crate::system::end_of(&ear)));
         cx.spawn_in(window, async move |this, cx| while let Some(mut on) = heard.recv().await {
             // Several changes come together: one round takes them all.
             cx.background_executor().timer(Duration::from_millis(700)).await;
@@ -94,7 +94,7 @@ impl App_ {
             let (to, page) = tokio::sync::oneshot::channel();
             let (at, own, done) = (url.clone(), app.clone(), tr("You are signed in. You can close this page and return to TripView.").to_string());
             let signing = runtime.spawn(async move { cloud::sign_in(at, own, done, move |u| { let _ = to.send(u); }).await });
-            if this.update(cx, |a, _| a.cloud.signing = Some(Ear(signing.abort_handle()))).is_err() { return }
+            if this.update(cx, |a, _| a.cloud.signing = Some(Ear(crate::system::end_of(&signing)))).is_err() { return }
             if let Ok(u) = page.await { let _ = cx.update(|_, cx| cx.open_url(&u)); }
             let found = match signing.await {
                 Err(e) if e.is_cancelled() => return,

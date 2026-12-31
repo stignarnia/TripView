@@ -7,8 +7,11 @@ use crate::words::{Language, language, t};
 use reqwest::{Client, Method, Url};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{sync::Arc, time::{Duration, Instant}};
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, sync::Mutex};
+use crate::system::Instant;
+use std::{sync::Arc, time::Duration};
+use tokio::sync::Mutex;
+#[cfg(not(target_family = "wasm"))]
+use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
 
 pub const FOLDER: &str = "cloudreve://my/TripView";
 /// What an admin enters when registering the app. Any port is good for such an address (RFC 8252).
@@ -59,7 +62,7 @@ fn at(path: &str) -> String { if path == "." { FOLDER.into() } else { format!("{
 impl Cloud {
     /// `refresh`: what the keyring holds since the user signed in.
     pub fn new(base: Url, app: App, refresh: &str) -> Result<Self, Problem> {
-        let client = client(&base, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?;
+        let client = client(&base, Duration::from_secs(60), false)?;
         let mut me = random::<16>()?; me[6] = me[6] & 0x0f | 0x40; me[8] = me[8] & 0x3f | 0x80;
         let h = hex(&me);
         Ok(Self { client, base, app, tokens: Mutex::new(Tokens { access: String::new(), until: Instant::now(), refresh: refresh.into(), fresh: false }), me: format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]) })
@@ -137,7 +140,7 @@ impl Cloud {
         // Cloudreve gives the address it believes to have. What it serves itself, we fetch where we reached it.
         if let Some(i) = url.path().find("/api/v4/file/content/") { let mut own = self.base.join(&url.path()[i + 1..]).map_err(|_| no(STRANGE))?; own.set_query(url.query()); url = own }
         // A signed address of its own: it gets no key, for the file may lie elsewhere.
-        let answer = if url.origin() == self.base.origin() { self.client.get(url.clone()).send().await } else { client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)))?.get(url.clone()).send().await };
+        let answer = if url.origin() == self.base.origin() { self.client.get(url.clone()).send().await } else { client(&url, Duration::from_secs(60), false)?.get(url.clone()).send().await };
         let answer = match answer { Ok(a) => a, Err(e) => return Err(unreached(&url, e).await) };
         match answer.status() {
             // What is wrong is said in JSON, with a status that says all is well. It must never be taken for the file.
@@ -192,6 +195,9 @@ impl Cloud {
     pub async fn drop_token(&self, id: &str) -> Result<(), Problem> { self.ask(Method::DELETE, &format!("user/mcp/token/{id}"), &[], None).await?; Ok(()) }
 
     /// Listens for what other devices change, and says each time that there is something. `heard(true)`: it listens now, for the first time. Ends when the connection does.
+    #[cfg(target_family = "wasm")]
+    pub async fn listen(&self, _: impl Fn(bool)) -> Result<(), Problem> { Err(no(STRANGE)) }
+    #[cfg(not(target_family = "wasm"))]
     pub async fn listen(&self, heard: impl Fn(bool)) -> Result<(), Problem> {
         let url = with(self.api("file/events")?, &[("uri", FOLDER)]);
         let mut answer = self.send(self.client.get(url).bearer_auth(self.token(None).await?)).await?;
@@ -233,6 +239,7 @@ fn words(v: &Value) -> String { ["msg", "error"].iter().find_map(|k| v[k].as_str
 fn life(until: Option<&str>) -> Duration { Duration::from_secs(until.and_then(|u| u.parse::<jiff::Timestamp>().ok()).map_or(300, |u| (u.as_second() - jiff::Timestamp::now().as_second() - 60).clamp(30, 3600)) as u64) }
 
 /// Lets the user sign in in their browser (`open` opens it), and tries what sync needs. `done` is what the browser shows afterwards.
+#[cfg(not(target_family = "wasm"))]
 pub async fn sign_in(base: Url, app: App, done: String, open: impl FnOnce(String)) -> Result<Arc<Cloud>, Problem> {
     let mut cloud = Cloud::new(base, app, "")?;
     let ping = said(cloud.send(cloud.client.get(cloud.api("site/ping")?)).await?).await?;
@@ -268,6 +275,9 @@ p{{margin:0;font-weight:700}}
 </style><main><header>{logo}TripView</header><div class="sign"><svg viewBox="0 0 24 24"><path d="{sign}"/></svg></div><p>{text}</p></main></html>"#, if language() == Language::Italian { "it" } else { "en" })
 }
 /// Waits for the browser to come back with the code. Whoever does not know the `state` is not it.
+#[cfg(target_family = "wasm")]
+pub async fn sign_in(_: Url, _: App, _: String, _: impl FnOnce(String)) -> Result<Arc<Cloud>, Problem> { Err(no("Something went wrong: {}")) }
+#[cfg(not(target_family = "wasm"))]
 async fn wait_for(ear: &TcpListener, state: &str, done: &str) -> Result<String, Problem> {
     loop {
         let Ok((mut s, _)) = ear.accept().await else { continue };
@@ -305,7 +315,7 @@ mod tests {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
         rt.block_on(async {
             let ear = TcpListener::bind("127.0.0.1:0").await.unwrap(); let at = ear.local_addr().unwrap();
-            let knock = tokio::spawn(async move { let mut said = vec![]; for p in ["/favicon.ico", "/callback?code=bad&state=wrong", "/callback?code=bad", "/callback?code=a%2Bb&state=right"] { said.push(client(&"http://127.0.0.1/".parse().unwrap(), |b| b).unwrap().get(format!("http://{at}{p}")).send().await.unwrap().status().as_u16()) } said });
+            let knock = crate::system::spawn(async move { let mut said = vec![]; for p in ["/favicon.ico", "/callback?code=bad&state=wrong", "/callback?code=bad", "/callback?code=a%2Bb&state=right"] { said.push(client(&"http://127.0.0.1/".parse().unwrap(), Duration::from_secs(60), false).unwrap().get(format!("http://{at}{p}")).send().await.unwrap().status().as_u16()) } said });
             assert_eq!(wait_for(&ear, "right", "Done").await.unwrap(), "a+b"); assert_eq!(knock.await.unwrap(), [404, 404, 404, 200]);
             if let Some(f) = std::env::var_os("TRIP_OUT") { std::fs::write(f, shown("You are signed in. You can close this page and return to TripView.", true)).unwrap() }
         });
@@ -321,7 +331,7 @@ mod tests {
             // In place of the user in the browser: what its page does once they agree.
             let agree = |admin: String, base: Url| { let h = h.clone(); move |url: String| { h.spawn(async move {
                 let u: Url = url.parse().unwrap(); assert_eq!(u.path(), "/session/authorize"); let mut q: serde_json::Map<String, Value> = u.query_pairs().map(|p| (p.0.into_owned(), json!(p.1))).collect(); q.remove("x");
-                let c = client(&base, |b| b).unwrap(); let r = said(c.post(base.join("api/v4/session/oauth/consent").unwrap()).bearer_auth(admin).header("Content-Type", "application/json").body(Value::Object(q.clone()).to_string()).send().await.unwrap()).await.unwrap();
+                let c = client(&base, Duration::from_secs(60), false).unwrap(); let r = said(c.post(base.join("api/v4/session/oauth/consent").unwrap()).bearer_auth(admin).header("Content-Type", "application/json").body(Value::Object(q.clone()).to_string()).send().await.unwrap()).await.unwrap();
                 let back = with(q["redirect_uri"].as_str().unwrap().parse().unwrap(), &[("code", r["data"]["code"].as_str().unwrap()), ("state", q["state"].as_str().unwrap())]); assert_eq!(c.get(back).send().await.unwrap().text().await.unwrap().contains("Done"), true);
             }); } };
             let a = sign_in(base.clone(), app.clone(), "Done".into(), agree(s("admin"), base.clone())).await.unwrap();
@@ -332,7 +342,7 @@ mod tests {
             for f in a.list("trips").await.unwrap().unwrap_or_default() { a.remove(&format!("trips/{}", f.name)).await.unwrap() }
             assert_eq!((b.list("nowhere").await.unwrap(), b.read("trips/none.json").await.unwrap()), (None, None)); b.remove("trips/none.json").await.unwrap();
             // One listens while the other writes.
-            let heard = Arc::new((AtomicUsize::new(0), AtomicUsize::new(0))); let ear = { let (b, h) = (b.clone(), heard.clone()); tokio::spawn(async move { b.listen(|first| { if first { &h.0 } else { &h.1 }.fetch_add(1, Relaxed); }).await }) };
+            let heard = Arc::new((AtomicUsize::new(0), AtomicUsize::new(0))); let ear = { let (b, h) = (b.clone(), heard.clone()); crate::system::spawn(async move { b.listen(|first| { if first { &h.0 } else { &h.1 }.fetch_add(1, Relaxed); }).await }) };
             for _ in 0..50 { if heard.0.load(Relaxed) == 1 { break } tokio::time::sleep(Duration::from_millis(100)).await }
             b.write("trips/own.json", b"x".to_vec()).await.unwrap(); tokio::time::sleep(Duration::from_millis(300)).await; assert_eq!((heard.0.load(Relaxed), heard.1.load(Relaxed)), (1, 0), "nobody is told of their own changes");
             let t1 = a.write_over("trips/now-1.json", b"one".to_vec(), None).await.unwrap().unwrap().unwrap();
@@ -345,7 +355,7 @@ mod tests {
             let big = vec![7u8; 6_000_000]; a.write("files/big", big.clone()).await.unwrap(); assert!(b.read("files/big").await.unwrap().unwrap() == big); a.remove("files/big").await.unwrap(); assert_eq!(a.read("files/big").await.unwrap(), None);
             // Links and assistants.
             let l = a.link(&["trips/now-1.json".into(), "trips/own.json".into()]).await.unwrap(); assert!(l[0].ends_with("/now-1.json") && l[1].ends_with("/own.json")); assert_eq!(a.link(&["trips/now-1.json".into()]).await.unwrap()[0], l[0]);
-            let open = |l: String| { let base = base.clone(); async move { let u: Url = l.parse().unwrap(); client(&base, |b| b).unwrap().get(base.join(u.path().trim_start_matches('/')).unwrap()).send().await.unwrap().status().as_u16() } };
+            let open = |l: String| { let base = base.clone(); async move { let u: Url = l.parse().unwrap(); client(&base, Duration::from_secs(60), false).unwrap().get(base.join(u.path().trim_start_matches('/')).unwrap()).send().await.unwrap().status().as_u16() } };
             assert_eq!(open(l[0].clone()).await, 302); a.unlink(&l[0]).await.unwrap(); a.unlink(&l[0]).await.unwrap(); assert_eq!((open(l[0].clone()).await, open(l[1].clone()).await), (404, 302));
             let n = a.tokens().await.unwrap().len(); assert!(a.make_token().await.unwrap().len() > 100); let all = a.tokens().await.unwrap(); assert_eq!(all.len(), n + 1); for t in all { a.drop_token(&t.id).await.unwrap() } assert!(a.tokens().await.unwrap().is_empty());
             // A key that is refused is renewed once, and who was thrown out hears it in clear words.

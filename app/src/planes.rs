@@ -42,7 +42,7 @@ impl Pictures {
         READ.lock().unwrap_or_else(|e| e.into_inner()).entry(p).or_insert_with_key(|p| Arc::new(Self::open(p))).clone()
     }
     pub fn open(folder: &Path) -> Self {
-        let index: Value = std::fs::read(folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("{}/index.json: {e}", folder.display())).ok()).unwrap_or_default();
+        let index: Value = crate::system::read(&folder.join("index.json")).ok().and_then(|b| serde_json::from_slice(&b).map_err(|e| log::warn!("{}/index.json: {e}", folder.display())).ok()).unwrap_or_default();
         let mut all = Self::default();
         for (name, about) in index["pictures"].as_object().into_iter().flatten() {
             let Some((days, picture)) = Days::of(about).zip(picture(folder, name, about)) else { log::warn!("planes: {name} is not right"); continue };
@@ -96,11 +96,11 @@ fn tail_and_day(name: &str) -> Option<(&str, Date)> {
 }
 fn picture(folder: &Path, name: &str, about: &Value) -> Option<Picture> {
     let text = folder.join(format!("{name}.txt"));
-    if text.exists() { return Some(Picture { path: text, wide: 0., high: 0., marks: vec![], near: Match::Same }) }
+    if crate::system::there(&text) { return Some(Picture { path: text, wide: 0., high: 0., marks: vec![], near: Match::Same }) }
     let path = folder.join(format!("{name}.svg"));
     let n = |v: &Value| v.as_f64().map(|v| v as f32);
     let (wide, high) = (n(&about["size"][0])?, n(&about["size"][1])?);
-    if !path.exists() || wide <= 0. || high <= 0. { return None }
+    if !crate::system::there(&path) || wide <= 0. || high <= 0. { return None }
     let marks = about["marks"].as_array().into_iter().flatten().map(|m| Some(Mark {
         x: n(&m["x"])?, y: n(&m["y"])?, size: n(&m["size"])?, short: m["short"] == true,
         colour: u32::from_str_radix(m["colour"].as_str()?.trim_start_matches('#'), 16).ok()?,

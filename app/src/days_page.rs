@@ -5,6 +5,7 @@ use crate::days;
 impl App_ {
     /// The part of the page. It is there for every flight that is still to come, asked for or not.
     pub(super) fn last_days(&mut self, item: &str, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
+        if crate::guest::is() { return }
         let now = jiff::Timestamp::now();
         let Some(d) = self.data.as_ref().ok() else { return };
         let Some(r) = d.get(item).filter(|r| d.has_last_days(r, now)) else { return };

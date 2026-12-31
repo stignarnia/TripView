@@ -33,7 +33,7 @@ pub async fn around(tiles: Arc<dyn TileSource>, at: Spot) -> Result<Vec<(String,
     let mut wanted: Vec<(u32, u32)> = ((x - reach) as u32..=(x + reach) as u32).flat_map(|tx| ((y - reach) as u32..=(y + reach) as u32).map(move |ty| (tx, ty))).collect();
     let mut out: Vec<(String, Spot)> = vec![];
     // Four at a time, as the terms of OpenFreeMap say: one after another takes too long.
-    let mut busy = tokio::task::JoinSet::new();
+    let mut busy = crate::system::JoinSet::new();
     loop {
         while busy.len() < 4 && let Some((tx, ty)) = wanted.pop() {
             let tiles = tiles.clone();

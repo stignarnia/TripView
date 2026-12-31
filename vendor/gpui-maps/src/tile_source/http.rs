@@ -32,7 +32,10 @@ fn client_with_timeouts(connect: std::time::Duration, read_idle: std::time::Dura
     // `build` fails only if the TLS backend cannot initialise, which
     // `Client::new()` would panic on anyway; fall back to it so the
     // failure (if any) is the one it always was.
-    let builder = reqwest::Client::builder().user_agent(TILE_USER_AGENT);
+    let builder = reqwest::Client::builder();
+    // A browser names itself. Firefox takes a name given here for a header of ours, and asks the server first, which most refuse.
+    #[cfg(not(target_arch = "wasm32"))]
+    let builder = builder.user_agent(TILE_USER_AGENT);
     // The browser's fetch has no connect or idle timeout to set; the page's
     // own network stack applies its limits.
     #[cfg(not(target_arch = "wasm32"))]

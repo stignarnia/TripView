@@ -4,6 +4,8 @@ fn main() {}
 #[cfg(not(target_os = "android"))]
 fn main() {
     use gpui::*;
+    // `TRIP_GUEST=file`: a shared trip, as those it was sent to see it.
+    if let Some(f) = std::env::var_os("TRIP_GUEST") { std::fs::read(f).map_err(anyhow::Error::from).and_then(tripview::guest::begin).expect("a shared trip") }
     gpui_platform::application().with_assets(tripview::Icons).run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
         let (home, data) = folders();

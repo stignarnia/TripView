@@ -100,7 +100,7 @@ async fn hear_at_once(url: String, head: Option<(&'static str, String)>, left: &
     // Without the address: it may hold the key.
     let lost = |e: reqwest::Error| Trouble::Other(e.without_url().to_string());
     // The key must not follow a redirect to somewhere else.
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).user_agent("TripView").build().map_err(lost)?;
+    let client = crate::system::client(std::time::Duration::from_secs(25), false).map_err(lost)?;
     let mut ask = client.get(url);
     if let Some((k, v)) = head {
         if k == SHOPS[1].header { ask = ask.header("X-RapidAPI-Host", SHOPS[1].at.trim_start_matches("https://")) }

@@ -108,7 +108,6 @@ fn unseen(d: &Data) -> Vec<String> {
 /// One of every kind, with every field it can have.
 #[test]
 fn a_flight_with_only_its_day_shows_no_hour() {
-    let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("tripview-day-{}", std::process::id()));
     let mut s = Store::in_memory().unwrap();
     s.edit(|e| {
@@ -162,7 +161,6 @@ fn a_flight_added_late_is_looked_for_once() {
 }
 #[test]
 fn no_field_of_any_kind_stays_hidden() {
-    let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("tripview-all-{}", std::process::id()));
     let picture = Files::open(dir.join("files")).unwrap().put(b"picture").unwrap();
     let mut s = Store::in_memory().unwrap();
@@ -387,7 +385,6 @@ fn every_flight_has_its_plane() {
 #[test]
 #[ignore = "needs a folder with data"]
 fn nothing_in_this_data_stays_hidden() {
-    let _turn = crate::words::TURN.lock().unwrap_or_else(|e| e.into_inner());
     let f = PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap());
     let d = Data::from(&Store::open(&f.join("tripview.db")).unwrap(), f).unwrap();
     let u = unseen(&d); for x in u.iter().take(80) { println!("{x}") }
