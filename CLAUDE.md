@@ -105,8 +105,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 19 | Documents: add, sort, take away | page of an item |
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | settings, Cloudreve |
-| 26 | Calendar, clock, suggestions, currencies, stars and boxes of several lines | editing anything, and the + by hand |
-| 27 | Seat maps, a map ruled out by a seat, seat type and special seat filled in from the map or asked, and both in the statistics | seat field when editing a flight, statistics |
 
 ## Model
 
