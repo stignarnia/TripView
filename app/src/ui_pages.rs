@@ -302,7 +302,7 @@ impl App_ {
         for (key, name, value) in from.signs.iter().cloned() { stub.push(self.sign(&format!("stub {key}"), name, value, look, cx)) }
         let mine = riders.iter().find(|p| p.id == ME);
         if let Some(s) = mine.and_then(|m| m.seat.clone()) { stub.push(self.sign("seat", tr("Seat").into(), s, look, cx)) }
-        if let Some(c) = coach.or(mine.and_then(|m| m.facts.iter().find(|l| l.of[0].1.ends_with("/coach")).map(|l| l.value.clone()))) { stub.push(self.sign("coach", tr("Coach").into(), c, look, cx)) }
+        if let Some(c) = coach.or(mine.and_then(|m| m.facts.iter().find(|l| l.of.iter().any(|o| o.1.ends_with("/coach"))).map(|l| l.value.clone()))) { stub.push(self.sign("coach", tr("Coach").into(), c, look, cx)) }
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
         let next = next.map(|n| div().mt_3().flex().justify_center().text_lg().font_weight(FontWeight::BOLD).text_color(mix(BLUE, 0x8db4ffff, look.night)).child(n));

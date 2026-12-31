@@ -39,7 +39,7 @@ macro_rules! fields { ($($section:literal: $($who:ident $key:literal $name:liter
 
 /// Things said of one traveller on one item, under `people/<id>/…`.
 pub const TRAVELLER: &[Field] = fields! { "Travellers":
-    private "seat" "Seat" Code, private "seat_type" "Seat type" Text, private "coach" "Coach" Code, private "cabin" "Class" Text, private "ticket" "Ticket" Code,
+    private "seat" "Seat" Code, private "seat_type" "Seat type" Text, private "seat_special" "Special seat" Text, private "coach" "Coach" Code, private "cabin" "Class" Text, private "ticket" "Ticket" Code,
     private "loyalty" "Loyalty number" Code, private "boarding_pass" "Boarding pass" Of("file"), private "group" "Boarding group" Code;
 };
 

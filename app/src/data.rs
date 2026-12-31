@@ -256,14 +256,22 @@ impl Data {
         }
         Ok(all)
     }
-    /// What is special about the seat this person had, if anything. None if it is not known: only by the map of that very plane, never by that of a similar one. If several may be meant, what is true of all.
-    pub fn seat_is(&self, r: &Record, person: &str) -> Option<Vec<&'static str>> {
-        let seat = r.text(&format!("people/{person}/seat"))?;
-        let (all, seat) = (self.cabins(r, &[seat.into()]).ok()?, seats::typed(seat)?);
-        if all.is_empty() || all.iter().any(|c| c.1) { return None }
-        let each: Vec<_> = all.iter().map(|c| c.0.special(&seat)).collect();
-        Some(each[0].iter().copied().filter(|w| each.iter().all(|e| e.contains(w))).collect())
+    /// What the map of its plane says of a seat: window, middle or aisle, and what is special about it. And whether it is the map of that very plane, not of a similar one. If several may be meant, only what they agree on. `now` as for `cabins`.
+    pub fn by_map(&self, r: &Record, seat: &str, now: &[String]) -> (Option<&'static str>, Option<Vec<&'static str>>, bool) {
+        let (Some(seat), Ok(all)) = (seats::typed(seat), self.cabins(r, now)) else { return (None, None, false) };
+        if all.is_empty() || all.iter().any(|c| !c.0.has(&seat)) { return (None, None, false) }
+        let (kind, special) = (all[0].0.kind(&seat), all[0].0.special(&seat));
+        (kind.filter(|_| all.iter().all(|c| c.0.kind(&seat) == kind)), all.iter().all(|c| c.0.special(&seat) == special).then_some(special), !all.iter().any(|c| c.1))
     }
+    /// Without anyone looking at it, only the map of that very plane counts.
+    fn map_of(&self, r: &Record, person: &str) -> (Option<&'static str>, Option<Vec<&'static str>>) {
+        let now: Vec<String> = r.members("people").filter_map(|p| r.text(&format!("people/{p}/seat"))).map(String::from).collect();
+        r.text(&format!("people/{person}/seat")).map_or((None, None), |s| { let (kind, special, sure) = self.by_map(r, s, &now); if sure { (kind, special) } else { (None, None) } })
+    }
+    /// Window, middle or aisle: as the user said, else by the map. None if nobody knows.
+    pub fn seat_type(&self, r: &Record, person: &str) -> Option<String> { r.text(&format!("people/{person}/seat_type")).map(String::from).or_else(|| self.map_of(r, person).0.map(Into::into)) }
+    /// What is special about the seat, if anything: the same way.
+    pub fn seat_is(&self, r: &Record, person: &str) -> Option<Vec<&'static str>> { r.text(&format!("people/{person}/seat_special")).map(seats::meant).or_else(|| self.map_of(r, person).1) }
     fn cabins_of(&self, r: &Record) -> Aboard {
         if r.kind() != "flight" { return Ok(vec![]) }
         let who = |r: &Record| (self.flew(r).or_else(|| self.airline(r)).map(|f| f.brand.code.to_string()).or_else(|| Some(r.text("airline")?.strip_prefix("company:")?.into())), type_code(r).map(String::from));
@@ -581,6 +589,8 @@ impl Data {
         if is == Type::Money && let (Some(a), Some(c)) = (v["amount"].as_f64(), v["currency"].as_str().filter(|c| *c != crate::money::home(self))) && let Some(own) = self.day_of_price(r).and_then(|day| crate::money::in_own(self, a, c, day)) {
             value = format!("{own} ({value})");
         }
+        // A seat that has nothing special about it needs no line.
+        if key.ends_with("/seat_special") { if value == seats::NONE { return None } value = seats::told(&value) }
         let link = match is { Type::Link => v.as_str().filter(|v| v.starts_with("https://") || v.starts_with("http://")).map(Into::into), Type::Phone => Some(format!("tel:{}", value.replace(' ', ""))), Type::Email => Some(format!("mailto:{value}")), _ => None };
         Some(Line { name, value, link, of, ..Default::default() })
     }
@@ -658,9 +668,10 @@ impl Data {
     pub fn riders(&self, r: &Record) -> Vec<Rider> {
         r.members("people").map(|p| {
             let under = format!("people/{p}/"); let own = |k: &str| r.text(&format!("{under}{k}")).map(String::from);
-            let facts = r.fields().filter_map(|k| Some((k, k.strip_prefix(&under)?))).filter(|k| !["seat", "seat_type", "cabin"].contains(&k.1))
+            let mut facts: Vec<Line> = r.fields().filter_map(|k| Some((k, k.strip_prefix(&under)?))).filter(|k| !["seat", "seat_type", "cabin"].contains(&k.1))
                 .filter_map(|(k, short)| match TRAVELLER.iter().find(|t| t.key == short) { Some(t) => self.line(r, k, t.name, t.is), None => self.line(r, k, short, Type::Text) }).collect();
-            Rider { id: p.into(), name: self.person(p), seat: own("seat"), seat_type: own("seat_type"), cabin: own("cabin"), facts }
+            if own("seat_special").is_none() && let Some(all) = self.seat_is(r, p).filter(|a| !a.is_empty()) { facts.insert(0, Line { name: t("Special seat").into(), value: seats::told(&seats::kept(&all)), ..Default::default() }) }
+            Rider { id: p.into(), name: self.person(p), seat: own("seat"), seat_type: self.seat_type(r, p), cabin: own("cabin"), facts }
         }).collect()
     }
     /// How far along the whole of a way is.

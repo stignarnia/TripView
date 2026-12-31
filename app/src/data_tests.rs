@@ -450,6 +450,14 @@ fn a_seat_that_is_not_there_rules_the_map_out() {
     assert_eq!(at(&d, "1", &["40A".into()]), "40A false");
     let st = d.stats(ME, jiff::civil::date(2026, 1, 1), &Default::default());
     assert_eq!((st.mapped.len(), st.special.iter().map(|g| (g.name.as_str(), g.flights.len())).collect::<Vec<_>>().len()), (2, 3));
+    // Window, middle or aisle goes by the same map, and is asked where that is not sure.
+    let of = |d: &Data, i: &str| { let r = d.get(&format!("flight:{i}")).unwrap(); (d.seat_type(r, ME), d.seat_is(r, ME)) };
+    assert_eq!((of(&d, "1"), of(&d, "2"), of(&d, "3")), ((Some("window".into()), Some(vec!["More legroom", "Exit row", "Over the wing"])), (Some("aisle".into()), Some(vec![])), (None, None)));
+    assert_eq!(st.seats.iter().map(|g| g.flights.len()).sum::<usize>(), 2);
+    // What the user says counts in both, with a map and without.
+    s.edit(|e| { for (i, k, v) in [("1", "seat_type", "aisle"), ("1", "seat_special", "none"), ("3", "seat_type", "window"), ("3", "seat_special", "exit row")] { e.set(&format!("flight:{i}"), &format!("people/{ME}/{k}"), v)? } Ok(()) }).unwrap();
+    let d = data(&s); let st = d.stats(ME, jiff::civil::date(2026, 1, 1), &Default::default());
+    assert_eq!((of(&d, "1"), of(&d, "3"), st.mapped.len(), st.special.iter().map(|g| (g.name.as_str(), g.flights.len())).collect::<Vec<_>>()), ((Some("aisle".into()), Some(vec![])), (Some("window".into()), Some(vec!["Exit row"])), 3, vec![("Exit row", 1)]));
     s.edit(|e| e.set("flight:4", &format!("people/{ME}/seat"), "33C")).unwrap();
     assert_eq!(at(&data(&s), "3", &[]), "map, similar true");
 }

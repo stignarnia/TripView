@@ -1,6 +1,6 @@
 //! What the user corrects in a thing that is there already: its fields as they can be typed, and the steps to write what is not as it was.
 //! Only what was changed is written, so nothing that a service said is ever copied into the record.
-use crate::{add::{self, clock, day, set, tidy, words}, airlines, data::Data, edit::Step, live, same, track, words::{date, t}};
+use crate::{add::{self, clock, day, set, tidy, words}, airlines, seats, data::Data, edit::Step, live, same, track, words::{date, t}};
 use anyhow::Result;
 use jiff::{ToSpan, civil::Date};
 use serde_json::{Value, json};
@@ -9,7 +9,7 @@ use tripview_core::{Moment, Record, airports, kinds::{self, ME, Shape, TRAVELLER
 
 /// How a field is typed.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Part { Words, /** Several lines. */ Long, Number, Yes, /** One of a few words, kept in English. */ Pick(&'static [&'static str]), /** Of a moment: its day. */ Day, /** Its hour, if that is known. */ Hour, Date, Port, Place, Company, Booking, Money, /** Somebody who is not among the people yet. */ Someone }
+pub enum Part { Words, /** Several lines. */ Long, Number, Yes, /** One of a few words, kept in English. */ Pick(&'static [&'static str]), /** Any number of them. */ Several(&'static [&'static str]), /** Of a moment: its day. */ Day, /** Its hour, if that is known. */ Hour, Date, Port, Place, Company, Booking, Money, /** Somebody who is not among the people yet. */ Someone }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry { pub key: String, pub part: Part, pub name: String, pub section: String, /** As it was. */ pub was: String, pub text: String }
 impl Entry { pub fn changed(&self) -> bool { self.text.trim() != self.was.trim() } }
@@ -69,8 +69,15 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
         for p in people {
             put(&format!("people/{p}"), Part::Yes, &d.person(p), t("Travellers"), plain(r.get(&format!("people/{p}"))));
             // Seats, tickets and the like only where one rides along. A hotel and a rental have members too. What is there already can be corrected anywhere.
-            let fits = |key: &str| match key { "coach" => r.kind() == "train", "loyalty" => r.kind() != "activity", _ => !matches!(r.kind(), "stay" | "car" | "activity") };
-            if k.item { for f in TRAVELLER.iter().filter(|f| !matches!(f.is, Type::Of(_)) && (fits(f.key) || r.get(&format!("people/{p}/{}", f.key)).is_some_and(|v| !v.is_null()))) { let key = format!("people/{p}/{}", f.key); put(&key, picks(f.key).map_or(Part::Words, Part::Pick), t(f.name), t("Travellers"), plain(r.get(&key))) } }
+            let fits = |key: &str| match key { "coach" => r.kind() == "train", "seat_special" => r.kind() == "flight", "loyalty" => r.kind() != "activity", _ => !matches!(r.kind(), "stay" | "car" | "activity") };
+            if k.item { for f in TRAVELLER.iter().filter(|f| !matches!(f.is, Type::Of(_)) && (fits(f.key) || r.get(&format!("people/{p}/{}", f.key)).is_some_and(|v| !v.is_null()))) { let key = format!("people/{p}/{}", f.key);
+                // Both as the map of the plane has it, where nobody said otherwise.
+                let (part, was) = match f.key {
+                    "seat_type" => (Part::Pick(SEATS), d.seat_type(r, p).unwrap_or_default()),
+                    "seat_special" => (Part::Several(seats::SPECIAL), r.text(&key).map(String::from).or_else(|| d.seat_is(r, p).map(|a| seats::kept(&a))).unwrap_or_default()),
+                    _ => (picks(f.key).map_or(Part::Words, Part::Pick), plain(r.get(&key))),
+                };
+                put(&key, part, t(f.name), t("Travellers"), was) } }
         }
         put("someone", Part::Someone, t("New person"), t("Travellers"), String::new());
     }
@@ -79,6 +86,15 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
     out.sort_by_key(|e| order.iter().position(|s| *s == e.section));
     out
 }
+
+/// What the map of the plane says of the seats as they are typed now, by the field it is for: `people/<id>/seat_type` or `people/<id>/seat_special`. And whether it is the map of that very plane: that of a similar one is only proposed, and written once the user saves it.
+pub fn by_map(d: &Data, id: &str, all: &[Entry]) -> BTreeMap<String, (String, bool)> {
+    let Some(r) = d.get(id).filter(|r| r.kind() == "flight") else { return BTreeMap::new() };
+    let seats: Vec<(&str, String)> = all.iter().filter_map(|e| Some((e.key.strip_suffix("/seat")?, e.text.clone()))).collect();
+    let now: Vec<String> = seats.iter().map(|s| s.1.clone()).collect();
+    seats.iter().flat_map(|(who, seat)| { let (kind, special, sure) = d.by_map(r, seat, &now); [kind.map(|k| (format!("{who}/seat_type"), (k.to_string(), sure))), special.map(|s| (format!("{who}/seat_special"), (seats::kept(&s), sure)))] }).flatten().collect()
+}
+fn by_seat(key: &str) -> bool { key.ends_with("/seat_type") || key.ends_with("/seat_special") }
 
 type No = &'static str;
 struct Place { id: Option<String>, zone: Option<String> }
@@ -170,14 +186,22 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
     }
     for (key, m) in &moments { out.push(set(id, key, serde_json::to_value(m)?)) }
 
+    // What the map of that very plane says of a seat is not copied. If the seat is another, what was said of the old one goes.
+    let (map, moved_seat) = (by_map(d, id, all), changed.iter().any(|e| e.key.ends_with("/seat")));
+    for e in all.iter().filter(|e| by_seat(&e.key) && (e.changed() || moved_seat)) {
+        let (text, had) = (e.text.trim(), own.text(&e.key));
+        let new = Some(text).filter(|x| !x.is_empty() && map.get(&e.key).is_none_or(|m| m.0 != *x || !m.1));
+        if had != Some(text) && had != new { out.push(set(id, &e.key, new.map_or(Value::Null, |x| json!(x)))) }
+    }
+
     // What else there is.
     let mut airline = false;
-    for e in &changed {
+    for e in changed.iter().filter(|e| !by_seat(&e.key)) {
         let (key, text) = (e.key.as_str(), e.text.trim());
         match e.part {
             Part::Day | Part::Hour | Part::Port | Part::Place => {}
             Part::Words | Part::Long if key.starts_with('@') => {}
-            Part::Words | Part::Long | Part::Pick(_) => {
+            Part::Words | Part::Long | Part::Pick(_) | Part::Several(_) => {
                 let text = match key {
                     "number" if own.kind() == "flight" => tidy(text),
                     "aircraft" => live::plane_typed(text),
@@ -461,11 +485,38 @@ mod tests {
         assert_eq!(s.record("flight:1").unwrap().unwrap().text("note"), Some("one\nthree"));
     }
     #[test]
+    fn what_the_map_says_of_a_seat_is_shown_and_not_written() {
+        let mut s = store();
+        s.edit(|e| { for (k, v) in [("trip", json!("trip:1")), ("airline", json!("company:FR")), ("number", json!("FR 1")), ("aircraft", json!("Boeing 737-800 (B738)")), ("departs", json!({ "local": "2024-05-01T10:00", "zone": "Europe/Rome" }))] { e.set("flight:7", k, v)? } e.set("flight:7", &format!("people/{ME}"), true)?; e.set("flight:7", &format!("people/{ME}/seat"), "16A") }).unwrap();
+        let k = |f: &str| format!("people/{ME}/{f}"); let (seat, kind, special) = (k("seat"), k("seat_type"), k("seat_special"));
+        let shown = |s: &Store| { let d = data(s); let all = entries(&d, d.get("flight:7").unwrap()); [&kind, &special].map(|k| all.iter().find(|e| e.key == *k).unwrap().text.clone()) };
+        let own = |s: &Store| [&kind, &special].map(|k| s.record("flight:7").unwrap().unwrap().text(k).map(String::from));
+        assert_eq!(shown(&s), ["window", "more legroom, exit row, over the wing"]);
+        // Another seat, and what the map says of that: only the seat is written.
+        typed(&mut s, "flight:7", &[(&seat, Part::Words, "7c"), (&kind, Part::Pick(SEATS), "aisle"), (&special, Part::Several(seats::SPECIAL), "none")]).unwrap();
+        assert_eq!((shown(&s), own(&s)), (["aisle".into(), "none".into()], [None, None]));
+        // The user knows better, then agrees with the map again.
+        typed(&mut s, "flight:7", &[(&special, Part::Several(seats::SPECIAL), "more legroom")]).unwrap();
+        assert_eq!((shown(&s), own(&s)), (["aisle".into(), "more legroom".into()], [None, Some("more legroom".into())]));
+        typed(&mut s, "flight:7", &[(&special, Part::Several(seats::SPECIAL), "none")]).unwrap();
+        assert_eq!(own(&s), [None, None]);
+        // The map of a similar plane only proposes it, and what is saved is written.
+        s.edit(|e| e.set("flight:7", "aircraft", "Boeing 737 MAX 200 (B38M)")).unwrap();
+        let proposed = { let d = data(&s); by_map(&d, "flight:7", &entries(&d, d.get("flight:7").unwrap())) };
+        assert_eq!((shown(&s), proposed[&kind].clone(), proposed[&special].clone()), ([String::new(), String::new()], ("aisle".into(), false), ("none".into(), false)));
+        typed(&mut s, "flight:7", &[(&kind, Part::Pick(SEATS), "aisle"), (&special, Part::Several(seats::SPECIAL), "none")]).unwrap();
+        assert_eq!(own(&s), [Some("aisle".into()), Some("none".into())]);
+        s.edit(|e| { e.set("flight:7", "aircraft", "Boeing 737-800 (B738)")?; e.set("flight:7", &kind, Value::Null)?; e.set("flight:7", &special, Value::Null) }).unwrap();
+        // A seat that is not on the map: both are asked, and what is answered is written, the same as before too.
+        typed(&mut s, "flight:7", &[(&seat, Part::Words, "44C"), (&kind, Part::Pick(SEATS), "aisle"), (&special, Part::Several(seats::SPECIAL), "")]).unwrap();
+        assert_eq!((shown(&s), own(&s)), (["aisle".into(), String::new()], [Some("aisle".into()), None]));
+    }
+    #[test]
     fn a_hotel_has_no_seats() {
         let mut s = store();
         s.edit(|e| ["flight:9", "train:9", "stay:9", "car:9", "activity:9"].iter().try_for_each(|r| { e.set(r, "trip", "trip:1")?; e.set(r, &format!("people/{ME}"), true) })).unwrap();
         let asked = |s: &Store, id: &str| { let d = data(s); entries(&d, d.get(id).unwrap()).into_iter().filter_map(|e| e.key.strip_prefix(&format!("people/{ME}/")).map(String::from)).collect::<Vec<_>>().join(" ") };
-        assert_eq!(asked(&s, "flight:9"), "seat seat_type cabin ticket loyalty group");
+        assert_eq!(asked(&s, "flight:9"), "seat seat_type seat_special cabin ticket loyalty group");
         assert_eq!(asked(&s, "train:9"), "seat seat_type coach cabin ticket loyalty group");
         assert_eq!([asked(&s, "stay:9"), asked(&s, "car:9"), asked(&s, "activity:9")], ["loyalty", "loyalty", ""]);
         // What is there already is not hidden.

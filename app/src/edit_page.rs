@@ -1,9 +1,10 @@
 //! The page that corrects a thing: all its fields, as they are, to be typed over.
 use super::*;
-use crate::{correct::{self, Entry, Part}, pick, words::t};
+use crate::{correct::{self, Entry, Part}, pick, seats, words::t};
+use std::collections::BTreeMap;
 
 /// What is being corrected. It is made anew each time the page is opened.
-pub struct Editing { id: String, pub(super) all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, _listening: Vec<Subscription> }
+pub struct Editing { id: String, pub(super) all: Vec<(Entry, Option<Entity<Field>>)>, bad: Option<String>, /** What the map of the plane says of the seats that are typed. */ map: BTreeMap<String, (String, bool)>, _listening: Vec<Subscription> }
 impl Editing {
     /// The fields that are typed in, one after the other.
     pub fn fields(&self) -> impl Iterator<Item = &Entity<Field>> { self.all.iter().filter_map(|e| e.1.as_ref()) }
@@ -17,18 +18,34 @@ impl App_ {
         let Ok(d) = &self.data else { return };
         let Some(r) = d.get(id) else { return };
         let mut listening = vec![];
-        let all = correct::entries(d, r).into_iter().map(|e| {
-            let typed = !matches!(e.part, Part::Yes | Part::Pick(_));
+        let mut all: Vec<(Entry, Option<Entity<Field>>)> = correct::entries(d, r).into_iter().map(|e| {
+            let typed = !matches!(e.part, Part::Yes | Part::Pick(_) | Part::Several(_));
             let field = typed.then(|| { let (text, long) = (e.text.clone(), e.part == Part::Long); cx.new(|cx| if long { Field::tall(&text.replace(correct::LINE, "\n"), cx) } else { Field::new(&text, "", false, cx) }) });
             if let Some(f) = &field { listening.push(Self::listen(f, window, cx)) }
             (e, field)
         }).collect();
-        let e = Editing { id: id.into(), all, bad: None, _listening: listening };
+        let map = correct::by_map(d, id, &all.iter().map(|x| x.0.clone()).collect::<Vec<_>>());
+        for (x, _) in &mut all { if x.text.is_empty() && let Some(m) = map.get(&x.key) { x.text = m.0.clone() } }
+        let e = Editing { id: id.into(), all, bad: None, map, _listening: listening };
         self.crowd(e.people());
         self.editing = Some(e);
     }
     fn listen(f: &Entity<Field>, window: &Window, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } a.one_more(w, cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })
+        cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); if let Some(e) = &mut a.editing { e.bad = None; cx.notify() } a.follow_the_map(f, cx); a.one_more(w, cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.save_edits(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } })
+    }
+    /// Another seat is typed: what the map says of it is chosen below it, and can be changed there. Where the map does not know, it is asked.
+    fn follow_the_map(&mut self, f: &Entity<Field>, cx: &mut Context<Self>) {
+        let (Some(e), Ok(d)) = (&mut self.editing, &self.data) else { return };
+        let Some(who) = e.all.iter().find(|x| x.1.as_ref() == Some(f)).and_then(|x| x.0.key.strip_suffix("/seat")).map(String::from) else { return };
+        let now: Vec<Entry> = e.all.iter().map(|(x, f)| Entry { text: f.as_ref().map_or_else(|| x.text.clone(), |f| f.read(cx).text().to_string()), ..x.clone() }).collect();
+        let map = correct::by_map(d, &e.id, &now);
+        for (x, _) in &mut e.all {
+            let (new, old) = (map.get(&x.key), e.map.get(&x.key));
+            if new == old { continue }
+            // Of the others only what the map had chosen changes.
+            if new.is_some() && x.key.starts_with(&format!("{who}/")) || x.text == old.map_or("", |o| o.0.as_str()) { x.text = new.map(|n| n.0.clone()).unwrap_or_default() }
+        }
+        e.map = map;
     }
     /// Below a new traveller there is room for another, as soon as a name is begun.
     fn one_more(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -64,6 +81,7 @@ impl App_ {
         let Some(e) = self.editing.as_ref().filter(|e| e.id == id) else { return vec![] };
         let (all, bad): (Vec<_>, _) = (e.all.iter().map(|(e, f)| (e.clone(), f.clone())).collect(), e.bad.clone());
         for (x, f) in &all { if let Some(f) = f { let hint = match x.part { Part::Day | Part::Date => tr("1 March 2030"), Part::Hour => "9:05", Part::Port => "LIN", Part::Money => "120 EUR", _ => "" }; f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) } }
+        let map = e.map.clone();
         let on_trip = self.data.as_ref().ok().and_then(|d| d.get(id)?.text("trip").map(|_| d.trips.len() > 1)).unwrap_or(false);
         let buttons = |a: &mut Self, n: usize, cx: &mut Context<Self>| {
             let save = a.pill(Button::Pick(format!("save {n}")), tr("Save"), true, look, |a, w, cx| a.save_edits(w, cx), cx);
@@ -71,6 +89,7 @@ impl App_ {
             div().flex().flex_col().gap_2().children(bad.clone().map(|b| div().text_sm().text_color(rgb(0xe11d48)).child(b))).child(div().flex().gap_2().child(save).child(leave))
         };
         let kind = id.split(':').next().unwrap_or_default().to_string();
+        let named = |x: &Entry| match map.get(&x.key).filter(|m| m.0 == x.text) { Some((_, sure)) => format!("{} · {}", x.name, tr(if *sure { "From the seat map" } else { "From the map of a similar aircraft" })), None => x.name.clone() };
         let first = buttons(self, 0, cx);
         let mut out = vec![self.come(0, first)];
         let mut i = 0;
@@ -110,7 +129,20 @@ impl App_ {
                         let mut picks: Vec<String> = words.iter().map(|w| w.to_string()).collect();
                         if !x.was.is_empty() && !picks.contains(&x.was) { picks.push(x.was.clone()) }
                         let picks: Vec<_> = picks.into_iter().map(|w| { let on = x.text == w; let name = if x.key == "purpose" { t(&cap(&w)).to_string() } else { cap(t(&w)) }; self.pill(Button::Pick(format!("{} {w}", x.key)), &name, on, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = if on { String::new() } else { w.clone() }; cx.notify() }, cx) }).collect();
-                        inside = inside.child(div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(x.name.clone())).child(div().flex().flex_wrap().gap_2().children(picks)));
+                        inside = inside.child(div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(named(x))).child(button_rows(None, picks)));
+                    }
+                    (Part::Several(words), _) => {
+                        if let Some(h) = half.take() { inside = inside.child(h).children(under.take()) }
+                        let chosen = seats::meant(&x.text);
+                        // Where the map knows, taking all away is an answer too. Else it is none.
+                        let nothing = if map.contains_key(&x.key) { seats::NONE } else { "" };
+                        let picks: Vec<_> = words.iter().map(|w| {
+                            let on = chosen.contains(w);
+                            let then: Vec<&str> = words.iter().copied().filter(|o| if o == w { !on } else { chosen.contains(o) }).collect();
+                            let then = if then.is_empty() { nothing.into() } else { seats::kept(&then) };
+                            self.pill(Button::Pick(format!("{} {w}", x.key)), tr(w), on, look, move |a, _, cx| if let Some(e) = &mut a.editing { e.all[k].0.text = then.clone(); cx.notify() }, cx)
+                        }).collect();
+                        inside = inside.child(div().pt_2().child(div().text_xs().text_color(look.soft).pb_1().child(named(x))).child(button_rows(None, picks)));
                     }
                     (_, Some(f)) => {
                         // Two short ones stand beside each other: a day and its hour, or a gate and a terminal.

@@ -98,7 +98,7 @@ A `value` that is `null` is empty: show nothing.
 
 - **Times** are local to the place, with its time zone. Where only the day is known, `local` is a day alone: `2030-03-01`.
 - `departs` and `arrives` are as planned, `…_expected` as they are expected, `departed`, `took_off`, `landed` and `arrived` as they were. The delay is the difference: it is not in the file.
-- **Who is on it** is in fields of its own: `people/<person>` is `true`, `people/<person>/seat` is their seat.
+- **Who is on it** is in fields of its own: `people/<person>` is `true`, `people/<person>/seat` is their seat. `seat_type` (`window`, `middle`, `aisle`) and `seat_special` (such as `more legroom, exit row`, or `none` where the user took away what the map says) are there only where the user said it: else TripView takes them from the map of the plane.
 - `files/<document>` is `true` for each document. Its file is `files/<hash>`: the `id` without `file:`.
 - `booking` is the `id` of one in `bookings`.
 - What can be worked out is not in the files: durations, nights, distances, countdowns, what is next.

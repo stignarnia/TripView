@@ -51,7 +51,7 @@ pub struct Stats {
     pub lost: u64, pub worst: Option<Peak>,
     pub countries: Vec<Group>, pub airports: Vec<Group>, pub airlines: Vec<Group>, /// By who flew. Empty if that was always the one that sold it.
     pub operators: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
-    pub seats: Vec<Group>, pub cabins: Vec<Group>, /** Seats with something special, such as more legroom. */ pub special: Vec<Group>, /** Flights whose seat was found on the map of its plane. */ pub mapped: Flights, pub purposes: Vec<Group>,
+    pub seats: Vec<Group>, pub cabins: Vec<Group>, /** Seats with something special, such as more legroom. */ pub special: Vec<Group>, /** Flights of which it is known: by the map of the plane, or as the user said. */ pub mapped: Flights, pub purposes: Vec<Group>,
 }
 
 #[derive(Default)]
@@ -135,7 +135,7 @@ impl Data {
             if let Some(m) = model { models.add(id, m, m, "") }
             if let Some(a) = self.age(f) { s.age += a; s.aged.push(own()); peaks(&mut s.by_age, id, a) }
             if let Some(t) = f.text("registration") { tails.add(id, t, t, model.unwrap_or_default()) }
-            for (what, field) in [(&mut seats, "seat_type"), (&mut cabins, "cabin")] { if let Some(v) = f.text(&format!("people/{person}/{field}")) { let v = v.to_lowercase(); what.add(id, v.clone(), v, "") } }
+            for (what, v) in [(&mut seats, self.seat_type(f, person)), (&mut cabins, f.text(&format!("people/{person}/cabin")).map(String::from))] { if let Some(v) = v { let v = v.to_lowercase(); what.add(id, v.clone(), v, "") } }
             if let Some(all) = self.seat_is(f, person) { s.mapped.push(own()); for w in all { special.add(id, w, w, "") } }
             if let Some(p) = self.purpose(f) { why.add(id, p, p, "") }
 
