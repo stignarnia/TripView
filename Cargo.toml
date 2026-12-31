@@ -49,10 +49,9 @@ rustls-platform-verifier = "0.7" # the one reqwest uses: `trust` in lib.rs start
 # From their own repositories, at one commit.
 # glyphon: moved to wgpu 31, which no release has yet.
 glyphon = { git = "https://github.com/grovesNL/glyphon", rev = "8c1c2abdac42b08a4d835022809cd0be13d7fe06" }
-# gpui-mobile: our fork, branch `tripview`. It is their main (a6d4262) with our two pull requests, at github.com/itsbalamurali/gpui-mobile:
-# 133 keeps passwords and opens links and files, 134 tells where the fingers are. Once both are in a release, drop the line.
-# We use it under Apache-2.0, not GPL.
-gpui-mobile = { git = "https://github.com/stignarnia/gpui-mobile", rev = "1b927eaca3367ea677f15a41bb75b05f9ce76312" }
+# gpui-mobile: github.com/itsbalamurali/gpui-mobile, its main. The release on crates.io (0.1.0) has not yet what we sent them and they took in
+# (133: keeps passwords, opens links and files; 134: where the fingers are). Once a newer one is out, drop the line. We use it under Apache-2.0, not GPL.
+gpui-mobile = { git = "https://github.com/itsbalamurali/gpui-mobile", rev = "247d46235e3f5b09db8ef69c216d5ce3b354ce4e" }
 # Copies in `vendor/`, for we had to change them. The commit that added each holds it unchanged, without its examples,
 # tests, websites and iOS code: `git log -p vendor/` shows every change since. Keep their licence files. What is
 # changed in one under Apache-2.0 says so at the top of the file, as that licence asks.
