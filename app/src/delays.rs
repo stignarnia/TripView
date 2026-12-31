@@ -364,10 +364,10 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
         if let Some(p) = fresh("plane").filter(|p| p["tail"].as_str() == r.text("registration")) && let Some(m) = p["ready"].as_i64().and_then(|t| after(t, leaves)).filter(|m| *m <= ANOTHER) {
             let (a, b) = (p["from"].as_str().unwrap_or_default(), p["goal"].as_str());
             let text = match (p["down"] == true, b) {
-                (true, Some(b)) if b == from.code => say("Your plane has only just landed, and needs time before it can leave again", &[]),
+                (true, Some(b)) if b == from.code => say("Your aircraft has just landed and needs time to turn around", &[]),
                 (true, Some(b)) => say("Your plane is still in {}", &[&name(b)]),
-                (_, Some(b)) if b != from.code => say("Your plane is still on its way from {} to {}, and comes here only after that", &[&name(a), &name(b)]),
-                _ => say("Your plane is still on its way from {}", &[&name(a)]),
+                (_, Some(b)) if b != from.code => say("Your aircraft is still flying from {} to {}, then comes here", &[&name(a), &name(b)]),
+                _ => say("Your aircraft is still arriving from {}", &[&name(a)]),
             };
             out.push(Reason { part: "plane", sign: "flight", text, least: Some(m) })
         }
@@ -378,30 +378,30 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 let now_on = |k: &str| all.iter().copied().filter(|x| x["kind"] == k && x["from"].as_i64().is_some_and(|a| a <= at) && x["until"].as_i64().is_some_and(|z| z > at)).collect::<Vec<_>>();
                 let till = |all: &[&Value], last: bool| { let mut z: Vec<i64> = all.iter().filter_map(|x| if x["sure"] == true { x["until"].as_i64() } else { Some(i64::MAX) }).collect(); z.sort(); (if last { z.last() } else { z.first() }).copied().filter(|t| *t < i64::MAX).and_then(|t| after(t, plan)) };
                 let shut = now_on("closed");
-                if !shut.is_empty() { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at that hour", &[&name(port.code)]), least: till(&shut, true) }) }
-                else if all.iter().any(|x| x["kind"] == "closed" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at certain hours", &[&name(port.code)]), least: None }) }
+                if !shut.is_empty() { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at that time", &[&name(port.code)]), least: till(&shut, true) }) }
+                else if all.iter().any(|x| x["kind"] == "closed" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "warning", text: say("{} is closed at certain times", &[&name(port.code)]), least: None }) }
                 let off = now_on("runway");
                 let long: Vec<&str> = airports::about(port.code).map(|a| a.runways.iter().filter(|w| w.metres >= 1500).map(|w| w.name).collect()).unwrap_or_default();
                 let off: Vec<&Value> = off.into_iter().filter(|x| long.iter().any(|w| x["name"] == *w)).collect();
                 if shut.is_empty() && !off.is_empty() {
                     let mut names: Vec<&str> = off.iter().filter_map(|x| x["name"].as_str()).collect(); names.sort(); names.dedup();
                     // With no runway left nobody leaves, until the first is open again.
-                    if names.len() == long.len() { out.push(Reason { part: "notices", sign: "warning", text: say("Every runway of {} is closed at that hour", &[&name(port.code)]), least: till(&off, false) }) }
-                    else { out.push(Reason { part: "notices", sign: "warning", text: say("A runway of {} is closed at that hour: {}", &[&name(port.code), &names.join(", ")]), least: None }) }
+                    if names.len() == long.len() { out.push(Reason { part: "notices", sign: "warning", text: say("All runways at {} are closed at that time", &[&name(port.code)]), least: till(&off, false) }) }
+                    else { out.push(Reason { part: "notices", sign: "warning", text: say("Runway closed at {} at that time: {}", &[&name(port.code), &names.join(", ")]), least: None }) }
                 }
-                if !now_on("strike").is_empty() || all.iter().any(|x| x["kind"] == "strike" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "person", text: say("A strike is announced for {} or the sky around it", &[&name(port.code)]), least: None }) }
+                if !now_on("strike").is_empty() || all.iter().any(|x| x["kind"] == "strike" && x["at_times"] == true) { out.push(Reason { part: "notices", sign: "person", text: say("Strike announced at {} or in the surrounding airspace", &[&name(port.code)]), least: None }) }
                 for (kind, sign, _) in OTHERS {
                     let mine: Vec<&Value> = now_on(kind).into_iter().chain(all.iter().copied().filter(|x| x["kind"] == kind && x["at_times"] == true)).collect();
                     if mine.is_empty() || !counts(&said, kind, end == "from", port.code, at) { continue }
                     let mut names: Vec<&str> = mine.iter().filter_map(|x| x["name"].as_str()).filter(|n| !n.is_empty()).collect(); names.sort(); names.dedup();
                     let (town, names) = (name(port.code), names.join(", "));
                     let text = match kind {
-                        "fuel" => say("Fuel is short or missing in {}", &[&town]),
-                        "deice" => say("De-icing is limited or missing in {}, with snow or ice at that hour", &[&town]),
-                        "ils" => say("A landing system of {} is out of use or limited, with little to be seen at that hour: {}", &[&town, if names.is_empty() { "ILS" } else { &names }]),
-                        "atc" => say("Air traffic control of {} is limited at that hour", &[&town]),
-                        "airspace" => say("The sky over {} is closed at that hour", &[&town]),
-                        _ => say("A runway of {} is shorter at that hour: {}", &[&town, &names]),
+                        "fuel" => say("Fuel shortage at {}", &[&town]),
+                        "deice" => say("Limited de-icing at {}, with snow or ice expected", &[&town]),
+                        "ils" => say("Landing system limited at {}, with low visibility expected: {}", &[&town, if names.is_empty() { "ILS" } else { &names }]),
+                        "atc" => say("Reduced air traffic control at {} at that time", &[&town]),
+                        "airspace" => say("Airspace over {} closed at that time", &[&town]),
+                        _ => say("Shortened runway at {} at that time: {}", &[&town, &names]),
                     };
                     out.push(Reason { part: "notices", sign, text, least: None })
                 }
@@ -410,19 +410,19 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
         if let Some(b) = fresh("boards") {
             let of = |end: &str| Some((b[end]["least"].as_i64()?, b[end]["average"].as_i64()?));
             if let Some((least, average)) = of("from") {
-                if least >= LEAST { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: 9 flights of 10 leave at least so late now", &[&name(from.code)]), least: Some(least) }) }
-                else if average >= 30 { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: flights leave {} late now, on average", &[&name(from.code), &length(average as u64)]), least: None }) }
+                if least >= LEAST { out.push(Reason { part: "boards", sign: "clock", text: say("Congestion at {}: 9 out of 10 flights are leaving at least this late", &[&name(from.code)]), least: Some(least) }) }
+                else if average >= 30 { out.push(Reason { part: "boards", sign: "clock", text: say("Congestion at {}: departures are {} late on average", &[&name(from.code), &length(average as u64)]), least: None }) }
             }
-            if let Some((_, average)) = of("to").filter(|q| q.1 >= 30) { out.push(Reason { part: "boards", sign: "clock", text: say("Queues in {}: flights land {} late now, on average", &[&name(to.code), &length(average as u64)]), least: None }) }
+            if let Some((_, average)) = of("to").filter(|q| q.1 >= 30) { out.push(Reason { part: "boards", sign: "clock", text: say("Congestion at {}: arrivals are {} late on average", &[&name(to.code), &length(average as u64)]), least: None }) }
         }
         for h in fresh("held").and_then(|h| h["all"].as_array()).into_iter().flatten() {
             let (at, goes) = (h["at"].as_str().unwrap_or_default(), h["at"] == to.code);
             let average = h["average"].as_i64().map(|m| length(m as u64));
             let (text, least) = match (h["kind"].as_str().unwrap_or_default(), goes) {
-                ("stop", true) => (say("Air traffic control lets no flight leave for {} now", &[&name(at)]), h["until"].as_i64().and_then(|t| after(t, leaves))),
-                ("slow", true) => (match average { Some(m) => say("Air traffic control holds back flights to {}, by {} on average", &[&name(at), &m]), None => say("Air traffic control holds back flights to {}", &[&name(at)]) }, None),
-                ("leaving", false) => (say("Air traffic control holds back flights that leave {}", &[&name(at)]), h["least"].as_i64().filter(|m| *m >= LEAST)),
-                ("landing", true) => (say("Air traffic control holds back flights to {}", &[&name(at)]), None),
+                ("stop", true) => (say("Air traffic control has stopped departures to {}", &[&name(at)]), h["until"].as_i64().and_then(|t| after(t, leaves))),
+                ("slow", true) => (match average { Some(m) => say("Air traffic control is delaying flights to {} by {} on average", &[&name(at), &m]), None => say("Air traffic control is delaying flights to {}", &[&name(at)]) }, None),
+                ("leaving", false) => (say("Air traffic control is delaying departures from {}", &[&name(at)]), h["least"].as_i64().filter(|m| *m >= LEAST)),
+                ("landing", true) => (say("Air traffic control is delaying flights to {}", &[&name(at)]), None),
                 _ => continue,
             };
             out.push(Reason { part: "held", sign: "warning", text, least })
@@ -435,13 +435,13 @@ pub fn reasons(d: &Data, r: &Record, now: Timestamp) -> Vec<Reason> {
                 let words = words_at(&said, port.code, plan.as_second());
                 for (w, maybe) in words {
                     let (what, sign) = match w.as_str() { "thunder" => (t("Thunderstorm"), "bolt"), "ice" => (t("Freezing rain"), "snow"), "snow" => (t("Snow"), "snow"), "fog" => (t("Fog"), "cloud"), "low" => (t("Very low clouds"), "cloud"), _ => (t("Strong wind"), "wind") };
-                    let text = match (n, maybe) { (0, false) => say("{} where you leave from, at that hour", &[what]), (0, true) => say("{} at times where you leave from, at that hour", &[what]), (_, false) => say("{} where you land, at that hour", &[what]), _ => say("{} at times where you land, at that hour", &[what]) };
+                    let text = match (n, maybe) { (0, false) => say("At departure: {}", &[what]), (0, true) => say("Possible at departure: {}", &[what]), (_, false) => say("At arrival: {}", &[what]), _ => say("Possible at arrival: {}", &[what]) };
                     out.push(Reason { part: ["here", "there"][n], sign, text, least: None })
                 }
             }
             for w in fresh("warnings").and_then(|w| w["all"].as_array()).into_iter().flatten() {
                 let named = w["name"].as_str().unwrap_or_default();
-                out.push(Reason { part: "way", sign: "warning", text: if w["kind"] == "VA" { say("Volcanic ash on the way: {}", &[named]) } else { say("A tropical cyclone on the way: {}", &[named]) }, least: None })
+                out.push(Reason { part: "way", sign: "warning", text: if w["kind"] == "VA" { say("Volcanic ash on the route: {}", &[named]) } else { say("Tropical cyclone on the route: {}", &[named]) }, least: None })
             }
         }
     }

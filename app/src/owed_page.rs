@@ -11,14 +11,14 @@ pub(super) fn owed_card(d: &Data, all: &[Owed], missed: bool, look: Look, why: A
     let riders: Vec<_> = all.iter().filter_map(|o| d.get(&o.flight)).flat_map(|r| d.riders(r)).collect();
     let mut friends: Vec<_> = riders.iter().filter(|p| p.id != ME && p.id != tripview_core::kinds::UNNAMED).map(|p| p.name.clone()).collect();
     friends.sort(); friends.dedup();
-    let head = if riders.iter().any(|p| p.id == ME) { tr(if missed { "A connection was missed: you may be owed compensation. Ask the airline, unless the cause was out of its control" } else { "You may be owed compensation: ask the airline, unless the cause was out of its control" }).to_string() }
-        else if friends.is_empty() { tr(if missed { "A connection was missed: whoever was on board may be owed compensation, unless the cause was out of the airline's control" } else { "Whoever was on board may be owed compensation, unless the cause was out of the airline's control" }).into() }
-        else { let names = crate::words::and(&friends); say(if missed { "A connection was missed: {} may be owed compensation, to be asked of the airline, unless the cause was out of its control" } else { "{} may be owed compensation, to be asked of the airline, unless the cause was out of its control" }, &[&names]) };
+    let head = if riders.iter().any(|p| p.id == ME) { tr(if missed { "Missed connection: you may be entitled to compensation from the airline, unless the cause was outside its control" } else { "You may be entitled to compensation from the airline, unless the cause was outside its control" }).to_string() }
+        else if friends.is_empty() { tr(if missed { "Missed connection: passengers may be entitled to compensation, unless the cause was outside the airline's control" } else { "Passengers may be entitled to compensation, unless the cause was outside the airline's control" }).into() }
+        else { let names = crate::words::and(&friends); say(if missed { "Missed connection: {} may be entitled to compensation from the airline, unless the cause was outside its control" } else { "{} may be entitled to compensation from the airline, unless the cause was outside its control" }, &[&names]) };
     let rows = owed::best(d, all).into_iter().map(|o| {
         let said = owed::shown(d, &o);
         let mut notes = vec![];
-        if let Sum::Part(p) = o.sum { let p = format!("{p}%"); notes.push(if d.get(&o.flight).and_then(|r| d.share(r)).is_some() { say("{} of the price of this flight", &[&p]) } else { tr("Of the price of this flight, which is not in the booking").to_string() }) }
-        if let Some((_, Some(small))) = &said { notes.push(say("{} if it carries fewer than two million passengers a year", &[small])) }
+        if let Sum::Part(p) = o.sum { let p = format!("{p}%"); notes.push(if d.get(&o.flight).and_then(|r| d.share(r)).is_some() { say("{} of the price of this flight", &[&p]) } else { tr("Of the ticket price (not in your booking)").to_string() }) }
+        if let Some((_, Some(small))) = &said { notes.push(say("{} if the airline carries fewer than 2 million passengers a year", &[small])) }
         div().child(div().flex().items_start().justify_between().gap_3().child(div().flex_1().min_w_0().child(div().child(land_name(o.land))).child(div().text_xs().text_color(look.soft).child(o.law.name)))
             .child(div().flex_none().font_weight(FontWeight::BOLD).child(said.map_or("…".into(), |s| s.0))))
             .children(notes.into_iter().map(|n| div().text_xs().text_color(look.soft).child(n)))
@@ -49,7 +49,7 @@ impl App_ {
         let of = |l: &Law| owed.iter().find(|o| o.law.name == l.name);
         let best = owed::best(d, &owed);
         let (first, rest): (Vec<&Law>, Vec<&Law>) = LAWS.iter().filter(|l| of(l).is_some() || ends.iter().any(|a| l.is_of(a, day))).partition(|l| of(l).is_some());
-        let intro = div().text_sm().text_color(look.soft).child(tr("Each country has its own law. The airline owes nothing where the cause was out of its control. Sums are for each passenger, in your own currency on the day of the flight."));
+        let intro = div().text_sm().text_color(look.soft).child(tr("Rules vary by country. No compensation is due if the cause was outside the airline's control. Amounts are per passenger, in your currency at the exchange rate on the day of the flight."));
         let mut out = vec![intro.into_any_element()];
         let wins = |l: &Law| best.iter().any(|o| o.law.name == l.name);
         let (won, less): (Vec<&Law>, Vec<&Law>) = first.into_iter().partition(|l| wins(l));
@@ -65,7 +65,7 @@ impl App_ {
         };
         let host = law.site.split('/').nth(2).unwrap_or_default().trim_start_matches("www.");
         let source = div().id(law.name).cursor_pointer().flex().items_center().gap_1().text_xs().text_color(look.soft).hover(|s| s.text_color(rgba(ORANGE)))
-            .child(div().min_w_0().child(say("{} · read on {} at {}", &[law.name, &date(law.read), host]))).child(icon("open", 12., look.soft)).on_click(cx.listener(|_, _, _, cx| cx.open_url(law.site)));
+            .child(div().min_w_0().child(say("{} · checked on {} at {}", &[law.name, &date(law.read), host]))).child(icon("open", 12., look.soft)).on_click(cx.listener(|_, _, _, cx| cx.open_url(law.site)));
         let rows = law.rows.iter().enumerate().map(|(n, r)| {
             let place = r.inside.map(|i| tr(match (law.lands[0], i) { ("EU", true) => "Between these countries", (_, true) => "Domestic", _ => "International" }));
             let words = [place.map(Into::into), Some(when(law, r))].into_iter().flatten().collect::<Vec<String>>().join(" · ");
@@ -78,14 +78,14 @@ impl App_ {
                     .child(div().text_sm().font_weight(FontWeight::BOLD).when(on, |e| e.text_color(lit)).child(text)).when(!far.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).child(far)))
             });
             div().pt_2().child(div().pb_1().text_xs().text_color(look.soft).child(words)).child(div().flex().gap_1().children(boxes))
-                .children(r.small.map(|s| div().pt_1().text_xs().text_color(look.soft).child(say("{} if it carries fewer than two million passengers a year", &[&owed::worth(d, law, s, r.money, day).unwrap_or("…".into())]))))
+                .children(r.small.map(|s| div().pt_1().text_xs().text_color(look.soft).child(say("{} if the airline carries fewer than 2 million passengers a year", &[&owed::worth(d, law, s, r.money, day).unwrap_or("…".into())]))))
         });
-        let since = if law.late_since > law.since { say("Counted here for flights from {} on, and for delays from {} on", &[&date(law.since), &date(law.late_since)]) } else { say("Counted here for flights from {} on", &[&date(law.since)]) };
+        let since = if law.late_since > law.since { say("Applies to flights from {} and delays from {}", &[&date(law.since), &date(law.late_since)]) } else { say("Applies to flights from {}", &[&date(law.since)]) };
         div().mt_4().pt_3().border_t_1().border_color(look.line).flex().flex_col()
             .child(div().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().font_weight(FontWeight::BOLD).child(name)).child(right))
-            .child(source).when(owed.is_some() && !wins, |e| e.child(div().pt_1().text_sm().child(tr("It holds too, but gives less: one is paid only once")))).child(div().pt_1().text_sm().child(tr(law.who))).children(rows)
+            .child(source).when(owed.is_some() && !wins, |e| e.child(div().pt_1().text_sm().child(tr("Also applies, but pays less. You can only claim once.")))).child(div().pt_1().text_sm().child(tr(law.who))).children(rows)
             .child(div().pt_2().text_xs().text_color(look.soft).child(since))
-            .when(law.indexed, |e| e.child(div().text_xs().text_color(look.soft).child(say("The sums rise with prices every January, by the law itself: these are those of {}", &[&day.year().to_string()]))))
+            .when(law.indexed, |e| e.child(div().text_xs().text_color(look.soft).child(say("Amounts are adjusted for inflation every January. Shown: {}", &[&day.year().to_string()]))))
             .into_any_element()
     }
     /// `TRIP_SCRIPT=owed:<flight>`: the rules of every law, down to the last one. It asks nothing.

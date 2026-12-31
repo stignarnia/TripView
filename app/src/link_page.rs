@@ -128,8 +128,8 @@ impl App_ {
     pub(super) fn share_pill(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.data.as_ref().ok()?.get(SHARED).is_some_and(|r| r.get(trip).is_some()) { return None }
         let id = trip.to_string();
-        Some(self.pill(Button::Stat("share by link".into()), tr("Share by link"), false, look, move |a, w, cx| {
-            if a.cloud_now().is_none() { return a.say_so(tr("Sharing by link needs a Cloudreve as your server: sign in to it in the settings."), cx) }
+        Some(self.pill(Button::Stat("share by link".into()), tr("Share link"), false, look, move |a, w, cx| {
+            if a.cloud_now().is_none() { return a.say_so(tr("Sharing with a link requires Cloudreve. Set it up in Settings."), cx) }
             let Ok(file) = links::secret_name() else { return };
             a.wish(SHARED, vec![(id.clone(), json!({ "file": file }))], w, cx); a.tend(w, cx);
         }, cx))
@@ -137,25 +137,25 @@ impl App_ {
     pub(super) fn shared_card(&mut self, trip: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let said = self.data.as_ref().ok()?.get(SHARED)?.get(trip)?.clone();
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
-        let mut out = card(look).p_4().flex().flex_col().gap_2().child(div().font_weight(FontWeight::BOLD).child(tr("Shared by link")));
+        let mut out = card(look).p_4().flex().flex_col().gap_2().child(div().font_weight(FontWeight::BOLD).child(tr("Shared with a link")));
         let trouble = self.cloud.trouble.clone();
-        if said["over"] == true { out = out.child(soft(tr("The link is being taken back. Until your server can be reached, it still works."))) }
+        if said["over"] == true { out = out.child(soft(tr("Revoking link. It keeps working until TripView can reach your server."))) }
         else if let Some(link) = said["link"].as_str() {
             match links::page_for(link) {
                 Some(page) => {
-                    out = out.child(soft(tr("Whoever has this link sees where you go and when, gates and delays, on a map. No names, seats, bookings, prices, notes or documents. It follows the trip as your devices do.")));
+                    out = out.child(soft(tr("Anyone with this link can see the route, times, gates and delays on a map, with live updates. Names, seats, bookings, prices, notes and documents are not included.")));
                     let inside = div().py_1().text_sm().child(page.clone());
                     out = out.child(self.copyable("shared link", page.clone(), look, inside, cx));
                     let name = self.data.as_ref().ok().and_then(|d| d.trip(trip)).map(|t| t.name.clone()).unwrap_or_default();
                     let text: String = reqwest::Url::parse_with_params("https://wa.me/", [("text", format!("{name}: {page}"))]).map(Into::into).unwrap_or_default();
-                    let copy = { let p = page.clone(); self.pill(Button::Stat("copy shared".into()), tr("Copy the link"), true, look, move |a, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(p.clone())); a.say_so(tr("Link copied."), cx) }, cx) };
+                    let copy = { let p = page.clone(); self.pill(Button::Stat("copy shared".into()), tr("Copy link"), true, look, move |a, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(p.clone())); a.say_so(tr("Link copied."), cx) }, cx) };
                     let send = self.pill(Button::Stat("send shared".into()), "WhatsApp", false, look, move |_, _, cx| cx.open_url(&text), cx);
-                    let see = self.pill(Button::Stat("see shared".into()), tr("Look at it"), false, look, move |_, _, cx| cx.open_url(&page), cx);
+                    let see = self.pill(Button::Stat("see shared".into()), tr("Preview"), false, look, move |_, _, cx| cx.open_url(&page), cx);
                     out = out.child(div().flex().flex_wrap().gap_2().child(copy).child(send).child(see));
                 }
-                None => out = out.child(soft(tr("Your server is reached without https. A page on the internet may not read from it, so nobody else can see this trip."))),
+                None => out = out.child(soft(tr("Sharing requires a server with HTTPS."))),
             }
-        } else { out = out.child(soft(tr("The link is being made…"))) }
+        } else { out = out.child(soft(tr("Creating link…"))) }
         if let Some(t) = trouble { out = out.child(div().text_sm().text_color(rgb(0xe11d48)).child(t)) }
         if said["over"] != true {
             let (id, file) = (trip.to_string(), said["file"].clone());
@@ -187,29 +187,29 @@ impl App_ {
         if self.cloud.assistants.all.is_none() && !self.cloud.assistants.asking && self.script.is_none() { self.with_tokens(None, cx) }
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());
         let title = |t: &str| div().pt_5().pb_1().font_weight(FontWeight::BOLD).child(t.to_string());
-        let mut out = div().child(title(tr("Assistants"))).child(soft(tr("An assistant, such as Claude, can read your trips, people, places and documents on your server, and change nothing. It sees booking codes and notes too, but not your settings and keys.")));
+        let mut out = div().child(title(tr("AI assistants"))).child(soft(tr("Give an assistant such as Claude read-only access to your trips, people, places and documents, including booking codes and notes. Your settings and API keys are not shared.")));
         let mcp = c.base().join("api/v4/mcp").map(String::from).unwrap_or_default();
         match &self.cloud.assistants.all {
-            None => out = out.child(div().pt_2().child(soft(tr("Asking…")))),
+            None => out = out.child(div().pt_2().child(soft(tr("Loading…")))),
             Some(Err(e)) => { out = out.child(div().pt_2().text_color(rgb(0xe11d48)).child(e.clone())); out = out.child(div().pt_2().flex().child(self.pill(Button::Stat("ask tokens".into()), tr("Try again"), false, look, |a, _, cx| a.with_tokens(None, cx), cx))) }
             Some(Ok(all)) => {
-                let all: Vec<(String, String)> = all.iter().map(|t| (t.id.clone(), say("A key of {}", &[&crate::words::day(t.made.to_zoned_datetime(jiff::tz::TimeZone::system()).date())]))).collect();
+                let all: Vec<(String, String)> = all.iter().map(|t| (t.id.clone(), say("Key created on {}", &[&crate::words::day(t.made.to_zoned_datetime(jiff::tz::TimeZone::system()).date())]))).collect();
                 if let Some(key) = self.cloud.assistants.fresh.clone() {
-                    out = out.child(div().pt_2().child(soft(tr("Give the assistant this address and this key, as an MCP server. The key is shown only now. Press one to copy it."))));
+                    out = out.child(div().pt_2().child(soft(tr("Add this MCP server to your assistant. The key is shown only once. Tap to copy."))));
                     for (n, v) in [(tr("Address"), mcp), (tr("Key"), format!("Bearer {key}"))] { let inside = div().py_1().child(div().text_xs().text_color(look.soft).child(if n == tr("Key") { "Authorization" } else { n })).child(div().text_xs().child(v.clone())); out = out.child(self.copyable(&format!("mcp {n}"), v, look, inside, cx)); }
                 }
-                for (id, name) in all { let gone = self.pill(Button::Stat(format!("drop {id}")), tr("Take it back"), false, look, move |a, _, cx| a.with_tokens(Some(Some(id.clone())), cx), cx); out = out.child(div().pt_2().flex().items_center().justify_between().child(name).child(gone)) }
-                let more = self.pill(Button::Stat("make token".into()), tr("Let an assistant in"), false, look, |a, _, cx| a.with_tokens(Some(None), cx), cx);
+                for (id, name) in all { let gone = self.pill(Button::Stat(format!("drop {id}")), tr("Revoke"), false, look, move |a, _, cx| a.with_tokens(Some(Some(id.clone())), cx), cx); out = out.child(div().pt_2().flex().items_center().justify_between().child(name).child(gone)) }
+                let more = self.pill(Button::Stat("make token".into()), tr("Create access key"), false, look, |a, _, cx| a.with_tokens(Some(None), cx), cx);
                 out = out.child(div().pt_2().flex().child(more));
             }
         }
         let r = self.data.as_ref().ok().and_then(|d| d.get(LINKS)).cloned();
         let (on, link) = (links::is_on(r.as_ref()), links::told(r.as_ref(), "list", "link").map(String::from));
-        out = out.child(title(tr("Private link"))).child(soft(tr("For a program that cannot sign in, such as a widget of Claude on your phone. Whoever has this link can read all your trips, booking codes and notes included, and with a booking code anyone can change the booking. Give it to nobody.")));
-        if on { match link { Some(l) => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } None => out = out.child(div().pt_2().child(soft(tr("The link is being made…")))) } }
-        else if link.is_some() { out = out.child(div().pt_2().child(soft(tr("The link is being taken back. Until your server can be reached, it still works.")))) }
+        out = out.child(title(tr("Private link"))).child(soft(tr("For apps that cannot sign in, such as Claude widgets. Anyone with this link can read all your trips, including booking codes and notes. Do not share it.")));
+        if on { match link { Some(l) => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } None => out = out.child(div().pt_2().child(soft(tr("Creating link…")))) } }
+        else if link.is_some() { out = out.child(div().pt_2().child(soft(tr("Revoking link. It keeps working until TripView can reach your server.")))) }
         if let Some(t) = self.cloud.trouble.clone() { out = out.child(div().pt_2().text_color(rgb(0xe11d48)).child(t)) }
-        Some(out.child(div().pt_2().flex().child(self.pill(Button::Stat("private link".into()), tr(if on { "Take it back" } else { "Make a private link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
+        Some(out.child(div().pt_2().flex().child(self.pill(Button::Stat("private link".into()), tr(if on { "Revoke" } else { "Create private link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
             if !on { let Ok(p) = links::secret_name() else { return }; to.push(("list".into(), json!({ "path": p }))) }
             a.wish(LINKS, to, w, cx); a.tend(w, cx)
         }, cx))))

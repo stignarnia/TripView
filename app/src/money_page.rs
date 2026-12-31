@@ -7,7 +7,7 @@ impl App_ {
         let day_of = all.iter().find_map(|l| l.worth.as_ref().ok().map(|w| (w.day, w.by.clone())));
         (!all.is_empty()).then(|| card(look).flex().flex_col().gap_1().text_sm().children(all.into_iter().map(|l| div().flex().justify_between().gap_3()
             .child(div().min_w_0().truncate().child(format!("{} ({})", l.money.name(), l.money.code))).children(match l.worth { Ok(w) => Some(div().flex_none().font_weight(FontWeight::BOLD).child(w.text)), Err(crate::lacking::Why::Again) => Some(div().flex_none().text_color(look.soft).child("…")), Err(_) => None })))
-            .children(day_of.map(|(t, by)| div().pt_1().text_xs().text_color(look.soft).child(say("Worked out from the rates of {}, {}", &[&by, &date(t)])))))
+            .children(day_of.map(|(t, by)| div().pt_1().text_xs().text_color(look.soft).child(say("Based on {} exchange rates, {}", &[&by, &date(t)])))))
     }
     /// In which money the user counts.
     pub(super) fn home_money(&mut self, look: Look, cx: &mut Context<Self>) -> Div {
@@ -24,7 +24,7 @@ impl App_ {
         }
         let button = self.fold_button(id, n, open, part, look, move |a, _| if !a.chosen.unfolded.remove(&id) { a.chosen.unfolded.insert(id); }, cx);
         let name = money::called(&now).map(|m| format!("{} ({})", m.name(), m.code)).unwrap_or_default();
-        let inside = div().text_sm().child(div().font_weight(FontWeight::BOLD).child(name)).child(div().pt_1().pb_2().text_color(look.soft).child(tr("What the money of other countries is worth is told in this one."))).child(all).child(button);
+        let inside = div().text_sm().child(div().font_weight(FontWeight::BOLD).child(name)).child(div().pt_1().pb_2().text_color(look.soft).child(tr("Prices and exchange rates are shown in this currency."))).child(all).child(button);
         self.growing("money", true, inside, look, cx)
     }
 }

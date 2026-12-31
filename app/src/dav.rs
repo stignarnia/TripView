@@ -18,8 +18,8 @@ pub struct Works {
 pub fn address(text: &str) -> Result<reqwest::Url, Problem> {
     let text = text.trim();
     let whole = if text.contains("://") { text.to_string() } else { format!("https://{text}") };
-    let mut url: reqwest::Url = whole.parse().map_err(|_| no("This is not a web address."))?;
-    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none_or(str::is_empty) { return Err(no("This is not a web address.")) }
+    let mut url: reqwest::Url = whole.parse().map_err(|_| no("Invalid web address."))?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none_or(str::is_empty) { return Err(no("Invalid web address.")) }
     if !url.path().ends_with('/') { let p = format!("{}/", url.path()); url.set_path(&p) }
     Ok(url)
 }
@@ -45,7 +45,7 @@ pub async fn at_home(url: &reqwest::Url) -> bool {
     look_up(name.into()).await.is_ok_and(|all| all.iter().any(|a| is_local(a.ip())))
 }
 
-const OPEN: &str = "Without https, only a server in your own network can be used.";
+const OPEN: &str = "Servers outside your local network require HTTPS.";
 #[derive(Debug)]
 struct Open;
 impl std::fmt::Display for Open { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str(OPEN) } }
@@ -73,7 +73,7 @@ pub(crate) fn client(url: &reqwest::Url, limits: impl FnOnce(reqwest::ClientBuil
         if number(url).is_some_and(|ip| !may_be_open(ip)) { return Err(no(OPEN)) }
         b = b.no_proxy().dns_resolver(Arc::new(OnlyOwn));
     }
-    b.build().map_err(|e| Problem("The server cannot be reached.", e.to_string()))
+    b.build().map_err(|e| Problem("Could not reach the server.", e.to_string()))
 }
 /// A server without a login is told none: it may refuse an empty one.
 fn signed(r: reqwest::RequestBuilder, user: &str, password: &str) -> reqwest::RequestBuilder {
@@ -101,11 +101,11 @@ impl Server {
     pub fn url(&self) -> &str { self.url.as_str() }
 
     async fn ask(&self, method: &str, path: &str, more: impl FnOnce(reqwest::RequestBuilder) -> reqwest::RequestBuilder) -> Result<reqwest::Response, Problem> {
-        let url = self.url.join(path).map_err(|_| no("This is not a web address."))?;
+        let url = self.url.join(path).map_err(|_| no("Invalid web address."))?;
         let answer = match more(signed(self.client.request(Method::from_bytes(method.as_bytes()).unwrap(), url), &self.user, &self.password)).send().await { Ok(a) => a, Err(e) => return Err(unreached(&self.url, e).await) };
         match answer.status() {
-            StatusCode::UNAUTHORIZED => Err(no("The name or the password is wrong.")),
-            s if s.is_redirection() => Err(no("The server sends us to another address: use that one.")),
+            StatusCode::UNAUTHORIZED => Err(no("Wrong user name or password.")),
+            s if s.is_redirection() => Err(no("The server redirects to another address. Use that address instead.")),
             _ => Ok(answer),
         }
     }
@@ -118,7 +118,7 @@ impl Server {
         match answer.status() {
             StatusCode::MULTI_STATUS => listed(&answer.text().await.map_err(lost)?).map(Some),
             StatusCode::NOT_FOUND => Ok(None),
-            s => Err(Problem("This does not look like a WebDAV folder.", s.to_string())),
+            s => Err(Problem("This is not a WebDAV folder.", s.to_string())),
         }
     }
 
@@ -126,8 +126,8 @@ impl Server {
         if let Some(c) = &self.cloud { return c.make_folder(folder).await }
         match self.ask("MKCOL", &format!("{folder}/"), |r| r).await?.status() {
             s if s.is_success() || s == StatusCode::METHOD_NOT_ALLOWED => Ok(()), // the latter: another device was faster
-            StatusCode::NOT_FOUND | StatusCode::CONFLICT => Err(no("There is no such folder on the server.")),
-            s => Err(Problem("The folder can be read but not written.", s.to_string())),
+            StatusCode::NOT_FOUND | StatusCode::CONFLICT => Err(no("Folder not found on the server.")),
+            s => Err(Problem("TripView does not have permission to write to this folder.", s.to_string())),
         }
     }
 
@@ -137,7 +137,7 @@ impl Server {
         match answer.status() {
             StatusCode::OK => Ok(Some(answer.bytes().await.map_err(lost)?.to_vec())),
             StatusCode::NOT_FOUND => Ok(None),
-            s => Err(Problem("The server cannot be reached.", s.to_string())),
+            s => Err(Problem("Could not reach the server.", s.to_string())),
         }
     }
 
@@ -145,7 +145,7 @@ impl Server {
     pub async fn write(&self, path: &str, bytes: Vec<u8>) -> Result<Option<String>, Problem> {
         if let Some(c) = &self.cloud { return c.write(path, bytes).await }
         let answer = self.ask("PUT", path, |r| r.body(bytes)).await?;
-        if !answer.status().is_success() { return Err(Problem("The folder can be read but not written.", answer.status().to_string())) }
+        if !answer.status().is_success() { return Err(Problem("TripView does not have permission to write to this folder.", answer.status().to_string())) }
         Ok(answer.headers().get("ETag").and_then(|t| t.to_str().ok()).map(Into::into))
     }
 
@@ -162,7 +162,7 @@ impl Server {
         match answer.status() {
             s if s.is_success() => Ok(Some(answer.headers().get("ETag").and_then(|t| t.to_str().ok()).map(Into::into))),
             StatusCode::PRECONDITION_FAILED => Ok(None),
-            s => Err(Problem("The folder can be read but not written.", s.to_string())),
+            s => Err(Problem("TripView does not have permission to write to this folder.", s.to_string())),
         }
     }
 
@@ -172,7 +172,7 @@ impl Server {
         match self.ask("PUT", path, |r| r.header("If-None-Match", "*").body(bytes)).await?.status() {
             s if s.is_success() => Ok(true),
             StatusCode::PRECONDITION_FAILED => Ok(false),
-            s => Err(Problem("The folder can be read but not written.", s.to_string())),
+            s => Err(Problem("TripView does not have permission to write to this folder.", s.to_string())),
         }
     }
     /// It does not matter if it is gone already.
@@ -180,14 +180,14 @@ impl Server {
         if let Some(c) = &self.cloud { return c.remove(path).await }
         match self.ask("DELETE", path, |r| r).await?.status() {
             s if s.is_success() || s == StatusCode::NOT_FOUND => Ok(()),
-            s => Err(Problem("Files cannot be removed from the folder.", s.to_string())),
+            s => Err(Problem("TripView does not have permission to delete files in this folder.", s.to_string())),
         }
     }
 }
 
 /// Each server has its own prefix for the names, so only what follows it counts.
 fn listed(xml: &str) -> Result<Vec<Listed>, Problem> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| Problem("This does not look like a WebDAV folder.", e.to_string()))?;
+    let doc = roxmltree::Document::parse(xml).map_err(|e| Problem("This is not a WebDAV folder.", e.to_string()))?;
     let one = |r: roxmltree::Node| {
         let text = |name: &str| r.descendants().find(|n| n.tag_name().name() == name).and_then(|n| n.text()).map(str::trim).filter(|t| !t.is_empty());
         if r.descendants().any(|n| n.tag_name().name() == "collection") { return None }
@@ -199,12 +199,12 @@ fn listed(xml: &str) -> Result<Vec<Listed>, Problem> {
 
 /// No connection: Android only lets it time out when the permission is missing, so that is looked at here.
 pub(crate) async fn unreached(url: &reqwest::Url, e: reqwest::Error) -> Problem {
-    if !crate::home_allowed() && at_home(url).await { return no("Android does not let TripView into your local network. Allow it in the settings of the phone, under nearby devices.") }
+    if !crate::home_allowed() && at_home(url).await { return no("TripView cannot access your local network. Allow \"Nearby devices\" in the Android settings.") }
     lost(e)
 }
 pub(crate) fn lost(e: reqwest::Error) -> Problem {
     if std::iter::successors(e.source(), |e| (*e).source()).any(|e| e.is::<Open>()) { return no(OPEN) }
-    Problem("The server cannot be reached.", if e.is_timeout() { "timeout".into() } else { e.source().map_or(e.to_string(), |s| s.to_string()) })
+    Problem("Could not reach the server.", if e.is_timeout() { "timeout".into() } else { e.source().map_or(e.to_string(), |s| s.to_string()) })
 }
 
 /// Writes a small file there, tries to write it again, reads it and removes it.
@@ -214,27 +214,27 @@ pub async fn check(url: reqwest::Url, user: &str, password: &str) -> Result<Work
     let answer = match ask("PROPFIND", url.clone()).header("Depth", "0").send().await { Ok(a) => a.status(), Err(e) => return Err(unreached(&url, e).await) };
     match answer {
         StatusCode::MULTI_STATUS => {}
-        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(no("The name or the password is wrong.")),
-        StatusCode::NOT_FOUND => return Err(no("There is no such folder on the server.")),
-        s if s.is_redirection() => return Err(no("The server sends us to another address: use that one.")),
-        s => return Err(Problem("This does not look like a WebDAV folder.", s.to_string())),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(no("Wrong user name or password.")),
+        StatusCode::NOT_FOUND => return Err(no("Folder not found on the server.")),
+        s if s.is_redirection() => return Err(no("The server redirects to another address. Use that address instead.")),
+        s => return Err(Problem("This is not a WebDAV folder.", s.to_string())),
     }
-    let name = tripview_core::new_id("tripview-test").map_err(|e| Problem("The server cannot be reached.", e.to_string()))?.replace(':', "-");
-    let file = url.join(&name).map_err(|_| no("This is not a web address."))?;
+    let name = tripview_core::new_id("tripview-test").map_err(|e| Problem("Could not reach the server.", e.to_string()))?.replace(':', "-");
+    let file = url.join(&name).map_err(|_| no("Invalid web address."))?;
     let put = |text: &'static str| ask("PUT", file.clone()).header("If-None-Match", "*").body(text).send();
     let first = put("one").await.map_err(lost)?.status();
-    if !first.is_success() { return Err(Problem("The folder can be read but not written.", first.to_string())) }
+    if !first.is_success() { return Err(Problem("TripView does not have permission to write to this folder.", first.to_string())) }
     // From here on the file is there, so it is removed whatever happens.
     let rest = async {
         let again = put("two").await.map_err(lost)?.status();
         let back = ask("GET", file.clone()).send().await.map_err(lost)?.text().await.map_err(lost)?;
         let careful = again == StatusCode::PRECONDITION_FAILED;
-        if back != if careful { "one" } else { "two" } { return Err(no("The server does not give back what was written.")) }
+        if back != if careful { "one" } else { "two" } { return Err(no("The server returned different data than what was saved.")) }
         Ok(Works { careful })
     }.await;
     let gone = ask("DELETE", file.clone()).send().await.map_err(lost)?.status();
     let works = rest?;
-    if !gone.is_success() { return Err(Problem("Files cannot be removed from the folder.", name)) }
+    if !gone.is_success() { return Err(Problem("TripView does not have permission to delete files in this folder.", name)) }
     Ok(works)
 }
 
@@ -319,11 +319,11 @@ mod tests {
     #[test]
     fn each_problem_is_told_apart() {
         let at = Pretend::new(true, true).at;
-        assert_eq!(run(&at, "wrong").unwrap_err().0, "The name or the password is wrong.");
-        assert_eq!(run(&format!("{at}/other"), "secret").unwrap_err().0, "There is no such folder on the server.");
-        assert_eq!(run(&Pretend::new(true, false).at, "secret").unwrap_err().0, "The folder can be read but not written.");
-        assert_eq!(run("http://127.0.0.1:9/", "secret").unwrap_err().0, "The server cannot be reached.");
-        assert_eq!(run("ftp://example.org", "secret").unwrap_err().0, "This is not a web address.");
+        assert_eq!(run(&at, "wrong").unwrap_err().0, "Wrong user name or password.");
+        assert_eq!(run(&format!("{at}/other"), "secret").unwrap_err().0, "Folder not found on the server.");
+        assert_eq!(run(&Pretend::new(true, false).at, "secret").unwrap_err().0, "TripView does not have permission to write to this folder.");
+        assert_eq!(run("http://127.0.0.1:9/", "secret").unwrap_err().0, "Could not reach the server.");
+        assert_eq!(run("ftp://example.org", "secret").unwrap_err().0, "Invalid web address.");
         assert_eq!(address("cloud.example.org/dav").unwrap().as_str(), "https://cloud.example.org/dav/");
     }
     #[test]
@@ -335,7 +335,7 @@ mod tests {
             Server::new(url, user, password)?.write("a.txt", vec![1]).await
         });
         assert!(go("", "").is_ok());
-        assert_eq!(go("ann", "secret").unwrap_err().0, "The name or the password is wrong.");
+        assert_eq!(go("ann", "secret").unwrap_err().0, "Wrong user name or password.");
     }
     #[test]
     fn without_https_only_the_own_network_is_spoken_to() {

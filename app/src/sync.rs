@@ -105,7 +105,7 @@ async fn all<T: Send + 'static, F: Future<Output = Result<T, Problem>> + Send + 
     let (mut out, mut on, mut todo) = (vec![], tokio::task::JoinSet::new(), todo.into_iter());
     for f in todo.by_ref().take(at_once) { on.spawn(f); }
     while let Some(done) = on.join_next().await {
-        out.push(done.map_err(|e| Problem("The server cannot be reached.", e.to_string()))??);
+        out.push(done.map_err(|e| Problem("Could not reach the server.", e.to_string()))??);
         if let Some(f) = todo.next() { on.spawn(f); }
     }
     Ok(out)

@@ -160,7 +160,7 @@ impl App_ {
         }).collect();
         let sum = match most { Some(m) => div().text_2xl().text_color(late_colour(m, look)).child(format!("≥ {}", length(m as u64))),  None => div().text_2xl().text_color(amber(look)).child("+?") };
         div().flex().flex_col()
-            .child(div().pb_1().flex().items_center().justify_between().font_weight(FontWeight::BOLD).child(tr("The longest counts")).child(sum))
+            .child(div().pb_1().flex().items_center().justify_between().font_weight(FontWeight::BOLD).child(tr("The longest one applies")).child(sum))
             .children(lanes).child(chips(vec![chip(format!("< {}", length(LEAST as u64)), false, look), chip("A + B".into(), false, look), chip("max(A, B)".into(), true, look)])).into_any_element()
     }
     /// What the plane has to do before it can leave: each step begins where the one before it ends.
@@ -169,11 +169,11 @@ impl App_ {
         // `n`: which step, for the same may come twice. `here`: at the airport the flight leaves from.
         let mut sign = |n: usize, s: &str, here: bool| {
             let (sign, text) = match s {
-                "fly" => ("flight", tr("The flight of the plane before yours. It cannot land sooner: a straight line, at 900 km/h or more.")),
-                "turn" if here => ("sync", tr("Turnaround: passengers off, cleaning, fuel, passengers on, and out to the runway. Counted as fast as it usually gets for this type of plane.")),
-                "turn" => ("sync", tr("It goes elsewhere first: it has to turn around there before it flies to you.")),
-                "taxi" => ("takeoff", tr("From the gate to the runway. It is taken off again, for your time is that of leaving the gate.")),
-                _ => ("clock", tr("When it can leave the gate, at the earliest. What lies past the blue line is the delay.")),
+                "fly" => ("flight", tr("Your aircraft's previous flight. Earliest possible landing, on a direct route at 900 km/h or more.")),
+                "turn" if here => ("sync", tr("Turnaround: disembarking, cleaning, refuelling, boarding and taxi. Based on the fastest usual time for this aircraft type.")),
+                "turn" => ("sync", tr("The aircraft makes another stop before flying to you.")),
+                "taxi" => ("takeoff", tr("Taxi time, subtracted because your departure time is when the aircraft leaves the gate.")),
+                _ => ("clock", tr("Earliest possible departure from the gate. Anything past the blue line is delay.")),
             };
             self.hint(&format!("{n} {s}"), sign, text, look, cx)
         };
@@ -287,6 +287,6 @@ impl App_ {
         all.push(row("warning", "SkyLink · NOTAM", vec![0., f(NEAR)], "2 ×".into()));
         all.push(row("clock", "SkyLink", ticks(NEAR, 3600), length(60)));
         all.push(marks(vec![mark(0.03, "−6 h".into()), mark(f(NEAR), "−2 h".into()), div().absolute().left(at_(1.)).ml(px(-9.)).child(icon("takeoff", 16., look.soft))]));
-        part("calendar", tr("When it is looked at"), "", div(), all, look)
+        part("calendar", tr("When it is checked"), "", div(), all, look)
     }
 }

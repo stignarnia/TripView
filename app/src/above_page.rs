@@ -63,7 +63,7 @@ impl App_ {
                     if a.seen.turn != turn { return false }
                     match got {
                         Ok(t) => if a.seen.now.as_ref().is_none_or(|c| c.times != t) { a.seen.now = Some(Arc::new(Clouds::new(t))); a.lay(cx); cx.notify() },
-                        Err(e) => { log::warn!("clouds: {e}"); if !told { told = true; a.say_so(tr("The pictures of the clouds cannot be had now. They are asked for again by themselves."), cx) } }
+                        Err(e) => { log::warn!("clouds: {e}"); if !told { told = true; a.say_so(tr("Cloud images are unavailable right now. TripView will retry automatically."), cx) } }
                     }
                     true
                 });
@@ -77,7 +77,7 @@ impl App_ {
     pub(super) fn cloud_hour(&self, look: Look) -> Option<Div> {
         let Times { near, far } = &self.seen.now.as_ref().filter(|_| self.seen.clouds)?.times;
         let hour = |t: &String| t.parse::<jiff::Timestamp>().ok().map(|t| jiff::tz::TimeZone::system().to_datetime(t).strftime("%H:%M").to_string());
-        let text = say("Clouds at {} · {} beyond Europe and Africa", &[&hour(near)?, &hour(far)?]);
+        let text = say("Clouds at {} · {} outside Europe and Africa", &[&hour(near)?, &hour(far)?]);
         Some(div().px_3().py_1().rounded_full().bg(look.card).border_1().border_color(look.line).text_xs().text_color(look.text).child(text))
     }
     pub(super) fn see_buttons(&mut self, look: Look, cx: &mut Context<Self>) -> Div {

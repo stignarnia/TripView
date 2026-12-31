@@ -41,20 +41,20 @@ pub const LOGOS: &str = include_str!("../../logos/LICENSE");
 /// What is not a library: what it is, whose it is and under what, and where it is from.
 pub const THANKS: &[(&str, &str, &str)] = &[
     ("Maps", "© OpenStreetMap contributors, ODbL · © OpenMapTiles, CC BY 4.0 · OpenFreeMap", "https://www.openstreetmap.org/copyright"),
-    ("Pictures of planes", "Their shapes after the makers' own drawings, or after those by Julien Scavini, CC BY-SA 3.0: each picture says which. All under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    ("Aircraft illustrations", "Based on manufacturer drawings or on drawings by Julien Scavini (CC BY-SA 3.0), as noted in each image. Licensed under CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
     ("Weather", crate::weather::CREDIT, crate::weather::SITE),
-    ("Forecasts for airports, ash and cyclones", "Aviation Weather Center, NOAA, public domain", "https://aviationweather.gov"),
-    ("Flights held back in the United States", "Federal Aviation Administration", "https://nasstatus.faa.gov"),
+    ("Airport forecasts, volcanic ash and cyclones", "Aviation Weather Center, NOAA, public domain", "https://aviationweather.gov"),
+    ("US air traffic delays", "Federal Aviation Administration", "https://nasstatus.faa.gov"),
     ("Signs", "Material Design Icons, Google, Apache-2.0", "https://github.com/google/material-design-icons"),
-    ("Letters", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),
+    ("Fonts", "Inter, The Inter Project Authors, SIL Open Font License 1.1", "https://github.com/rsms/inter"),
     ("Airports", "OurAirports, public domain", "https://ourairports.com/data/"),
-    ("Where flights go", "Virtual Radar Server, CC0", "https://github.com/vradarserver/standing-data"),
+    ("Flight routes", "Virtual Radar Server, CC0", "https://github.com/vradarserver/standing-data"),
     ("Time zones of airports", "timezone-boundary-builder, from OpenStreetMap, ODbL", "https://github.com/evansiroky/timezone-boundary-builder"),
-    ("Outlines of the continents", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
+    ("Continent outlines", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
     ("Hand baggage", crate::bags::CREDIT, crate::bags::SITE),
-    ("What money is worth", crate::money::CREDIT, crate::money::SITE),
-    ("Prices in Israel, by which its compensation rises", crate::owed::PRICES, "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx"),
-    ("Names of countries and of their money", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),
+    ("Exchange rates", crate::money::CREDIT, crate::money::SITE),
+    ("Israeli inflation data for compensation amounts", crate::owed::PRICES, "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx"),
+    ("Country and currency names", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),
 ];
 
 #[cfg(test)]

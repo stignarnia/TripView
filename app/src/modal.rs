@@ -15,7 +15,7 @@ const WIDE: f32 = 580.;
 impl App_ {
     /// Its title and what is in it. None: there is nothing to say.
     fn modal_of(&mut self, about: &About, look: Look, cx: &mut Context<Self>) -> Option<(String, Vec<AnyElement>)> {
-        match about { About::Delay(flight) => Some((tr("What may delay it").into(), self.how_late(flight, look, cx)?)),
+        match about { About::Delay(flight) => Some((tr("Possible delays").into(), self.how_late(flight, look, cx)?)),
             About::Owed(flight, way) => Some((tr("Compensation").into(), self.how_owed(flight, *way, look, cx)?)),
             About::Invite => Some((tr("Connect a new device").into(), self.invite_window(look, cx))),
             About::Join => Some((tr("Connect to another device").into(), self.join_window(look, cx))) }

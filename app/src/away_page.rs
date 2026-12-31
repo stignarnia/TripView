@@ -51,7 +51,7 @@ impl App_ {
                 let came = match got { Ok((n, bad)) => { for t in bad { log::warn!("{}: {}", t.file, t.why); a.fetching.bad.insert(t.file, Instant::now()); } n } Err(e) => { log::warn!("documents: {e:#}"); a.fetching.bad.extend(ids.iter().map(|i| (i.clone(), Instant::now()))); 0 } };
                 if came > 0 { a.show_again(window, cx); if matches!(a.page, Page::Item(_)) && a.shown.track.is_none() { a.open_track(); a.chart_map(window, cx) } }
                 if let Some(o) = a.fetching.open.take_if(|o| ids.contains(o)) {
-                    if a.fetching.bad.contains_key(&o) { a.say_so(tr("This document is on the server, which cannot be reached now."), cx) } else { a.open_paper(&o, window, cx) }
+                    if a.fetching.bad.contains_key(&o) { a.say_so(tr("This document is only on your server, which cannot be reached right now."), cx) } else { a.open_paper(&o, window, cx) }
                 }
                 cx.notify();
             });
@@ -63,7 +63,7 @@ impl App_ {
         match d.open(id) {
             Ok(Some(p)) => cx.open_with_system(&p),
             Ok(None) if self.sync.server.is_some() => { self.fetching.bad.remove(id); self.fetching.open = Some(id.into()); self.fetch_files(vec![id.into()], window, cx) }
-            Ok(None) => self.say_so(tr("This document is not on this device."), cx),
+            Ok(None) => self.say_so(tr("This document is not available on this device."), cx),
             Err(e) => log::error!("{e:#}"),
         }
     }
@@ -85,7 +85,7 @@ impl App_ {
     /// In place of a trip that is still on the server.
     pub(super) fn away_trip(&mut self, year: &str, dates: String, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let bad = self.sync.server.is_none() || self.sync.bad.is_some() && !self.sync.busy;
-        let text = if bad { say("This trip is on your server, with the rest of {}. The server cannot be reached now.", &[year]) } else { say("Fetching {} from your server…", &[year]) };
+        let text = if bad { say("This trip from {} is only on your server, which cannot be reached right now.", &[year]) } else { say("Downloading {}…", &[year]) };
         let y = year.to_string();
         let again = bad.then(|| self.pill(Button::Stat("fetch year".into()), tr("Try again"), true, look, move |a, w, cx| a.bring(vec![y.clone()], w, cx), cx));
         vec![self.come(0, div().px_1().text_color(look.soft).text_sm().child(dates)), self.come(1, card(look).p_4().flex().flex_col().gap_3().text_sm().child(text).children(again.map(|p| div().flex().child(p))))]
@@ -96,26 +96,26 @@ impl App_ {
         if all.is_empty() { return None }
         let held = self.store.as_ref().and_then(|s| s.held().ok()).unwrap_or_default();
         let coming = self.sync.busy && all.iter().all(|y| held.contains(y));
-        let text = say(if coming { "Fetching from your server: {}" } else { "On your server and not on this device: {}" }, &[&all.join(", ")]);
-        let go = (!coming).then(|| self.pill(Button::Stat("fetch years".into()), tr("Fetch them"), true, look, move |a, w, cx| a.bring(all.clone(), w, cx), cx));
+        let text = say(if coming { "Downloading: {}" } else { "Only on your server: {}" }, &[&all.join(", ")]);
+        let go = (!coming).then(|| self.pill(Button::Stat("fetch years".into()), tr("Download"), true, look, move |a, w, cx| a.bring(all.clone(), w, cx), cx));
         Some(card(look).p_3().flex().items_center().gap_3().text_sm().child(div().flex_1().min_w_0().child(text)).children(go))
     }
 
     /// In the settings: whether this device keeps everything, and a button that makes room.
     pub(super) fn keeping(&mut self, look: Look, cx: &mut Context<Self>) -> Div {
         let all = self.store.as_ref().is_some_and(|s| s.keeps_all().unwrap_or(false));
-        let which = self.choice(vec![("Everything", all), ("Only what I open", !all)], look, |a, i, w, cx| {
+        let which = self.choice(vec![("Everything", all), ("Upcoming trips only", !all)], look, |a, i, w, cx| {
             if let Some(s) = &a.store && let Err(e) = s.keep_all(i == 0) { log::error!("{e:#}") }
             (a.sync.looked, a.sync.more) = (None, true); a.sync_now(w, cx); cx.notify()
         }, cx);
-        let free = (!all).then(|| { let busy = self.fetching.freeing; self.pill(Button::Stat("make room".into()), tr(if busy { "Making room…" } else { "Make room" }), false, look, |a, w, cx| a.make_room(w, cx), cx) });
-        div().pt_4().child(div().pb_2().text_color(look.soft).child(tr("What this device keeps. Trips to come are always here. Past years and their documents can stay on the server, and come when you open them."))).child(which)
-            .children(free.map(|f| div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().text_color(look.soft).child(tr("Takes past years off this device, but only what the server has in full."))).child(f)))
+        let free = (!all).then(|| { let busy = self.fetching.freeing; self.pill(Button::Stat("make room".into()), tr(if busy { "Freeing up space…" } else { "Free up space" }), false, look, |a, w, cx| a.make_room(w, cx), cx) });
+        div().pt_4().child(div().pb_2().text_color(look.soft).child(tr("Storage on this device. Upcoming trips are always available offline. Past trips and documents can stay on the server and download when you open them."))).child(which)
+            .children(free.map(|f| div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().text_color(look.soft).child(tr("Removes past trips from this device. They stay on your server."))).child(f)))
     }
     fn make_room(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.fetching.freeing || self.script.is_some() { return }
-        let Some(server) = self.sync.server.clone() else { return self.say_so(tr("Your devices do not meet yet: enter a server in the settings."), cx) };
-        if self.sync.busy || self.sync.dirty { self.sync_now(window, cx); return self.say_so(tr("Your devices are meeting now. Try again in a moment."), cx) }
+        let Some(server) = self.sync.server.clone() else { return self.say_so(tr("Sync is not set up. Add a server in Settings."), cx) };
+        if self.sync.busy || self.sync.dirty { self.sync_now(window, cx); return self.say_so(tr("Sync in progress. Try again in a moment."), cx) }
         let (folder, today) = (self.folder.join("files"), sync::today());
         let shared = server.is_shared();
         let Some(s) = &mut self.store else { return };
@@ -130,8 +130,8 @@ impl App_ {
                 let Some(s) = &mut a.store else { return };
                 let done = match sure { Ok(Ok(l)) => tripview_core::Files::open(folder).and_then(|f| sync::free(s, &f, &url, shared, l, today)).map_err(|e| format!("{e:#}")), Ok(Err(p)) => Err(format!("{} {}", tr(p.0), p.1)), Err(e) => Err(e.to_string()) };
                 match done {
-                    Ok(bytes) => { a.show_again(window, cx); a.say_so(&say("Room made: {} MB of documents, and the years they belong to.", &[&format!("{:.1}", bytes as f64 / 1e6)]), cx) }
-                    Err(e) => a.say_so(&say("That did not work: {}", &[e.trim()]), cx),
+                    Ok(bytes) => { a.show_again(window, cx); a.say_so(&say("Freed {} MB.", &[&format!("{:.1}", bytes as f64 / 1e6)]), cx) }
+                    Err(e) => a.say_so(&say("Something went wrong: {}", &[e.trim()]), cx),
                 }
                 cx.notify();
             });

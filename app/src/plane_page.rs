@@ -38,7 +38,7 @@ fn plain(t: &str) -> String { t.chars().filter(char::is_ascii_alphanumeric).coll
 impl App_ {
     pub(super) fn where_pill(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let (id, busy) = (item.to_string(), self.live.following.as_deref() == Some(item));
-        self.pill(Button::Stat("where".into()), tr(if busy { "Looking for the plane…" } else { "Where the plane is" }), true, look, move |a, w, cx| a.follow_the_plane(&id, w, cx), cx).into_any_element()
+        self.pill(Button::Stat("where".into()), tr(if busy { "Locating aircraft…" } else { "Where the plane is" }), true, look, move |a, w, cx| a.follow_the_plane(&id, w, cx), cx).into_any_element()
     }
     /// `TRIP_SCRIPT=where:<flight>`: its page, then the button. Only on a copy of the data.
     pub(super) fn play_where(&mut self, one: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
@@ -48,7 +48,7 @@ impl App_ {
     fn follow_the_plane(&mut self, item: &str, window: &Window, cx: &mut Context<Self>) {
         if self.live.following.is_some() { return }
         let Some(d) = self.data.as_ref().ok() else { return };
-        let Some(tail) = d.get(item).and_then(|r| r.text("registration")).map(String::from) else { return self.say_so(tr("Nobody has said yet which plane will fly it."), cx) };
+        let Some(tail) = d.get(item).and_then(|r| r.text("registration")).map(String::from) else { return self.say_so(tr("Aircraft not assigned yet."), cx) };
         let hex = live::SERVICES.iter().find_map(|s| d.get(&live::answer_id(item, s))?.get("answer")?["hex"].as_str().map(str::to_lowercase)).filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
         let (item, runtime) = (item.to_string(), self.runtime.clone());
         self.live.following = Some(item.clone()); cx.notify();
@@ -60,8 +60,8 @@ impl App_ {
                 if a.page != Page::Item(item) { return }
                 match got {
                     Ok(Some(f)) => a.open_flown(f, window, cx),
-                    Ok(None) => a.say_so(tr("adsb.lol has not heard this plane fly in the last day."), cx),
-                    Err(e) => { log::warn!("the plane of a flight: {e}"); a.say_so(tr("Where the plane is: the service did not answer."), cx) }
+                    Ok(None) => a.say_so(tr("No position data for this aircraft in the last 24 hours."), cx),
+                    Err(e) => { log::warn!("the plane of a flight: {e}"); a.say_so(tr("Aircraft position: no response from the service."), cx) }
                 }
             });
         }).detach();

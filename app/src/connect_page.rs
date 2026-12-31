@@ -36,7 +36,7 @@ impl App_ {
             let done = runtime.spawn(async move {
                 if let Some(f) = old { connect::withdraw(&server, &f).await? }
                 let i = connect::invite(&server, jiff::Timestamp::now()).await?;
-                let p = connect::picture(&i.code).map_err(|e| dav::Problem("The secret could not be made.", e.to_string()))?;
+                let p = connect::picture(&i.code).map_err(|e| dav::Problem("Could not create the QR code.", e.to_string()))?;
                 Ok::<_, dav::Problem>((i, p))
             }).await;
             let file = this.update(cx, |a, cx| {
@@ -82,11 +82,11 @@ impl App_ {
     }
     pub(super) fn invite_window(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
-        if self.connect.taken { return vec![div().py_6().text_center().font_weight(FontWeight::BOLD).text_color(rgb(0x16a34a)).child(tr("The new device has it. This secret is used up.")).into_any_element(), self.again(look, cx)] }
-        let mut out = vec![soft(tr("On the new device, open TripView and go to Settings, Sync, “Connect to another device”. Scan this code there, or paste the secret.")).into_any_element()];
+        if self.connect.taken { return vec![div().py_6().text_center().font_weight(FontWeight::BOLD).text_color(rgb(0x16a34a)).child(tr("Device connected. This QR code can no longer be used.")).into_any_element(), self.again(look, cx)] }
+        let mut out = vec![soft(tr("On the new device, go to Settings > Sync > Connect to another device. Scan this QR code or paste the key.")).into_any_element()];
         let Some((i, p)) = self.connect.mine.clone() else {
             let bad = self.connect.bad.clone();
-            out.push(div().h(px(280.)).flex().items_center().justify_center().text_center().text_color(if bad.is_some() { rgb(0xe11d48).into() } else { look.soft }).child(bad.clone().unwrap_or_else(|| tr("Making the secret…").into())).into_any_element());
+            out.push(div().h(px(280.)).flex().items_center().justify_center().text_center().text_color(if bad.is_some() { rgb(0xe11d48).into() } else { look.soft }).child(bad.clone().unwrap_or_else(|| tr("Creating QR code…").into())).into_any_element());
             if bad.is_some() { out.push(self.again(look, cx)) }
             return out
         };
@@ -94,12 +94,12 @@ impl App_ {
         let inside = div().py_1().text_xs().child(i.code.clone());
         out.push(self.copyable("the secret", i.code, look, inside, cx));
         let until = i.until.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string();
-        out.push(div().pt_2().child(soft(&say("Good until {}, and once. Show it to nobody: whoever has it reads and changes all your trips.", &[&until]))).into_any_element());
-        if self.sync.server.as_ref().is_some_and(|s| s.cloud().is_none()) { out.push(div().pt_2().text_sm().text_color(rgba(ORANGE)).child(tr("With WebDAV the password of your server is in the secret itself. TripView refuses an old one, but whoever read it knows the password. With Cloudreve it is not in it.")).into_any_element()) }
+        out.push(div().pt_2().child(soft(&say("Expires at {}. Works once. Do not share it: it gives full access to your trips.", &[&until]))).into_any_element());
+        if self.sync.server.as_ref().is_some_and(|s| s.cloud().is_none()) { out.push(div().pt_2().text_sm().text_color(rgba(ORANGE)).child(tr("With WebDAV, this QR code contains your server password. Do not share it, even after it expires.")).into_any_element()) }
         out.push(self.again(look, cx));
         out
     }
-    fn again(&mut self, look: Look, cx: &mut Context<Self>) -> AnyElement { div().pt_3().flex().justify_center().child(self.pill(Button::Stat("new secret".into()), tr("Make a new one"), false, look, |a, _, cx| a.new_invite(cx), cx)).into_any_element() }
+    fn again(&mut self, look: Look, cx: &mut Context<Self>) -> AnyElement { div().pt_3().flex().justify_center().child(self.pill(Button::Stat("new secret".into()), tr("Generate new code"), false, look, |a, _, cx| a.new_invite(cx), cx)).into_any_element() }
 
     // ── The new device ───────────────────────────────────────────────────────
     pub(super) fn open_join(&mut self, cx: &mut Context<Self>) {
@@ -110,7 +110,7 @@ impl App_ {
     pub(super) fn close_eye(&mut self) { #[cfg(not(target_os = "android"))] { self.connect.eye = None; self.connect.seen = None; } }
     #[cfg(target_os = "android")]
     fn scan(&mut self, window: &Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |this, cx| if let Some(t) = crate::camera::scan(tr("Point the camera at the code on the other device")).await { let _ = this.update_in(cx, |a, w, cx| a.join(t, w, cx)); }).detach();
+        cx.spawn_in(window, async move |this, cx| if let Some(t) = crate::camera::scan(tr("Scan the QR code on the other device")).await { let _ = this.update_in(cx, |a, w, cx| a.join(t, w, cx)); }).detach();
     }
     #[cfg(not(target_os = "android"))]
     fn scan(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -128,7 +128,7 @@ impl App_ {
                 match s {
                     Seen::Picture(p) => { if let Some(old) = a.connect.seen.replace(Arc::new(RenderImage::new(vec![image::Frame::new(p)]))) { cx.drop_image(old, Some(w)) } true }
                     Seen::Secret(t) => { a.close_eye(); a.join(t, w, cx); false }
-                    Seen::Failed(e) => { a.close_eye(); a.connect.refused = Some(say("The camera does not work: {}", &[&e])); false }
+                    Seen::Failed(e) => { a.close_eye(); a.connect.refused = Some(say("Camera error: {}", &[&e])); false }
                 }
             });
             if !more.unwrap_or(false) { break }
@@ -146,7 +146,7 @@ impl App_ {
                 Ok((l, s)) => {
                     let (at, name, secret) = match &l { Login::Dav { address, user, password } => (address.clone(), user.clone(), password.clone().into_bytes()), Login::Cloud { address, app: App { id, secret }, refresh } => (format!("{address}#cloudreve"), id.clone(), json!({ "secret": secret, "refresh": refresh }).to_string().into_bytes()) };
                     let Ok(write) = cx.update(|_, cx| cx.write_credentials(&at, &name, &secret)) else { return };
-                    write.await.map(|()| (l, s)).map_err(|e| say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")]))
+                    write.await.map(|()| (l, s)).map_err(|e| say("Could not save the password in the keyring: {}", &[&format!("{e:#}")]))
                 }
             };
             let _ = this.update_in(cx, |a, w, cx| {
@@ -162,21 +162,21 @@ impl App_ {
                 a.sync = Sync { server: Some(s), dirty: true, busy: a.sync.busy, ..Default::default() };
                 a.cloud.assistants = Default::default();
                 a.close_modal(cx); a.sync_now(w, cx); a.hear(w, cx);
-                a.say_so(tr("Connected. Your trips are coming."), cx);
+                a.say_so(tr("Connected. Syncing your trips…"), cx);
             });
         }).detach();
     }
     pub(super) fn join_window(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
-        let mut out = vec![soft(tr("On a device that syncs already, open Settings, Sync, “Connect a new device”. Scan the code it shows, or paste the secret under it.")).into_any_element()];
+        let mut out = vec![soft(tr("On a device that is already synced, go to Settings > Sync > Connect a new device. Scan the QR code or paste the key.")).into_any_element()];
         #[cfg(not(target_os = "android"))]
         let (on, seen) = (self.connect.eye.is_some(), self.connect.seen.clone());
         #[cfg(target_os = "android")]
         let (on, seen) = (false, None::<Arc<RenderImage>>);
-        if on { out.push(div().pt_4().flex().justify_center().child(div().w(px(360.)).h(px(270.)).rounded(px(16.)).overflow_hidden().bg(gpui::black()).flex().items_center().justify_center().text_color(white()).map(|d| match seen { Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Cover)), None => d.child(tr("Turning the camera on…")) })).into_any_element()) }
-        out.push(div().pt_4().flex().justify_center().child(self.pill(Button::Stat("scan".into()), tr(if on { "Turn the camera off" } else { "Scan the code" }), !on, look, |a, w, cx| a.scan(w, cx), cx)).into_any_element());
+        if on { out.push(div().pt_4().flex().justify_center().child(div().w(px(360.)).h(px(270.)).rounded(px(16.)).overflow_hidden().bg(gpui::black()).flex().items_center().justify_center().text_color(white()).map(|d| match seen { Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Cover)), None => d.child(tr("Starting camera…")) })).into_any_element()) }
+        out.push(div().pt_4().flex().justify_center().child(self.pill(Button::Stat("scan".into()), tr(if on { "Turn off camera" } else { "Scan QR code" }), !on, look, |a, w, cx| a.scan(w, cx), cx)).into_any_element());
         let busy = self.connect.joining;
-        out.push(self.input(tr("Or the secret"), &self.connect.field, look).pt_4().into_any_element());
+        out.push(self.input(tr("Or paste the key"), &self.connect.field, look).pt_4().into_any_element());
         out.push(div().pt_3().flex().justify_center().child(self.pill(Button::Stat("join".into()), tr(if busy { "Connecting…" } else { "Connect" }), false, look, |a, w, cx| { let t = a.connect.field.read(cx).text().to_string(); a.join(t, w, cx) }, cx)).into_any_element());
         if let Some(e) = self.connect.refused.clone() { out.push(div().pt_3().text_sm().text_center().text_color(rgb(0xe11d48)).child(e).into_any_element()) }
         out

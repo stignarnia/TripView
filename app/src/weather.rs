@@ -125,7 +125,7 @@ pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(Option<usize>, &
     let mut out = vec![];
     if r.kind() != "flight" || d.begins(r).is_none_or(|m| m.order() < now) { return out }
     if wanted(d) {
-        let ends = [("from", ["departs_expected", "departs"], "{} where you leave from, at that hour"), ("to", ["arrives_expected", "arrives"], "{} where you land, at that hour")];
+        let ends = [("from", ["departs_expected", "departs"], "At departure: {}"), ("to", ["arrives_expected", "arrives"], "At arrival: {}")];
         for (n, (place, when, text)) in ends.into_iter().enumerate() {
             let there = r.text(place).zip(when.iter().find_map(|k| r.moment(k))).and_then(|(p, m)| at_hour(d, p, &m, now)).filter(|w| rough(w.0));
             if let Some((code, _)) = there { let (word, sign) = called(code); out.push((Some(n), sign, text, crate::words::t(word).to_string())) }
@@ -133,7 +133,7 @@ pub fn hindrances(d: &Data, r: &Record, now: Timestamp) -> Vec<(Option<usize>, &
             if gusts.is_some_and(|g| g >= STRONG) { out.push((Some(n), "wind", text, crate::words::t("Strong wind").to_string())) }
         }
     }
-    if let Some(m) = r.text("from").and_then(|p| d.usually_late(p, true)).filter(|m| *m >= 15) { out.push((None, "clock", "Your flights from here usually left {} late", crate::data::length(m as u64))) }
+    if let Some(m) = r.text("from").and_then(|p| d.usually_late(p, true)).filter(|m| *m >= 15) { out.push((None, "clock", "Your flights from this airport usually left {} late", crate::data::length(m as u64))) }
     out
 }
 
@@ -319,7 +319,7 @@ mod tests {
         s.edit(|e| { let mut a = d.get(&answer_id("38.8,-9.1")).unwrap().get("answer").unwrap().clone(); a["codes"][11] = json!(45); e.set(&answer_id("38.8,-9.1"), "answer", a) }).unwrap();
         let foggy = Data::from(&s, std::env::temp_dir()).unwrap();
         let of = |now: Timestamp| hindrances(&foggy, foggy.get("flight:1").unwrap(), now);
-        assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![(Some(1), "cloud", "{} where you land, at that hour", "Fog".to_string())], 0));
+        assert_eq!((of(now), of("2030-03-01T09:00:00Z".parse().unwrap()).len()), (vec![(Some(1), "cloud", "At arrival: {}", "Fog".to_string())], 0));
         // Lisbon is known. Porto is asked about, then Milan, where one lands. Hours later all of them again, and nothing where it is turned off.
         let next = |d: &Data, now, but: &str| due(d, now, today, FRESH, None, |k| k == but).map(|x| x.0);
         assert_eq!(next(&d, now, ""), Some("41.2,-8.7".into()));

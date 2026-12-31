@@ -285,11 +285,11 @@ pub fn check(f: &Draft, today: Date) -> std::result::Result<Ready, &'static str>
     let number = tidy(&f.number);
     let airline = match number.as_str() { "" => None, n => Some(numbers(&[n.to_string()]).pop().and_then(|_| [3, 2].into_iter().find_map(|k| n.get(..k).filter(|a| airlines::airline(a, None).is_some() && n[k..].bytes().all(|b| b.is_ascii_digit()))))
         // One the app does not know, with two letters or a digit among them, as they all are.
-        .or_else(|| n.get(..2).filter(|a| a.bytes().any(|b| b.is_ascii_uppercase()) && n.len() > 2 && n[2..].bytes().all(|b| b.is_ascii_digit()))).ok_or("This is not a flight number.")?.to_string()) };
-    let date = words(&f.date); let date = day(&date, today).ok_or("Which day does it leave?")?;
-    let (from, to) = (place(&f.from).ok_or("Where does it leave from? Write the three letters of the airport.")?, place(&f.to).ok_or("Where does it land? Write the three letters of the airport.")?);
-    if from.code == to.code { return Err("It cannot land where it leaves.") }
-    let hour = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Write the times like 9:05.") };
+        .or_else(|| n.get(..2).filter(|a| a.bytes().any(|b| b.is_ascii_uppercase()) && n.len() > 2 && n[2..].bytes().all(|b| b.is_ascii_digit()))).ok_or("Invalid flight number.")?.to_string()) };
+    let date = words(&f.date); let date = day(&date, today).ok_or("Enter the departure date.")?;
+    let (from, to) = (place(&f.from).ok_or("Enter the three-letter code of the departure airport.")?, place(&f.to).ok_or("Enter the three-letter code of the arrival airport.")?);
+    if from.code == to.code { return Err("Departure and arrival must be different.") }
+    let hour = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Enter times like this: 9:05.") };
     let (leaves, lands) = (hour(&f.leaves)?, hour(&f.lands)?);
     let at = |d: Date, t: Option<Time>, a: &Airport| Moment { local: d.to_datetime(t.unwrap_or_default()), day_only: t.is_none(), zone: Some(a.zone.into()) };
     let departs = at(date, leaves, from);

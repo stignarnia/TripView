@@ -57,17 +57,17 @@ impl App_ {
         all = all.children(why.iter().map(line));
         if let Some(left) = left {
             let said = d.get(&delays::id(item)).and_then(|a| a.get("answer"));
-            if left > AHEAD { all = all.child(small(tr("From 6 hours before, the plane, the airports and air traffic are looked at too.").into())) }
+            if left > AHEAD { all = all.child(small(tr("Delay checks start 6 hours before departure.").into())) }
             else if let Some(said) = said {
-                if coming { all = all.child(small(tr("Looking…").into())) } else if why.is_empty() { all = all.child(div().text_sm().child(tr("Nothing speaks for a delay so far"))) }
-                if why.iter().any(|w| w.sign == "flight") { all = all.child(small(tr("If it stays this plane: the airline may change it.").into())) }
-                if r.text("registration").is_none() { all = all.child(small(tr("Nobody has said yet which plane will fly it: whether it comes late is not known.").into())) }
+                if coming { all = all.child(small(tr("Checking…").into())) } else if why.is_empty() { all = all.child(div().text_sm().child(tr("No delay expected so far"))) }
+                if why.iter().any(|w| w.sign == "flight") { all = all.child(small(tr("The airline may still change the aircraft.").into())) }
+                if r.text("registration").is_none() { all = all.child(small(tr("Aircraft not assigned yet, so incoming delays are unknown.").into())) }
                 if let Some(why) = self.sky_key().and_then(|k| self.spared(k.shop())) { all = all.child(small(why)) }
-                if self.sky_key().is_none() { all = all.child(small(tr("Without the key of SkyLink, the boards and the notices of the airports are not looked at.").into())) }
-                if let Some(lost) = self.delays.lost.get(item) { let mut who: Vec<_> = lost.iter().map(|p| delays::who(p)).collect(); who.sort(); who.dedup(); all = all.child(small(say("Did not answer, so what it knows is missing here: {}", &[&who.join(", ")]))) }
-                if let Some(t) = said.as_object().and_then(|o| o.values().filter_map(|v| v["asked"].as_i64()).max()).and_then(|t| jiff::Timestamp::from_second(t).ok()) { all = all.child(small(say("Looked at {}", &[&t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string()]))) }
+                if self.sky_key().is_none() { all = all.child(small(tr("Add a SkyLink key to check airport boards and notices.").into())) }
+                if let Some(lost) = self.delays.lost.get(item) { let mut who: Vec<_> = lost.iter().map(|p| delays::who(p)).collect(); who.sort(); who.dedup(); all = all.child(small(say("Data unavailable from: {}", &[&who.join(", ")]))) }
+                if let Some(t) = said.as_object().and_then(|o| o.values().filter_map(|v| v["asked"].as_i64()).max()).and_then(|t| jiff::Timestamp::from_second(t).ok()) { all = all.child(small(say("Checked at {}", &[&t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string()]))) }
             }
-            else if coming { all = all.child(small(tr("Looking…").into())) }
+            else if coming { all = all.child(small(tr("Checking…").into())) }
             else { all = all.child(small(if hours { crate::lacking::Why::Again } else { crate::lacking::Why::NoHour }.words().into())) }
         }
         Some(card(look).flex().items_start().gap_2().child(all.flex_1().min_w_0()).child(info))

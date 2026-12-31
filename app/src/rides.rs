@@ -152,11 +152,11 @@ fn oncf(lines: &[&str], today: Date) -> Vec<Ride> {
 pub struct Ready { ride: Ride, pub first: Date, departs: Moment, arrives: Moment, kind: &'static str }
 pub fn check(d: &Data, r: &Ride, today: Date) -> std::result::Result<Ready, &'static str> {
     let (from, to) = (r.from.trim(), r.to.trim());
-    if from.is_empty() { return Err("Which station does it leave from?") }
-    if to.is_empty() { return Err("Which station does it arrive at?") }
-    if from.eq_ignore_ascii_case(to) { return Err("It cannot arrive where it leaves.") }
-    let w = words(&r.date); let first = day(&w, today).ok_or("Which day does it leave?")?;
-    let time = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Write the times like 9:05.") };
+    if from.is_empty() { return Err("Enter the departure station.") }
+    if to.is_empty() { return Err("Enter the arrival station.") }
+    if from.eq_ignore_ascii_case(to) { return Err("Departure and arrival must be different.") }
+    let w = words(&r.date); let first = day(&w, today).ok_or("Enter the departure date.")?;
+    let time = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Enter times like this: 9:05.") };
     let (leaves, lands) = (time(&r.leaves)?, time(&r.lands)?);
     // One that arrives earlier than it leaves arrives the next day.
     let last = r.lands_on.parse().ok().filter(|l: &Date| *l >= first && (*l - first).get_days() < 4).unwrap_or(if let (Some(a), Some(b)) = (leaves, lands) && b < a { first.checked_add(1.day()).unwrap_or(first) } else { first });

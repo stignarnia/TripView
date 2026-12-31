@@ -28,7 +28,7 @@ impl App_ {
         let (at, id) = this.update(cx, |a, _| { let kept = |k: &str| a.store.as_ref()?.here(k).ok()?.filter(|t| !t.is_empty()); Some((kept("cloud_address")?, kept("cloud_app")?)) }).ok().flatten()?;
         let read = cx.update(|_, cx| cx.read_credentials(&key_of(&at))).ok()?;
         let kept = read.await.ok().flatten().and_then(|c| serde_json::from_slice::<Value>(&c.1).ok()).unwrap_or_default();
-        let (Some(secret), Some(refresh)) = (kept["secret"].as_str(), kept["refresh"].as_str()) else { return Some(Err(tr("The sign-in is not in the keyring: sign in again.").into())) };
+        let (Some(secret), Some(refresh)) = (kept["secret"].as_str(), kept["refresh"].as_str()) else { return Some(Err(tr("Sign-in not found in the keyring. Sign in again.").into())) };
         Some(dav::address(&at).and_then(|u| Cloud::new(u, App { id, secret: secret.into() }, refresh)).and_then(|c| dav::Server::of_cloud(Arc::new(c))).map_err(|p| tr(p.0).into()))
     }
     /// The server changes the sign-in as it goes: the newest is kept, so that the next start needs no browser.
@@ -85,26 +85,26 @@ impl App_ {
         let [address, id, secret] = self.cloud.fields().map(|f| f.read(cx).text().trim().to_string());
         let bad = |t: &'static str| Server::Bad(tr(t).into());
         let url = match dav::address(&address) { Ok(u) => u, Err(p) => { self.cloud.state = bad(p.0); return cx.notify() } };
-        if id.is_empty() || secret.is_empty() { self.cloud.state = bad("The app ID and the secret are needed: an admin of the server has them."); return cx.notify() }
+        if id.is_empty() || secret.is_empty() { self.cloud.state = bad("Enter the client ID and client secret. Your server admin can provide them."); return cx.notify() }
         let app = App { id, secret };
         self.cloud.state = Server::Asking; cx.notify();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
             if !crate::home_allowed() { let at = url.clone(); if runtime.spawn(async move { dav::at_home(&at).await }).await.unwrap_or(false) { crate::ask_for_home().await } }
             let (to, page) = tokio::sync::oneshot::channel();
-            let (at, own, done) = (url.clone(), app.clone(), tr("Done. You can go back to TripView.").to_string());
+            let (at, own, done) = (url.clone(), app.clone(), tr("You are signed in. You can close this page and return to TripView.").to_string());
             let signing = runtime.spawn(async move { cloud::sign_in(at, own, done, move |u| { let _ = to.send(u); }).await });
             if this.update(cx, |a, _| a.cloud.signing = Some(Ear(signing.abort_handle()))).is_err() { return }
             if let Ok(u) = page.await { let _ = cx.update(|_, cx| cx.open_url(&u)); }
             let found = match signing.await {
                 Err(e) if e.is_cancelled() => return,
-                Err(e) => Err(say("That did not work: {}", &[&e.to_string()])),
+                Err(e) => Err(say("Something went wrong: {}", &[&e.to_string()])),
                 Ok(Err(p)) => Err(if p.1.is_empty() { tr(p.0).into() } else { format!("{} ({})", tr(p.0), p.1) }),
                 Ok(Ok(c)) if !keep => Ok(c),
                 Ok(Ok(c)) => {
                     let refresh = c.fresh().await.unwrap_or_default();
                     let Ok(write) = cx.update(|_, cx| cx.write_credentials(&key_of(url.as_str()), &app.id, &login(&app, &refresh))) else { return };
-                    match write.await { Ok(()) => Ok(c), Err(e) => Err(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])) }
+                    match write.await { Ok(()) => Ok(c), Err(e) => Err(say("Could not save the password in the keyring: {}", &[&format!("{e:#}")])) }
                 }
             };
             let _ = this.update_in(cx, |a, w, cx| {
@@ -144,7 +144,7 @@ impl App_ {
     pub(super) fn forget(&mut self, cx: &mut Context<Self>) {
         self.forget_cloud(cx); self.forget_dav(cx);
         self.sync = Sync { busy: self.sync.busy, dirty: true, ..Default::default() };
-        if self.cloud.on { self.cloud.state = Server::Good("Forgotten.") } else { self.server = Server::Good("Forgotten.") }
+        if self.cloud.on { self.cloud.state = Server::Good("Removed.") } else { self.server = Server::Good("Removed.") }
         cx.notify();
     }
 
@@ -157,9 +157,9 @@ impl App_ {
         let used = self.sync.server.as_ref().map(|s| s.cloud().is_some());
         let which = self.choice(vec![("WebDAV", !on), ("Cloudreve", on)], look, |a, i, _, cx| { a.cloud.on = i == 1; cx.notify() }, cx);
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());
-        let what = soft(tr(if on { "Cloudreve keeps your devices in sync, shares trips by link and lets assistants read them." } else { "A WebDAV folder keeps your devices in sync. It cannot share trips by link, nor let assistants read them." }));
+        let what = soft(tr(if on { "Sync your devices, share trips with a link and connect AI assistants." } else { "Sync your devices. Sharing with a link and AI assistants require Cloudreve." }));
         // The other kind is in use: one server at a time.
-        let other = used.filter(|u| *u != on).map(|_| div().pt_2().child(soft(tr(if on { "Your devices meet in a WebDAV folder now. Once you sign in here, they meet here, and what is there stays there." } else { "Your devices meet on Cloudreve now. Once you save a folder here, they meet here, and what is there stays there." }))));
+        let other = used.filter(|u| *u != on).map(|_| div().pt_2().child(soft(tr(if on { "You are syncing with WebDAV. If you sign in here, TripView switches to Cloudreve. The files in the WebDAV folder are not deleted." } else { "You are syncing with Cloudreve. If you save a folder here, TripView switches to WebDAV. The files on Cloudreve are not deleted." }))));
         let http = if on { &self.cloud.address } else { &self.address }.read(cx).text().trim_start().to_lowercase().starts_with("http://");
         let answer = match if on { &self.cloud.state } else { &self.server } { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         let state = match &self.sync { _ if used.is_some_and(|u| u != on) => None, s if s.bad.is_some() => s.bad.as_ref().map(|e| (say("Not in sync: {}", &[e]), rgb(0xe11d48))), s if s.good.is_some() => s.good.as_ref().map(|g| (match s.devices { Some(n) => say("Synced at {} · {}", &[&g.1, &count(n.max(1), "device")]), None => say("Synced at {}", &[&g.1]) }, rgb(0x16a34a))), s if s.busy => Some((tr("Syncing…").into(), rgb(0x64748b))), _ => None };
@@ -167,43 +167,43 @@ impl App_ {
         let body = if on { self.cloud_fields(look, &mut buttons, cx) } else {
             let asking = matches!(self.server, Server::Asking);
             buttons.push(self.pill(Button::Check, if asking { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check(w, cx), cx));
-            div().child(div().pt_2().child(soft(tr("Your devices will meet in this folder. The check writes a small file there and removes it. The password goes to this device's keyring."))))
+            div().child(div().pt_2().child(soft(tr("Your devices sync through this folder. TripView checks it by writing and deleting a small file. Your password is stored in this device's keyring."))))
                 .child(self.input(tr("Address of the WebDAV folder"), &self.address, look)).child(self.input(tr("User name"), &self.user, look)).child(self.input(tr("Password"), &self.password, look))
         };
         if used == Some(on) { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.meet(w, cx), cx)) }
-        if used == Some(on) || if on { cloud.is_some() } else { dav.is_some() } { buttons.push(self.pill(Button::Forget, tr(if on { "Sign out" } else { "Forget this server" }), false, look, |a, _, cx| a.forget(cx), cx)) }
+        if used == Some(on) || if on { cloud.is_some() } else { dav.is_some() } { buttons.push(self.pill(Button::Forget, tr(if on { "Sign out" } else { "Remove server" }), false, look, |a, _, cx| a.forget(cx), cx)) }
         if used == Some(on) { buttons.insert(0, self.pill(Button::Stat("invite".into()), tr("Connect a new device"), true, look, |a, _, cx| a.open_invite(cx), cx)) }
         // Nothing to type, where another device of theirs syncs already.
-        let join = used.is_none().then(|| div().pt_3().child(soft(tr("Does another device of yours sync already? Then there is nothing to type here."))).child(div().pt_2().flex().flex_col().child(self.pill(Button::Stat("open join".into()), tr("Connect to another device"), true, look, |a, _, cx| a.open_join(cx), cx))));
+        let join = used.is_none().then(|| div().pt_3().child(soft(tr("Already using TripView on another device? Connect with a QR code."))).child(div().pt_2().flex().flex_col().child(self.pill(Button::Stat("open join".into()), tr("Connect to another device"), true, look, |a, _, cx| a.open_join(cx), cx))));
         let keeping = used.is_some().then(|| self.keeping(look, cx));
         div().text_sm().children(join.map(|j| j.pb_4())).child(which).child(div().pt_3().child(what)).children(other).child(body)
-            .when(http, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr(if on { "Without https, others on the way can read everything, the sign-in too." } else { "Without https, the password can be read by others on the way." }))))
+            .when(http, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr(if on { "This connection is not encrypted (no HTTPS). Others on the network can read your data and your sign-in." } else { "This connection is not encrypted (no HTTPS). Others on the network can read your password." }))))
             .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(keeping).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))
-            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Everything you change is there within seconds, and what your other devices change comes here within a minute."))).children(readers)
+            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Your changes sync within seconds. Changes from other devices arrive within a minute."))).children(readers)
     }
     fn cloud_fields(&mut self, look: Look, buttons: &mut Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());
         // Signed in: nothing to type.
         let at = self.sync.server.as_ref().and_then(|s| s.cloud()).map(|c| c.base().to_string());
         if let Some(at) = at.filter(|_| !self.sync.bad.as_deref().is_some_and(|b| b.starts_with(tr(cloud::ENDED)))) {
-            return div().child(div().pt_3().child(say("Signed in at {}, in the folder TripView.", &[at.trim_start_matches("https://").trim_end_matches('/')])))
+            return div().child(div().pt_3().child(say("Signed in to {}. Folder: TripView", &[at.trim_start_matches("https://").trim_end_matches('/')])))
         }
         let asking = matches!(self.cloud.state, Server::Asking);
         if asking { buttons.push(self.pill(Button::Stat("cancel sign-in".into()), tr("Cancel"), false, look, |a, _, cx| { a.cloud.signing = None; a.cloud.state = Server::Unasked; cx.notify() }, cx)) }
-        else { buttons.push(self.pill(Button::Check, tr("Sign in in the browser"), true, look, |a, w, cx| a.sign_in(true, w, cx), cx)) }
-        let form = dav::address(self.cloud.address.read(cx).text()).ok().and_then(|u| u.join("admin/oauth/new").ok()).map(|u| self.pill(Button::Stat("register".into()), tr("Open the page for that"), false, look, move |_, _, cx| cx.open_url(u.as_str()), cx));
+        else { buttons.push(self.pill(Button::Check, tr("Sign in with browser"), true, look, |a, w, cx| a.sign_in(true, w, cx), cx)) }
+        let form = dav::address(self.cloud.address.read(cx).text()).ok().and_then(|u| u.join("admin/oauth/new").ok()).map(|u| self.pill(Button::Stat("register".into()), tr("Open OAuth Apps"), false, look, move |_, _, cx| cx.open_url(u.as_str()), cx));
         let mut lines = vec![];
         for (name, value) in [(tr("App name"), "TripView".to_string()), (tr("Redirect URI"), cloud::BACK.into()), (tr("Permissions"), cloud::SCOPES.join(" "))] {
             let inside = div().py_1().child(div().text_xs().text_color(look.soft).child(name)).child(div().child(value.clone()));
             lines.push(self.copyable(&format!("oauth {name}"), value, look, inside, cx));
         }
         div().child(self.input(tr("Address of Cloudreve"), &self.cloud.address, look))
-            .child(div().pt_3().child(soft(tr("Once for the whole server, an admin registers TripView in its dashboard, under OAuth Apps, with these. Press one to copy it."))))
+            .child(div().pt_3().child(soft(tr("First, a server admin must add TripView under OAuth Apps in the Cloudreve dashboard, with the values below. Tap a value to copy it."))))
             .children(lines).children(form.map(|f| div().pt_1().flex().child(f)))
-            .child(div().pt_3().child(soft(tr("Cloudreve then shows a client ID and a secret. They are the same on all your devices."))))
+            .child(div().pt_3().child(soft(tr("Then enter the client ID and client secret shown by Cloudreve."))))
             .child(self.input(tr("Client ID"), &self.cloud.app, look)).child(self.input(tr("Client secret"), &self.cloud.secret, look))
-            .child(div().pt_2().text_xs().child(soft(tr("The sign-in is in your browser: TripView never sees your password. A device that is not used for longer than the server allows, 14 days unless the admin says more, has to sign in again."))))
-            .when(asking, |e| e.child(div().pt_2().child(tr("Waiting for you in the browser…"))))
+            .child(div().pt_2().text_xs().child(soft(tr("You sign in through your browser. TripView never sees your password. If you do not use a device for 14 days, you may have to sign in again (the server admin can change this)."))))
+            .when(asking, |e| e.child(div().pt_2().child(tr("Continue in your browser…"))))
     }
 }

@@ -50,7 +50,7 @@ On WebDAV, `file` is what the names of the trip's files begin with.
 ## How to get in
 
 - **A program that can sign in** reads the folder over WebDAV, or over the API of Cloudreve.
-- **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → Assistants** gives the address and a key that can only read, and does not open `settings/`.
+- **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → AI assistants** gives the address and a key that can only read, and does not open `settings/`.
 - **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Private link** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
   Whoever has that link reads everything, booking codes too, until you take it back.
 

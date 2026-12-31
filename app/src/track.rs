@@ -278,7 +278,7 @@ impl Track {
             (t("Emergency"), word("emergency").map(Into::into)),
             (t("Position"), Some(format!("{:.4}° {}, {:.4}° {}", p.lat.abs(), if p.lat < 0. { "S" } else { "N" }, p.lon.abs(), if p.lon < 0. { t("W") } else { "E" }))),
             (t("Precision"), more("rc").filter(|r| *r > 0.).map(|r| format!("{} m", thousands(r)))),
-            (t("Heard by"), p.source.as_deref().map(|s| match s { s if s.starts_with("adsb") => "ADS-B".into(), s if s.starts_with("mlat") => "MLAT".into(), s if s.starts_with("adsc") => format!("ADS-C, {}", t("by satellite")), s if s.starts_with("tisb") => "TIS-B".into(), s if s.starts_with("adsr") => "ADS-R".into(), s => s.replace('_', " ").to_uppercase() })),
+            (t("Received via"), p.source.as_deref().map(|s| match s { s if s.starts_with("adsb") => "ADS-B".into(), s if s.starts_with("mlat") => "MLAT".into(), s if s.starts_with("adsc") => format!("ADS-C, {}", t("by satellite")), s if s.starts_with("tisb") => "TIS-B".into(), s if s.starts_with("adsr") => "ADS-R".into(), s => s.replace('_', " ").to_uppercase() })),
         ];
         out.retain(|o| o.1.is_some());
         (time, out.into_iter().filter_map(|(k, v)| Some((k, v?))).collect())

@@ -17,8 +17,8 @@ pub const BACK: &str = "http://127.0.0.1/callback";
 pub const SCOPES: [&str; 4] = ["openid", "offline_access", "Files.Write", "Shares.Write"];
 /// So long the user may take in the browser.
 const PATIENCE: Duration = Duration::from_secs(600);
-pub const ENDED: &str = "The sign-in has ended: sign in again in the settings.";
-const STRANGE: &str = "This does not look like a Cloudreve server.";
+pub const ENDED: &str = "Your session has expired. Sign in again in Settings.";
+const STRANGE: &str = "This is not a Cloudreve server.";
 
 // What the server says in `code`.
 const EXISTS: i64 = 40004;
@@ -45,7 +45,7 @@ impl From<Problem> for Refused { fn from(why: Problem) -> Self { Self { code: 0,
 impl From<Refused> for Problem { fn from(r: Refused) -> Self { r.why } }
 
 fn hex(b: &[u8]) -> String { b.iter().map(|b| format!("{b:02x}")).collect() }
-pub(crate) fn random<const N: usize>() -> Result<[u8; N], Problem> { let mut b = [0; N]; getrandom::fill(&mut b).map_err(|e| Problem("The server cannot be reached.", e.to_string()))?; Ok(b) }
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], Problem> { let mut b = [0; N]; getrandom::fill(&mut b).map_err(|e| Problem("Could not reach the server.", e.to_string()))?; Ok(b) }
 /// Base64 for addresses, without padding.
 pub(crate) fn base64(b: &[u8]) -> String {
     const L: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -76,10 +76,10 @@ impl Cloud {
         said(self.send(self.client.delete(self.api("session/token")?).header("Content-Type", "application/json").body(json!({ "refresh_token": refresh }).to_string())).await?).await.map(|_| ())
     }
 
-    fn api(&self, path: &str) -> Result<Url, Problem> { self.base.join(&format!("api/v4/{path}")).map_err(|_| no("This is not a web address.")) }
+    fn api(&self, path: &str) -> Result<Url, Problem> { self.base.join(&format!("api/v4/{path}")).map_err(|_| no("Invalid web address.")) }
     async fn send(&self, r: reqwest::RequestBuilder) -> Result<reqwest::Response, Problem> {
         let answer = match r.header("X-Cr-Client-Id", &self.me).send().await { Ok(a) => a, Err(e) => return Err(unreached(&self.base, e).await) };
-        if answer.status().is_redirection() { return Err(no("The server sends us to another address: use that one.")) }
+        if answer.status().is_redirection() { return Err(no("The server redirects to another address. Use that address instead.")) }
         Ok(answer)
     }
     /// The key for the next hour. `old`: one that was just refused.
@@ -90,7 +90,7 @@ impl Cloud {
         let answer = self.send(self.client.post(self.api("session/token/refresh")?).header("Content-Type", "application/json").body(json!({ "refresh_token": t.refresh }).to_string())).await?;
         let v = said(answer).await?;
         // Only the server itself can say that it is over. A server that is starting or behind something broken does not.
-        let (Some(access), Some(refresh)) = (v["data"]["access_token"].as_str(), v["data"]["refresh_token"].as_str()) else { return Err(if v["code"].as_i64().is_some_and(|c| c == 401 || (40000..50000).contains(&c)) { Problem(ENDED, words(&v)) } else { Problem("The server cannot be reached.", words(&v)) }) };
+        let (Some(access), Some(refresh)) = (v["data"]["access_token"].as_str(), v["data"]["refresh_token"].as_str()) else { return Err(if v["code"].as_i64().is_some_and(|c| c == 401 || (40000..50000).contains(&c)) { Problem(ENDED, words(&v)) } else { Problem("Could not reach the server.", words(&v)) }) };
         *t = Tokens { access: access.into(), until: Instant::now() + life(v["data"]["access_expires"].as_str()), refresh: refresh.into(), fresh: true };
         Ok(t.access.clone())
     }
@@ -113,9 +113,9 @@ impl Cloud {
         match v["code"].as_i64() {
             Some(0) => Ok(v["data"].take()),
             // Of several files each has a problem of its own, and we ask about one.
-            Some(SEVERAL) => { let first = v["aggregated_error"].as_object().and_then(|a| a.values().next()).cloned().unwrap_or(v); Err(Refused { code: first["code"].as_i64().unwrap_or(SEVERAL), why: Problem("Cloudreve refused that.", words(&first)) }) }
+            Some(SEVERAL) => { let first = v["aggregated_error"].as_object().and_then(|a| a.values().next()).cloned().unwrap_or(v); Err(Refused { code: first["code"].as_i64().unwrap_or(SEVERAL), why: Problem("Cloudreve rejected the request.", words(&first)) }) }
             Some(401) => Err(no(ENDED).into()),
-            Some(code) => Err(Refused { code, why: Problem("Cloudreve refused that.", words(&v)) }),
+            Some(code) => Err(Refused { code, why: Problem("Cloudreve rejected the request.", words(&v)) }),
             None => Err(no(STRANGE).into()),
         }
     }
@@ -141,9 +141,9 @@ impl Cloud {
         let answer = match answer { Ok(a) => a, Err(e) => return Err(unreached(&url, e).await) };
         match answer.status() {
             // What is wrong is said in JSON, with a status that says all is well. It must never be taken for the file.
-            s if s.is_success() => { let b = answer.bytes().await.map_err(lost)?.to_vec(); match refusal(&b) { Some(v) if v["code"] == 404 => Ok(None), Some(v) => Err(Problem("The server cannot be reached.", words(&v))), None => Ok(Some(b)) } }
+            s if s.is_success() => { let b = answer.bytes().await.map_err(lost)?.to_vec(); match refusal(&b) { Some(v) if v["code"] == 404 => Ok(None), Some(v) => Err(Problem("Could not reach the server.", words(&v))), None => Ok(Some(b)) } }
             s if s.as_u16() == 404 => Ok(None),
-            s => Err(Problem("The server cannot be reached.", s.to_string())),
+            s => Err(Problem("Could not reach the server.", s.to_string())),
         }
     }
     async fn put(&self, path: &str, bytes: &[u8], from: Option<&str>) -> Result<Option<String>, Refused> {
@@ -171,7 +171,7 @@ impl Cloud {
     /// A link that opens each of these files to whoever has it, for good. The same file gets the same link again.
     pub async fn link(&self, paths: &[String]) -> Result<Vec<String>, Problem> {
         let v = self.tell(Method::PUT, "file/source", json!({ "uris": paths.iter().map(|p| at(p)).collect::<Vec<_>>() })).await?;
-        paths.iter().map(|p| v.as_array().into_iter().flatten().find(|l| l["file_url"] == at(p)).and_then(|l| l["link"].as_str()).map(Into::into).ok_or(no("Cloudreve made no link: an admin has to allow direct links for your group."))).collect()
+        paths.iter().map(|p| v.as_array().into_iter().flatten().find(|l| l["file_url"] == at(p)).and_then(|l| l["link"].as_str()).map(Into::into).ok_or(no("Could not create the link. A server admin must enable direct links for your group."))).collect()
     }
     pub async fn unlink(&self, link: &str) -> Result<(), Problem> {
         let Some(id) = link.split("/f/").nth(1).and_then(|r| r.split('/').next()).filter(|i| !i.is_empty() && i.bytes().all(|b| b.is_ascii_alphanumeric())) else { return Ok(()) };
@@ -179,7 +179,7 @@ impl Cloud {
     }
     /// The keys that let an assistant read the trips. Only the Cloudreve of github.com/Dvorinka/cloudreve has them.
     pub async fn tokens(&self) -> Result<Vec<Token>, Problem> {
-        let none = || no("This Cloudreve has no way in for assistants. The official one has none, the one by Dvorinka does.");
+        let none = || no("This Cloudreve server does not support AI assistants. They require the Dvorinka edition.");
         let v = match self.ask(Method::GET, "user/mcp/token", &[], None).await { Ok(v) => v, Err(r) if r.code == 404 || r.why.0 == STRANGE => return Err(none()), Err(r) => return Err(r.into()) };
         let ours = |t: &&Value| t["roots"].as_array().is_some_and(|r| !r.is_empty() && r.iter().all(|r| r.as_str().is_some_and(|r| r.starts_with(FOLDER))));
         Ok(v.as_array().ok_or_else(none)?.iter().filter(ours).filter_map(|t| Some(Token { id: t["id"].as_str()?.into(), made: t["created_at"].as_str()?.parse().ok()? })).collect())
@@ -195,7 +195,7 @@ impl Cloud {
     pub async fn listen(&self, heard: impl Fn(bool)) -> Result<(), Problem> {
         let url = with(self.api("file/events")?, &[("uri", FOLDER)]);
         let mut answer = self.send(self.client.get(url).bearer_auth(self.token(None).await?)).await?;
-        if !answer.headers().get("Content-Type").and_then(|c| c.to_str().ok()).is_some_and(|c| c.starts_with("text/event-stream")) { return Err(Problem("Cloudreve refused that.", words(&said(answer).await?))) }
+        if !answer.headers().get("Content-Type").and_then(|c| c.to_str().ok()).is_some_and(|c| c.starts_with("text/event-stream")) { return Err(Problem("Cloudreve rejected the request.", words(&said(answer).await?))) }
         let mut line = vec![];
         while let Some(part) = answer.chunk().await.map_err(lost)? { for b in part {
             if b != b'\n' { line.push(b); continue }
@@ -211,8 +211,8 @@ impl Cloud {
         let name = format!("tripview-test-{}", hex(&random::<8>()?));
         let first = self.write_over(&name, b"one".to_vec(), None).await?.flatten().ok_or(no(STRANGE))?;
         let rest = async {
-            if self.write_over(&name, b"two".to_vec(), Some(&first)).await?.is_none() || self.write_over(&name, b"three".to_vec(), Some(&first)).await?.is_some() || self.claim(&name, b"four".to_vec()).await? { return Err(no("The server does not give back what was written.")) }
-            if self.read(&name).await?.as_deref() != Some(b"two") { return Err(no("The server does not give back what was written.")) }
+            if self.write_over(&name, b"two".to_vec(), Some(&first)).await?.is_none() || self.write_over(&name, b"three".to_vec(), Some(&first)).await?.is_some() || self.claim(&name, b"four".to_vec()).await? { return Err(no("The server returned different data than what was saved.")) }
+            if self.read(&name).await?.as_deref() != Some(b"two") { return Err(no("The server returned different data than what was saved.")) }
             Ok(())
         }.await;
         self.remove(&name).await?;
@@ -226,7 +226,7 @@ fn refusal(b: &[u8]) -> Option<Value> { if b.len() > 4096 { return None } serde_
 async fn said(answer: reqwest::Response) -> Result<Value, Problem> {
     let status = answer.status();
     let bytes = answer.bytes().await.map_err(lost)?;
-    serde_json::from_slice(&bytes).map_err(|_| if status.is_server_error() { Problem("The server cannot be reached.", status.to_string()) } else { no(STRANGE) })
+    serde_json::from_slice(&bytes).map_err(|_| if status.is_server_error() { Problem("Could not reach the server.", status.to_string()) } else { no(STRANGE) })
 }
 fn words(v: &Value) -> String { ["msg", "error"].iter().find_map(|k| v[k].as_str().filter(|t| !t.is_empty())).unwrap_or_default().into() }
 /// How long a key is good, less a minute for the way.
@@ -237,19 +237,19 @@ pub async fn sign_in(base: Url, app: App, done: String, open: impl FnOnce(String
     let mut cloud = Cloud::new(base, app, "")?;
     let ping = said(cloud.send(cloud.client.get(cloud.api("site/ping")?)).await?).await?;
     if ping["code"] != 0 || !ping["data"].is_string() { return Err(no(STRANGE)) }
-    let here = |e: std::io::Error| Problem("The browser could not come back to TripView.", e.to_string());
+    let here = |e: std::io::Error| Problem("The browser could not return to TripView.", e.to_string());
     // Only this device can reach it, and only as long as this takes.
     let ear = TcpListener::bind("127.0.0.1:0").await.map_err(here)?;
     let back = BACK.replace("127.0.0.1", &ear.local_addr().map_err(here)?.to_string());
     let (state, verifier) = (base64(&random::<24>()?), base64(&random::<48>()?));
     let scopes = SCOPES.join(" ");
-    open(with(cloud.base.join("session/authorize").map_err(|_| no("This is not a web address."))?, &[("client_id", &cloud.app.id), ("response_type", "code"), ("redirect_uri", &back), ("scope", &scopes), ("state", &state), ("code_challenge", &base64(&Sha256::digest(verifier.as_bytes()))), ("code_challenge_method", "S256")]).to_string());
-    let code = tokio::time::timeout(PATIENCE, wait_for(&ear, &state, &done)).await.map_err(|_| no("Nobody signed in. Try again."))??;
+    open(with(cloud.base.join("session/authorize").map_err(|_| no("Invalid web address."))?, &[("client_id", &cloud.app.id), ("response_type", "code"), ("redirect_uri", &back), ("scope", &scopes), ("state", &state), ("code_challenge", &base64(&Sha256::digest(verifier.as_bytes()))), ("code_challenge_method", "S256")]).to_string());
+    let code = tokio::time::timeout(PATIENCE, wait_for(&ear, &state, &done)).await.map_err(|_| no("Sign-in timed out. Try again."))??;
     drop(ear);
     let answer = cloud.send(cloud.client.post(cloud.api("session/oauth/token")?).header("Content-Type", "application/x-www-form-urlencoded")
         .body(form(&[("client_id", &cloud.app.id), ("client_secret", &cloud.app.secret), ("grant_type", "authorization_code"), ("code", &code), ("code_verifier", &verifier), ("redirect_uri", &back)]))).await?;
     let v = said(answer).await?;
-    let (Some(access), Some(refresh)) = (v["access_token"].as_str(), v["refresh_token"].as_str()) else { return Err(Problem("Cloudreve did not let TripView in: look at the app ID and the secret.", words(&v))) };
+    let (Some(access), Some(refresh)) = (v["access_token"].as_str(), v["refresh_token"].as_str()) else { return Err(Problem("Sign-in failed. Check the client ID and client secret.", words(&v))) };
     cloud.tokens = Mutex::new(Tokens { access: access.into(), until: Instant::now() + Duration::from_secs(v["expires_in"].as_u64().unwrap_or(300).saturating_sub(60)), refresh: refresh.into(), fresh: true });
     cloud.check().await?;
     Ok(Arc::new(cloud))
@@ -257,7 +257,7 @@ pub async fn sign_in(base: Url, app: App, done: String, open: impl FnOnce(String
 /// What the browser shows at the end, looking like the app. All of it is in the page: whoever answers here is gone a moment later.
 fn shown(done: &str, good: bool) -> String {
     let logo = include_str!("../linux/tripview.svg");
-    let (sign, colour, text) = if good { ("M5 13l5 5L20 7", "#16a34a", done) } else { ("M6 6l12 12M18 6L6 18", "#e11d48", t("Cloudreve did not let TripView in: it was not allowed.")) };
+    let (sign, colour, text) = if good { ("M5 13l5 5L20 7", "#16a34a", done) } else { ("M6 6l12 12M18 6L6 18", "#e11d48", t("Access was denied.")) };
     format!(r#"<!doctype html><html lang="{}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>TripView</title><style>
 :root{{--back:#f3f5f8;--card:#fff;--line:#00000014;--text:#18202b;--soft:#5b6a7e}}@media(prefers-color-scheme:dark){{:root{{--back:#12161d;--card:#1d2430;--line:#ffffff1c;--text:#f2f6ff;--soft:#a3b1c6}}}}
 body{{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--back);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}}
@@ -283,7 +283,7 @@ async fn wait_for(ear: &TcpListener, state: &str, done: &str) -> Result<String, 
         let _ = s.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{page}", page.len()).as_bytes()).await;
         let _ = s.shutdown().await;
         if !ours { continue }
-        return word("code").filter(|c| !c.is_empty()).ok_or(no("Cloudreve did not let TripView in: it was not allowed."));
+        return word("code").filter(|c| !c.is_empty()).ok_or(no("Access was denied."));
     }
 }
 
@@ -307,7 +307,7 @@ mod tests {
             let ear = TcpListener::bind("127.0.0.1:0").await.unwrap(); let at = ear.local_addr().unwrap();
             let knock = tokio::spawn(async move { let mut said = vec![]; for p in ["/favicon.ico", "/callback?code=bad&state=wrong", "/callback?code=bad", "/callback?code=a%2Bb&state=right"] { said.push(client(&"http://127.0.0.1/".parse().unwrap(), |b| b).unwrap().get(format!("http://{at}{p}")).send().await.unwrap().status().as_u16()) } said });
             assert_eq!(wait_for(&ear, "right", "Done").await.unwrap(), "a+b"); assert_eq!(knock.await.unwrap(), [404, 404, 404, 200]);
-            if let Some(f) = std::env::var_os("TRIP_OUT") { std::fs::write(f, shown("Done. You can go back to TripView.", true)).unwrap() }
+            if let Some(f) = std::env::var_os("TRIP_OUT") { std::fs::write(f, shown("You are signed in. You can close this page and return to TripView.", true)).unwrap() }
         });
     }
     /// A real Cloudreve on this computer. `TRIP_CLOUD=file`: `{"address", "admin": a key of the user's own session, "id", "secret"}`.

@@ -43,7 +43,7 @@ impl App_ {
         let Some(key) = self.sky_key() else { return };
         // The flights to come go before: a third of the month is theirs.
         let spare = self.data.as_ref().is_ok_and(|d| d.spare(key.shop(), &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), now));
-        if !spare { self.boards.bad = Some((code, tr("The questions of this month are used up").into())); return }
+        if !spare { self.boards.bad = Some((code, tr("No requests left this month").into())); return }
         (self.boards.busy, self.boards.bad) = (Some(code.clone()), None);
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
@@ -57,7 +57,7 @@ impl App_ {
                         if let Some(b) = board::read(&said[0], &said[1], &code, now) { a.boards.all.insert(code, b); }
                     }
                     Err(e) => {
-                        let why = match e { live::Trouble::Key => tr("The key is refused.").to_string(), live::Trouble::Enough => tr("The service says it was asked too often.").to_string(), live::Trouble::Other(e) => say("The service cannot be reached: {}", &[&e]) };
+                        let why = match e { live::Trouble::Key => tr("Invalid key.").to_string(), live::Trouble::Enough => tr("Too many requests. Try again later.").to_string(), live::Trouble::Other(e) => say("Could not reach the service: {}", &[&e]) };
                         a.boards.rest = Some(Instant::now() + Duration::from_secs(60)); a.trouble(format!("SkyLink: {why}")); a.boards.bad = Some((code, why));
                     }
                 }
@@ -89,7 +89,7 @@ impl App_ {
     }
     pub(super) fn keep_steps(&mut self, steps: &[Step], window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(s) = &mut self.store else { return false };
-        match edit::apply(s, steps) { Ok(_) => { self.reload(window, cx); true } Err(e) => { log::error!("a flight of the board: {e:#}"); self.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx); false } }
+        match edit::apply(s, steps) { Ok(_) => { self.reload(window, cx); true } Err(e) => { log::error!("a flight of the board: {e:#}"); self.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx); false } }
     }
     /// The number and the plan of a flight that was found by its plane, from the board of the airport it left: the one at hand, else for one question.
     fn look_for_its_line(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -125,7 +125,7 @@ impl App_ {
                         if let Some(s) = &mut a.store && let Err(e) = s.edit(|e| e.set(&board::asked_id(&id), "answer", serde_json::json!({ "looked_there": now.as_second() }))) { log::error!("a flight on the board: {e:#}") }
                         match a.its_line(&id, &rows, up) { Some(line) => { a.boards.asked.remove(&id); a.it_is(&id, &line, window, cx) } None => a.reload(window, cx) }
                     }
-                    Err(e) => { log::warn!("a flight on the board: {e:?}"); let text = tr("The service did not say more of this flight."); a.trouble(text.into()); a.say_so(text, cx) }
+                    Err(e) => { log::warn!("a flight on the board: {e:?}"); let text = tr("No more information available for this flight."); a.trouble(text.into()); a.say_so(text, cx) }
                 }
             });
         }).detach();
@@ -188,8 +188,8 @@ impl App_ {
                         let steps: Vec<_> = match a.data.as_ref().ok().and_then(|d| d.get(&id)) { Some(r) => hours.into_iter().filter(|(k, v)| r.get(k) != Some(v)).map(|(k, v)| Step::Set(id.clone(), k, v)).collect(), None => vec![] };
                         if steps.is_empty() { a.reload(window, cx) } else { a.keep_steps(&steps, window, cx); }
                     }
-                    Ok(None) => { a.reload(window, cx); a.say_so(tr("The service knows nothing more of this flight."), cx) }
-                    Err(e) => { log::warn!("a flight of the board: {e:?}"); let text = tr("The service did not say more of this flight."); a.trouble(text.into()); a.say_so(text, cx) }
+                    Ok(None) => { a.reload(window, cx); a.say_so(tr("No more information available for this flight."), cx) }
+                    Err(e) => { log::warn!("a flight of the board: {e:?}"); let text = tr("No more information available for this flight."); a.trouble(text.into()); a.say_so(text, cx) }
                 }
                 // Meanwhile another one may have been opened.
                 if a.round.is_none() { a.look_at_the_flight(window, cx) }
@@ -226,7 +226,7 @@ impl App_ {
         let mut out = div().flex().flex_col().gap_3();
         for (i, (name, sign)) in [("Departures", "takeoff"), ("Arrivals", "landing")].into_iter().enumerate() {
             let head = div().flex().items_center().gap_2().text_sm().child(icon(sign, 18., look.soft)).child(div().flex_1().font_weight(FontWeight::BOLD).child(tr(name).to_string()));
-            let Some(x) = both[i] else { out = out.child(head.child(div().text_xs().text_color(look.soft).child(tr("Too few flights to tell").to_string()))); continue };
+            let Some(x) = both[i] else { out = out.child(head.child(div().text_xs().text_color(look.soft).child(tr("Not enough flights").to_string()))); continue };
             let ink = late_colour(match x.value { v if v < 1. => 0, v if v < 2.5 => 5, _ => 15 }, look);
             let fill = self.springs.to(Kind::Sheet, id_of(&("index", code, i)), x.value as f32);
             let marks = div().flex().gap_1().children((0..5).map(|k| div().flex_1().h(px(7.)).rounded_full().overflow_hidden().bg(look.line).child(div().h_full().rounded_full().bg(ink).w(relative((fill - k as f32).clamp(0., 1.))))));
@@ -234,7 +234,7 @@ impl App_ {
             if x.cancelled > 0 { words.push(say("Cancelled: {}", &[&x.cancelled.to_string()])) }
             out = out.child(div().flex().flex_col().gap_1().child(head.child(div().text_lg().font_weight(FontWeight::BOLD).text_color(ink).child(stats_page::decimal(x.value)))).child(marks).child(div().text_xs().text_color(look.soft).child(words.join(" · "))));
         }
-        Some(card(look).p_4().child(out).child(div().pt_3().text_xs().text_color(look.soft).child(say("From 0 to 5, of the last two hours · SkyLink, {}", &[&at]))))
+        Some(card(look).p_4().child(out).child(div().pt_3().text_xs().text_color(look.soft).child(say("Scale 0 to 5, last 2 hours · SkyLink, {}", &[&at]))))
     }
     fn board_row(&mut self, n: usize, r: Row, place: &str, arrivals: bool, look: Look, cx: &mut Context<Self>) -> AnyElement {
         use board::State::*;
@@ -259,14 +259,14 @@ impl App_ {
     /// On the page of the airport: how late things run, and the next few.
     pub(super) fn board_part(&mut self, place: &str, code: &str, out: &mut Vec<AnyElement>, look: Look, cx: &mut Context<Self>) {
         const FEW: usize = 6;
-        let n = out.len(); out.push(self.heading(n, tr("How late things run now"), look));
+        let n = out.len(); out.push(self.heading(n, tr("Current delays"), look));
         let Some(b) = self.boards.all.get(code) else {
             let bad = self.boards.bad.as_ref().filter(|b| b.0 == code).map(|b| b.1.clone());
-            let (text, again) = if self.sky_key().is_none() { (tr("Departures, arrivals and delays come from SkyLink: its key goes into the settings, and is free.").to_string(), None) } else { match (self.sky_key().and_then(|k| self.spared(k.shop())), bad) { (Some(why), _) => (why, Some(())), (_, Some(b)) => (b, Some(())), _ => (tr("Asking…").to_string(), None) } };
+            let (text, again) = if self.sky_key().is_none() { (tr("Departures, arrivals and delays require a free SkyLink key. Add it in Settings.").to_string(), None) } else { match (self.sky_key().and_then(|k| self.spared(k.shop())), bad) { (Some(why), _) => (why, Some(())), (_, Some(b)) => (b, Some(())), _ => (tr("Loading…").to_string(), None) } };
             let mut inside = card(look).text_sm().text_color(look.soft).child(text);
             if again.is_some() { let go = self.pill(Button::Stat("board again".into()), tr("Try again"), false, look, |a, _, cx| { a.boards.rest = None; a.look_at_the_board(cx); cx.notify() }, cx); inside = inside.child(div().pt_2().flex().child(go)) }
             out.push(self.come(n + 1, inside));
-            if self.sky_key().is_some() && again.is_none() { out.push(self.heading(n + 2, tr("Departures and arrivals"), look)); out.push(self.come(n + 3, card(look).text_sm().text_color(look.soft).child(tr("Asking…").to_string()))) }
+            if self.sky_key().is_some() && again.is_none() { out.push(self.heading(n + 2, tr("Departures and arrivals"), look)); out.push(self.come(n + 3, card(look).text_sm().text_color(look.soft).child(tr("Loading…").to_string()))) }
             return
         };
         let on = self.boards.arrivals;
@@ -277,7 +277,7 @@ impl App_ {
         let sides = self.sides(look, cx); out.push(self.come(n + 3, sides));
         if few.is_empty() { out.push(self.come(n + 4, card(look).text_sm().text_color(look.soft).child(tr("No flights in the next hours").to_string()))) }
         for r in few { let n = out.len(); out.push(self.board_row(n, r, place, on, look, cx)) }
-        let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See them all").to_string()).child(icon("open", 16., look.soft));
+        let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See all").to_string()).child(icon("open", 16., look.soft));
         // It opens where the day is now: a line is 72 high, with the space below it.
         let (n, to) = (out.len(), place.to_string());
         out.push(self.press_row(n, id_of(&("all of the board", place)), look, inside, cx.listener(move |a, _, w, cx| { a.go(Page::Board(to.clone()), w, cx); a.scroll.set_offset(point(px(0.), px(-72. * first as f32))) }), cx));
@@ -288,7 +288,7 @@ impl App_ {
         let sides = self.sides(look, cx);
         let mut out = vec![self.come(0, sides)];
         let on = self.boards.arrivals;
-        let Some(b) = self.boards.all.get(code) else { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Asking…").to_string()))); return out };
+        let Some(b) = self.boards.all.get(code) else { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Loading…").to_string()))); return out };
         let (rows, today) = (b.sides[on as usize].clone(), b.there(jiff::Timestamp::now()).date());
         let mut last = today;
         for r in rows { if r.plan.date() != last { last = r.plan.date(); let n = out.len(); out.push(self.heading(n, day(last), look)) } let n = out.len(); out.push(self.board_row(n, r, place, on, look, cx)) }

@@ -44,7 +44,7 @@ pub async fn write(server: Option<&Server>, mine: Local, to: &Path, far: &Far, n
     let mut there: Vec<(String, String)> = vec![];
     if let Some(s) = server {
         for folder in [TRIPS, COMMON, SETTINGS, LOOKED, FILES] {
-            match s.list(folder).await { Ok(l) => there.extend(l.into_iter().flatten().map(|f| (folder.to_string(), f.name))), Err(p) => { made.unreached = Some(if p.1.is_empty() || p.0 != "The server cannot be reached." { said(&p) } else { p.1 }); there.clear(); break } }
+            match s.list(folder).await { Ok(l) => there.extend(l.into_iter().flatten().map(|f| (folder.to_string(), f.name))), Err(p) => { made.unreached = Some(if p.1.is_empty() || p.0 != "Could not reach the server." { said(&p) } else { p.1 }); there.clear(); break } }
         }
     }
     let here: BTreeSet<String> = std::fs::read_dir(&mine.files)?.flatten().map(|f| format!("file:{}", f.file_name().to_string_lossy())).filter(|i| files.size(i).is_some()).collect();

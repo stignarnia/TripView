@@ -69,11 +69,11 @@ pub(crate) fn money(t: &str) -> Option<(f64, String)> {
 pub struct Ready { stay: Stay, pub first: Date, pub last: Date, arrives: Moment, departs: Moment }
 
 pub fn check(s: &Stay, today: Date) -> std::result::Result<Ready, &'static str> {
-    if s.name.trim().is_empty() { return Err("What is it called?") }
+    if s.name.trim().is_empty() { return Err("Enter a name.") }
     let date = |t: &str| { let w = words(t); day(&w, today) };
-    let (first, last) = (date(&s.arrives).ok_or("Which day does it begin?")?, date(&s.departs).ok_or("Which day does it end?")?);
-    if last <= first { return Err("It ends before it begins.") }
-    let hour = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Write the times like 9:05.") };
+    let (first, last) = (date(&s.arrives).ok_or("Enter the start date.")?, date(&s.departs).ok_or("Enter the end date.")?);
+    if last <= first { return Err("The end is before the start.") }
+    let hour = |t: &str| match t.trim() { "" => Ok(None), t => clock(&t.replace('.', ":")).map(Some).ok_or("Enter times like this: 9:05.") };
     // Without a country, the one airport of that city says where it is.
     let zone = airports::zone_of(&s.country, &s.city).or_else(|| airports::only_one_in(&s.city).filter(|_| s.country.is_empty()).map(|a| a.zone));
     let at = |d: Date, t: Option<Time>| Moment { local: d.to_datetime(t.unwrap_or_default()), day_only: t.is_none(), zone: zone.map(Into::into) };

@@ -96,7 +96,7 @@ impl App_ {
                         Floors::open(&b)
                     }
                     // Old ones rather than none.
-                    Err(e) => { log::warn!("the floors: {e}"); a.inside.rest.insert(place.clone(), Instant::now() + Duration::from_secs(60)); if old.is_none() && a.inside.place.as_deref() == Some(&*place) { a.say_so(tr("The floors could not be fetched. Try again later."), cx) } old }
+                    Err(e) => { log::warn!("the floors: {e}"); a.inside.rest.insert(place.clone(), Instant::now() + Duration::from_secs(60)); if old.is_none() && a.inside.place.as_deref() == Some(&*place) { a.say_so(tr("Could not load the floor plans. Try again later."), cx) } old }
                 };
                 if a.inside.place.as_deref() == Some(&*place) { if let Some(f) = found { a.take_floors(&place, f, gate, asked, cx) } }
                 // Meanwhile the map went to another one.
@@ -105,7 +105,7 @@ impl App_ {
         }).detach();
     }
     fn take_floors(&mut self, place: &str, f: crate::floors::Floors, gate: Option<String>, asked: bool, cx: &mut Context<Self>) {
-        if asked && gate.is_none() && f.levels.len() < 2 { self.say_so(tr("The map does not know the floors of this airport."), cx) }
+        if asked && gate.is_none() && f.levels.len() < 2 { self.say_so(tr("No floor plans available for this airport."), cx) }
         if f.is_bare() { self.inside.bare.insert(place.into()); return self.leave_the_inside(cx) }
         let on = gate.as_ref().and_then(|g| f.of_gate(g)).or_else(|| f.first()).unwrap_or(0);
         self.springs.put(Kind::Selected, id_of(&"floors"), f.levels.iter().position(|l| *l == on).unwrap_or(0) as f32);

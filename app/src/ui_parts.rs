@@ -367,11 +367,11 @@ impl App_ {
     pub(super) fn sky(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Option<Div> {
         let d = self.data.as_ref().ok()?; let r = d.get(item)?;
         // Until it is known which plane it is, its place is kept.
-        if d.plane(r).is_none() && d.is_filling(r, jiff::Timestamp::now()) { return Some(div().mb_1().h(px(190.)).w_full().rounded(px(14.)).border_1().border_dashed().border_color(look.line).flex().flex_col().items_center().justify_center().gap_2().text_sm().text_color(look.soft).child(icon("flight", 28., look.line)).child(tr("Which plane it is, is not known yet").to_string())) }
+        if d.plane(r).is_none() && d.is_filling(r, jiff::Timestamp::now()) { return Some(div().mb_1().h(px(190.)).w_full().rounded(px(14.)).border_1().border_dashed().border_color(look.line).flex().flex_col().items_center().justify_center().gap_2().text_sm().text_color(look.soft).child(icon("flight", 28., look.line)).child(tr("Aircraft not known yet").to_string())) }
         let (plane, hour) = (d.plane(r)?, d.begins(r).filter(|m| !m.day_only).map_or(12, |m| m.local.hour()));
         let come = ease_out(self.entered.elapsed().as_secs_f32() / 1.1);
         let id = id_of(&Button::Copy("the plane".into())); let level = self.level(id);
-        let near = plane.picture.as_ref().and_then(|p| match p.near { Match::Same => None, Match::Then(d) => Some(say("This very plane, as it looked on {}", &[&date(d)])), Match::Similar => Some(tr("The picture is of a similar plane").into()), Match::Blank => Some(tr("The picture is without its livery").to_string()) });
+        let near = plane.picture.as_ref().and_then(|p| match p.near { Match::Same => None, Match::Then(d) => Some(say("This aircraft, as of {}", &[&date(d)])), Match::Similar => Some(tr("Similar aircraft shown").into()), Match::Blank => Some(tr("Livery not available").to_string()) });
         let scene = plane.picture.map(|p| {
             let (top, low) = match hour { 5..=8 => (0x6f8fd6, 0xffd9b8), 9..=16 => (0x3f8fe8, 0xcfe4fb), 17..=20 => (0x7a639f, 0xffc9a6), _ => (0x0d1738, 0x34467f) };
             let wide = PANEL - 56.; let k = wide / p.wide;
@@ -392,8 +392,8 @@ impl App_ {
         });
         let model = plane.model.clone().map(|m| self.copyable("plane model", m.clone(), look, div().text_sm().font_weight(FontWeight::BOLD).child(m), cx));
         let tail = plane.registration.map(|n| self.sign("tail", tr("Tail number").into(), n, look, cx));
-        let old = plane.age.map(|a| div().text_xs().text_color(look.soft).child(say("{} old on the day", &[&years(a)])));
-        let again = (plane.flown > 0).then(|| div().text_xs().text_color(rgba(ORANGE)).child(tr("You have flown on this very plane before")));
+        let old = plane.age.map(|a| div().text_xs().text_color(look.soft).child(say("{} old at the time", &[&years(a)])));
+        let again = (plane.flown > 0).then(|| div().text_xs().text_color(rgba(ORANGE)).child(tr("You have flown on this aircraft before")));
         Some(div().mb_1().children(scene).child(div().pt_2().px_1().flex().items_center().gap_3().child(div().flex_1().min_w_0().children(model).children(old).children(near.map(|n| div().text_xs().text_color(look.soft).child(n))).children(again)).children(tail)))
     }
 
@@ -498,7 +498,7 @@ pub(super) fn side(t: Option<tripview_core::Moment>, name: &str, look: Look) -> 
 /// Warm for the sun, blue for what falls, grey for clouds.
 pub(super) fn sky_colour(code: u64, look: Look) -> Hsla { match weather::called(code).1 { "sun" => rgba(ORANGE).into(), "cloud" => look.soft, "bolt" => mix(0x7c3aedff, 0xc4b5fdff, look.night), _ => mix(BLUE, 0x8db4ffff, look.night) } }
 /// Why a service did not answer: it says itself if that was once too often.
-pub(super) fn refused(e: &str, text: &str) -> String { if e.ends_with("429") { format!("{}: {}", text.split(':').next().unwrap_or(text), tr("The service says it was asked too often.")) } else { text.into() } }
+pub(super) fn refused(e: &str, text: &str) -> String { if e.ends_with("429") { format!("{}: {}", text.split(':').next().unwrap_or(text), tr("Too many requests. Try again later.")) } else { text.into() } }
 pub(super) fn late_colour(m: i64, look: Look) -> Hsla { match m { ..5 => mix(0x16a34aff, 0x4ade80ff, look.night), 5..15 => mix(0xd97706ff, 0xfbbf24ff, look.night), _ => mix(0xe11d48ff, 0xfb7185ff, look.night) } }
 pub(super) fn cap(w: &str) -> String { let mut l = w.chars(); l.next().map(|f| f.to_uppercase().collect::<String>() + l.as_str()).unwrap_or_default() }
 pub(super) fn late_words(m: i64) -> String { match m { -4..5 => tr("On time").into(), ..-4 => say("{} early", &[&length(m.unsigned_abs())]), _ => say("{} late", &[&length(m as u64)]) } }
@@ -539,13 +539,13 @@ pub(super) fn layover(d: &Data, a: &Record, b: &Record, look: Look) -> Div {
     let moved = d.moved(a, b);
     // Of the time to another airport or station nothing is known: so it is never called enough.
     let away = moved.as_ref().is_some_and(|m| !m.0.starts_with("Another terminal"));
-    let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight: little time to change"), _ if away => (late_colour(5, look), "The way there is part of this time"), 60..240 => (late_colour(0, look), "Plenty of time to change"), _ => (late_colour(5, look), "A long wait") };
+    let (colour, words): (Hsla, _) = match m { ..60 => (late_colour(99, look), "Tight connection"), _ if away => (late_colour(5, look), "Includes transfer time"), 60..240 => (late_colour(0, look), "Good connection"), _ => (late_colour(5, look), "Long layover") };
     let gates = [d.end(a, false), d.end(b, true)].map(|e| e.signs.iter().filter(|s| s.0 != "belt" && s.0 != "check_in").map(|s| format!("{} {}", s.1, s.2)).collect::<Vec<_>>().join(" · "));
     if d.same_flight(a, b) {
-        return card(look).mx_4().border_dashed().child(div().flex().flex_wrap().items_center().gap_x_2().text_sm().child(div().font_weight(FontWeight::BOLD).child(say("{} in {}, same flight", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("Actual time")))))
+        return card(look).mx_4().border_dashed().child(div().flex().flex_wrap().items_center().gap_x_2().text_sm().child(div().font_weight(FontWeight::BOLD).child(say("{} in {}, same flight", &[&length(m.max(0) as u64), &town]))).when(went, |e| e.child(div().text_xs().text_color(look.soft).child(tr("Actual duration")))))
             .when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
     }
-    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().flex_wrap().items_center().gap_x_2().gap_y_1().child(div().max_w_full().min_w_0().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).truncate().child(if away { say("{} to change", &[&length(m.max(0) as u64)]) } else { say("{} to change in {}", &[&length(m.max(0) as u64), &town]) })).when(went, |e| e.child(div().flex_shrink_0().text_xs().text_color(look.soft).child(tr("Actual time")))))
+    card(look).mx_4().border_dashed().border_color(colour).child(div().flex().flex_wrap().items_center().gap_x_2().gap_y_1().child(div().max_w_full().min_w_0().px_2().rounded(px(7.)).bg(colour).text_xs().font_weight(FontWeight::BOLD).text_color(if look.night > 0.5 { black() } else { white() }).truncate().child(if away { say("{} layover", &[&length(m.max(0) as u64)]) } else { say("{} layover in {}", &[&length(m.max(0) as u64), &town]) })).when(went, |e| e.child(div().flex_shrink_0().text_xs().text_color(look.soft).child(tr("Actual duration")))))
         .children(moved.map(|(w, x, y)| div().pt_1().text_sm().font_weight(FontWeight::BOLD).text_color(late_colour(if away { 99 } else { 5 }, look)).child(say(w, &[&x, &y]))))
         .child(div().pt_1().text_xs().text_color(colour).child(tr(words))).when(gates.iter().any(|g| !g.is_empty()), |e| e.child(div().pt_1().flex().justify_between().text_xs().text_color(look.soft).child(gates[0].clone()).child(gates[1].clone())))
 }

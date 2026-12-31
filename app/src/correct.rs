@@ -70,7 +70,7 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
             put(&format!("people/{p}"), Part::Yes, &d.person(p), t("Travellers"), plain(r.get(&format!("people/{p}"))));
             if k.item { for f in TRAVELLER.iter().filter(|f| !matches!(f.is, Type::Of(_)) && (f.key != "coach" || r.kind() == "train")) { let key = format!("people/{p}/{}", f.key); put(&key, picks(f.key).map_or(Part::Words, Part::Pick), t(f.name), t("Travellers"), plain(r.get(&key))) } }
         }
-        put("someone", Part::Someone, t("Someone new"), t("Travellers"), String::new());
+        put("someone", Part::Someone, t("New person"), t("Travellers"), String::new());
     }
     // Each section once, where it came first.
     let order: Vec<String> = out.iter().fold(vec![], |mut o, e| { if !o.contains(&e.section) { o.push(e.section.clone()) } o });
@@ -85,7 +85,7 @@ struct Place { id: Option<String>, zone: Option<String> }
 pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Result<Vec<Step>, No>> {
     let (id, mut out) = (own.id.as_str(), vec![]);
     let shape = kinds::kind(own.kind()).map_or(Shape::None, |k| k.shape);
-    let Some(shown) = d.get(id) else { return Ok(Err("It is no longer there.")) };
+    let Some(shown) = d.get(id) else { return Ok(Err("This item no longer exists.")) };
     let changed: Vec<&Entry> = all.iter().filter(|e| e.changed()).collect();
     if changed.is_empty() { return Ok(Ok(vec![])) }
     let of = |key: &str, part: Part| all.iter().find(|e| e.key == key && e.part == part);
@@ -96,10 +96,10 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
     for e in changed.iter().filter(|e| matches!(e.part, Part::Port | Part::Place)) {
         let text = e.text.trim();
         let place = if text.is_empty() {
-            if shape == Shape::Journey { return Ok(Err("It has to leave from somewhere and arrive somewhere.")) }
+            if shape == Shape::Journey { return Ok(Err("Enter a departure and an arrival.")) }
             Place { id: None, zone: None }
         } else if e.part == Part::Port {
-            let Some(a) = add::place(text).or_else(|| airports::by_words(&text.to_lowercase().split_whitespace().map(String::from).collect::<Vec<_>>())) else { return Ok(Err("This airport is not known. Write its three letters.")) };
+            let Some(a) = add::place(text).or_else(|| airports::by_words(&text.to_lowercase().split_whitespace().map(String::from).collect::<Vec<_>>())) else { return Ok(Err("Unknown airport. Enter its three-letter code.")) };
             Place { id: Some(add::port(d, a, &mut out)), zone: Some(a.zone.into()) }
         } else if let Some(p) = d.place_called(text) {
             Place { id: Some(p.id.clone()), zone: p.text("zone").map(Into::into) }
@@ -118,7 +118,7 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
     for e in changed.iter().filter(|e| e.key.starts_with('@')) {
         let (field, at) = e.key[1..].split_once('/').unwrap_or_default();
         if places.contains_key(field) { continue }
-        let Some(p) = shown.text(field) else { return Ok(Err("Write the name of the place, too.")) };
+        let Some(p) = shown.text(field) else { return Ok(Err("Enter the place name.")) };
         out.push(set(p, at, null(e.text.trim())));
         // Elsewhere than it was: it is looked for again. Not for a space or a comma.
         if tidy(&e.text) != tidy(&e.was) { out.push(set(p, "at", Value::Null)) }
@@ -139,20 +139,20 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
         if !a.changed() && !b.changed() { continue }
         timed = true;
         let old = shown.moment(key);
-        let hour = match b.text.trim() { "" => None, h => match clock(&h.replace('.', ":")) { Some(h) => Some(h), None => return Ok(Err("Write the times like 9:05.")) } };
+        let hour = match b.text.trim() { "" => None, h => match clock(&h.replace('.', ":")) { Some(h) => Some(h), None => return Ok(Err("Enter times like this: 9:05.")) } };
         // Without a year, that of before.
         let from = old.as_ref().map_or(today, |m| Date::constant(m.local.year(), 1, 1));
         let on = match a.text.trim() {
             "" if hour.is_none() => { moments.insert(key, None); continue }
             // Only an hour, where nothing was known: on the day it begins.
-            "" => match shown.moment(begins) { Some(m) => m.local.date(), None => return Ok(Err("Write the day, too.")) },
+            "" => match shown.moment(begins) { Some(m) => m.local.date(), None => return Ok(Err("Enter a date.")) },
             _ if !a.changed() => old.as_ref().map_or(today, |m| m.local.date()),
-            x => match day(&words(x), from) { Some(x) => x, None => return Ok(Err("Write the day like 1 March 2030.")) },
+            x => match day(&words(x), from) { Some(x) => x, None => return Ok(Err("Enter the date like this: 1 March 2030.")) },
         };
         if *key == begins && let Some(m) = &old { moved = (on - m.local.date()).get_days() }
         moments.insert(key, Some(Moment { local: on.to_datetime(hour.unwrap_or_default()), day_only: hour.is_none(), zone: zone(key, old.as_ref()) }));
     }
-    if shape != Shape::None && moments.get(begins).is_some_and(Option::is_none) { return Ok(Err("Write the day, too.")) }
+    if shape != Shape::None && moments.get(begins).is_some_and(Option::is_none) { return Ok(Err("Enter a date.")) }
     // The others go with the day, and all with the place. Only what the user has: what a service said of the old day is dropped below.
     for key in &keys {
         if moments.contains_key(key) { continue }
@@ -164,7 +164,7 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
     if (timed || !places.is_empty()) && let (Some(a), Some(b)) = (at("departs"), at("arrives")) {
         let (a, b) = if shape == Shape::Journey { (a, b) } else { (b, a) };
         let wrong = if a.day_only || b.day_only { b.local.date() < a.local.date() && (shape != Shape::Journey || (a.local.date() - b.local.date()).get_days() > 1) } else { b.order() < a.order() };
-        if wrong { return Ok(Err("It cannot end before it begins: look at the days and the hours.")) }
+        if wrong { return Ok(Err("The end must be after the start. Check dates and times.")) }
     }
     for (key, m) in &moments { out.push(set(id, key, serde_json::to_value(m)?)) }
 
@@ -185,13 +185,13 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
                 out.push(set(id, key, null(&text)));
             }
             Part::Yes => out.push(set(id, key, if text.is_empty() { json!(false) } else { json!(true) })),
-            Part::Number => out.push(set(id, key, if text.is_empty() { Value::Null } else { match text.parse::<i64>().map(Value::from).or_else(|_| text.replace(',', ".").parse::<f64>().map(Value::from)) { Ok(n) => n, Err(_) => return Ok(Err("Write a number.")) } })),
-            Part::Date => out.push(set(id, key, if text.is_empty() { Value::Null } else { match day(&words(text), today) { Some(x) => json!(x.to_string()), None => return Ok(Err("Write the day like 1 March 2030.")) } })),
+            Part::Number => out.push(set(id, key, if text.is_empty() { Value::Null } else { match text.parse::<i64>().map(Value::from).or_else(|_| text.replace(',', ".").parse::<f64>().map(Value::from)) { Ok(n) => n, Err(_) => return Ok(Err("Enter a number.")) } })),
+            Part::Date => out.push(set(id, key, if text.is_empty() { Value::Null } else { match day(&words(text), today) { Some(x) => json!(x.to_string()), None => return Ok(Err("Enter the date like this: 1 March 2030.")) } })),
             Part::Money => out.push(set(id, key, if text.is_empty() { Value::Null } else {
                 let (n, c): (String, String) = text.chars().filter(|c| !c.is_whitespace()).partition(|c| c.is_ascii_digit() || ".,".contains(*c));
                 let n = if n.contains(',') && !n.contains('.') { n.replace(',', ".") } else { n.replace(',', "") };
                 let c = match c.as_str() { "€" => "EUR".to_string(), "£" => "GBP".into(), "$" => "USD".into(), c => c.to_uppercase() };
-                match n.parse::<f64>() { Ok(n) if c.len() == 3 => json!({ "amount": if n.fract() == 0. { json!(n as i64) } else { json!(n) }, "currency": c }), _ => return Ok(Err("Write the price like 120 EUR.")) }
+                match n.parse::<f64>() { Ok(n) if c.len() == 3 => json!({ "amount": if n.fract() == 0. { json!(n as i64) } else { json!(n) }, "currency": c }), _ => return Ok(Err("Enter the price like this: 120 EUR.")) }
             })),
             Part::Company => { airline |= key == "airline"; let c = company(d, own.kind(), text, &mut out)?; out.push(set(id, key, c)) }
             Part::Booking => {
@@ -441,8 +441,8 @@ mod tests {
     fn what_cannot_be_is_said_and_nothing_is_written() {
         let mut s = store();
         for (new, no) in [
-            (("arrives", Part::Hour, "7:00"), "It cannot end before it begins: look at the days and the hours."), (("arrives", Part::Hour, "soon"), "Write the times like 9:05."),
-            (("departs", Part::Day, "one day"), "Write the day like 1 March 2030."), (("from", Part::Port, "nowhere"), "This airport is not known. Write its three letters."), (("from", Part::Port, ""), "It has to leave from somewhere and arrive somewhere."),
+            (("arrives", Part::Hour, "7:00"), "The end must be after the start. Check dates and times."), (("arrives", Part::Hour, "soon"), "Enter times like this: 9:05."),
+            (("departs", Part::Day, "one day"), "Enter the date like this: 1 March 2030."), (("from", Part::Port, "nowhere"), "Unknown airport. Enter its three-letter code."), (("from", Part::Port, ""), "Enter a departure and an arrival."),
         ] { assert_eq!(typed(&mut s, "flight:1", &[new]), Err(no)) }
         assert_eq!(local(&s, "flight:1", "arrives"), "01 10:45 Europe/Oslo");
         // The end of a line stays one.

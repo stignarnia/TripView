@@ -52,9 +52,9 @@ impl App_ {
         let (Some(e), Ok(d), Some(s)) = (&mut self.editing, &self.data, &self.store) else { return };
         for (x, f) in &mut e.all { if let Some(f) = f { x.text = f.read(cx).text().replace('\n', &correct::LINE.to_string()) } }
         let all: Vec<Entry> = e.all.iter().map(|x| x.0.clone()).collect();
-        let made = s.record(&e.id).and_then(|own| match own { Some(own) => correct::steps(d, &own, &all, self.today), None => Ok(Err("It is no longer there.")) });
+        let made = s.record(&e.id).and_then(|own| match own { Some(own) => correct::steps(d, &own, &all, self.today), None => Ok(Err("This item no longer exists.")) });
         match made {
-            Err(x) => e.bad = Some(say("That did not work: {}", &[&format!("{x:#}")])),
+            Err(x) => e.bad = Some(say("Something went wrong: {}", &[&format!("{x:#}")])),
             Ok(Err(no)) => e.bad = Some(tr(no).into()),
             Ok(Ok(steps)) => { self.back(window, cx); self.change(tr("Saved.").into(), steps, window, cx) }
         }

@@ -406,10 +406,10 @@ impl Data {
     /// Why a service is not asked: nothing is left, or what is left, the last third, is kept for flights to come. A number only where the service itself said one.
     pub fn why_not(&self, shop: &live::Shop, month: &str, now: jiff::Timestamp) -> String {
         let all = self.beside(shop);
-        if all.iter().all(|s| { let (n, of) = self.spent(s, month, now); n + s.cost > of }) { return say("{}: the questions of this month are used up", &[shop.service_name()]) }
+        if all.iter().all(|s| { let (n, of) = self.spent(s, month, now); n + s.cost > of }) { return say("{}: no requests left this month", &[shop.service_name()]) }
         let told: Vec<_> = all.iter().filter_map(|s| self.told(s, now)).collect();
         let (left, of) = told.iter().fold((0, 0), |a, t| (a.0 + t.0, a.1 + t.1));
-        if told.len() == all.len() { say("Not asked: {} has {} of {} left, and the last third is kept for flights to come", &[shop.service_name(), &left.to_string(), &of.to_string()]) } else { say("Not asked: the last third of {} is kept for flights to come", &[shop.service_name()]) }
+        if told.len() == all.len() { say("Not requested: {} has {} of {} requests left, reserved for upcoming flights", &[shop.service_name(), &left.to_string(), &of.to_string()]) } else { say("Not requested: remaining {} requests are reserved for upcoming flights", &[shop.service_name()]) }
     }
     /// How often AeroDataBox can still be asked something that costs that much, all its keys together, without the last third, and the key to ask with. The last: whether the services themselves said the numbers. None: there is no key.
     pub fn times_left(&self, cost: u64, month: &str, now: jiff::Timestamp) -> Option<(u64, live::Key, bool)> {
@@ -630,7 +630,7 @@ impl Data {
     pub fn phases(&self, r: &Record) -> [(&'static str, Option<i64>, bool); 3] {
         let at = |k: &str| r.moment(k).filter(|m| !m.day_only);
         let took = |a: &str, z: &str, most: i64| Some(between(&at(a)?, &at(z)?)).filter(|m| *m > 0 && *m < most);
-        [("To the runway", took("departed", "took_off", 240), false), ("In the air", took("took_off", "landed", i64::MAX), true), ("To the gate", took("landed", "arrived", 240), false)]
+        [("Taxi to runway", took("departed", "took_off", 240), false), ("In the air", took("took_off", "landed", i64::MAX), true), ("Taxi to gate", took("landed", "arrived", 240), false)]
     }
     /// A flight of about now, about which answers still come: what they fill has its place on the page from the start.
     pub fn is_filling(&self, r: &Record, now: jiff::Timestamp) -> bool { r.kind() == "flight" && r.get("cancelled") != Some(&Value::Bool(true)) && leaves(r).or_else(|| r.moment("took_off")?.instant()).is_some_and(|t| t.duration_since(now).as_hours().abs() < 24) }
@@ -743,7 +743,7 @@ impl Data {
             let name = |p: &str| self.code(p).map_or_else(|| self.town(p), Into::into);
             let sort = |r: &Record| match r.kind() { "flight" => "airport", "ferry" => "port", _ => "station" };
             let words = match (sort(a), sort(b)) {
-                ("airport", "airport") => "Another airport: {} → {}", ("station", "station") => "Another station: {} → {}", ("port", "port") => "Another port: {} → {}",
+                ("airport", "airport") => "Airport change: {} → {}", ("station", "station") => "Station change: {} → {}", ("port", "port") => "Port change: {} → {}",
                 ("airport", "station") => "From the airport to the station: {} → {}", ("station", "airport") => "From the station to the airport: {} → {}",
                 ("airport", _) => "From the airport to the port: {} → {}", ("port", "airport") => "From the port to the airport: {} → {}",
                 ("station", _) => "From the station to the port: {} → {}", _ => "From the port to the station: {} → {}",
@@ -751,7 +751,7 @@ impl Data {
             return (sort(a) == sort(b) || self.apart(a, b).is_none_or(|km| km >= 2.)).then(|| (words, name(x), name(y)))
         }
         let (x, y) = (a.text("to_terminal")?, b.text("from_terminal")?);
-        (!x.trim().eq_ignore_ascii_case(y.trim())).then(|| ("Another terminal: {} → {}", x.into(), y.into()))
+        (!x.trim().eq_ignore_ascii_case(y.trim())).then(|| ("Terminal change: {} → {}", x.into(), y.into()))
     }
     /// Minutes for changing: as it went if that is known, else as planned.
     pub fn change(&self, a: &Record, b: &Record) -> Option<(i64, bool)> {

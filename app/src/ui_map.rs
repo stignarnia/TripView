@@ -134,7 +134,7 @@ impl App_ {
             let got = runtime.spawn(gates::around(tiles, at)).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 if a.page != page { return }
-                let all = match got { Ok(all) => all, Err(e) => { log::warn!("the gates: {e}"); return a.say_so(tr("The map could not be fetched. Try again later."), cx) } };
+                let all = match got { Ok(all) => all, Err(e) => { log::warn!("the gates: {e}"); return a.say_so(tr("Could not download the map. Try again later."), cx) } };
                 // From above, as one looks at a plan.
                 let near = |at: Spot, zoom: f64| Pose { lon: at.0, lat: at.1, zoom, pitch: 0.25, bearing: 0. };
                 match &gate {
@@ -144,11 +144,11 @@ impl App_ {
                             Some(found) => found,
                             None => {
                                 let Some((next, at)) = gates::beside(&all, g) else {
-                                    a.say_so(tr("The map does not know where this gate is."), cx);
+                                    a.say_so(tr("This gate is not on the map."), cx);
                                     if let Some(at) = gates::middle(&all) { a.fly(near(at, 16.), window, cx) }
                                     return
                                 };
-                                a.say_so(&say("Gate {} is not in OpenStreetMap yet. This is {}, the nearest number.", &[g, &next]), cx);
+                                a.say_so(&say("Gate {} is not on the map yet. Showing the nearest gate, {}.", &[g, &next]), cx);
                                 (next, at)
                             }
                         };
@@ -156,7 +156,7 @@ impl App_ {
                         a.marks(window); a.labels(cx);
                         a.fly(near(at, 17.4), window, cx);
                     }
-                    None => { let Some(at) = gates::middle(&all) else { return a.say_so(tr("The map does not know the gates of this airport."), cx) }; a.fly(near(at, 16.), window, cx) }
+                    None => { let Some(at) = gates::middle(&all) else { return a.say_so(tr("No gates on the map for this airport."), cx) }; a.fly(near(at, 16.), window, cx) }
                 }
             });
         }).detach();

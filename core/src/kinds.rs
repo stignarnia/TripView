@@ -42,7 +42,7 @@ pub const TRAVELLER: &[Field] = fields! { "Travellers":
 
 pub static KINDS: &[Kind] = &[
     Kind { id: "trip", name: "Trip", item: false, shape: Shape::None, fields: fields! {
-        "Trip": "name" "Name" Text, "owner" "Whose trip" Of("person"), "start" "From" Date, "end" "To" Date, "destination" "Destination" Of("place"),
+        "Trip": "name" "Name" Text, "owner" "Traveller" Of("person"), "start" "From" Date, "end" "To" Date, "destination" "Destination" Of("place"),
             "purpose" "Purpose" Text, "note" "Notes" Long, "cover" "Picture" Of("file");
         "Travellers": "people" "Travellers" Set("person");
         "Documents": "files" "Documents" Set("file");

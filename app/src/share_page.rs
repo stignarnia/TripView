@@ -29,9 +29,9 @@ impl App_ {
         let wide = PANEL - 44.; let high = wide * card::HIGH / card::WIDE;
         let picture = self.pass.as_ref().and_then(|p| p.1.clone());
         let ready = picture.is_some();
-        let face = match picture { Some(p) => div().size_full().child(img(p).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Drawing…")) };
+        let face = match picture { Some(p) => div().size_full().child(img(p).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Creating image…")) };
         let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().relative().w(px(wide)).h(px(high)).rounded(px(22.)).shadow(shade(0.6, look.night)).child(face));
-        let mut out = vec![self.come(0, shown), self.come(1, div().text_center().text_xs().text_color(look.soft).child(tr("Without your name, seat and booking code")))];
+        let mut out = vec![self.come(0, shown), self.come(1, div().text_center().text_xs().text_color(look.soft).child(tr("Your name, seat and booking code are not included")))];
         if ready {
             let pills = self.picture_pills(|a| Some((a.pass.as_ref()?.1.clone()?, "tripview-ticket.png")), look, cx);
             out.push(self.come(2, pills));
@@ -56,7 +56,7 @@ impl App_ {
         // Outside the user's files: it is not a document of a trip. The next one takes its place.
         let to = self.folder.join(name);
         let done = std::fs::write(&to, picture.bytes()).map_err(|e| e.to_string()).and_then(|()| crate::picture(&to, share));
-        match done { Ok(()) if share => (), Ok(()) => self.say_so(tr("Picture saved."), cx), Err(e) => self.say_so(&say("That did not work: {}", &[&e]), cx) }
+        match done { Ok(()) if share => (), Ok(()) => self.say_so(tr("Picture saved."), cx), Err(e) => self.say_so(&say("Something went wrong: {}", &[&e]), cx) }
     }
     #[cfg(target_os = "android")]
     fn save_picture(&mut self, picture: &Image, name: &str, cx: &mut Context<Self>) { self.hand_picture(picture, name, false, cx) }
@@ -67,7 +67,7 @@ impl App_ {
         let to = cx.prompt_for_new_path(&home, Some(name));
         cx.spawn(async move |this, cx| {
             let said = match to.await { Ok(Ok(Some(p))) => std::fs::write(&p, bytes).map(|_| tr("Picture saved.").to_string()).map_err(|e| e.to_string()), Ok(Err(e)) => Err(format!("{e:#}")), _ => return };
-            let _ = this.update(cx, |a, cx| a.say_so(&said.unwrap_or_else(|e| say("That did not work: {}", &[&e])), cx));
+            let _ = this.update(cx, |a, cx| a.say_so(&said.unwrap_or_else(|e| say("Something went wrong: {}", &[&e])), cx));
         }).detach();
     }
 }

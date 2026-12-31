@@ -41,10 +41,10 @@ impl App_ {
         let note = |t: String| div().px_1().text_sm().text_color(look.soft).child(t);
         let mut several = vec![];
         let (cabin, similar) = match cabin {
-            Ok(all) if all.is_empty() => return note(tr("There is no map of this plane yet: type the seat.").into()),
+            Ok(all) if all.is_empty() => return note(tr("No seat map available for this aircraft. Enter your seat.").into()),
             Ok(all) => { several = all.iter().map(|c| c.0.count()).collect::<Vec<_>>(); let n = self.which.min(all.len() - 1); all.into_iter().nth(n).unwrap() }
-            Err((seat, None)) => return note(say("The map we have is not of this plane: {} is not on it. The seat you typed stays.", &[&seat])),
-            Err((seat, Some(day))) => return note(say("The map we have is not of this plane: {} is not on it, and it was a seat on {}.", &[&seat, &date(day)])),
+            Err((seat, None)) => return note(say("Seat {} is not on our seat map, so the map does not match this aircraft. Your seat is saved.", &[&seat])),
+            Err((seat, Some(day))) => return note(say("Seat {} is not on our seat map, but was used on {}. The map does not match this aircraft.", &[&seat, &date(day)])),
         };
         let (id, chosen) = (f.entity_id(), seats::typed(text));
         // The number of the row stands in the aisle. The widest cabins get smaller seats.
@@ -98,10 +98,10 @@ impl App_ {
         let marks: Vec<(Hsla, Hsla, &str)> = [(cabin.lines.iter().any(|l| matches!(l, Line::Row { more, .. } if !more.is_empty())), rgba(ROOM).into(), Hsla::from(rgba(ROOM)).opacity(0.14), "More legroom"), (cabin.lines.iter().any(|l| matches!(l, Line::Row { dark, .. } if !dark.is_empty())), line, look.text.opacity(0.14), "No window")].into_iter().filter(|m| m.0).map(|m| (m.1, m.2, m.3)).collect();
         // This airline had more than one such cabin, and nothing tells which.
         let which = self.which.min(several.len().saturating_sub(1));
-        let choose = (several.len() > 1).then(|| { let mut pills = div().flex().flex_wrap().gap_2(); for (i, n) in several.iter().enumerate() { let name = format!("{} · {}", i + 1, say("{} seats", &[&n.to_string()])); pills = pills.child(self.pill(Button::Pick(format!("{id} cabin {i}")), &name, i == which, look, move |a, _, cx| { a.which = i; cx.notify() }, cx)) } div().child(note(tr("This airline had several such planes: which one?").into()).pb_2()).child(pills) });
+        let choose = (several.len() > 1).then(|| { let mut pills = div().flex().flex_wrap().gap_2(); for (i, n) in several.iter().enumerate() { let name = format!("{} · {}", i + 1, say("{} seats", &[&n.to_string()])); pills = pills.child(self.pill(Button::Pick(format!("{id} cabin {i}")), &name, i == which, look, move |a, _, cx| { a.which = i; cx.notify() }, cx)) } div().child(note(tr("This airline has several layouts. Which one is yours?").into()).pb_2()).child(pills) });
         div().flex().flex_col().gap_2()
             .children(choose)
-            .when(similar, |e| e.child(note(tr("This map is of a similar plane: rows may differ").into()).text_color(rgba(ORANGE))))
+            .when(similar, |e| e.child(note(tr("Seat map of a similar aircraft. Rows may differ.").into()).text_color(rgba(ORANGE))))
             .child(div().px_1().flex().items_center().justify_between().text_xs().text_color(look.soft).child(say("{} seats", &[&cabin.count().to_string()]))
                 .children(marks.into_iter().map(|(edge, inside, name)| div().flex().items_center().gap_1().child(div().size(px(14.)).rounded(px(4.)).border_1().border_color(edge).bg(inside)).child(tr(name)))))
             .child(div().relative().child(shape).child(rows))

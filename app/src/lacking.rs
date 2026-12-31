@@ -10,21 +10,21 @@ pub enum Why { Again, Off, NoKey, Spent, Kept, Early, Later, Unsaid, Old, NoTail
 impl Why {
     pub fn words(self) -> &'static str {
         match self {
-            Why::Again => t("Press sync to try again"),
-            Why::Off => t("Turned off in the settings"),
-            Why::NoKey => t("It needs the key of a flight service, in the settings"),
-            Why::Spent => t("The questions of this month are used up"),
-            Why::Kept => t("Not asked: what is left this month is kept for flights to come"),
-            Why::Early => t("Too early: it is known closer to the day"),
-            Why::Later => t("It is published a day and a half after landing"),
-            Why::Unsaid => t("Asked: the service does not know it"),
-            Why::Old => t("Too long ago: the service does not go back that far"),
-            Why::NoTail => t("The tail number is not known"),
-            Why::NoNumber => t("The flight number is not known"),
-            Why::NoHour => t("The hour or the place is not known"),
-            Why::NoGoal => t("The flight services cannot be asked: it is not known yet where it goes"),
-            Why::NoPlan => t("The flight services cannot be asked: the planned hour is not known"),
-            Why::Type => t("No service gives it: add it with Edit"),
+            Why::Again => t("Tap sync to try again"),
+            Why::Off => t("Turned off in Settings"),
+            Why::NoKey => t("Flight service API key required (Settings)"),
+            Why::Spent => t("No requests left this month"),
+            Why::Kept => t("Not requested: remaining requests are reserved for upcoming flights"),
+            Why::Early => t("Available closer to departure"),
+            Why::Later => t("Available 36 hours after landing"),
+            Why::Unsaid => t("Not available from the service"),
+            Why::Old => t("Too old for this service"),
+            Why::NoTail => t("Registration not known"),
+            Why::NoNumber => t("Flight number not known"),
+            Why::NoHour => t("Time or place not known"),
+            Why::NoGoal => t("Destination not known yet"),
+            Why::NoPlan => t("Scheduled time not known"),
+            Why::Type => t("Not available automatically. Add it with Edit."),
         }
     }
 }
@@ -106,7 +106,7 @@ pub fn of_item(d: &Data, r: &Record, h: &Here) -> Vec<Lack> {
         let mut c = all.chars();
         out.push(lack("flight", c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(), unsaid(d, r, h)))
     }
-    if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("The way it really flew"), untracked(d, r, h))) }
+    if left && !h.seen && d.get(&track::id(&r.id)).and_then(|a| a.get("answer")).is_none_or(|a| !a["file"].is_string()) { out.push(lack("flight", t("Flight track"), untracked(d, r, h))) }
     if let Some(tail) = r.text("registration") && d.age(r).is_none() {
         let why = if d.get(&live::plane_id(tail)).is_some() { Why::Unsaid } else { { let box_: Vec<_> = h.shops.iter().filter(|s| !s.today).collect(); if box_.is_empty() { Why::NoKey } else if box_.iter().any(|s| d.spare(s, h.month, h.now)) { Why::Again } else if box_.iter().any(|s| remains(d, s, h)) { Why::Kept } else { Why::Spent } } };
         out.push(lack("clock", t("Age of the plane"), why))
@@ -138,7 +138,7 @@ pub fn of_trip(d: &Data, trip: &str, h: &Here) -> Vec<Lack> {
     out
 }
 fn of_money(d: &Data, all: Vec<money::Line>) -> Vec<Lack> {
-    all.into_iter().filter_map(|l| Some(lack("business", say("What {} are worth in {}", &[l.money.code, money::home(d)]), l.worth.err()?))).collect()
+    all.into_iter().filter_map(|l| Some(lack("business", say("Value of {} in {}", &[l.money.code, money::home(d)]), l.worth.err()?))).collect()
 }
 pub fn of_airport(d: &Data, place: &str, land: &str, day: Date, h: &Here) -> Vec<Lack> {
     let mut out = vec![];
@@ -220,7 +220,7 @@ mod tests {
         said(&mut s, 130);
         let d = open(&s);
         assert_eq!(whys(&d, "flight:1", &shop, false)[3].1, Why::Kept);
-        assert!(d.why_not(shop[0], "2030-03", now).contains("AeroDataBox has 130 of 400 left"), "{}", d.why_not(shop[0], "2030-03", now));
+        assert!(d.why_not(shop[0], "2030-03", now).contains("AeroDataBox has 130 of 400 requests left"), "{}", d.why_not(shop[0], "2030-03", now));
         said(&mut s, 0);
         assert_eq!(whys(&open(&s), "flight:1", &shop, false)[1].1, Why::Spent);
     }

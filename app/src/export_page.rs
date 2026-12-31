@@ -10,9 +10,9 @@ fn megabytes(n: u64) -> String { format!("{} MB", stats_page::decimal(n as f64 /
 /// What came of an export, and what is missing from it and why.
 fn told(m: &Made) -> (String, bool) {
     let mut out = vec![say("Exported: {}.", &[&megabytes(m.size)])];
-    if let Some(e) = &m.unreached { out.push(say("Your server could not be reached ({}), so only what is on this device is in it.", &[e])) }
-    if !m.years.is_empty() { out.push(say("Not in it, for they are not on this device: the trips of {}.", &[&m.years.join(", ")])) }
-    if m.documents > 0 { out.push(say("Not in it, for they could not be found: {}.", &[&count(m.documents, "document")])) }
+    if let Some(e) = &m.unreached { out.push(say("Could not reach your server ({}). The file only contains data from this device.", &[e])) }
+    if !m.years.is_empty() { out.push(say("Not included (not on this device): trips from {}.", &[&m.years.join(", ")])) }
+    if m.documents > 0 { out.push(say("Not included (not found): {}.", &[&count(m.documents, "document")])) }
     if let Some(t) = m.troubles.first() { out.push(say("{} could not be read: {}", &[&count(m.troubles.len(), "file"), t])) }
     let all = m.unreached.is_none() && m.years.is_empty() && m.documents == 0 && m.troubles.is_empty();
     if all { out.push(tr("Nothing is missing.").into()) }
@@ -27,7 +27,7 @@ impl App_ {
         let out = self.pill(Button::Stat("export".into()), &far.unwrap_or_else(|| tr(if busy == Some("out") { "Exporting…" } else { "Export" }).into()), false, look, |a, w, cx| a.export(w, cx), cx);
         let into = self.pill(Button::Stat("import".into()), tr(if busy == Some("in") { "Importing…" } else { "Import" }), false, look, |a, w, cx| a.import(w, cx), cx);
         let said = self.moving.said.clone().map(|(s, good)| div().pt_2().text_color(if good { rgb(0x16a34a) } else { rgba(ORANGE) }).child(s));
-        div().child(div().text_color(look.soft).child(tr(if there { "Everything in one zip file: what is on this device, and what is only on your server. It is not encrypted, and your keys for the services are in it, but not the password of the server." } else { "Everything on this device in one zip file. It is not encrypted, and your keys for the services are in it." })))
+        div().child(div().text_color(look.soft).child(tr(if there { "Export all your data to a ZIP file, including data stored only on your server. The file is not encrypted and contains your API keys, but not your server password." } else { "Export all data on this device to a ZIP file. The file is not encrypted and contains your API keys." })))
             .child(div().pt_3().flex().gap_2().child(out).child(into)).children(said)
     }
 
@@ -76,13 +76,13 @@ impl App_ {
                 Ok((made, false))
             }).await;
             let _ = this.update(cx, |a, cx| {
-                a.moved(done.map(|(m, among)| { let s = told(&m); if among { (format!("{} {}", s.0, tr("It is among the downloads, in the folder TripView.")), s.1) } else { s } }), cx)
+                a.moved(done.map(|(m, among)| { let s = told(&m); if among { (format!("{} {}", s.0, tr("Saved to Downloads/TripView.")), s.1) } else { s } }), cx)
             });
         }).detach();
     }
     fn moved(&mut self, said: Result<(String, bool), String>, cx: &mut Context<Self>) {
         self.moving.busy = None;
-        self.moving.said = Some(said.unwrap_or_else(|e| { log::error!("export or import: {e}"); (say("That did not work: {}", &[&e]), false) }));
+        self.moving.said = Some(said.unwrap_or_else(|e| { log::error!("export or import: {e}"); (say("Something went wrong: {}", &[&e]), false) }));
         cx.notify();
     }
 
@@ -112,9 +112,9 @@ impl App_ {
         let f = self.moving.found.as_ref()?;
         let news = self.store.as_ref().and_then(|s| export::news(s, f).ok()).unwrap_or(0);
         let what = [count(f.counts[0], "trip"), count(f.counts[1], "flight"), count(f.counts[2], "document")].join(", ");
-        let mut note = vec![match f.made.as_deref().and_then(|m| jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", m).ok()) { Some(m) => say("Made on {} at {}: {}.", &[&date(m.date()), &m.strftime("%H:%M").to_string(), &what]), None => format!("{what}.") }, tr("Where something was changed or deleted here since then, that stays. All your devices get what is taken in.").to_string()];
+        let mut note = vec![match f.made.as_deref().and_then(|m| jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", m).ok()) { Some(m) => say("Made on {} at {}: {}.", &[&date(m.date()), &m.strftime("%H:%M").to_string(), &what]), None => format!("{what}.") }, tr("Newer changes on this device are kept. Imported data syncs to all your devices.").to_string()];
         if let Some(t) = f.troubles.first() { note.push(say("{} could not be read: {}", &[&count(f.troubles.len(), "file"), t])) }
-        Some((if news == 0 { tr("All of it is here already").to_string() } else { say("{} new or newer than here", &[&count(news, "record")]) }, note.join(" ")))
+        Some((if news == 0 { tr("Nothing new to import").to_string() } else { say("{} new or updated", &[&count(news, "record")]) }, note.join(" ")))
     }
     pub(super) fn import_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_ask(window, cx);

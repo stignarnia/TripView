@@ -76,7 +76,7 @@ impl App_ {
         let fits = |row: &crate::board::Row| (row.number == number || row.also.contains(&number)) && zoned_of(row.plan, stop).is_some_and(|t| (0..=20 * 3600).contains(&if before { moment.duration_since(t).as_secs() } else { t.duration_since(moment).as_secs() }));
         let at_hand = self.board_lines().find(|(c, arrivals, row)| *c == stop.code && *arrivals == before && fits(row)).map(|l| l.2.clone());
         if let Some(row) = at_hand { self.open_from_board(&row, &place, before, window, cx); return self.same_way(&item, window, cx) }
-        if from.duration_since(now).as_hours() >= 24 { return self.say_so(tr("The boards of the airports go one day ahead: this leg can be opened then."), cx) }
+        if from.duration_since(now).as_hours() >= 24 { return self.say_so(tr("Available one day before departure."), cx) }
         let Some(key) = self.sky_key() else { return self.go(Page::Settings, window, cx) };
         if self.boards_busy() { return }
         if let Some(why) = self.spared(key.shop()) { return self.say_so(&why, cx) }
@@ -87,8 +87,8 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.boards.asking = None; cx.notify();
                 match got {
-                    Ok((row, asked)) => { a.asked_sky(asked); match row { Some(row) if a.page == page => { a.open_from_board(&row, &place, before, window, cx); a.same_way(&item, window, cx) } Some(_) => {} None => a.say_so(tr("This leg is not on the board of the airport."), cx) } }
-                    Err(e) => { a.asked_sky(1); log::warn!("a leg: {e:?}"); a.say_so(tr("The service did not say more of this flight."), cx) }
+                    Ok((row, asked)) => { a.asked_sky(asked); match row { Some(row) if a.page == page => { a.open_from_board(&row, &place, before, window, cx); a.same_way(&item, window, cx) } Some(_) => {} None => a.say_so(tr("This leg is not on the airport board."), cx) } }
+                    Err(e) => { a.asked_sky(1); log::warn!("a leg: {e:?}"); a.say_so(tr("No more information available for this flight."), cx) }
                 }
             });
         }).detach();
@@ -109,7 +109,7 @@ impl App_ {
         let mut answer = d.get(&legs::id(flight)).and_then(|a| a.get("answer")).cloned().unwrap_or_default();
         answer["cut"] = true.into();
         let steps = legs::cut(d, &raw, &via, hours);
-        let text = say("{} lands in {} on the way: it is shown leg by leg now.", &[&d.called_by(&raw), &via.iter().map(|a| d.airport_town(&format!("place:{}", a.code))).collect::<Vec<_>>().join(", ")]);
+        let text = say("{} stops in {}. Each leg is now shown separately.", &[&d.called_by(&raw), &via.iter().map(|a| d.airport_town(&format!("place:{}", a.code))).collect::<Vec<_>>().join(", ")]);
         if let Err(e) = s.edit(|e| e.set(&legs::id(flight), "answer", answer)) { return log::error!("legs: {e:#}") }
         self.change(text, steps, window, cx)
     }

@@ -7,15 +7,15 @@ fn words(text: &str, look: Look) -> Div { card(look).text_xs().text_color(look.s
 
 impl App_ {
     pub(super) fn licences_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out = vec![self.heading(0, tr("The app"), look), self.come(1, words(OURS, look)), self.heading(2, tr("What it shows"), look)];
+        let mut out = vec![self.heading(0, tr("TripView"), look), self.come(1, words(OURS, look)), self.heading(2, tr("Data and content"), look)];
         for (what, whose, from) in THANKS {
             let n = out.len();
             let inside = div().p_3().flex().items_center().gap_3().child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(what).to_string())).child(div().text_xs().text_color(look.soft).child(tr(whose).to_string()))).child(icon("open", 16., look.soft));
             out.push(self.press_row(n, id_of(&Button::Link(from.to_string())), look, inside, move |_, _, cx| cx.open_url(from), cx));
         }
-        let n = out.len(); out.push(self.heading(n, tr("Letters"), look)); out.push(self.come(n + 1, words(LETTERS, look)));
+        let n = out.len(); out.push(self.heading(n, tr("Fonts"), look)); out.push(self.come(n + 1, words(LETTERS, look)));
         let n = out.len(); out.push(self.heading(n, tr("Logos"), look)); out.push(self.come(n + 1, words(LOGOS, look)));
-        let n = out.len(); out.push(self.heading(n, tr("Libraries"), look));
+        let n = out.len(); out.push(self.heading(n, tr("Open source libraries"), look));
         for (letter, many) in licences::letters() {
             let n = out.len();
             let inside = div().px_3().py_2().flex().items_center().justify_between().child(div().font_weight(FontWeight::BOLD).child(letter.to_string())).child(div().text_sm().text_color(look.soft).child(count(many, "library")));

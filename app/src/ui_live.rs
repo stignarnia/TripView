@@ -44,7 +44,7 @@ impl App_ {
         if !r.met {
             r.met = true;
             r.alone = self.sync.server.is_none() || self.sync.good.as_ref().is_none_or(|g| g.0 < r.since);
-            if self.sync.server.is_none() { r.troubles.push(tr("Your devices do not meet yet: enter a server in the settings.").into()) } else if let Some(b) = &self.sync.bad { r.troubles.push(b.clone()) }
+            if self.sync.server.is_none() { r.troubles.push(tr("Sync is not set up. Add a server in Settings.").into()) } else if let Some(b) = &self.sync.bad { r.troubles.push(b.clone()) }
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
@@ -54,7 +54,7 @@ impl App_ {
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
         said.extend(self.not_asked());
         said.dedup();
-        let text = if said.is_empty() { tr("Everything is up to date.").to_string() } else { format!("{}\n{}", tr("Everything was asked, except:"), said.join("\n")) };
+        let text = if said.is_empty() { tr("Everything is up to date.").to_string() } else { format!("{}\n{}", tr("Updated, except:"), said.join("\n")) };
         self.say_so(&text, cx);
         false
     }
@@ -68,11 +68,11 @@ impl App_ {
     /// Flights of these days that nobody could be asked about: without a key, or with nothing left this month.
     pub(super) fn not_asked(&self) -> Option<String> {
         let (d, now) = (self.data.as_ref().ok()?, jiff::Timestamp::now());
-        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], &[], true).map(|_| tr("Flights: there is no key for a service in the settings.").into()) }
+        if self.live.keys.is_empty() { return d.to_ask(now, &live::SHOPS[1], &[], true).map(|_| tr("Flights: no API key in Settings.").into()) }
         let on = self.in_service(d, now);
         self.live.keys.iter().find(|k| !self.live.rest.iter().any(|r| r.0 == k.shop().name) && d.to_ask(now, k.shop(), &on, true).is_some()).map(|k| { match d.told(k.shop(), now) {
-            Some((left, of, ..)) => say("Flights: {} was not asked. It says {} of {} are left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
-            None => say("Flights: {} was not asked: the app stops at a limit of its own until the service says what is left.", &[k.shop().name]) } })
+            Some((left, of, ..)) => say("Flights: {} not used, {} of {} requests left.", &[k.shop().name, &left.to_string(), &of.to_string()]),
+            None => say("Flights: {} not used, TripView's own request limit was reached.", &[k.shop().name]) } })
     }
     pub(super) fn trouble(&mut self, text: String) { if let Some(r) = &mut self.round { r.troubles.push(text) } }
     /// Another device may know the answer already: only right after hearing from them, and not at all while the server cannot be reached, unless the user asks for it.
@@ -99,7 +99,7 @@ impl App_ {
         if self.page == Page::Settings { cx.notify() }
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let off = |e: tokio::task::JoinError| dav::Problem("The server cannot be reached.", e.to_string());
+            let off = |e: tokio::task::JoinError| dav::Problem("Could not reach the server.", e.to_string());
             let pulled = { let s = server.clone(); runtime.spawn(async move { sync::pull(&s, want).await }).await.unwrap_or_else(|e| Err(off(e))) };
             // Forgotten or changed on the way: this round is for nothing.
             let still = |a: &Self| a.sync.server.as_ref().is_some_and(|s| s.url() == url);
@@ -111,12 +111,12 @@ impl App_ {
                 let quiet = pulled.quiet(&sync::Seen::load(store, &url)?);
                 a.sync.devices = pulled.devices(store.device());
                 let taken = sync::take_in(store, &url, pulled, today)?;
-                a.sync.bad = taken.troubles.first().map(|t| say("{} could not be read or sent: {}", &[&t.file, &t.why]));
+                a.sync.bad = taken.troubles.first().map(|t| say("Could not sync {}: {}", &[&t.file, &t.why]));
                 if !taken.changed.is_empty() || taken.opened {
                     a.show_again(w, cx); a.bring_what_is_shown(w, cx);
                     a.heed_settings();
                 }
-                if !taken.back.is_empty() { a.say_so(tr("A trip deleted on another device is back: something in it was changed meanwhile."), cx) }
+                if !taken.back.is_empty() { a.say_so(tr("A deleted trip was restored because it was edited on another device."), cx) }
                 if taken.more { a.sync.more = true }
                 if quiet && !look && !a.sync.dirty && taken.changed.is_empty() { return Ok(None) }
                 let Some(store) = &mut a.store else { return Ok(None) };
@@ -147,7 +147,7 @@ impl App_ {
                             // Documents that failed, or are still on their way from another device, are looked for again next time.
                             if !s.troubles.is_empty() || s.awaited > 0 { a.sync.dirty = true }
                             if s.again { (a.sync.dirty, a.sync.more) = (true, true) }
-                            if let Some(t) = s.troubles.first() { a.sync.bad = Some(say("{} could not be read or sent: {}", &[&t.file, &t.why])) }
+                            if let Some(t) = s.troubles.first() { a.sync.bad = Some(say("Could not sync {}: {}", &[&t.file, &t.why])) }
                             if s.files_down > 0 { a.show_again(w, cx) }
                         }
                         let old: Vec<String> = a.sync.taken.extract_if(.., |t| t.1.elapsed().as_secs() as i64 > sync::PATIENCE).map(|t| t.0).collect();
@@ -204,7 +204,7 @@ impl App_ {
     pub(super) fn change(&mut self, text: String, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = &mut self.store else { return };
         if steps.is_empty() { return }
-        let (text, undo) = match edit::apply(s, &steps) { Ok(undo) => (text, undo), Err(e) => (say("That did not work: {}", &[&format!("{e:#}")]), vec![]) };
+        let (text, undo) = match edit::apply(s, &steps) { Ok(undo) => (text, undo), Err(e) => (say("Something went wrong: {}", &[&format!("{e:#}")]), vec![]) };
         (self.ask, self.splitting) = (None, false);
         window.focus(&self.focus.clone(), cx);
         self.reload(window, cx);
@@ -223,7 +223,7 @@ impl App_ {
     }
     pub(super) fn undo(&mut self, window: &Window, cx: &mut Context<Self>) {
         let (Some(t), Some(s)) = (self.toast.take(), &mut self.store) else { return };
-        if let Err(e) = edit::apply(s, &t.undo) { self.toast = Some(Toast { text: say("That did not work: {}", &[&format!("{e:#}")]), undo: vec![], since: Instant::now() }) }
+        if let Err(e) = edit::apply(s, &t.undo) { self.toast = Some(Toast { text: say("Something went wrong: {}", &[&format!("{e:#}")]), undo: vec![], since: Instant::now() }) }
         self.reload(window, cx);
     }
     pub(super) fn ask(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
@@ -289,13 +289,13 @@ impl App_ {
                     Ok(Ok(_)) => {
                         let saved = a.store.as_ref().map(|s| s.set_here("dav_address", url.as_str()).and_then(|_| s.set_here("dav_user", &user)));
                         match (saved, kept) {
-                            (Some(Err(e)), _) => Server::Bad(say("That did not work: {}", &[&format!("{e:#}")])),
-                            (_, Err(e)) => Server::Bad(say("The password could not be kept in the keyring: {}", &[&format!("{e:#}")])),
-                            _ => { a.forget_cloud(cx); found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good("It works, and it is saved.") }
+                            (Some(Err(e)), _) => Server::Bad(say("Something went wrong: {}", &[&format!("{e:#}")])),
+                            (_, Err(e)) => Server::Bad(say("Could not save the password in the keyring: {}", &[&format!("{e:#}")])),
+                            _ => { a.forget_cloud(cx); found = dav::Server::new(url.clone(), &user, &password).ok(); a.password.update(cx, |f, cx| f.set(&password, cx)); Server::Good("Connected and saved.") }
                         }
                     }
                     Ok(Err(p)) => Server::Bad(if p.1.is_empty() { tr(p.0).into() } else { format!("{} ({})", tr(p.0), p.1) }),
-                    Err(e) => Server::Bad(say("That did not work: {}", &[&e.to_string()])),
+                    Err(e) => Server::Bad(say("Something went wrong: {}", &[&e.to_string()])),
                 };
                 cx.notify();
                 if let Some(s) = found { a.sync = Sync { server: Some(s), dirty: true, busy: a.sync.busy, ..Default::default() }; a.sync_now(w, cx) }
@@ -385,7 +385,7 @@ impl App_ {
                     }
                     Err(e) => {
                         // Try again later, not every minute.
-                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("The key is refused.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("The service says it was asked too often.").to_string()), live::Trouble::Other(e) => (600, say("The service cannot be reached: {}", &[&e])) };
+                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("Invalid key.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("Too many requests. Try again later.").to_string()), live::Trouble::Other(e) => (600, say("Could not reach the service: {}", &[&e])) };
                         a.live.rest.retain(|r| r.0 != shop.name); a.live.rest.push((shop.name, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
                         Ok(false)
                     }
@@ -442,7 +442,7 @@ impl App_ {
             }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.busy = false;
-                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.trouble(tr("The way a plane flew: the service did not answer.").into()); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
+                let (hex, file, live) = match got { Ok(g) => g, Err(e) => { log::warn!("a track: {e}"); a.trouble(tr("Flight track: no response from the service.").into()); a.shown.rest.insert(flight, Instant::now() + Duration::from_secs(600)); return } };
                 if flying {
                     a.shown.rest.insert(flight.clone(), Instant::now() + Duration::from_secs(if live.is_some() { 55 } else if just { 120 } else { 600 }));
                     if let Some(t) = live && a.shown.flight == flight {
@@ -505,7 +505,7 @@ impl App_ {
                 let kept = got.and_then(|mut v| { v["asked"] = now.to_string().into(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| e.set(&places::answer_id(&sought.place), "answer", v)).map_err(|e| format!("{e:#}")) });
                 match kept {
                     Ok(_) => a.reload(window, cx),
-                    Err(e) => { log::warn!("looking for a place: {e}"); a.trouble(refused(&e, tr("New places: the service did not answer."))); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
+                    Err(e) => { log::warn!("looking for a place: {e}"); a.trouble(refused(&e, tr("New places: no response from the service."))); a.shown.rest.insert(sought.place, Instant::now() + Duration::from_secs(3600)); }
                 }
             });
         }).detach();
@@ -539,7 +539,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.sky = false;
                 let kept = got.and_then(|v| { let all = a.data.as_ref().map(|d| weather::keep(d, &key, &v)).unwrap_or_default(); let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
-                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather: {e}"); a.trouble(refused(&e, tr("Weather: no response from the service."))); a.shown.rest.insert(id, Instant::now() + Duration::from_secs(1800)); } }
             });
         }).detach();
     }
@@ -566,7 +566,7 @@ impl App_ {
                 let (path, said) = match got { Ok(Some(g)) => g, other => { if let Err(e) = other { log::warn!("taking the weather of long ago: {e}") } return rest(a, 900) } };
                 a.sync.taken.extend(path.map(|p| (p, Instant::now())));
                 let kept = said.and_then(|all| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
-                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather of long ago: {e}"); a.trouble(refused(&e, tr("The weather: the service did not answer."))); rest(a, 1800) } }
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_the_sky(window, cx) } Err(e) => { log::warn!("the weather of long ago: {e}"); a.trouble(refused(&e, tr("Weather: no response from the service."))); rest(a, 1800) } }
             });
         }).detach();
     }
@@ -586,7 +586,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.money = false;
                 let kept = got.and_then(|v| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in v { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });
-                match kept { Ok(_) => { a.reload(window, cx); a.look_at_money(window, cx) } Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Money: the service did not answer."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+                match kept { Ok(_) => { a.reload(window, cx); a.look_at_money(window, cx) } Err(e) => { log::warn!("money: {e}"); a.trouble(refused(&e, tr("Exchange rates: no response from the service."))); a.shown.rest.insert(money::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
             });
         }).detach();
     }
@@ -603,7 +603,7 @@ impl App_ {
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.bags = false;
                 let kept = got.and_then(|v| a.store.as_mut().ok_or_else(|| "no data".to_string())?.edit(|e| e.set(bags::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")));
-                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("bags: {e}"); a.trouble(refused(&e, tr("Hand baggage: the list did not answer."))); a.shown.rest.insert(bags::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("bags: {e}"); a.trouble(refused(&e, tr("Hand baggage: no response from the service."))); a.shown.rest.insert(bags::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
             });
         }).detach();
     }
@@ -616,9 +616,9 @@ impl App_ {
         // With the number, where the service said it.
         let kept = self.live.keys.iter().map(|k| k.shop()).find(|s| !s.today).zip(self.data.as_ref().ok()).map(|(s, d)| d.why_not(s, &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string(), jiff::Timestamp::now()));
         let rows = all.into_iter().map(|l| div().flex().items_start().gap_2().text_sm().child(div().flex_none().pt(px(2.)).child(icon(l.sign, 16., look.soft)))
-            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(match (&kept, l.why) { (Some(k), Why::Kept) => k.clone(), (_, Why::Again) if asking => tr("Asking…").to_string(), _ => l.why.words().to_string() }))));
+            .child(div().flex_1().min_w_0().child(l.name).child(div().text_xs().text_color(look.soft).child(match (&kept, l.why) { (Some(k), Why::Kept) => k.clone(), (_, Why::Again) if asking => tr("Loading…").to_string(), _ => l.why.words().to_string() }))));
         let mut inside = card(look).flex().flex_col().gap_2().children(rows);
-        if again { let go = self.pill(Button::Stat("try again".into()), tr(if asking { "Asking…" } else { "Sync and try again" }), asking, look, |a, w, cx| a.meet(w, cx), cx); inside = inside.child(div().pt_1().flex().child(go)) }
+        if again { let go = self.pill(Button::Stat("try again".into()), tr(if asking { "Loading…" } else { "Sync and try again" }), asking, look, |a, w, cx| a.meet(w, cx), cx); inside = inside.child(div().pt_1().flex().child(go)) }
         out.push(self.come(n + 1, inside));
     }
     /// What `lacking.rs` needs to know that is not in the data.
@@ -638,10 +638,10 @@ impl App_ {
             let others = d.trips.iter().filter(|t| t.id != trip && maps::is_kept(&folder, &t.id)).flat_map(|t| maps::tiles(&maps::spots(d, &t.id))).collect();
             let gone = maps::remove(&folder, trip, maps::tiles(&maps::spots(d, trip)), others);
             self.shown.maps = None;
-            return match gone { Ok(()) => self.say_so(tr("The map of this trip is no longer on this device."), cx), Err(e) => { log::error!("removing a map: {e}"); self.say_so(tr("The map could not be removed."), cx) } };
+            return match gone { Ok(()) => self.say_so(tr("Offline map removed."), cx), Err(e) => { log::error!("removing a map: {e}"); self.say_so(tr("Could not remove the map."), cx) } };
         }
         let tiles = maps::tiles(&maps::spots(d, trip));
-        if tiles.is_empty() { return self.say_so(tr("Nothing of this trip is on the map yet."), cx) }
+        if tiles.is_empty() { return self.say_so(tr("This trip has no places on the map yet."), cx) }
         let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         self.shown.map = Some((trip.into(), done.clone(), tiles.len()));
         let (runtime, trip) = (self.runtime.clone(), trip.to_string());
@@ -652,7 +652,7 @@ impl App_ {
             let got = task.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |a, cx| {
                 a.shown.map = None; a.shown.maps = None;
-                match got { Ok((_, all)) => a.say_so(tr(if all { "The map of this trip is now on this device." } else { "Most of the map is here. No more is allowed at once: press again for the rest." }), cx), Err(e) => { log::warn!("keeping the map: {e}"); a.say_so(tr("The map could not be fetched. What came is kept: try again later."), cx) } }
+                match got { Ok((_, all)) => a.say_so(tr(if all { "Offline map downloaded." } else { "Download limit reached. Tap again to download the rest." }), cx), Err(e) => { log::warn!("keeping the map: {e}"); a.say_so(tr("Download incomplete. Try again later to finish it."), cx) } }
             });
         }).detach();
         cx.notify();
@@ -852,7 +852,7 @@ impl App_ {
                 match found {
                     // On the ground it is not drawn: it may not have left yet, or be there already.
                     Ok(Ok(p)) => { let p = p.filter(|p| p.height.is_some() && p.old < 300.).map(|p| (flight, p)); if p != a.live.aloft { a.live.aloft = p; cx.notify() } }
-                    Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Where the plane is: the service did not answer.").into()) }
+                    Ok(Err(e)) => { log::warn!("where the plane is: {e:?}"); a.trouble(tr("Aircraft position: no response from the service.").into()) }
                     Err(e) => log::warn!("where the plane is: {e}"),
                 }
                 if let Some(Err(e)) = a.aloft_file().map(|f| live::keep_aloft(&f, a.live.aloft.as_ref(), now)) { log::warn!("where the plane is, is not kept: {e}") }
@@ -916,10 +916,10 @@ impl App_ {
             let (answer, left) = runtime.spawn(live::check(key.clone())).await.unwrap_or_else(|e| (Err(live::Trouble::Other(e.to_string())), None));
             let _ = this.update_in(cx, |a, w, cx| {
                 a.live.tried = match answer {
-                    Ok(()) => if a.keep_key(key.shop(), Some(&key.key), w, cx) { Server::Good("It works, and it is saved.") } else { Server::Bad(say("That did not work: {}", &[""])) },
-                    Err(live::Trouble::Key) => Server::Bad(tr("The key is refused.").into()),
-                    Err(live::Trouble::Enough) => Server::Bad(tr("The service says it was asked too often.").into()),
-                    Err(live::Trouble::Other(e)) => Server::Bad(say("The service cannot be reached: {}", &[&e])),
+                    Ok(()) => if a.keep_key(key.shop(), Some(&key.key), w, cx) { Server::Good("Connected and saved.") } else { Server::Bad(say("Something went wrong: {}", &[""])) },
+                    Err(live::Trouble::Key) => Server::Bad(tr("Invalid key.").into()),
+                    Err(live::Trouble::Enough) => Server::Bad(tr("Too many requests. Try again later.").into()),
+                    Err(live::Trouble::Other(e)) => Server::Bad(say("Could not reach the service: {}", &[&e])),
                 };
                 // After the key is kept: a new one takes away what was said of the old one. Of one that is not kept, nothing is written.
                 if a.live.keys.contains(&key) { a.heard(key.shop(), left); a.reload(w, cx) }

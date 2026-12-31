@@ -38,7 +38,7 @@ impl App_ {
             out.push(self.press_row(n + 1, id_of(&("found", &r.number, r.plan.to_string(), &place)), look, inside, cx.listener(move |a, _, w, cx| a.open_from_board(&r, &place, arrivals, w, cx)), cx));
         }
         if !there {
-            let text = if self.asking_more(&number) { tr("Asking…").to_string() } else if self.sky_key().is_none() { tr("To find any flight by its number, put the key of SkyLink into the settings: it is free.").to_string() } else { say("Look for {} today", &[&number]) };
+            let text = if self.asking_more(&number) { tr("Loading…").to_string() } else if self.sky_key().is_none() { tr("To search any flight by number, add a free SkyLink key in Settings.").to_string() } else { say("Search {} today", &[&number]) };
             let inside = div().px_3().py_3().flex().items_center().gap_3().text_sm().child(icon("search", 18., look.soft)).child(div().flex_1().min_w_0().child(text));
             let n = out.len(); out.push(self.press_row(n + 1, id_of(&"look for a number"), look, inside, cx.listener(|a, _, w, cx| a.ask_for_the_number(w, cx)), cx));
         }
@@ -81,8 +81,8 @@ impl App_ {
                 let still = a.page == Page::Trips && a.typed_number(cx).as_deref() == Some(&*number);
                 match got {
                     Ok(Some(f)) => if still { a.open_found(f, window, cx) },
-                    Ok(None) => a.say_so(&say("SkyLink knows no flight {} today.", &[&number]), cx),
-                    Err(e) => { let why = match e { live::Trouble::Key => tr("The key is refused.").to_string(), live::Trouble::Enough => tr("The service says it was asked too often.").to_string(), live::Trouble::Other(e) => say("The service cannot be reached: {}", &[&e]) }; a.say_so(&format!("SkyLink: {why}"), cx) }
+                    Ok(None) => a.say_so(&say("Flight {} not found today.", &[&number]), cx),
+                    Err(e) => { let why = match e { live::Trouble::Key => tr("Invalid key.").to_string(), live::Trouble::Enough => tr("Too many requests. Try again later.").to_string(), live::Trouble::Other(e) => say("Could not reach the service: {}", &[&e]) }; a.say_so(&format!("SkyLink: {why}"), cx) }
                 }
             });
         }).detach();

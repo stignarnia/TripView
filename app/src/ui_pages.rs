@@ -95,7 +95,7 @@ impl App_ {
         if ways.len() > 1 { let on = self.splitting; buttons.push(self.pill(Button::Split, if on { tr("Cancel") } else { tr("Split") }, on, look, |a, _, cx| { a.splitting = !a.splitting; a.springs.to(Kind::Sheet, id_of(&"splitting"), if a.splitting { 1. } else { 0. }); cx.notify() }, cx)) }
         if let Some(folder) = kept_maps(&self.cache) {
             let going = self.shown.map.as_ref().map(|(t, done, of)| (t == trip, done.load(std::sync::atomic::Ordering::Relaxed) * 100 / (*of).max(1)));
-            let words = match going { Some((true, n)) => say("Fetching the map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Remove the map").into(), _ => tr("Keep the map").to_string() };
+            let words = match going { Some((true, n)) => say("Downloading map… {}%", &[&n.to_string()]), _ if maps::is_kept(&folder, trip) => tr("Remove offline map").into(), _ => tr("Download offline map").to_string() };
             let id = trip.to_string();
             buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
         }
@@ -276,7 +276,7 @@ impl App_ {
         // Of every flight that has left, however little is known of it: what is missing is said.
         let phases = (flight && left && r.get("cancelled") != Some(&serde_json::Value::Bool(true))).then(|| d.phases(r));
         let untimed = self.lacking(seen, |d, h| crate::lacking::untimed(d, r, h).into_iter().collect()).pop().map(|l| say("Missing: {}. {}", &[&l.name, l.why.words()]))
-            .or_else(|| (d.state(&[r], jiff::Timestamp::now()) == State::Done && phases.as_ref().is_some_and(|p| p.iter().any(|p| p.1.is_none()))).then(|| tr("The times that were said contradict each other").into()));
+            .or_else(|| (d.state(&[r], jiff::Timestamp::now()) == State::Done && phases.as_ref().is_some_and(|p| p.iter().any(|p| p.1.is_none()))).then(|| tr("Conflicting times received").into()));
         if filling {
             for (end, keys) in [(&mut from, [("from_terminal", "Terminal"), ("from_gate", "Gate"), ("", "")]), (&mut to, [("to_terminal", "Terminal"), ("to_gate", "Gate"), ("belt", "Baggage belt")])] {
                 for (k, n) in keys.into_iter().filter(|k| !k.0.is_empty()) { if !end.signs.iter().any(|s| s.0 == k) { end.signs.push((k, tr(n).into(), "–".into())) } }
@@ -308,13 +308,13 @@ impl App_ {
         let where_ = soon.then(|| self.where_pill(item, look, cx));
         let share = self.pill(Button::Stat("pass".into()), share, false, look, move |a, w, cx| a.go(Page::Pass(shared.clone()), w, cx), cx);
         let mut out: Vec<AnyElement> = [sky, picture.map(|p| photo(p, 170.).mb_1()), Some(head)].into_iter().flatten().map(|e| self.come(0, e)).collect();
-        out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Asking for the gate…" } else { "Not one of your flights: it is in no trip" }).to_string())))));
+        out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Loading gate…" } else { "Not in your trips" }).to_string())))));
 
         let legs = self.legs_rows(item, look, cx);
         if !legs.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("The whole flight"), look));
             out.extend(legs);
-            let n = out.len(); out.push(self.come(n, div().px_1().text_xs().text_color(look.soft).child(tr("The same flight lands on the way and goes on. By the list of Virtual Radar Server."))));
+            let n = out.len(); out.push(self.come(n, div().px_1().text_xs().text_color(look.soft).child(tr("This flight has a stopover. Source: Virtual Radar Server"))));
         }
         let turned = from.late.zip(to.late).map(|(a, z)| z - a);
         for (end, sign, title) in [(from, if flight { "takeoff" } else { icons::of(item.split(':').next().unwrap()) }, tr("Departure")), (to, if flight { "landing" } else { icons::of(item.split(':').next().unwrap()) }, tr("Arrival"))] {
@@ -323,7 +323,7 @@ impl App_ {
             let c = self.end_card(end, sign, leaving, look, cx); out.push(self.come(n + 1, c));
         }
         if let Some(all) = phases {
-            let n = out.len(); out.push(self.heading(n, tr("From gate to gate"), look));
+            let n = out.len(); out.push(self.heading(n, tr("Gate to gate"), look));
             let whole = all.iter().filter_map(|p| p.1).sum::<i64>().max(1) as f32;
             let ink = |up: bool| if up { mix(BLUE, 0x8db4ffff, look.night) } else { Hsla::from(rgba(ORANGE)) };
             // As long as they took, but never too short to be seen.
@@ -335,13 +335,13 @@ impl App_ {
         let mut notes = vec![];
         if let Some(((code, c), past)) = sky_there { let (word, sign) = weather::called(code); notes.push((sign, sky_colour(code, look), say(if past { "{}, {} when you arrived" } else { "{}, {} when you arrive" }, &[tr(word), &warm(c)]))) }
         if sky_waits { notes.push(("cloud", look.soft, tr("Weather on arrival: …").into())) }
-        if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} made up on the way" } else { "{} lost on the way" }, &[&length(m.unsigned_abs())]))) }
-        if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("The clock stays the same").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
-        if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Looking for the way it really flew").into())) }
+        if let Some(m) = turned.filter(|m| m.abs() >= 5) { notes.push(("clock", late_colour(if m < 0 { 0 } else { m }, look), say(if m < 0 { "{} recovered in flight" } else { "{} lost in flight" }, &[&length(m.unsigned_abs())]))) }
+        if let Some(m) = clock.filter(|_| flight) { notes.push(("clock", look.soft, if m == 0 { tr("Same time zone").into() } else { say(if m > 0 { "Clocks go forward {}" } else { "Clocks go back {}" }, &[&length(m.unsigned_abs())]) })) }
+        if self.shown.digging.as_deref() == Some(item) { notes.push(("flight", look.soft, tr("Loading flight track…").into())) }
         if !notes.is_empty() { let n = out.len(); out.push(self.come(n, card(look).flex().flex_col().gap_2().children(notes.into_iter().map(|(i, c, t)| div().flex().items_start().gap_2().text_sm().text_color(c).child(div().flex_none().pt(px(2.)).child(icon(i, 16., c))).child(div().flex_1().min_w_0().child(t)))))) }
         if let Some(o) = owed { let n = out.len(); out.push(self.come(n, o)) }
         if let Some(hindered) = hindered {
-            let n = out.len(); out.push(self.heading(n, tr("What may delay it"), look));
+            let n = out.len(); out.push(self.heading(n, tr("Possible delays"), look));
             out.push(self.come(n + 1, hindered));
         }
         self.last_days(item, &mut out, look, cx);
@@ -352,10 +352,10 @@ impl App_ {
         }
         if let Some(b) = bags {
             let n = out.len(); out.push(self.heading(n, tr("Hand baggage"), look));
-            let line = |name: &str, bag: &bags::Bag| { let about = bag.every.map(|e| tr(if e { "With every ticket" } else { "Depends on the ticket" }).to_string());
+            let line = |name: &str, bag: &bags::Bag| { let about = bag.every.map(|e| tr(if e { "Included" } else { "Depends on the ticket" }).to_string());
                 div().flex().items_start().justify_between().gap_3().child(div().flex_none().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr(name).to_string())).children(about.map(|a| div().text_xs().text_color(look.soft).child(a)))).child(div().min_w_0().text_sm().text_right().child(bag.words())) };
-            let from = b.checked.map_or("CarrySizer".into(), |c| say("For Economy. CarrySizer, checked on {}: see the airline's page", &[&date(c)]));
-            let inside = div().p_3().flex().flex_col().gap_3().child(line("Under the seat", &b.under)).child(line("Above the seats", &b.above))
+            let from = b.checked.map_or("CarrySizer".into(), |c| say("Economy allowance. Source: CarrySizer, {}. Check with the airline.", &[&date(c)]));
+            let inside = div().p_3().flex().flex_col().gap_3().child(line("Under the seat", &b.under)).child(line("Overhead bin", &b.above))
                 .child(div().flex().items_center().justify_between().text_xs().text_color(look.soft).child(div().flex_1().min_w_0().child(from)).child(icon("open", 14., look.soft)));
             let page = b.page; out.push(self.press_row(n + 1, id_of(&Button::Link(page.clone())), look, inside, move |_, _, cx| cx.open_url(&page), cx));
         }
@@ -387,7 +387,7 @@ impl App_ {
         }
         let gate = end.signs.iter().find(|s| s.0.ends_with("_gate") && s.2 != "–").map(|s| s.2.clone()).zip(end.airport);
         if !end.signs.is_empty() { let signs: Vec<_> = end.signs.into_iter().map(|(k, n, v)| self.sign(k, n, v, look, cx)).collect(); out = out.child(div().pt_3().flex().flex_wrap().gap_2().children(signs)) }
-        if let Some((g, p)) = gate { let go = self.pill(Button::Stat(format!("gate {leaving}")), tr("Show it on the map"), false, look, move |a, w, cx| a.show_gates(&p, Some(g.clone()), w, cx), cx); out = out.child(div().pt_3().flex().child(go)) }
+        if let Some((g, p)) = gate { let go = self.pill(Button::Stat(format!("gate {leaving}")), tr("Show on map"), false, look, move |a, w, cx| a.show_gates(&p, Some(g.clone()), w, cx), cx); out = out.child(div().pt_3().flex().child(go)) }
         out
     }
 
@@ -431,7 +431,7 @@ impl App_ {
         let mut keys = vec![self.pill(Button::KeyCheck, if trying { tr("Checking…") } else { tr("Check and save") }, true, look, |a, w, cx| a.check_key(w, cx), cx)];
         let shop = self.live.shop;
         let mine = self.live.keys.iter().any(|k| k.shop == shop);
-        if mine { keys.push(self.pill(Button::KeyForget, tr("Forget this key"), false, look, move |a, w, cx| { a.keep_key(&live::SHOPS[shop], None, w, cx); a.live.tried = Server::Good("Forgotten."); a.show_key(cx) }, cx)) }
+        if mine { keys.push(self.pill(Button::KeyForget, tr("Remove key"), false, look, move |a, w, cx| { a.keep_key(&live::SHOPS[shop], None, w, cx); a.live.tried = Server::Good("Removed."); a.show_key(cx) }, cx)) }
         let tried = match &self.live.tried { Server::Good(s) => Some((tr(s).to_string(), rgb(0x16a34a))), Server::Bad(s) => Some((s.clone(), rgb(0xe11d48))), _ => None };
         // Of each that has a key, and only in its own words: what the app counts misses what was asked elsewhere.
         let when = |t: jiff::Timestamp| t.to_zoned_datetime(jiff::tz::TimeZone::system());
@@ -439,49 +439,49 @@ impl App_ {
             let said = match self.data.as_ref().ok().and_then(|d| d.told(s, jiff::Timestamp::now())) {
                 Some((left, of, until, asked)) => {
                     let all = match until { Some(u) => say("{} of {} left until {}", &[&left.to_string(), &of.to_string(), &crate::words::day(when(u).date())]), None => say("{} of {} left this month", &[&left.to_string(), &of.to_string()]) };
-                    format!("{all} · {}", say("the service itself said so on {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()]))
+                    format!("{all} · {}", say("updated {} at {}", &[&crate::words::day(when(asked).date()), &when(asked).strftime("%H:%M").to_string()]))
                 }
-                None => tr("The service has not said how many questions are left.").to_string(),
+                None => tr("Remaining requests unknown.").to_string(),
             };
             let name = if s.name == s.service_name() { s.name.to_string() } else { format!("{} · {}", s.service_name(), s.name) };
             div().pt_2().text_xs().text_color(look.soft).child(div().font_weight(FontWeight::BOLD).text_color(look.text).child(name)).child(said)
         }).collect();
         // Of the service with several shops: how they are chosen, and what is kept, of all of them together.
         let boxes = self.live.keys.iter().filter(|k| !k.shop().today).count();
-        let how = (boxes > 1).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("Of several AeroDataBox keys, the one renewed soonest is asked first, and the next where it has nothing left or does not answer.").to_string()));
-        let kept = (boxes > 0).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("The last third of AeroDataBox is kept for flights to come: the age of planes and old flights wait until it is renewed.").to_string()));
-        let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Gates, delays, belts and the plane of your next flights come from services on the internet, with keys of your own, which your other devices get too. The free ones are enough. With several keys the services share the work, and none is asked for what another says. Without a key, everything else works.")))
+        let how = (boxes > 1).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("With several AeroDataBox keys, TripView uses the one that renews first, then the next.").to_string()));
+        let kept = (boxes > 0).then(|| div().pt_1().text_xs().text_color(look.soft).child(tr("One third of your AeroDataBox requests is reserved for upcoming flights. Past flights and aircraft age wait for the next renewal.").to_string()));
+        let flights = div().text_sm().child(div().text_color(look.soft).child(tr("Add API keys to get gates, delays, baggage belts and aircraft for upcoming flights. Free plans are enough, and keys sync to all your devices. Add more than one to spread requests across services. Everything else works without keys.")))
             .child(div().pt_3().child(shops)).child(self.input(tr("Key"), &self.key, look)).child(div().pt_3().flex().flex_col().gap_2().children(keys))
             .children(tried.map(|(s, c)| div().pt_2().text_color(c).child(s))).children(limits).children(how).children(kept);
         let (sync, flights) = (self.growing("sync", true, sync, look, cx), self.growing("flights", self.open != Some("Service"), flights, look, cx));
         let finds = self.data.as_ref().is_ok_and(|d| places::service(d).is_some());
         let own = self.place_service.read(cx).text().trim().to_string();
-        let lookup = self.choice(vec![("Look them up", finds), ("Leave them off", !finds)], look, |a, i, w, cx| { let to = if i == 1 { places::OFF.to_string() } else { a.place_service.read(cx).text().trim().to_string() }; a.set_places(&to, w, cx) }, cx);
-        let mut lookup = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The name of a new station, and the name and address of a new hotel, are sent once to OpenStreetMap to put it on the map. Never whose trip it is, nor when."))).child(lookup);
+        let lookup = self.choice(vec![("On", finds), ("Off", !finds)], look, |a, i, w, cx| { let to = if i == 1 { places::OFF.to_string() } else { a.place_service.read(cx).text().trim().to_string() }; a.set_places(&to, w, cx) }, cx);
+        let mut lookup = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("To place new stations and hotels on the map, their name and address are sent to OpenStreetMap. No personal data or dates are sent."))).child(lookup);
         if finds {
             let bad = !own.is_empty() && !own.starts_with("https://");
-            lookup = lookup.child(self.input(tr("Another service (Nominatim), if you have one"), &self.place_service, look))
-                .when(bad, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("The address must begin with https://"))))
+            lookup = lookup.child(self.input(tr("Custom Nominatim server (optional)"), &self.place_service, look))
+                .when(bad, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr("The address must start with https://"))))
                 .child(div().pt_3().flex().flex_col().child(self.pill(Button::PlaceService, tr("Save"), false, look, |a, w, cx| { let t = a.place_service.read(cx).text().trim().to_string(); if t.is_empty() || t.starts_with("https://") { a.set_places(&t, w, cx) } }, cx)))
                 .child(div().pt_2().text_xs().text_color(look.soft).child("© OpenStreetMap contributors, ODbL"));
         }
         let lookup = self.growing("places", true, lookup, look, cx);
         let shows = self.data.as_ref().is_ok_and(weather::wanted);
-        let skies = self.choice(vec![("Show the weather", shows), ("Leave it off", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
+        let skies = self.choice(vec![("Show weather", shows), ("Hide weather", !shows)], look, |a, i, w, cx| { a.keep_setting(weather::SETTING, if i == 0 { "on" } else { "off" }, w, cx); a.look_at_the_sky(w, cx) }, cx);
         let degrees = self.choice(vec![("Celsius", !fahrenheit()), ("Fahrenheit", fahrenheit())], look, |a, i, w, cx| { use_fahrenheit(i == 1); a.keep_setting(weather::DEGREES, if i == 1 { "F" } else { "C" }, w, cx) }, cx);
-        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("The weather of the next 16 days, where your trips go. Each day is kept, so that you still know how it was. For it, places are sent to Open-Meteo, rounded to some ten kilometres. Never whose trip it is. For trips of more than three months ago the days are sent too."))).child(skies)
+        let skies = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr("Show a 16-day forecast for your destinations and save past weather. Approximate locations (within about 10 km) are sent to Open-Meteo, plus dates for trips older than three months. No personal data is sent."))).child(skies)
             .when(shows, |e| e.child(div().pt_3().child(degrees)).child(div().pt_2().text_xs().text_color(look.soft).child(weather::CREDIT)));
         let skies = self.growing("weather", true, skies, look, cx);
         let monies = self.home_money(look, cx);
         let here = self.data.as_ref().map(|d| { let n = |k: &str| d.trips.iter().flat_map(|t| &t.items).filter(|i| i.starts_with(k)).count(); say("{} on this device", &[&[count(d.trips.len(), "trip"), count(n("flight:"), "flight"), count(n("stay:"), "stay")].join(" · ")]) }).unwrap_or_default();
         // Counted once, for it looks at every file.
         let room = kept_maps(&self.cache).map(|f| *self.shown.maps.get_or_insert_with(|| maps::size(&f))).filter(|n| *n > 0).map(|n| {
-            let away = self.pill(Button::ForgetMaps, tr("Take away"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
-            div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Maps kept for your trips: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
+            let away = self.pill(Button::ForgetMaps, tr("Delete"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
+            div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Offline maps: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
         });
         let moving = self.moving_card(look, cx); let moving = self.growing("moving", true, moving.text_sm(), look, cx);
-        let licences = self.row(20, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Licences of what is in the app").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your money").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("New places").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), self.heading(18, tr("Export and import").to_string(), look), self.come(19, moving), licences]
+        let licences = self.row(20, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Open source licences").to_string()).child(icon("open", 16., look.soft)), cx);
+        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your currency").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("Place lookup").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), self.heading(18, tr("Export and import").to_string(), look), self.come(19, moving), licences]
     }
 
     /// What is being asked, over the panel.
@@ -495,7 +495,7 @@ impl App_ {
         let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
         let taking = self.import_words();
         let (title, note, typed) = match &ask {
-            Ask::Import => { let (what, note) = taking.as_ref()?; picks.push(("yes".into(), tr("Import it").into(), what.clone())); (tr("Import this file?"), Some(note.as_str()), None) }
+            Ask::Import => { let (what, note) = taking.as_ref()?; picks.push(("yes".into(), tr("Import").into(), what.clone())); (tr("Import this file?"), Some(note.as_str()), None) }
             Ask::Name(r) => (tr("Rename"), None, Some(if r.starts_with("person:") { tr("Name of the person") } else { tr("Name of the trip") })),
             Ask::Merge(trip) => {
                 let this = d.trip(trip)?;
@@ -503,13 +503,13 @@ impl App_ {
                 let mut near: Vec<_> = d.trips.iter().filter(|t| t.away.is_none() && t.id != *trip && t.owner == this.owner).collect();
                 near.sort_by_key(|t| far(t));
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
-                (tr("Merge with which trip?"), Some(tr("Everything in it moves here.")), None)
+                (tr("Merge with which trip?"), Some(tr("Its contents will be moved here.")), None)
             }
             Ask::Paper(_, file) => {
                 let is = d.get(file).and_then(|f| f.text("sort"));
-                picks.extend(SORTS.iter().map(|(id, name)| (id.to_string(), tr(name).to_string(), if is == Some(id) { tr("As it is now").to_string() } else { String::new() })));
-                picks.push(("away".into(), tr("Take it away from here").into(), String::new()));
-                (tr("What is it?"), None, None)
+                picks.extend(SORTS.iter().map(|(id, name)| (id.to_string(), tr(name).to_string(), if is == Some(id) { tr("Keep current").to_string() } else { String::new() })));
+                picks.push(("away".into(), tr("Remove").into(), String::new()));
+                (tr("Document type"), None, None)
             }
             Ask::Move(item) | Ask::Add(item) => {
                 let (this, from) = (d.get(item)?, d.begins(d.get(item)?).map(|m| m.local.date()));
@@ -525,10 +525,10 @@ impl App_ {
             }
             Ask::Delete(id) => {
                 let all = d.trip(id).map_or(0, |t| t.items.len());
-                picks.push(("yes".into(), tr("Delete it").into(), if all > 0 { say("With all that is in it: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
-                (tr("Delete it?"), Some(tr("On all your devices. Right after it, it can be undone.")), None)
+                picks.push(("yes".into(), tr("Delete").into(), if all > 0 { say("Including its contents: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
+                (tr("Delete?"), Some(tr("It will be deleted from all your devices. You can undo right after.")), None)
             }
-            Ask::Aboard(id) => (tr("Who is on it?"), Some(tr(if id.starts_with("trip:") { "On everything in this trip." } else { "Only here. Who is new joins the trip too." })), Some(tr("Someone new"))),
+            Ask::Aboard(id) => (tr("Travellers"), Some(tr(if id.starts_with("trip:") { "Applies to the whole trip." } else { "Only this item. New travellers are also added to the trip." })), Some(tr("New person"))),
         };
         let mut list = if let Ask::Aboard(id) = &ask { self.aboard_rows(id, look, cx) } else { vec![] };
         for (id, name, sub) in picks {
@@ -539,9 +539,9 @@ impl App_ {
                 if ask == Ask::Import { return a.import_now(w, cx) }
                 let Ok(d) = &a.data else { return };
                 let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document taken away.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document sorted.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) | Ask::Import => return,
+                    Ask::Paper(from, file) => if id == "away" { (tr("Document removed.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document type changed.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) | Ask::Import => return,
                     Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)),
-                    Ask::Add(item) => match crate::correct::take_in(d, item, Some(id.as_str()).filter(|t| *t != "new"), a.today) { Ok(steps) => (tr("Flight added.").to_string(), steps), Err(e) => return a.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx) },
+                    Ask::Add(item) => match crate::correct::take_in(d, item, Some(id.as_str()).filter(|t| *t != "new"), a.today) { Ok(steps) => (tr("Flight added.").to_string(), steps), Err(e) => return a.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx) },
                     Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
                 // The page of what was edited is over.
                 if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
@@ -630,7 +630,7 @@ impl App_ {
         let (mut steps, mut added, mut bad) = (vec![], vec![], None);
         for p in paths {
             let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let done = std::fs::metadata(p).map_err(anyhow::Error::from).and_then(|m| { anyhow::ensure!(m.is_file() && m.len() <= MOST, "{}", tr("Only files of up to 50 MB.")); let b = std::fs::read(p)?; Ok((d.keep(&b)?, b)) });
+            let done = std::fs::metadata(p).map_err(anyhow::Error::from).and_then(|m| { anyhow::ensure!(m.is_file() && m.len() <= MOST, "{}", tr("Maximum file size: 50 MB.")); let b = std::fs::read(p)?; Ok((d.keep(&b)?, b)) });
             match done { Ok((id, b)) => { if !added.contains(&id) { steps.extend(edit::add_paper(d, to, &id, &name, &b)); added.push(id) } } Err(e) => bad = Some(format!("{name}: {e:#}")) }
         }
         let text = if added.len() == 1 { tr("Document added.").to_string() } else { say("{} documents added.", &[&added.len().to_string()]) };
@@ -676,7 +676,7 @@ impl App_ {
             (p.clone(), d.person(p), [Some(count(trips.len(), "trip")), (both > 0).then(|| say("{} together", &[&both.to_string()]))].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         }).collect();
         let mut out = vec![self.heading(0, tr("Travelling now and next"), look)];
-        if soon.is_empty() { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Nobody has a trip coming up.")))) }
+        if soon.is_empty() { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("No upcoming trips.")))) }
         for t in soon { let n = out.len(); out.push(self.trip_row(n, &t, look, cx)) }
         out.push(self.heading(2, tr("People"), look));
         for (id, name, sub) in people {
@@ -694,7 +694,7 @@ impl App_ {
         let (sections, papers) = d.get(person).map(|r| (d.about(r), d.papers(r))).unwrap_or_default();
         let mut out = vec![self.come(0, div().flex().justify_center().py_2().child(face(person, &d.person(person), 72.)))];
         if person != UNNAMED { let id = person.to_string(); let b = self.pill(Button::Rename, tr("Rename"), false, look, move |a, w, cx| a.ask(Ask::Name(id.clone()), w, cx), cx); let (change, _) = self.edit_pills(person, look, cx); out.push(self.come(1, div().flex().justify_center().gap_2().child(change).child(b))) }
-        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("A friend's flights, without a name yet. Open a trip to say whose it was.")))) }
+        if person == UNNAMED { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Flights of an unnamed friend. Open a trip to assign it.")))) }
         if let Some(c) = self.counts.get(person) { let inside = numbers(c, look); out.push(self.row(1, Page::Stats(person.into()), look, inside, cx)) }
         for (title, trips) in [(tr("Together"), together), (if person == UNNAMED { tr("Their trips") } else { tr("Without you") }, alone)] {
             if trips.is_empty() { continue }

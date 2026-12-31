@@ -63,7 +63,7 @@ fn a_change_knows_airports_from_stations() {
     let d = Data::from(&s, std::env::temp_dir().join(format!("tripview-change-{}", std::process::id()))).unwrap();
     let r = |i: &str| d.get(i).unwrap(); let moved = |a: &str, b: &str| d.moved(r(a), r(b)).map(|m| m.0);
     assert_eq!(d.trips.iter().find(|t| t.id == "trip:1").unwrap().ways.iter().map(Vec::len).collect::<Vec<_>>(), [1, 2, 1, 1]);
-    assert_eq!(moved("train:2", "train:3"), Some("Another station: {} → {}"));
+    assert_eq!(moved("train:2", "train:3"), Some("Station change: {} → {}"));
     assert_eq!(moved("flight:1", "train:2"), Some("From the airport to the station: {} → {}"));
     assert_eq!(moved("flight:1", "train:4"), None);
     assert_eq!(moved("train:5", "ferry:6"), None);
@@ -298,7 +298,7 @@ fn what_comes_next_and_what_may_be_owed() {
     let owed = |id: &str| sum(d.owed(d.get(&format!("flight:{id}")).unwrap()));
     assert_eq!(["a", "b", "c", "d", "e", "f"].map(owed), [Some((250., "EUR")), None, Some((300., "EUR")), Some((520., "GBP")), Some((600., "EUR")), None]);
     let (a, f) = (d.get("flight:a").unwrap(), d.get("flight:f").unwrap());
-    assert_eq!(d.moved(a, f), Some(("Another airport: {} → {}", "LHR".into(), "MXP".into())));
+    assert_eq!(d.moved(a, f), Some(("Airport change: {} → {}", "LHR".into(), "MXP".into())));
     assert_eq!(d.moved(d.get("flight:b").unwrap(), f), None);
     let next = |t: &str| d.next(d.get("flight:n").unwrap(), format!("2030-01-01T{t}:00Z").parse().unwrap());
     assert_eq!(["09:00", "09:30", "11:15", "13:00"].map(next), [Some(("Boarding in {}", 20)), Some(("Boarding now, leaves in {}", 30)), Some(("In the air, lands in {}", 45)), None]);

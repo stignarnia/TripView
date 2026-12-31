@@ -11,7 +11,7 @@ impl App_ {
         let month = jiff::ZonedDateTime::now().strftime("%Y-%m").to_string();
         let (known, left) = (d.last_days(r), d.times_left(days::UNITS, &month, now));
         let small = |t: String| div().text_xs().text_color(look.soft).child(t);
-        let n = out.len(); out.push(self.heading(n, tr("The last days of this flight"), look));
+        let n = out.len(); out.push(self.heading(n, tr("Recent performance"), look));
         let mut all = card(look).flex().flex_col().gap_3();
         // Within a day nothing new is to be had.
         let again = known.as_ref().is_none_or(|(asked, _)| now.duration_since(*asked).as_hours() >= 24 && crate::data::leaves(r).is_some_and(|t| t > now));
@@ -19,13 +19,13 @@ impl App_ {
         let renewed = live::SHOPS.iter().filter(|s| s.service == "aerodatabox").filter_map(|s| d.told(s, now)?.2).min().map(|t| say("Renewed on {}", &[&date(t.to_zoned_datetime(jiff::tz::TimeZone::system()).date())]));
         if let Some((asked, rows)) = &known {
             let flown: Vec<_> = rows.iter().filter(|x| !x.cancelled).collect();
-            if rows.is_empty() { all = all.child(div().text_sm().child(tr("In those days it did not fly between these airports."))) }
+            if rows.is_empty() { all = all.child(div().text_sm().child(tr("This flight did not operate on this route in the last 7 days."))) }
             else {
                 let mut signs = div().flex().flex_wrap().items_start().gap_3();
-                for (key, name, none, gates) in [("days from gate", "Gate, usually", "No gate was said for where it leaves", flown.iter().filter_map(|x| x.gate.as_ref()).collect::<Vec<_>>()), ("days to gate", "Arrival gate, usually", "No gate was said for where it lands", flown.iter().filter_map(|x| x.gate_there.as_ref()).collect())] {
+                for (key, name, none, gates) in [("days from gate", "Gate, usually", "No departure gate available", flown.iter().filter_map(|x| x.gate.as_ref()).collect::<Vec<_>>()), ("days to gate", "Arrival gate, usually", "No arrival gate available", flown.iter().filter_map(|x| x.gate_there.as_ref()).collect())] {
                     signs = match days::usual(gates.into_iter()) {
                         Some((g, times, of, kinds)) => {
-                            let sign = self.sign(key, tr(name).into(), g.map_or_else(|| tr("It changes").into(), String::from), look, cx);
+                            let sign = self.sign(key, tr(name).into(), g.map_or_else(|| tr("Varies").into(), String::from), look, cx);
                             signs.child(div().flex().flex_col().gap_1().child(sign).child(small(if g.is_some() { say("{} of {} days", &[&times.to_string(), &of.to_string()]) } else { say("{} different gates in {} days", &[&kinds.to_string(), &of.to_string()]) })))
                         }
                         None => signs.child(div().w_full().child(small(tr(none).into()))),
@@ -40,21 +40,21 @@ impl App_ {
                 }));
                 let bad = |all: Vec<i64>| [all.iter().filter(|m| **m >= 15).count().to_string(), all.len().to_string()];
                 let ([a, b], [c, e]) = (bad(flown.iter().filter_map(|x| x.left).collect()), bad(flown.iter().filter_map(|x| x.came).collect()));
-                all = all.child(signs).child(table).child(div().text_sm().child(say("15 minutes late or more: leaving {} of {}, landing {} of {}", &[&a, &b, &c, &e])))
-                    .when(flown.iter().any(|x| x.wheels && x.left.is_some()), |e| e.child(small(tr("* Only the take-off is known: the way to the runway is in it").into())));
+                all = all.child(signs).child(table).child(div().text_sm().child(say("15+ minutes late: {} of {} departures, {} of {} arrivals", &[&a, &b, &c, &e])))
+                    .when(flown.iter().any(|x| x.wheels && x.left.is_some()), |e| e.child(small(tr("* Based on take-off time, including taxi").into())));
             }
-            all = all.child(small(say("AeroDataBox, asked on {}. The gate of your day may be another.", &[&date(asked.to_zoned_datetime(jiff::tz::TimeZone::system()).date())])));
+            all = all.child(small(say("AeroDataBox, {}. The gate may differ on your travel date.", &[&date(asked.to_zoned_datetime(jiff::tz::TimeZone::system()).date())])));
         }
-        else { all = all.child(div().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr("Gates and delays of the last 7 days"))).child(small(say("Asked of AeroDataBox only if you press. It counts as {}.", &[&days::UNITS.to_string()])))) }
+        else { all = all.child(div().child(div().text_sm().font_weight(FontWeight::BOLD).child(tr("Gates and delays of the last 7 days"))).child(small(say("Uses {} AeroDataBox requests.", &[&days::UNITS.to_string()])))) }
         if again {
-            let words = tr(if self.shown.days { "Looking…" } else if known.is_some() { "Look again" } else { "Look at the last days" });
+            let words = tr(if self.shown.days { "Checking…" } else if known.is_some() { "Refresh" } else { "Show last 7 days" });
             all = match left {
-                None => { let to = self.pill(Button::LastDays, tr("Settings"), false, look, |a, w, cx| a.go(Page::Settings, w, cx), cx); all.child(small(tr("This needs the key of AeroDataBox.").into())).child(div().flex().child(to)) }
+                None => { let to = self.pill(Button::LastDays, tr("Settings"), false, look, |a, w, cx| a.go(Page::Settings, w, cx), cx); all.child(small(tr("AeroDataBox key required.").into())).child(div().flex().child(to)) }
                 Some((times, _, told)) => {
                     let item = item.to_string();
                     let button = if times == 0 || self.shown.days { div().h(px(32.)).px_4().rounded(px(16.)).flex().items_center().text_sm().font_weight(FontWeight::BOLD).bg(look.line).text_color(look.soft).child(words).into_any_element() }
                         else { self.pill(Button::LastDays, words, true, look, move |a, w, cx| a.ask_last_days(&item, w, cx), cx) };
-                    let count = if told { say("{} left this month", &[&times.to_string()]) } else { tr("How many are left is known once AeroDataBox answers.").into() };
+                    let count = if told { say("{} left this month", &[&times.to_string()]) } else { tr("Remaining requests are shown after the first request.").into() };
                     all.child(div().flex().flex_wrap().items_center().gap_3().child(button).child(div().text_sm().font_weight(FontWeight::BOLD).text_color(if times == 0 { late_colour(5, look) } else { look.text }).child(count)))
                         .children(why.map(|w| small(match renewed { Some(r) => format!("{w}. {r}."), None => w })))
                 }
@@ -85,7 +85,7 @@ impl App_ {
                     if let Err(e) = kept { log::error!("the last days of a flight: {e:#}") }
                 }
                 a.reload(window, cx);
-                if failed { a.say_so(tr("AeroDataBox did not answer"), cx) }
+                if failed { a.say_so(tr("No response from AeroDataBox"), cx) }
             });
         }).detach();
     }

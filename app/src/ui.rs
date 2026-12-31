@@ -344,7 +344,7 @@ impl App_ {
                     } else { Some((at, user, password)) } }
                 None => {
                     let saved = this.update(cx, |a, _| { let kept = |k: &str| a.store.as_ref()?.here(k).ok()?.filter(|t| !t.is_empty()); Some((kept("dav_address")?, kept("dav_user").unwrap_or_default())) }).ok().flatten();
-                    match saved { Some((at, user)) => { let read = cx.update(|_, cx| cx.read_credentials(&at)); let password = match read { Ok(r) => r.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()), Err(_) => return }.or_else(|| user.is_empty().then(String::new)); let _ = this.update(cx, |a, _| if password.is_none() { a.sync.bad = Some(tr("The password is not in the keyring: enter it again.").into()) }); password.map(|p| (at, user, p)) } None => None }
+                    match saved { Some((at, user)) => { let read = cx.update(|_, cx| cx.read_credentials(&at)); let password = match read { Ok(r) => r.await.ok().flatten().and_then(|c| String::from_utf8(c.1).ok()), Err(_) => return }.or_else(|| user.is_empty().then(String::new)); let _ = this.update(cx, |a, _| if password.is_none() { a.sync.bad = Some(tr("Password not found in the keyring. Enter it again.").into()) }); password.map(|p| (at, user, p)) } None => None }
                 }
             };
             if let Some((at, user, password)) = login { let _ = this.update(cx, |a, cx| {
@@ -518,7 +518,7 @@ impl Render for App_ {
         let rows = self.smooth(rows, window, cx);
         let title: SharedString = match (&page, &self.data) {
             (Page::Card(_), _) => tr("Card to share").into(), (Page::Pass(_), _) => tr("Ticket to share").into(), (Page::Flights(t, _), _) => if t.is_empty() { tr("Flights").into() } else { t.clone() },
-            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p) | Page::Board(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
+            (Page::Trip(t), Ok(d)) => d.trip(t).map_or(String::new(), |t| t.name.clone()), (Page::Item(i), Ok(d)) => d.get(i).map_or(String::new(), |r| d.title(r)), (Page::Person(p), Ok(d)) => d.person(p), (Page::Stats(p), Ok(d)) => if p == ME { tr("Statistics").into() } else { format!("{} · {}", tr("Statistics"), d.person(p)) }, (Page::Way(w), Ok(d)) => { let l = d.way(w); if l.is_empty() { String::new() } else { whole_title(d, &l) } } (Page::Settings, _) => tr("Settings").into(), (Page::Edit(_), _) => tr("Edit").into(), (Page::Airport(p) | Page::Board(p), Ok(d)) => d.airport_town(p), (Page::Licences, _) => tr("Licences").into(), (Page::Libraries(l), _) => format!("{} · {l}", tr("Open source libraries")), (Page::Licence(i), _) => crate::licences::libraries().get(*i).map_or(String::new(), |l| format!("{} {}", l.name, l.version)), (Page::Add, _) => tr("Add to your trips").into(), _ => String::new(),
         }.into();
         let problem = self.data.as_ref().err().cloned();
 
@@ -578,7 +578,7 @@ impl Render for App_ {
             .children(below.map(|b| div().flex_none().px_4().pb_2().child(b)))
             // Only up and down: else a finger drawn sideways, over the years, moves the page.
             .child(div().id("rows").flex_1().min_h_0().overflow_y_scroll().restrict_scroll_to_axis().track_scroll(&self.scroll).px_4().pb(bottom + px(24.))
-                .children(problem.map(|p| card(look).child(tr("Your trips could not be opened.")).child(div().text_sm().text_color(look.soft).child(p))))
+                .children(problem.map(|p| card(look).child(tr("Could not open your trips.")).child(div().text_sm().text_color(look.soft).child(p))))
                 .child(div().flex().flex_col().gap_2().children(rows)))
             .when(!whole, |e| e.children(asked.take())).children(toast);
 

@@ -12,9 +12,9 @@ use std::{sync::Arc, time::Duration};
 pub const MARK: &str = "TRIPVIEW-";
 /// How long one is good, in seconds. No longer than `sync::PATIENCE`, after which `tidy` takes the file of a WebDAV one away.
 pub const GOOD: i64 = 600;
-const STRANGE: &str = "This is not a secret of TripView.";
-const OVER: &str = "This secret was used, is too old, or another was made since. Make a new one on the other device.";
-const FAILED: &str = "The secret could not be made.";
+const STRANGE: &str = "This is not a TripView QR code or key.";
+const OVER: &str = "This QR code or key has expired or was already used. Generate a new one on the other device.";
+const FAILED: &str = "Could not create the QR code.";
 
 pub enum Login { Dav { address: String, user: String, password: String }, Cloud { address: String, app: App, refresh: String } }
 /// `file`: what has to go for it to be worth nothing.
@@ -72,11 +72,11 @@ async fn fetch(link: &str) -> Result<Option<Vec<u8>>, Problem> {
         let a = client(&url, |b| b.connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(30)))?.get(url.clone()).send().await.map_err(lost)?;
         if a.status().is_redirection() { url = a.headers().get("Location").and_then(|l| l.to_str().ok()).and_then(|l| url.join(l).ok()).ok_or(no(STRANGE))?; continue }
         if a.status().as_u16() == 404 { return Ok(None) }
-        if !a.status().is_success() { return Err(Problem("The server cannot be reached.", a.status().to_string())) }
+        if !a.status().is_success() { return Err(Problem("Could not reach the server.", a.status().to_string())) }
         let b = a.bytes().await.map_err(lost)?.to_vec();
         return Ok((!b.starts_with(b"{\"code\":")).then_some(b))
     }
-    Err(no("The server cannot be reached."))
+    Err(no("Could not reach the server."))
 }
 /// Takes a secret, tries what it leads to, and uses it up. Nothing is kept yet: that is for `connect_page.rs`.
 pub async fn join(code: &str, now: Timestamp) -> Result<(Login, Server), Problem> {

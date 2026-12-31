@@ -344,7 +344,7 @@ impl App_ {
         let chart = self.columns(if s.years.len() > 1 { "year" } else { "month" }, &s.columns, look, cx);
         block(self, tr("Flights").into(), div().child(head).child(where_).child(chart));
 
-        let habit = if s.flights.len() < 5 { div().p_2().text_sm().text_color(look.soft).child(tr("With five flights or more, this shows when you fly most.")) } else {
+        let habit = if s.flights.len() < 5 { div().p_2().text_sm().text_color(look.soft).child(tr("Available after five flights.")) } else {
             let top = |c: &[Column]| c.iter().max_by_key(|c| c.flights.len()).cloned().unwrap();
             let mut all = vec![];
             let mut add = |a: &mut Self, name: &str, c: Column, cx: &mut Context<Self>| { let t = cap(&c.name); all.push(a.figure(t.clone(), &format!("{} · {}", tr(name), count(c.flights.len(), "flight")), &t, &c.flights, look, cx)) };
@@ -431,7 +431,7 @@ impl App_ {
             let far_ = self.chosen.far;
             let by = self.choice(vec![("By time", !far_), ("By distance", far_)], look, |a, i, _, cx| { a.chosen.far = i == 1; cx.notify() }, cx);
             let ages = s.by_age.clone().map(|(old, new)| {
-                let mean = self.figure(years(s.age / s.aged.len() as f64), tr("Average age of the planes on the day"), tr("Average age of the planes on the day"), &s.aged, look, cx);
+                let mean = self.figure(years(s.age / s.aged.len() as f64), tr("Average aircraft age at the time of flight"), tr("Average aircraft age at the time of flight"), &s.aged, look, cx);
                 let mut out = div().pt_3().child(div().flex().child(mean)).child(self.peak("age", "Oldest plane", &old, years(old.much), look.text, look, cx));
                 if new.flight != old.flight { out = out.child(self.peak("age", "Newest plane", &new, years(new.much), look.text, look, cx)) }
                 out
@@ -447,11 +447,11 @@ impl App_ {
             if all.is_empty() { continue }
             let parts = all.iter().enumerate().map(|(i, g)| (if name == "Purpose" { tr(&cap(&g.name)).to_string() } else { cap(tr(&g.name)) }, g.flights.as_slice(), colours[i.min(4)])).collect();
             let known: usize = all.iter().map(|g| g.flights.len()).sum();
-            sat = sat.child(div().px_1().pt_2().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr(name).to_string()).when(known < s.flights.len(), |e| e.child(say("known for {} of {} flights", &[&known.to_string(), &s.flights.len().to_string()])))).child(self.shares(name, parts, look, cx));
+            sat = sat.child(div().px_1().pt_2().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr(name).to_string()).when(known < s.flights.len(), |e| e.child(say("data for {} of {} flights", &[&known.to_string(), &s.flights.len().to_string()])))).child(self.shares(name, parts, look, cx));
         }
         // One seat can be several of these: no shares of a whole.
         if !s.special.is_empty() {
-            sat = sat.child(div().px_1().pt_3().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr("Special seats")).when(s.mapped.len() < s.flights.len(), |e| e.child(say("known for {} of {} flights", &[&s.mapped.len().to_string(), &s.flights.len().to_string()]))));
+            sat = sat.child(div().px_1().pt_3().pb_1().flex().justify_between().text_xs().text_color(look.soft).child(tr("Special seats")).when(s.mapped.len() < s.flights.len(), |e| e.child(say("data for {} of {} flights", &[&s.mapped.len().to_string(), &s.flights.len().to_string()]))));
             for g in &s.special { let g = Group { name: tr(&g.name).into(), ..g.clone() }; let right = g.flights.len().to_string(); sat = sat.child(self.line("special", &g, icon("seat", 18., orange).into_any_element(), s.mapped.len(), right, look, cx)) }
         }
         if s.seats.len() + s.special.len() + s.cabins.len() + s.purposes.len() > 0 { block(self, tr("Seat, class and purpose").into(), sat) }
@@ -462,7 +462,7 @@ impl App_ {
             let grey = colours[4];
             let parts = self.shares("late", vec![(tr("Early").into(), &s.early, blue), (tr("On time").into(), &s.on_time, late_colour(0, look)), (tr("Late").into(), &s.late, late_colour(99, look)), (tr("Cancelled").into(), &s.cancelled, grey)], look, cx);
             let worst = s.worst.as_ref().map(|w| self.peak("late", "The worst delay", w, length(w.much as u64), late_colour(99, look), look, cx));
-            block(self, tr("Delays").into(), div().child(Self::figures(head)).child(parts).children(worst).child(div().px_1().pt_2().text_xs().text_color(look.soft).child(say("Late from 15 minutes on arrival. Known for {} of {} flights.", &[&known.to_string(), &s.flights.len().to_string()]))));
+            block(self, tr("Delays").into(), div().child(Self::figures(head)).child(parts).children(worst).child(div().px_1().pt_2().text_xs().text_color(look.soft).child(say("Arrivals 15+ minutes late. Data for {} of {} flights.", &[&known.to_string(), &s.flights.len().to_string()]))));
         }
         out
     }
@@ -511,10 +511,10 @@ impl App_ {
         let high = wide * card::HIGH / card::WIDE;
         // Seen from the edge half way round.
         let seen = wide * (part * std::f32::consts::PI).cos().abs().max(0.02);
-        let face = match &self.chosen.card { Some(c) => div().size_full().child(img(c[side].clone()).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().rounded(px(22.)).bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Drawing…")) };
+        let face = match &self.chosen.card { Some(c) => div().size_full().child(img(c[side].clone()).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().rounded(px(22.)).bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Creating image…")) };
         let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().id(id).relative().top(px(-3. * level)).w(px(seen)).h(px(high)).rounded(px(22.)).shadow(shade(0.6 + level, look.night)).child(face).child(touchable(id, cx.entity(), 22., look.wave))
             .on_click(cx.listener(|a, _, _, cx| { a.chosen.turned = !a.chosen.turned; cx.notify() })));
-        let mut out = vec![self.come(0, shown), self.come(1, div().flex().justify_center().text_xs().text_color(look.soft).child(tr("Press the card to turn it")))];
+        let mut out = vec![self.come(0, shown), self.come(1, div().flex().justify_center().text_xs().text_color(look.soft).child(tr("Tap the card to flip it")))];
         if self.chosen.card.is_some() {
             let pills = self.picture_pills(|a| Some((a.chosen.card.as_ref()?[usize::from(a.chosen.turned)].clone(), if a.chosen.turned { "tripview-calendar.png" } else { "tripview.png" })), look, cx);
             out.push(self.come(2, pills));

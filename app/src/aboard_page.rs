@@ -49,7 +49,7 @@ impl App_ {
         // One that is nobody's yet asks for it.
         let nobody = self.data.as_ref().is_ok_and(|d| d.trip(id).is_some_and(|t| t.owner == UNNAMED));
         let id = id.to_string();
-        self.pill(Button::Whose, tr(if nobody { "Whose?" } else { "Travellers" }), nobody, look, move |a, w, cx| a.ask(Ask::Aboard(id.clone()), w, cx), cx)
+        self.pill(Button::Whose, tr(if nobody { "Assign traveller" } else { "Travellers" }), nobody, look, move |a, w, cx| a.ask(Ask::Aboard(id.clone()), w, cx), cx)
     }
     pub(super) fn aboard_rows(&mut self, id: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Ok(d) = &self.data else { return vec![] };
@@ -86,12 +86,12 @@ impl App_ {
     pub(super) fn save_aboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Ask::Aboard(id)) = self.ask.clone() else { return };
         self.tick_new(cx);
-        if self.ticked.is_empty() { return self.say_so(tr("Somebody has to be on it."), cx) }
+        if self.ticked.is_empty() { return self.say_so(tr("Select at least one traveller."), cx) }
         let Ok(d) = &self.data else { return };
         match edit::aboard(d, &id, &self.ticked, NEW) {
             Ok(steps) if steps.is_empty() => self.leave_ask(window, cx),
             Ok(steps) => self.change(tr("Saved.").into(), steps, window, cx),
-            Err(e) => self.say_so(&say("That did not work: {}", &[&format!("{e:#}")]), cx),
+            Err(e) => self.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx),
         }
     }
 }

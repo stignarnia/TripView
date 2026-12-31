@@ -45,17 +45,17 @@ impl App_ {
         let looked: Vec<String> = d.looked_at(place).iter().map(|r| r.id.clone()).collect();
         let id = place.to_string();
         let monies = money::now_of(d, &[a.country.to_string()], true, jiff::Timestamp::now());
-        let gates = self.pill(Button::Stat("gates".into()), tr("Show the gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
+        let gates = self.pill(Button::Stat("gates".into()), tr("Show gates"), false, look, move |a, w, cx| a.show_gates(&id, None, w, cx), cx);
         let way = way_to(a);
-        let there = self.pill(Button::Stat("take me there".into()), tr("Take me there"), false, look, move |_, _, cx| cx.open_url(&way), cx);
+        let there = self.pill(Button::Stat("take me there".into()), tr("Directions"), false, look, move |_, _, cx| cx.open_url(&way), cx);
         let (mut about, mut ground) = (vec![], None);
         let mut out = vec![self.come(0, head), self.come(1, div().flex().flex_wrap().justify_center().gap_2().child(gates).child(there))];
         if let Some(b) = tripview_core::airports::about(&code) {
             let metres = |m: i64| if crate::words::miles() { format!("{} ft", thousands((m.max(0) as f64 / 0.3048).round() as u64)) } else { format!("{} m", if m < 0 { m.to_string() } else { thousands(m as u64) }) };
             let mut facts = vec![];
             let mut say_so = |name: &str, value: String| facts.push(Line { name: tr(name).into(), value, ..Default::default() });
-            if !b.icao.is_empty() { say_so("Code for pilots", b.icao.into()) }
-            if let Some(h) = b.height { say_so("Height above the sea", metres(h)) }
+            if !b.icao.is_empty() { say_so("ICAO code", b.icao.into()) }
+            if let Some(h) = b.height { say_so("Elevation", metres(h)) }
             ground = self.runways_drawn(&code, &b.runways, look, |m| metres(m.into()), cx);
             // The drawing says it all. Only one that is not in it is listed.
             for (i, r) in b.runways.iter().enumerate().filter(|(_, r)| ground.is_none() || b.runways.len() > 1 && r.ends.is_none()) {
@@ -74,19 +74,19 @@ impl App_ {
         if !ids.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("Your flights"), look));
             let f = self.facts(facts, look, cx); out.push(self.come(n + 1, f));
-            let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See them all").to_string()).child(icon("open", 16., look.soft));
+            let inside = div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("See all").to_string()).child(icon("open", 16., look.soft));
             out.push(self.row(n + 2, Page::Flights(town, ids), look, inside, cx));
         }
         if !looked.is_empty() {
-            let n = out.len(); out.push(self.heading(n, tr("Flights you looked at"), look));
+            let n = out.len(); out.push(self.heading(n, tr("Viewed flights"), look));
             for id in looked { let n = out.len(); let inside = div().p_2().child(self.flight_line(&id, None, look)); out.push(self.row(n, Page::Item(id), look, inside, cx)) }
         }
         let months = self.looked_away(&code);
         if !months.is_empty() {
-            let go = self.pill(Button::Stat("fetch looked".into()), tr("Fetch them"), false, look, move |a, w, cx| a.bring(months.clone(), w, cx), cx);
-            let n = out.len(); out.push(self.come(n, card(look).p_3().flex().items_center().gap_3().text_sm().child(div().flex_1().min_w_0().child(tr("Flights you looked at in other months are on your server.").to_string())).child(go)))
+            let go = self.pill(Button::Stat("fetch looked".into()), tr("Download"), false, look, move |a, w, cx| a.bring(months.clone(), w, cx), cx);
+            let n = out.len(); out.push(self.come(n, card(look).p_3().flex().items_center().gap_3().text_sm().child(div().flex_1().min_w_0().child(tr("Flights viewed in other months are on your server.").to_string())).child(go)))
         }
-        if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("About the airport"), look)); let f = card(look).py_1().children(ground.map(|g| div().pt_2().pb_1().child(g))).children(self.lines(about, look, cx)); out.push(self.come(n + 1, f)) }
+        if !about.is_empty() { let n = out.len(); out.push(self.heading(n, tr("Airport info"), look)); let f = card(look).py_1().children(ground.map(|g| div().pt_2().pb_1().child(g))).children(self.lines(about, look, cx)); out.push(self.come(n + 1, f)) }
         out
     }
     /// Drawn beside the rest, and kept while this airport is on show.

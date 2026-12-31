@@ -21,8 +21,8 @@ pub struct Bag { pub sides: Option<[u64; 3]>, pub sum: Option<u64>, pub kilos: O
 pub struct Cabin { pub under: Bag, pub above: Bag, /** Where the airline says so. */ pub page: String, /** When the list looked there last. */ pub checked: Option<Date> }
 impl Bag {
     pub fn words(&self) -> String {
-        let all: Vec<String> = [self.sides.map(|[a, b, c]| format!("{a} × {b} × {c} cm")), self.sum.map(|s| say("{} cm all sides together", &[&s.to_string()])),
-            self.kilos.map(|k| if self.together { say("{} kg with the small one", &[&k.to_string()]) } else { format!("{k} kg") })].into_iter().flatten().collect();
+        let all: Vec<String> = [self.sides.map(|[a, b, c]| format!("{a} × {b} × {c} cm")), self.sum.map(|s| say("{} cm total dimensions", &[&s.to_string()])),
+            self.kilos.map(|k| if self.together { say("{} kg including the small bag", &[&k.to_string()]) } else { format!("{k} kg") })].into_iter().flatten().collect();
         if all.is_empty() { "–".into() } else { all.join(" · ") }
     }
 }

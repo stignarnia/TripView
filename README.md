@@ -112,10 +112,10 @@ There is no TripView account and no TripView server. Your devices sync through *
 1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
 2. To use more than one device, open **Settings → Sync** on the first and enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
    On every other device there is nothing to type, whichever is the PC and whichever the phone:
-   - On the one that syncs, press **Connect a new device**. It shows a QR code and the secret in it.
-   - On the new one, press **Connect to another device** and scan the code with the camera, or paste the secret.
+   - On the one that syncs, press **Connect a new device**. It shows a QR code, with a key to copy below it.
+   - On the new one, press **Connect to another device** and scan the QR code, or paste the key.
 
-   A secret works once and for ten minutes, and making a new one ends the one before. With Cloudreve, your sign-in is not in it: it lies sealed on your own server until the new device takes it. With WebDAV, the password of your server is in the secret itself, so show it to nobody.
+   Each QR code works once and expires after ten minutes. Generating a new one invalidates the previous one. With Cloudreve, your sign-in is stored encrypted on your own server until the new device picks it up. With WebDAV, the QR code contains your server password, so do not share it.
    Signing out on one device leaves the others signed in.
 3. For live flights, open **Settings → Flights to come** and enter your key once. Your other devices receive it through sync.
 
@@ -160,7 +160,7 @@ Run the tests with `cargo test`.
 - [Nominatim](https://nominatim.org), OpenStreetMap's search, for where stations and hotels lie ([its rules](https://operations.osmfoundation.org/policies/nominatim/))
 - [rxing](https://github.com/rxing-core/rxing), for bar codes, Apache-2.0, and [pdf-extract](https://github.com/jrmuizel/pdf-extract), for the words in PDFs, MIT
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
-- [Inter](https://github.com/rsms/inter), the letters, SIL Open Font License
+- [Inter](https://github.com/rsms/inter), the font, SIL Open Font License
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
 - [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
 - [CarrySizer](https://carrysizer.com/open-data/), for what each airline lets you take on board, CC BY 4.0

@@ -136,7 +136,7 @@ impl App_ {
         let id = f.entity_id();
         let fresh = self.help_of(id).is_some_and(|p| p.fresh);
         let all = pick::offers(self.data.as_ref().ok()?, what, if fresh { "" } else { text });
-        if all.is_empty() { return fresh.then(|| div().px_1().text_sm().text_color(look.soft).child(tr("Nothing to suggest yet: type it."))) }
+        if all.is_empty() { return fresh.then(|| div().px_1().text_sm().text_color(look.soft).child(tr("No suggestions yet."))) }
         let mut out = div().flex().flex_col();
         for o in all {
             let lit = o.text == text.trim();

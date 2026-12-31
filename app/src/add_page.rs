@@ -77,7 +77,7 @@ impl App_ {
                 (a.adding.papers, a.adding.source) = (papers, source);
                 a.adding.text.update(cx, |f, cx| if !f.text().is_empty() { f.set("", cx) });
                 a.found_flights(all, cx);
-                if none { a.adding.bad = Some(tr("Nothing to add was found in it.").into()) }
+                if none { a.adding.bad = Some(tr("No bookings found.").into()) }
             });
         }).detach();
     }
@@ -125,7 +125,7 @@ impl App_ {
         let mut before: BTreeMap<String, Date> = BTreeMap::new();
         let (Ok(d), Some(s)) = (&self.data, &mut self.store) else { return };
         ready.retain(|r| !r.0.twice(d));
-        if ready.is_empty() { self.adding.bad = Some(if self.adding.all.is_empty() { tr("Write what to add first.") } else { tr("It is in your trips already.") }.to_string()); return cx.notify() }
+        if ready.is_empty() { self.adding.bad = Some(if self.adding.all.is_empty() { tr("Enter something to add.") } else { tr("Already in your trips.") }.to_string()); return cx.notify() }
         let (mut undo, mut last): (Vec<Step>, _) = (vec![], None);
         let done = ready.iter().try_for_each(|(r, from)| {
             // Read again each time: the second flight finds the trip and the booking of the first.
@@ -147,7 +147,7 @@ impl App_ {
         });
         if let Err(e) = done {
             if let Err(e) = edit::apply(s, &undo) { log::error!("{e:#}") }
-            self.adding.bad = Some(say("That did not work: {}", &[&format!("{e:#}")]));
+            self.adding.bad = Some(say("Something went wrong: {}", &[&format!("{e:#}")]));
             return self.reload(window, cx)
         }
         (self.adding.all, self.adding.at, self.adding.trip, self.adding.bad, self.adding.papers, self.adding.source) = (vec![], 0, None, None, vec![], vec![]);
@@ -160,7 +160,7 @@ impl App_ {
         let before = self.past.pop();
         self.go(to, window, cx);
         self.past = before.into_iter().collect();
-        self.say_done(if ready.len() == 1 { match ready[0].0 { Checked::Stay(_) => tr("Stay added."), Checked::Ride(_) => tr("Journey added."), _ => tr("Flight added.") }.into() } else { say("{} things added.", &[&ready.len().to_string()]) }, undo, cx);
+        self.say_done(if ready.len() == 1 { match ready[0].0 { Checked::Stay(_) => tr("Stay added."), Checked::Ride(_) => tr("Journey added."), _ => tr("Flight added.") }.into() } else { say("{} items added.", &[&ready.len().to_string()]) }, undo, cx);
     }
     pub(super) fn add_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let a = &self.adding;
@@ -174,13 +174,13 @@ impl App_ {
             ([tr("Flight number"), tr("Day"), tr("From"), tr("To"), tr("Leaves at"), tr("Lands at"), tr("Booking code"), tr("Seat")], ["AZ1234", tr("1 March"), "LIN", "JFK", "9:05", "12:40", "ABC123", "12A"])
         };
         for (f, h) in a.form.iter().zip(hints) { f.update(cx, |f, _| { f.ink = look.text; f.hint(h) }) }
-        a.text.update(cx, |f, _| { f.ink = look.text; f.hint(tr("AZ1234 on 1 March, or a whole email")) });
+        a.text.update(cx, |f, _| { f.ink = look.text; f.hint(tr("AZ1234 on 1 March, or a full email")) });
         let a_text_is_empty = a.text.read(cx).text().is_empty() && a.papers.is_empty();
         let (at, bad, all) = (a.at, a.bad.clone(), a.all.clone());
         let Ok(d) = &self.data else { return vec![] };
         let ready: Vec<_> = all.iter().map(|f| f.check(d, self.today)).collect();
         // Tickets are often bought for others.
-        let whose = ready.get(at).and_then(|r| r.as_ref().ok()).map(|r| r.owner(d)).filter(|o| o != ME).map(|o| if o == UNNAMED { tr("Your name is not on it: it goes among friends and family.").to_string() } else { say("Your name is not on it: it becomes a trip of {}.", &[&d.person(&o)]) });
+        let whose = ready.get(at).and_then(|r| r.as_ref().ok()).map(|r| r.owner(d)).filter(|o| o != ME).map(|o| if o == UNNAMED { tr("Your name is not on this booking. It will be added to Friends and family.").to_string() } else { say("Your name is not on this booking. It will be added as a trip of {}.", &[&d.person(&o)]) });
         let mine = ready.iter().flatten().any(|r| r.owner(d) == ME);
         let there: Vec<bool> = ready.iter().map(|r| r.as_ref().is_ok_and(|r| self.data.as_ref().is_ok_and(|d| r.twice(d)))).collect();
         let trips = ready.iter().flatten().find(|r| r.owner(d) == ME).filter(|_| mine).zip(self.data.as_ref().ok()).map(|(r, d)| add::trips(d, r.first()).into_iter().filter_map(|t| Some((t.clone(), d.trip(&t)?.name.clone()))).collect::<Vec<_>>()).unwrap_or_default();
@@ -189,11 +189,11 @@ impl App_ {
         let paste = self.pill(Button::Paste, tr("Paste"), false, look, |a, _, cx| if let Some(t) = cx.read_from_clipboard().and_then(|c| c.text()) { a.adding.text.update(cx, |f, cx| f.set(&t, cx)) }, cx);
         let file = self.pill(Button::FromFile, tr("From a file"), false, look, |a, w, cx| a.pick_flights(w, cx), cx);
         let names_of = (!self.adding.papers.is_empty()).then(|| div().pt_2().flex().flex_col().text_xs().text_color(look.soft).children(self.adding.papers.iter().map(|p| div().truncate().child(p.0.clone()))));
-        let say_it = card(look).child(self.input(tr("Type it, or paste the confirmation"), &self.adding.text, look)).child(div().pt_3().flex().flex_wrap().gap_2().child(paste).child(file)).children(names_of);
+        let say_it = card(look).child(self.input(tr("Enter a flight or paste a confirmation"), &self.adding.text, look)).child(div().pt_3().flex().flex_wrap().gap_2().child(paste).child(file)).children(names_of);
         let mut out = vec![self.come(0, say_it)];
         // Several flights in one text: one is on show, all are kept.
         if all.len() > 1 {
-            out.push(self.heading(1, say("{} things in it", &[&all.len().to_string()]), look));
+            out.push(self.heading(1, say("{} items", &[&all.len().to_string()]), look));
             let mut rows = vec![];
             for (i, f) in all.iter().enumerate() {
                 let (called, route) = match f { New::Flight(f) => (f.number.clone(), if f.from.is_empty() { String::new() } else { format!("{} → {}", f.from, f.to) }), New::Ride(r) => (format!("{} {}", r.service, r.number).trim().into(), format!("{} → {}", r.from, r.to)), New::Stay(s) => (s.name.clone(), s.city.clone()) };
@@ -242,9 +242,9 @@ impl App_ {
             out.push(self.come(6, div().flex().flex_wrap().gap_2().children(picks)));
         }
         let new = there.iter().filter(|t| !**t).count();
-        let text = if new > 1 { say("Add {} things", &[&new.to_string()]) } else { match what { 0 => tr("Add the flight"), 3 => tr("Add the stay"), _ => tr("Add the journey") }.to_string() };
+        let text = if new > 1 { say("Add {} items", &[&new.to_string()]) } else { match what { 0 => tr("Add the flight"), 3 => tr("Add the stay"), _ => tr("Add the journey") }.to_string() };
         let keep = self.pill(Button::AddFlights, &text, true, look, |a, w, cx| a.add_flights(w, cx), cx);
-        let bad = bad.or_else(|| there.get(at).is_some_and(|t| *t).then(|| tr("It is in your trips already.").to_string()));
+        let bad = bad.or_else(|| there.get(at).is_some_and(|t| *t).then(|| tr("Already in your trips.").to_string()));
         out.push(self.come(7, div().pt_2().flex().flex_col().gap_2().children(whose.map(|w| div().text_sm().text_color(look.soft).child(w))).children(bad.map(|b| div().text_sm().text_color(rgb(0xe11d48)).child(b))).child(keep)));
         out
     }
