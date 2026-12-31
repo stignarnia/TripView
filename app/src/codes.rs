@@ -2,7 +2,7 @@
 //! Only the code that every airline writes the same way (IATA resolution 792) is taken. All others, such as those that lead to a web page, are passed over.
 use pdf_extract::{ColorSpace, Document, MediaBox, Object, OutputDev, OutputError, Path, PathOp, Stream, Transform, output_doc};
 use resvg::tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Rect, Transform as Turn};
-use rxing::{BarcodeFormat, BinaryBitmap, DecodeHintValue, DecodeHints, Luma8Source, MultiFormatReader, common::HybridBinarizer, multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader}};
+use rxing::{BarcodeFormat, BinaryBitmap, Reader, DecodeHintValue, DecodeHints, Luma8Source, MultiFormatReader, common::HybridBinarizer, multi::{GenericMultipleBarcodeReader, MultipleBarcodeReader}};
 use std::{collections::HashSet, panic::{AssertUnwindSafe, catch_unwind}};
 
 /// A picture in shades of grey.
@@ -63,6 +63,13 @@ fn decode(p: &image::GrayImage, hints: &DecodeHints) -> Vec<String> {
     let Ok(source) = Luma8Source::new(framed.into_raw(), w, h) else { return vec![] };
     let mut reader = GenericMultipleBarcodeReader::new(MultiFormatReader::default());
     reader.decode_multiple_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), hints).unwrap_or_default().iter().map(|r| r.getText().trim_end().to_string()).filter(|t| is_pass(t)).collect()
+}
+/// The secret of another device (`connect.rs`), in what a camera sees: shades of grey, line by line.
+pub fn secret(wide: u32, high: u32, all: &[u8]) -> Option<String> {
+    let hints = DecodeHints::default().with(DecodeHintValue::PossibleFormats(HashSet::from([BarcodeFormat::QR_CODE]))).with(DecodeHintValue::TryHarder(true));
+    let source = Luma8Source::new(all.to_vec(), wide, high).ok()?;
+    let found = catch_unwind(AssertUnwindSafe(|| MultiFormatReader::default().decode_with_hints(&mut BinaryBitmap::new(HybridBinarizer::new(source)), &hints).ok())).ok()??;
+    Some(found.getText().to_string()).filter(|t| t.starts_with(crate::connect::MARK))
 }
 /// Where light and dark lie close together, with calm around it: x, y, width and height, the largest first.
 fn patches(p: &image::GrayImage) -> Vec<(u32, u32, u32, u32)> {

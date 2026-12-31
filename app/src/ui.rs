@@ -49,6 +49,8 @@ mod away_page;
 mod cloud_page;
 #[path = "link_page.rs"]
 mod link_page;
+#[path = "connect_page.rs"]
+mod connect_page;
 #[path = "board_page.rs"]
 mod board_page;
 #[path = "find_page.rs"]
@@ -195,6 +197,8 @@ pub struct App_ {
     user: Entity<Field>,
     password: Entity<Field>,
     cloud: cloud_page::CloudForm,
+    /// A new device is being connected, from this side or from the other.
+    connect: connect_page::Connecting,
     /// The trips that fit what is searched.
     found: Option<BTreeSet<String>>,
     turns: f32,
@@ -280,12 +284,14 @@ impl App_ {
         let place_service = field(&own, false, cx);
         let mut listening = vec![cx.subscribe(&search, |a, _, e: &Said, cx| if let Said::Changed = e { a.look_for(cx) })];
         let cloud = cloud_page::CloudForm::new(!kept("cloud_address").is_empty(), &kept("cloud_address"), &kept("cloud_app"), cx);
-        for f in [&search, &name, &address, &user, &password].into_iter().chain(cloud.fields()) {
+        let connect = connect_page::Connecting::new(cx);
+        for f in [&search, &name, &address, &user, &password, &connect.field].into_iter().chain(cloud.fields()) {
             listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e {
                 Said::Escape => { if *f == a.search { a.search.update(cx, |f, cx| f.set("", cx)) } a.ask = None; w.focus(&a.focus, cx); cx.notify() }
                 Said::Enter if *f == a.name && matches!(a.ask, Some(Ask::Aboard(_))) => if !a.tick_new(cx) { a.save_aboard(w, cx) },
                 Said::Enter if *f == a.name => a.save_name(w, cx),
                 Said::Enter if *f == a.search => a.enter_the_number(w, cx),
+                Said::Enter if *f == a.connect.field => { let t = f.read(cx).text().to_string(); a.join(t, w, cx) }
                 Said::Enter if a.cloud.fields().contains(&f) => w.focus(&a.focus, cx),
                 Said::Enter => a.check(w, cx),
                 _ => {}
@@ -360,7 +366,7 @@ impl App_ {
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            cloud, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            cloud, connect, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: vec![], page: Page::Trips, scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
@@ -505,7 +511,7 @@ impl Render for App_ {
         let app = cx.entity();
         let night = self.springs.to(Kind::Theme, 0, if self.dark { 1. } else { 0. });
         let look = Look::of(night);
-        for (f, hint) in [(&self.search, tr("Search trips, airports and flights")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, ""), (&self.cloud.address, "https://…"), (&self.cloud.app, ""), (&self.cloud.secret, "")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
+        for (f, hint) in [(&self.search, tr("Search trips, airports and flights")), (&self.name, ""), (&self.address, "https://…"), (&self.user, ""), (&self.password, ""), (&self.key, ""), (&self.cloud.address, "https://…"), (&self.cloud.app, ""), (&self.cloud.secret, ""), (&self.connect.field, "TRIPVIEW-…")] { f.update(cx, |f, _| { f.ink = look.text; f.hint(hint) }) }
         let page = self.page.clone();
         self.smooth.inner.set(false);
         let rows = match &page { Page::Settings => self.settings_page(look, cx), Page::Add => self.add_page(look, cx), Page::Stats(p) => self.stats_page(p, look, cx), Page::Flights(_, f) => self.flights_page(f, look, cx), Page::Card(p) => self.card_page(p, look, cx), Page::Pass(i) => self.share_page(i, look, cx), Page::Way(w) => self.way_page(w, look, cx), Page::Trips => self.trips_page(look, cx), Page::People => self.people_page(look, cx), Page::Trip(t) => self.trip_page(t, look, cx), Page::Item(i) => self.item_page(i, look, cx), Page::Person(p) => self.person_page(p, look, cx), Page::Airport(p) => self.airport_page(p, look, cx), Page::Board(p) => self.board_page(p, look, cx), Page::Edit(i) => self.edit_page(i, look, cx), Page::Licences => self.licences_page(look, cx), Page::Libraries(l) => self.libraries_page(*l, look, cx), Page::Licence(i) => self.licence_page(*i, look, cx) };

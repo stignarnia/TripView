@@ -72,9 +72,13 @@ impl App_ {
 
     /// `TRIP_CLOUD=file`, as `{"address": "…", "id": "…", "secret": "…"}`: as if typed in and pressed, for this run only. Nothing of it is kept.
     pub(super) fn try_cloud(&mut self, window: &Window, cx: &mut Context<Self>) {
+        // `TRIP_JOIN=file`: the secret of another device in it, as if pasted. An empty one only shows where.
+        if let Some(t) = std::env::var_os("TRIP_JOIN").and_then(|f| std::fs::read_to_string(f).ok()) { self.go(Page::Settings, window, cx); self.open_join(cx); if !t.trim().is_empty() { self.join(t, window, cx) } return }
         let Some(g) = std::env::var_os("TRIP_CLOUD").and_then(|f| serde_json::from_slice::<Value>(&std::fs::read(f).ok()?).ok()) else { return };
         for (f, k) in self.cloud.fields().into_iter().zip(["address", "id", "secret"]) { let t = g[k].as_str().unwrap_or_default().to_string(); f.update(cx, |f, cx| f.set(&t, cx)) }
         self.cloud.on = true; self.go(Page::Settings, window, cx); self.sign_in(false, window, cx);
+        // `"then": "invite"` shows the window for a new device a little later, for photographs.
+        if g["then"] == "invite" { cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(8)).await; let _ = this.update(cx, |a, cx| a.open_invite(cx)); }).detach() }
     }
     /// `keep`: it goes into the keyring, and is there at the next start.
     fn sign_in(&mut self, keep: bool, window: &Window, cx: &mut Context<Self>) {
@@ -129,10 +133,12 @@ impl App_ {
     }
     /// And of a Cloudreve. It is told that this sign-in is over.
     pub(super) fn forget_cloud(&mut self, cx: &mut Context<Self>) {
-        if let Some(c) = self.sync.server.as_ref().and_then(|s| s.cloud().cloned()) { self.runtime.spawn(async move { if let Err(e) = c.sign_out().await { log::warn!("signing out: {} {}", e.0, e.1) } }); }
+        // Another device may have the same sign-in (`connect.rs`): that one goes on.
+        let together = self.store.as_ref().and_then(|s| s.here("together").ok().flatten()).is_some_and(|t| t == "yes");
+        if let Some(c) = self.sync.server.as_ref().and_then(|s| s.cloud().cloned()).filter(|_| !together) { self.runtime.spawn(async move { if let Err(e) = c.sign_out().await { log::warn!("signing out: {} {}", e.0, e.1) } }); }
         let Some(s) = &self.store else { return };
         if let Ok(Some(old)) = s.here("cloud_address") { if !old.is_empty() { cx.delete_credentials(&key_of(&old)).detach_and_log_err(cx) } }
-        for k in ["cloud_address", "cloud_app"] { if let Err(e) = s.set_here(k, "") { log::error!("{e:#}") } }
+        for k in ["cloud_address", "cloud_app", "together"] { if let Err(e) = s.set_here(k, "") { log::error!("{e:#}") } }
         self.cloud.secret.update(cx, |f, cx| f.set("", cx));
     }
     pub(super) fn forget(&mut self, cx: &mut Context<Self>) {
@@ -166,8 +172,11 @@ impl App_ {
         };
         if used == Some(on) { buttons.push(self.pill(Button::SyncNow, tr("Sync now"), false, look, |a, w, cx| a.meet(w, cx), cx)) }
         if used == Some(on) || if on { cloud.is_some() } else { dav.is_some() } { buttons.push(self.pill(Button::Forget, tr(if on { "Sign out" } else { "Forget this server" }), false, look, |a, _, cx| a.forget(cx), cx)) }
+        if used == Some(on) { buttons.insert(0, self.pill(Button::Stat("invite".into()), tr("Connect a new device"), true, look, |a, _, cx| a.open_invite(cx), cx)) }
+        // Nothing to type, where another device of theirs syncs already.
+        let join = used.is_none().then(|| div().pt_3().child(soft(tr("Does another device of yours sync already? Then there is nothing to type here."))).child(div().pt_2().flex().flex_col().child(self.pill(Button::Stat("open join".into()), tr("Connect to another device"), true, look, |a, _, cx| a.open_join(cx), cx))));
         let keeping = used.is_some().then(|| self.keeping(look, cx));
-        div().text_sm().child(which).child(div().pt_3().child(what)).children(other).child(body)
+        div().text_sm().children(join.map(|j| j.pb_4())).child(which).child(div().pt_3().child(what)).children(other).child(body)
             .when(http, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr(if on { "Without https, others on the way can read everything, the sign-in too." } else { "Without https, the password can be read by others on the way." }))))
             .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(keeping).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))

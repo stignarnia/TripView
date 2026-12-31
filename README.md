@@ -110,7 +110,13 @@ There is no TripView account and no TripView server. Your devices sync through *
 ## Getting started
 
 1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
-2. To use more than one device, open **Settings → Sync** and enter your WebDAV address and login on each of them, or sign in to your Cloudreve, where an admin registers TripView once.
+2. To use more than one device, open **Settings → Sync** on the first and enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
+   On every other device there is nothing to type, whichever is the PC and whichever the phone:
+   - On the one that syncs, press **Connect a new device**. It shows a QR code and the secret in it.
+   - On the new one, press **Connect to another device** and scan the code with the camera, or paste the secret.
+
+   A secret works once and for ten minutes, and making a new one ends the one before. With Cloudreve, your sign-in is not in it: it lies sealed on your own server until the new device takes it. With WebDAV, the password of your server is in the secret itself, so show it to nobody.
+   Signing out on one device leaves the others signed in.
 3. For live flights, open **Settings → Flights to come** and enter your key once. Your other devices receive it through sync.
 
 ### Finding your way on the map

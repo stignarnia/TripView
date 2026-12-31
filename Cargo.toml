@@ -9,6 +9,8 @@ exclude = ["vendor"]
 [workspace.dependencies]
 tripview-core = { path = "core" }
 anyhow = "1.0.105"
+# Seals the sign-in that a new device takes over. The one TLS uses already.
+aws-lc-rs = { version = "1", default-features = false }
 flate2 = "1"
 geo-types = "0.7"
 getrandom = "0.4.4"
@@ -24,13 +26,15 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 resvg = "0.51"
 roxmltree = "0.21"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-# The bar codes of boarding passes: Aztec, PDF417, QR and Data Matrix.
-rxing = { version = "0.9.4", default-features = false, features = ["aztec", "pdf417", "qrcode", "datamatrix", "decoders", "multi_barcode_readers", "encoding_rs"] }
+# The bar codes of boarding passes: Aztec, PDF417, QR and Data Matrix. And the QR code for a new device.
+rxing = { version = "0.9.4", default-features = false, features = ["aztec", "pdf417", "qrcode", "datamatrix", "decoders", "encoders", "multi_barcode_readers", "encoding_rs"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] } # positions are kept to the last digit
 sha2 = "0.11.3"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "io-util"] }
 unicode-segmentation = "1"
+# The webcam, for the code of another device. Only on Linux.
+v4l = "0.14"
 # Export and import of all the data.
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 # Only on Android.

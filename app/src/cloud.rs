@@ -45,9 +45,9 @@ impl From<Problem> for Refused { fn from(why: Problem) -> Self { Self { code: 0,
 impl From<Refused> for Problem { fn from(r: Refused) -> Self { r.why } }
 
 fn hex(b: &[u8]) -> String { b.iter().map(|b| format!("{b:02x}")).collect() }
-fn random<const N: usize>() -> Result<[u8; N], Problem> { let mut b = [0; N]; getrandom::fill(&mut b).map_err(|e| Problem("The server cannot be reached.", e.to_string()))?; Ok(b) }
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], Problem> { let mut b = [0; N]; getrandom::fill(&mut b).map_err(|e| Problem("The server cannot be reached.", e.to_string()))?; Ok(b) }
 /// Base64 for addresses, without padding.
-fn base64(b: &[u8]) -> String {
+pub(crate) fn base64(b: &[u8]) -> String {
     const L: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     b.chunks(3).flat_map(|c| { let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32; (0..=c.len()).map(move |i| L[(n >> (18 - 6 * i)) as usize & 63] as char) }).collect()
 }
@@ -69,6 +69,8 @@ impl Cloud {
     /// What to keep in the keyring instead of the last one, if it changed.
     pub async fn fresh(&self) -> Option<String> { let mut t = self.tokens.lock().await; std::mem::take(&mut t.fresh).then(|| t.refresh.clone()) }
 
+    /// A sign-in for another device of the user, from the same one: whoever signs out at the server, signs out both.
+    pub async fn for_another(&self) -> Result<String, Problem> { let old = self.tokens.lock().await.access.clone(); self.token(Some(&old)).await?; Ok(self.tokens.lock().await.refresh.clone()) }
     pub async fn sign_out(&self) -> Result<(), Problem> {
         let refresh = self.tokens.lock().await.refresh.clone(); if refresh.is_empty() { return Ok(()) }
         said(self.send(self.client.delete(self.api("session/token")?).header("Content-Type", "application/json").body(json!({ "refresh_token": refresh }).to_string())).await?).await.map(|_| ())

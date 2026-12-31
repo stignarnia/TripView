@@ -4,7 +4,7 @@ use super::*;
 
 /// What can be opened.
 #[derive(Clone, PartialEq, Hash)]
-pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String), /** What may be owed for this flight, or for the connecting ones that begin with it, and by which laws. */ Owed(String, bool) }
+pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String), /** What may be owed for this flight, or for the connecting ones that begin with it, and by which laws. */ Owed(String, bool), /** The secret for a new device. */ Invite, /** Where it is scanned or pasted. */ Join }
 /// `shown` stays until it has faded away.
 #[derive(Default)]
 pub(super) struct Modals { pub open: Option<About>, shown: Option<About>, pub scroll: ScrollHandle, /** The sign that is explained now, and how far that has come; and the last one, until it has faded. */ hint: Option<usize>, hinted: Option<usize>, hint_at: f32, /** What it needs was asked for. */ asked: bool }
@@ -14,17 +14,20 @@ const WIDE: f32 = 580.;
 
 impl App_ {
     /// Its title and what is in it. None: there is nothing to say.
-    fn modal_of(&self, about: &About, look: Look, cx: &mut Context<Self>) -> Option<(String, Vec<AnyElement>)> {
+    fn modal_of(&mut self, about: &About, look: Look, cx: &mut Context<Self>) -> Option<(String, Vec<AnyElement>)> {
         match about { About::Delay(flight) => Some((tr("What may delay it").into(), self.how_late(flight, look, cx)?)),
-            About::Owed(flight, way) => Some((tr("Compensation").into(), self.how_owed(flight, *way, look, cx)?)) }
+            About::Owed(flight, way) => Some((tr("Compensation").into(), self.how_owed(flight, *way, look, cx)?)),
+            About::Invite => Some((tr("Connect a new device").into(), self.invite_window(look, cx))),
+            About::Join => Some((tr("Connect to another device").into(), self.join_window(look, cx))) }
     }
     pub(super) fn open_modal(&mut self, about: About, cx: &mut Context<Self>) {
         self.springs.put(Kind::Sheet, id_of(&"modal"), 0.);
+        self.close_eye();
         self.modals = Modals { open: Some(about), ..Default::default() };
         cx.notify();
     }
     /// True if one was open.
-    pub(super) fn close_modal(&mut self, cx: &mut Context<Self>) -> bool { let open = self.modals.open.take().is_some(); if open { self.modals.hint = None; cx.notify() } open }
+    pub(super) fn close_modal(&mut self, cx: &mut Context<Self>) -> bool { let open = self.modals.open.take().is_some(); if open { self.modals.hint = None; self.close_eye(); cx.notify() } open }
     /// A sign with a small (i), which says in a few words what it is while it is pointed at, or once it is tapped. `name`: which one it is.
     pub(super) fn hint(&self, name: &str, sign: &'static str, text: &str, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let id = id_of(&("hint", name));

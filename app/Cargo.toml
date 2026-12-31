@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tripview-core.workspace = true
 anyhow.workspace = true
+aws-lc-rs.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
 geo-types.workspace = true
@@ -28,11 +29,11 @@ sha2.workspace = true
 tokio.workspace = true
 unicode-segmentation.workspace = true
 zip.workspace = true
-[dev-dependencies]
-rxing = { workspace = true, features = ["encoders"] }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 gpui_platform.workspace = true
 notify-rust.workspace = true
+[target.'cfg(target_os = "linux")'.dependencies]
+v4l.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity.workspace = true
 android_logger.workspace = true

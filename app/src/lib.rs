@@ -36,6 +36,8 @@ mod motion;
 mod export;
 mod sync;
 mod cloud;
+mod connect;
+mod camera;
 mod links;
 mod two;
 mod ui;

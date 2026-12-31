@@ -96,6 +96,7 @@ impl Server {
     }
     /// A Cloudreve, spoken to in its own way. Its address has a mark, so that nobody takes it for the WebDAV folder there.
     pub fn of_cloud(cloud: Arc<Cloud>) -> Result<Self, Problem> { let mut url = cloud.base().clone(); url.set_fragment(Some("cloudreve")); let mut s = Self::new(url, "", "")?; (s.shared, s.cloud) = (true, Some(cloud)); Ok(s) }
+    pub fn login(&self) -> (&str, &str) { (&self.user, &self.password) }
     pub fn cloud(&self) -> Option<&Arc<Cloud>> { self.cloud.as_ref() }
     pub fn url(&self) -> &str { self.url.as_str() }
 

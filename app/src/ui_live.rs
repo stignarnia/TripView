@@ -157,6 +157,7 @@ impl App_ {
                         if more { a.sync.dirty = true }
                         if again || more { a.sync_soon(w, cx) }
                         a.tend(w, cx);
+                        a.end_invite(cx);
                     }
                     Err(e) => { log::warn!("sync: {e}"); a.sync.dirty = true; a.sync.bad = Some(e.trim().into()) }
                 }
@@ -814,7 +815,7 @@ impl App_ {
         let (now, high) = (window.focused(cx), crate::keyboard());
         if self.typing.0 != now || self.typing.1 != high { self.typing = (now, high, Some(Instant::now())) }
         if high == 0 || !self.typing.2.is_some_and(|t| t.elapsed() < Duration::from_millis(900)) { return }
-        let typed = [&self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).chain(self.editing.iter().flat_map(|e| e.fields())).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
+        let typed = [&self.connect.field, &self.address, &self.user, &self.password, &self.key, &self.place_service, &self.adding.text].into_iter().chain(&self.adding.form).chain(self.editing.iter().flat_map(|e| e.fields())).map(|f| f.read(cx)).find(|f| Some(&f.focus) == self.typing.0.as_ref()).map(|f| f.bounds());
         if let Some(b) = typed {
             let seen = self.scroll.bounds();
             // Room for the button below it, too.
