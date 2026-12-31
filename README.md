@@ -69,7 +69,7 @@ A page for each airport in the world: its departures and arrivals, how late thin
 - Each person has their own trips, seats, loyalty numbers and documents.
 - Look back at the trips you took together.
 - Add a trip that a friend shares by link: gates, times and delays keep themselves up to date, and you can put yourself on it too. Stop whenever you like, and the trip stays.
-- Compare yourself with friends who use TripView too: countries, distance, hours in the air.
+- Compare yourself with friends who use TripView too: countries, distance, hours in the air. Each of you shares a link with only your totals, and can take it back.
 
 ### Your travel history
 
@@ -135,7 +135,7 @@ TripView is written in Rust and runs as native code on both systems, straight on
 
 ```sh
 cd app
-cargo run --release
+cargo run --profile linux-release
 ```
 
 For Android you also need the Android SDK and NDK, a current JDK and `cargo-ndk`. Gradle comes by itself, through `gradlew`. The exact steps are in [CLAUDE.md](CLAUDE.md).

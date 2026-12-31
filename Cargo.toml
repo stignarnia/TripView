@@ -81,29 +81,44 @@ plugin = "9.5.3" # com.android.application
 # The Java half of rustls-platform-verifier, which is only published here. Its version is that of the Rust half, from Cargo.lock.
 rustls-maven = "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/"
 
-# Only what was changed is built again: `web` and `small` are for giving away, and slow.
-[profile.release]
-opt-level = 3
-debug = false
-strip = true
-incremental = true
-# To try things on the phone.
-[profile.phone]
+# Two profiles for each system. `-dev` is to try things: only what was changed is built again. `-release` is what other people get: slow to build, all of it optimised together.
+[profile.linux-dev]
 inherits = "release"
 opt-level = 2
-# To try the page for shared trips: `web/build.py quick`.
-[profile.quick]
+incremental = true
+
+[profile.linux-release]
+inherits = "release"
+opt-level = 3
+incremental = false
+lto = "thin"
+
+[profile.android-dev]
+inherits = "release"
+opt-level = 2
+incremental = true
+
+[profile.android-release]
+inherits = "release"
+opt-level = 3
+incremental = false
+lto = "thin"
+
+# The page for shared trips. Whoever opens a link has to download it, so its release is made small, not fast.
+[profile.web-dev]
 inherits = "release"
 opt-level = 1
-# The page for shared trips: as small as it gets.
-[profile.web]
+incremental = true
+
+[profile.web-release]
 inherits = "release"
 opt-level = "s"
+incremental = false
 lto = "fat"
 codegen-units = 1
 panic = "abort"
-incremental = false
-[profile.small]
-inherits = "release"
-lto = "thin"
-incremental = false
+
+# Only what all six share, for Cargo wants a profile to inherit from. Never built itself.
+[profile.release]
+debug = false
+strip = true

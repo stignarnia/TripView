@@ -1,7 +1,7 @@
-"""python3 -I web/build.py [quick] [folder]: the page for shared trips, ready to be put online, into target/page/ or that folder. It is TripView itself (app/src/web.rs), with the pictures of planes and logos beside it.
-Needs the target wasm32-unknown-unknown (rustup), and fetches wasm-bindgen of the version in Cargo.lock into target/tools/. `quick` is for trying things: only what was changed is built again, and the program is larger. To try it: python3 -I -m http.server --bind 127.0.0.1 in there."""
+"""python3 -I web/build.py [dev] [folder]: the page for shared trips, ready to be put online, into target/page/ or that folder. It is TripView itself (app/src/web.rs), with the pictures of planes and logos beside it.
+Needs the target wasm32-unknown-unknown (rustup), and fetches wasm-bindgen of the version in Cargo.lock into target/tools/. `dev` is for trying things: only what was changed is built again, and the program is larger. To try it: python3 -I -m http.server --bind 127.0.0.1 in there."""
 import gzip, json, pathlib, re, shutil, subprocess, sys
-args = sys.argv[1:]; HOW = "quick" if "quick" in args[:1] else "web"; args = args[HOW == "quick":]
+args = sys.argv[1:]; DEV = "dev" in args[:1]; HOW = "web-dev" if DEV else "web-release"; args = args[DEV:]
 R = pathlib.Path(__file__).resolve().parent.parent; TO = pathlib.Path(args[0] if args else R / "target/page").resolve(); TOOLS = R / "target/tools"
 def run(*a): subprocess.run([str(x) for x in a], cwd=R, check=True)
 version = re.search(r'name = "wasm-bindgen"\nversion = "([^"]+)"', (R / "Cargo.lock").read_text()).group(1); bind = TOOLS / "bin/wasm-bindgen"
