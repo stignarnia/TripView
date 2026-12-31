@@ -55,7 +55,13 @@ impl App_ {
         }).detach();
     }
     /// Flights in emails, pages and documents, dropped here or chosen.
-    pub(super) fn read_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn read_files(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) { self.read_then(paths, || (), window, cx) }
+    /// What another app shared: the same, and then the folder with the copies goes.
+    #[cfg(target_os = "android")]
+    pub(super) fn read_shared(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.read_then(crate::door::files(&folder), move || if let Err(e) = std::fs::remove_dir_all(&folder) { log::warn!("shared files: {e}") }, window, cx)
+    }
+    fn read_then(&mut self, paths: Vec<PathBuf>, then: impl FnOnce() + Send + 'static, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Add { self.go(Page::Add, window, cx) }
         let today = self.today;
         let reading = cx.background_executor().spawn(async move {
@@ -68,6 +74,7 @@ impl App_ {
                 source.extend(found.iter().map(|_| papers.len())); all.extend(found);
                 papers.push((p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), bytes));
             }
+            then();
             (papers, all, source)
         });
         cx.spawn(async move |this, cx| {

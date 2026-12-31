@@ -1,1 +1,1 @@
-plugins { id("com.android.application") apply false }
+plugins { id("com.android.application") apply false; id("com.android.library") apply false }

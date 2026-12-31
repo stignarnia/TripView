@@ -9,11 +9,10 @@ android {
         targetSdk = 37 // The newest, always. A target has no minor version, as compileSdk has.
         versionCode = 5
         versionName = "0.5"
-        ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; signingConfig = signingConfigs.getByName("debug")
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro") } }
-    lint { checkReleaseBuilds = false }
+    lint { warningsAsErrors = true; checkReleaseBuilds = false } // `assembleRelease` runs all of it, below.
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" } }
 }
 
@@ -27,7 +26,7 @@ android.sourceSets.getByName("main").assets.directories.add(packed.get().asFile.
 tasks.named("preBuild") { dependsOn(pack) }
 
 // The Java of the libraries: `settings.gradle.kts` finds it.
-android.sourceSets.getByName("main").java.directories.add((gradle.extra["gpuiMobile"] as File).path)
-dependencies { implementation(gradle.extra["rustls"] as String) }
-// The activity with a splash screen, which needs a library of its own. Ours is `TripActivity`.
-tasks.withType<JavaCompile>().configureEach { exclude("**/GpuiActivity.java") }
+dependencies { implementation(project(":gpui-mobile")); implementation(gradle.extra["rustls"] as String) }
+// A warning in our own code is an error, in Java and for lint too: every build runs both. The libraries are not asked.
+tasks.withType<JavaCompile>().configureEach { options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror")) }
+tasks.configureEach { if (name == "assembleRelease") dependsOn("lintRelease") }

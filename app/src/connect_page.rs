@@ -177,9 +177,9 @@ impl App_ {
         #[cfg(not(target_os = "linux"))]
         let (on, seen) = (false, None::<Arc<RenderImage>>);
         if on { out.push(div().pt_4().flex().justify_center().child(div().w(px(360.)).h(px(270.)).rounded(px(16.)).overflow_hidden().bg(gpui::black()).flex().items_center().justify_center().text_color(white()).map(|d| match seen { Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Cover)), None => d.child(tr("Starting camera…")) })).into_any_element()) }
-        out.push(div().pt_4().flex().justify_center().child(self.pill(Button::Stat("scan".into()), tr(if on { "Turn off camera" } else { "Scan QR code" }), !on, look, |a, w, cx| a.scan(w, cx), cx)).into_any_element());
+        if crate::camera::can_scan() { out.push(div().pt_4().flex().justify_center().child(self.pill(Button::Stat("scan".into()), tr(if on { "Turn off camera" } else { "Scan QR code" }), !on, look, |a, w, cx| a.scan(w, cx), cx)).into_any_element()); }
         let busy = self.connect.joining;
-        out.push(self.input(tr("Or paste the key"), &self.connect.field, look).pt_4().into_any_element());
+        out.push(self.input(tr(if crate::camera::can_scan() { "Or paste the key" } else { "Key" }), &self.connect.field, look).pt_4().into_any_element());
         out.push(div().pt_3().flex().justify_center().child(self.pill(Button::Stat("join".into()), tr(if busy { "Connecting…" } else { "Connect" }), false, look, |a, w, cx| { let t = a.connect.field.read(cx).text().to_string(); a.join(t, w, cx) }, cx)).into_any_element());
         if let Some(e) = self.connect.refused.clone() { out.push(div().pt_3().text_sm().text_center().text_color(rgb(0xe11d48)).child(e).into_any_element()) }
         out

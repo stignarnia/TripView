@@ -330,8 +330,16 @@ impl App_ {
             cx.background_executor().timer(Duration::from_secs(to)).await;
             if this.update(cx, |a: &mut Self, cx| { if a.counting { cx.notify() } a.remind(cx) }).is_err() { break }
         }).detach();
-        // Links that open the app.
-        if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| loop { let l = crate::door::comes().await; if this.update_in(cx, |a: &mut Self, w, cx| { w.activate_window(); a.open_link(&l, cx) }).is_err() { break } }).detach() }
+        // Links and files that open the app.
+        if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| loop {
+            let c = crate::door::comes().await;
+            let done = this.update_in(cx, |a: &mut Self, w, cx| { w.activate_window(); match c {
+                crate::door::Comes::Link(l) => a.open_link(&l, cx),
+                #[cfg(target_os = "android")]
+                crate::door::Comes::Files(f) => a.read_shared(f, w, cx),
+            } });
+            if done.is_err() { break }
+        }).detach() }
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
         if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| {
             let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx) });

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon in one colour, for those who have theirs follow the wallpaper. After app/linux/tripview.svg, with the land cut out of the planet. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="2.0588" android:scaleY="2.0588" android:translateX="16.941" android:translateY="19.000">
+        <path android:fillColor="#fff" android:fillType="evenOdd" android:pathData="M9.00,18.00a9,9 0 1,0 18,0a9,9 0 1,0 -18,0zM11.40,15.00a3.2,3.2 0 1,0 6.4,0a3.2,3.2 0 1,0 -6.4,0zM18.60,20.00a3.0,3.0 0 1,0 6.0,0a3.0,3.0 0 1,0 -6.0,0zM11.80,21.60a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" />
+        <path android:fillColor="#fff" android:pathData="M33.66 10.22L28.69 11.64L25.30 15.93L24.10 15.96L25.99 11.61L23.19 11.48L22.03 13.11L21.23 13.13L21.96 10.51L21.10 7.93L21.90 7.91L23.14 9.48L25.93 9.21L23.82 4.96L25.02 4.93L28.63 9.04z" />
+        <path android:fillColor="#fff" android:pathData="M3.36,23.57a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM3.60,22.27a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM4.52,20.75a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM6.07,19.10a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM29.45,10.72a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM30.58,11.41a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM31.04,12.43a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM30.80,13.73a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM29.88,15.25a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM28.33,16.90a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM8.96,25.55a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM6.69,25.61a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM4.95,25.28a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0zM3.82,24.59a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0z" />
+    </group>
+</vector>

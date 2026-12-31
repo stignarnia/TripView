@@ -62,6 +62,11 @@ fn see(stop: &std::sync::atomic::AtomicBool, on: &impl Fn(Seen)) -> anyhow::Resu
 /// The window with the camera, on the phone. None: it was closed, or the user did not allow the camera.
 #[cfg(target_os = "android")]
 static WAITS: std::sync::Mutex<Option<tokio::sync::oneshot::Sender<Option<String>>>> = std::sync::Mutex::new(None);
+/// What starts the camera is only there from Android 9 on. Before that the key is pasted.
+#[cfg(target_os = "android")]
+pub fn can_scan() -> bool { android_activity::AndroidApp::sdk_version() >= 28 }
+#[cfg(not(target_os = "android"))]
+pub fn can_scan() -> bool { true }
 #[cfg(target_os = "android")]
 pub async fn scan(title: &str) -> Option<String> {
     use gpui_mobile::android::jni::{activity, find_app_class, with_env};

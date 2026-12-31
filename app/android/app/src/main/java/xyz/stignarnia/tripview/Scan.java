@@ -15,8 +15,11 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.hardware.camera2.params.SessionConfiguration;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -28,8 +31,9 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.List;
 
-/** The camera, until it sees the secret of another device: see camera.rs. No picture is kept. */
+/** The camera, until it sees the secret of another device: see camera.rs. No picture is kept. From Android 9 on: `can_scan` there knows. */
 public final class Scan extends Activity implements TextureView.SurfaceTextureListener {
     private static final int WIDE = 1280, HIGH = 720;
     private TextureView view;
@@ -78,7 +82,7 @@ public final class Scan extends Activity implements TextureView.SurfaceTextureLi
     /** The picture fills the window, and keeps its shape. */
     private void fit() {
         float w = view.getWidth(), h = view.getHeight();
-        int turn = getWindowManager().getDefaultDisplay().getRotation();
+        int turn = view.getDisplay().getRotation();
         Matrix m = new Matrix();
         RectF whole = new RectF(0, 0, w, h);
         if (turn == Surface.ROTATION_90 || turn == Surface.ROTATION_270) {
@@ -118,6 +122,7 @@ public final class Scan extends Activity implements TextureView.SurfaceTextureLi
     }
 
     private void film() {
+        if (Build.VERSION.SDK_INT < 28) { runOnUiThread(this::finish); return; }
         try {
             SurfaceTexture texture = view.getSurfaceTexture();
             if (texture == null) return;
@@ -129,12 +134,13 @@ public final class Scan extends Activity implements TextureView.SurfaceTextureLi
             b.addTarget(shown);
             b.addTarget(reader.getSurface());
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
-            camera.createCaptureSession(Arrays.asList(shown, reader.getSurface()), new CameraCaptureSession.StateCallback() {
+            List<OutputConfiguration> to = Arrays.asList(new OutputConfiguration(shown), new OutputConfiguration(reader.getSurface()));
+            camera.createCaptureSession(new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, to, handler::post, new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     try { s.setRepeatingRequest(b.build(), null, handler); } catch (CameraAccessException | IllegalStateException e) { Log.w("tripview", "the camera: " + e); }
                 }
                 @Override public void onConfigureFailed(CameraCaptureSession s) { runOnUiThread(Scan.this::finish); }
-            }, handler);
+            }));
         } catch (CameraAccessException | IllegalStateException e) { Log.e("tripview", "the camera: " + e); runOnUiThread(this::finish); }
     }
 

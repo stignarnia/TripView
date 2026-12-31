@@ -1,18 +1,24 @@
-//! Links that open the app: `tripview://share/…`, from the page of a shared trip. On Linux the desktop starts the program with the link (`linux/tripview.desktop`), on Android `TripActivity.java` hands it over.
+//! What opens the app from outside. Files that another app on the phone shares (`Shared.java`), such as a ticket: they are read as if they had been chosen under +. And links: `tripview://share/…`, from the page of a shared trip. On Linux the desktop starts the program with the link (`linux/tripview.desktop`), on Android `TripActivity.java` hands it over.
 //! What is in a link comes from anybody: it only ever opens a question to the user (`follow_page.rs`).
 use std::{collections::VecDeque, sync::Mutex, task::{Poll, Waker}};
 
-static WAITING: Mutex<(VecDeque<String>, Option<Waker>)> = Mutex::new((VecDeque::new(), None));
+#[cfg(any(target_os = "android", test))]
+use std::path::PathBuf;
+
+pub(crate) enum Comes { Link(String), /** A folder with files, only for the app: it goes once they are read. */ #[cfg(target_os = "android")] Files(PathBuf) }
+
+static WAITING: Mutex<(VecDeque<Comes>, Option<Waker>)> = Mutex::new((VecDeque::new(), None));
 
 /// A link was opened. The window takes it as soon as there is one.
-pub fn opened(link: String) {
+pub fn opened(link: String) { put(Comes::Link(link)) }
+fn put(c: Comes) {
     let mut w = WAITING.lock().unwrap();
-    if w.0.len() < 8 { w.0.push_back(link) }
+    if w.0.len() < 8 { w.0.push_back(c) }
     if let Some(w) = w.1.take() { w.wake() }
 }
 /// Waits for the next one.
-pub(crate) async fn comes() -> String {
-    std::future::poll_fn(|cx| { let mut w = WAITING.lock().unwrap(); match w.0.pop_front() { Some(l) => Poll::Ready(l), None => { w.1 = Some(cx.waker().clone()); Poll::Pending } } }).await
+pub(crate) async fn comes() -> Comes {
+    std::future::poll_fn(|cx| { let mut w = WAITING.lock().unwrap(); match w.0.pop_front() { Some(c) => Poll::Ready(c), None => { w.1 = Some(cx.waker().clone()); Poll::Pending } } }).await
 }
 
 /// The name under which the app that has this data open can be reached. It is no file, and goes with the program.
@@ -50,6 +56,20 @@ extern "system" fn Java_xyz_stignarnia_tripview_TripActivity_nativeLink<'l>(mut 
     if !link.is_empty() { opened(link) }
 }
 
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+extern "system" fn Java_xyz_stignarnia_tripview_Shared_nativeFiles<'l>(mut env: jni::EnvUnowned<'l>, _class: jni::objects::JClass<'l>, folder: jni::objects::JObject<'l>) {
+    let folder = env.with_env(|env| -> jni::errors::Result<String> { Ok(gpui_mobile::android::jni::get_string(env, &folder)) }).resolve::<jni::errors::LogErrorAndDefault>();
+    if !folder.is_empty() { put(Comes::Files(folder.into())) }
+}
+/// The files in it, each in a folder of its own, in the order they were shared.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn files(folder: &std::path::Path) -> Vec<PathBuf> {
+    let within = |p: &std::path::Path| std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+    let mut each = within(folder); each.sort_by_key(|p| p.file_name().and_then(|n| n.to_str()?.parse::<u32>().ok()));
+    each.iter().flat_map(|p| within(p)).collect()
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]
@@ -57,6 +77,13 @@ mod tests {
         let f = std::env::temp_dir().join(format!("tripview-door-{}", std::process::id())); std::fs::create_dir_all(&f).unwrap();
         assert!(!super::hand_over(&f, "tripview://share/a")); super::listen(&f); assert!(super::hand_over(&f, "tripview://share/x/f/a/b.json"));
         let l = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async { tokio::time::timeout(std::time::Duration::from_secs(5), super::comes()).await.unwrap() });
-        assert_eq!(l, "tripview://share/x/f/a/b.json"); std::fs::remove_dir_all(f).unwrap();
+        assert!(matches!(l, super::Comes::Link(l) if l == "tripview://share/x/f/a/b.json")); std::fs::remove_dir_all(f).unwrap();
+    }
+    #[test]
+    fn shared_files_come_in_their_order() {
+        let f = std::env::temp_dir().join(format!("tripview-shared-{}", std::process::id()));
+        for (at, name) in [("10", "c.pdf"), ("0", "a.pdf"), ("2", "b.eml")] { std::fs::create_dir_all(f.join(at)).unwrap(); std::fs::write(f.join(at).join(name), "x").unwrap() }
+        let names: Vec<_> = super::files(&f).iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
+        assert_eq!(names, ["a.pdf", "b.eml", "c.pdf"]); std::fs::remove_dir_all(f).unwrap();
     }
 }

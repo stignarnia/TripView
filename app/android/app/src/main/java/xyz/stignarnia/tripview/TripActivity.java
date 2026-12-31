@@ -19,6 +19,7 @@ public final class TripActivity extends GpuiInputActivity {
     @Override protected void onCreate(Bundle state) {
         if (started) {
             // Android may open a second one before it has closed the first. The app starts again in a new process.
+            if (state == null) Shared.keep(this, getIntent());
             startActivity(new Intent(this, Restart.class).setData(getIntent().getData()).putExtra("process", Process.myPid()));
             Process.killProcess(Process.myPid());
         }
@@ -31,6 +32,8 @@ public final class TripActivity extends GpuiInputActivity {
         });
         // Not again when Android only brings back what was there.
         if (state == null) take(getIntent());
+        // What was kept before the app had to start again.
+        Shared.waiting(this);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -39,9 +42,10 @@ public final class TripActivity extends GpuiInputActivity {
     }
 
     /** A link that opened the app, such as that of a shared trip. */
-    private static void take(Intent intent) {
-        if (intent == null || intent.getData() == null || !"tripview".equals(intent.getData().getScheme())) return;
-        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+    private void take(Intent intent) {
+        if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        if (Shared.is(intent)) { new Thread(() -> { Shared.keep(this, intent); Shared.waiting(this); }).start(); return; }
+        if (intent.getData() == null || !"tripview".equals(intent.getData().getScheme())) return;
         nativeLink(intent.getData().toString());
     }
 

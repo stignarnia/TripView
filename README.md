@@ -110,7 +110,7 @@ There is no TripView account and no TripView server. Your devices sync through a
 
 ## Getting started
 
-1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself.
+1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself. On the phone you can also share a file from another app with TripView.
 2. To use more than one device, open **Settings → Sync** on the first and sign in with Google, enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
    With Google Drive, sign in with the same account on every other device. With WebDAV and Cloudreve there is nothing to type there, whichever is the PC and whichever the phone:
    - On the one that syncs, press **Connect a new device**. It shows a QR code, with a key to copy below it.
