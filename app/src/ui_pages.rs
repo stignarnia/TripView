@@ -502,8 +502,10 @@ impl App_ {
         let Ok(d) = &self.data else { return None };
         let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
         let taking = self.import_words();
+        // What it is about, where there is only yes or no.
+        let mut with: Option<String> = None;
         let (title, note, typed) = match &ask {
-            Ask::Import => { let (what, note) = taking.as_ref()?; picks.push(("yes".into(), tr("Import").into(), what.clone())); (tr("Import this file?"), Some(note.as_str()), None) }
+            Ask::Import => { let (what, note) = taking.as_ref()?; with = Some(what.clone()); (tr("Import this file?"), Some(note.as_str()), None) }
             Ask::Name(r) => (tr("Rename"), None, Some(if r.starts_with("person:") { tr("Name of the person") } else { tr("Name of the trip") })),
             Ask::Merge(trip) => {
                 let this = d.trip(trip)?;
@@ -533,7 +535,7 @@ impl App_ {
             }
             Ask::Delete(id) => {
                 let all = d.trip(id).map_or(0, |t| t.items.len());
-                picks.push(("yes".into(), tr("Delete").into(), if all > 0 { say("Including its contents: {}", &[&d.contents(d.trip(id)?)]) } else { String::new() }));
+                if all > 0 { with = Some(say("Including its contents: {}", &[&d.contents(d.trip(id)?)])) }
                 (tr("Delete?"), Some(tr("It will be deleted from all your devices. You can undo right after.")), None)
             }
             Ask::Aboard(id) => (tr("Travellers"), Some(tr(if id.starts_with("trip:") { "Applies to the whole trip." } else { "Only this item. New travellers are also added to the trip." })), Some(tr("New person"))),
@@ -543,21 +545,16 @@ impl App_ {
             let person = id.starts_with("person:");
             let inside = div().px_3().py_2().flex().items_center().gap_3().when(person, |e| e.child(face(&id, &name, 28.))).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).truncate().child(name.clone())).when(!sub.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).truncate().child(sub))));
             let ask = ask.clone();
-            list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| {
-                if ask == Ask::Import { return a.import_now(w, cx) }
-                let Ok(d) = &a.data else { return };
-                let (text, steps) = match &ask { Ask::Merge(t) => (tr("Trips merged.").to_string(), edit::merge(d, t, &id)),
-                    Ask::Paper(from, file) => if id == "away" { (tr("Document removed.").to_string(), edit::drop_paper(d, from, file)) } else { (tr("Document type changed.").to_string(), edit::sort_paper(file, &id)) }, Ask::Name(_) | Ask::Aboard(_) | Ask::Import => return,
-                    Ask::Move(item) => (tr("Moved.").to_string(), crate::correct::hand_over(d, item, &id)),
-                    Ask::Add(item) => match crate::correct::take_in(d, item, Some(id.as_str()).filter(|t| *t != "new"), a.today) { Ok(steps) => (tr("Flight added.").to_string(), steps), Err(e) => return a.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx) },
-                    Ask::Delete(id) => (tr("Deleted.").to_string(), crate::correct::delete(d, id)) };
-                // The page of what was edited is over.
-                if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(a.page, Page::Edit(_)) { a.back(w, cx) }
-                a.change(text, steps, w, cx)
-            }), cx));
+            list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| a.answer(&ask, &id, w, cx)), cx));
         }
         let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| if matches!(a.ask, Some(Ask::Aboard(_))) { a.save_aboard(w, cx) } else { a.save_name(w, cx) }, cx));
         let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| a.leave_ask(w, cx), cx);
+        // Yes or no: two buttons beside each other, and red where something goes.
+        let sure = match ask { Ask::Delete(_) => Some((tr("Delete"), RED)), Ask::Import => Some((tr("Import"), BLUE)), _ => None };
+        let buttons = match sure {
+            Some((name, colour)) => { let ask = ask.clone(); let yes = self.filled_pill(Button::Pick("sure".into()), name, Some(colour), look, move |a, w, cx| a.answer(&ask, "yes", w, cx), cx); button_rows(None, vec![cancel, yes]) }
+            None => div().flex().gap_2().children(save).child(cancel),
+        };
         let one_more = matches!(ask, Ask::Aboard(_)).then(|| self.pill(Button::Pick("one more".into()), tr("Add"), false, look, |a, _, cx| { a.tick_new(cx); }, cx));
         let field = typed.map(|t| div().flex().items_end().gap_2().child(self.input(t, &self.name, look).flex_1().min_w_0()).children(one_more));
         let high = self.tall.get(&id_of(&("tall", "asked"))).copied().unwrap_or(700.);
@@ -567,9 +564,25 @@ impl App_ {
             .child(div().id("beside").absolute().inset_0().bg(look.back.opacity(0.75 * come.clamp(0., 1.))).on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx))))
             .child(card(look).relative().top(px((1. - come) * (high + 24.) + down)).occlude().p_4().pt_0().rounded(px(18.)).shadow(shade(1., look.night)).max_h(relative(0.9)).flex().flex_col().gap_2()
                 .child(measure).child(grip(app, look, true))
-                .child(div().text_lg().font_weight(FontWeight::BOLD).child(title.to_string())).children(note.map(|n| div().text_sm().text_color(look.soft).child(n.to_string())))
+                .child(div().text_lg().font_weight(FontWeight::BOLD).child(title.to_string())).children(with.map(|n| div().text_sm().font_weight(FontWeight::BOLD).child(n))).children(note.map(|n| div().text_sm().text_color(look.soft).child(n.to_string())))
                 .when(!list.is_empty(), |e| e.child(div().id("picks").flex_1().min_h_0().overflow_y_scroll().restrict_scroll_to_axis().p_1().flex().flex_col().gap_2().children(list)))
-                .children(field).child(div().pt_1().flex().gap_2().children(save).child(cancel))).into_any_element())
+                .children(field).child(div().pt_1().child(buttons))).into_any_element())
+    }
+    /// Does what was asked about: with the one chosen, or "yes".
+    fn answer(&mut self, ask: &Ask, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if *ask == Ask::Import { return self.import_now(window, cx) }
+        let Ok(d) = &self.data else { return };
+        let (text, steps) = match ask {
+            Ask::Merge(t) => (tr("Trips merged."), edit::merge(d, t, id)),
+            Ask::Paper(from, file) => if id == "away" { (tr("Document removed."), edit::drop_paper(d, from, file)) } else { (tr("Document type changed."), edit::sort_paper(file, id)) },
+            Ask::Move(item) => (tr("Moved."), crate::correct::hand_over(d, item, id)),
+            Ask::Add(item) => match crate::correct::take_in(d, item, Some(id).filter(|t| *t != "new"), self.today) { Ok(steps) => (tr("Flight added."), steps), Err(e) => return self.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx) },
+            Ask::Delete(id) => (tr("Deleted."), crate::correct::delete(d, id)),
+            Ask::Name(_) | Ask::Aboard(_) | Ask::Import => return,
+        };
+        // The page of what was edited is over.
+        if matches!(ask, Ask::Move(_) | Ask::Delete(_)) && matches!(self.page, Page::Edit(_)) { self.back(window, cx) }
+        self.change(text.into(), steps, window, cx)
     }
 
     /// To correct a thing, and its booking if it has one. A flight that was only looked at is nobody's: it is added to a trip first.

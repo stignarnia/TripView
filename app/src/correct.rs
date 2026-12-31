@@ -68,7 +68,9 @@ pub fn entries(d: &Data, r: &Record) -> Vec<Entry> {
         people.sort_by_key(|p| !r.members("people").any(|m| m == **p));
         for p in people {
             put(&format!("people/{p}"), Part::Yes, &d.person(p), t("Travellers"), plain(r.get(&format!("people/{p}"))));
-            if k.item { for f in TRAVELLER.iter().filter(|f| !matches!(f.is, Type::Of(_)) && (f.key != "coach" || r.kind() == "train")) { let key = format!("people/{p}/{}", f.key); put(&key, picks(f.key).map_or(Part::Words, Part::Pick), t(f.name), t("Travellers"), plain(r.get(&key))) } }
+            // Seats, tickets and the like only where one rides along. A hotel and a rental have members too. What is there already can be corrected anywhere.
+            let fits = |key: &str| match key { "coach" => r.kind() == "train", "loyalty" => r.kind() != "activity", _ => !matches!(r.kind(), "stay" | "car" | "activity") };
+            if k.item { for f in TRAVELLER.iter().filter(|f| !matches!(f.is, Type::Of(_)) && (fits(f.key) || r.get(&format!("people/{p}/{}", f.key)).is_some_and(|v| !v.is_null()))) { let key = format!("people/{p}/{}", f.key); put(&key, picks(f.key).map_or(Part::Words, Part::Pick), t(f.name), t("Travellers"), plain(r.get(&key))) } }
         }
         put("someone", Part::Someone, t("New person"), t("Travellers"), String::new());
     }
@@ -457,6 +459,18 @@ mod tests {
         // The end of a line stays one.
         typed(&mut s, "flight:1", &[("note", Part::Words, "one↵three")]).unwrap();
         assert_eq!(s.record("flight:1").unwrap().unwrap().text("note"), Some("one\nthree"));
+    }
+    #[test]
+    fn a_hotel_has_no_seats() {
+        let mut s = store();
+        s.edit(|e| ["flight:9", "train:9", "stay:9", "car:9", "activity:9"].iter().try_for_each(|r| { e.set(r, "trip", "trip:1")?; e.set(r, &format!("people/{ME}"), true) })).unwrap();
+        let asked = |s: &Store, id: &str| { let d = data(s); entries(&d, d.get(id).unwrap()).into_iter().filter_map(|e| e.key.strip_prefix(&format!("people/{ME}/")).map(String::from)).collect::<Vec<_>>().join(" ") };
+        assert_eq!(asked(&s, "flight:9"), "seat seat_type cabin ticket loyalty group");
+        assert_eq!(asked(&s, "train:9"), "seat seat_type coach cabin ticket loyalty group");
+        assert_eq!([asked(&s, "stay:9"), asked(&s, "car:9"), asked(&s, "activity:9")], ["loyalty", "loyalty", ""]);
+        // What is there already is not hidden.
+        s.edit(|e| e.set("activity:9", &format!("people/{ME}/seat"), "B7")).unwrap();
+        assert_eq!(asked(&s, "activity:9"), "seat");
     }
     #[test]
     fn a_train_and_a_hotel_are_corrected_too() {

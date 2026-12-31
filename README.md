@@ -134,9 +134,12 @@ There is no TripView account and no TripView server. Your devices sync through a
 TripView is written in Rust and runs as native code on both systems, straight on Wayland on Linux. You need a current Rust toolchain and a GPU with Vulkan or OpenGL.
 
 ```sh
-cd app
-cargo run --profile linux-release
+./install.sh
 ```
+
+This builds TripView and adds it to your menu. The program and your trips stay in this folder, so keep it. Run it again to update. `./install.sh --dev` does the same with a quicker build, to try changes. `./install.sh --uninstall` removes the program, the menu entry and the icon, and leaves your trips.
+
+To run it without installing: `cd app`, then `cargo run --profile linux-release`.
 
 For Android you also need the Android SDK and NDK, a current JDK and `cargo-ndk`. Gradle comes by itself, through `gradlew`. The exact steps are in [CLAUDE.md](CLAUDE.md).
 

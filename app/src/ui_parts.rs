@@ -446,11 +446,15 @@ impl App_ {
     }
     /// The same, for guests too.
     pub(super) fn press_pill(&mut self, what: Button, text: &str, strong: bool, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
+        self.filled_pill(what, text, strong.then_some(BLUE), look, on, cx)
+    }
+    /// `fill`: the colour of one that stands out. Red is for what deletes.
+    pub(super) fn filled_pill(&mut self, what: Button, text: &str, fill: Option<u32>, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
         let id = id_of(&what);
         let level = self.level(id);
-        let ink = if strong { white() } else { look.text };
+        let ink = if fill.is_some() { white() } else { look.text };
         div().id(id).relative().top(px(-1.5 * level.max(0.))).h(px(32.)).px_4().rounded(px(16.)).flex().flex_none().items_center().justify_center().text_sm().whitespace_nowrap().font_weight(FontWeight::BOLD).text_color(ink)
-            .bg(if strong { mix_h(rgba(BLUE).into(), rgba(ORANGE).into(), 0.25 * level.max(0.)) } else { look.card }).border_1().border_color(if strong { transparent_black() } else { mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)) }).shadow(shade(level - 0.7, look.night))
+            .bg(if let Some(c) = fill { mix_h(rgba(c).into(), rgba(ORANGE).into(), 0.25 * level.max(0.)) } else { look.card }).border_1().border_color(if fill.is_some() { transparent_black() } else { mix_h(look.line, rgba(ORANGE).into(), 0.7 * level.max(0.)) }).shadow(shade(level - 0.7, look.night))
             .child(touchable(id, cx.entity(), 16., look.wave)).child(div().relative().child(text.to_string())).on_click(cx.listener(move |a, _, w, cx| on(a, w, cx))).into_any_element()
     }
 

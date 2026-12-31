@@ -28,6 +28,7 @@ __pycache__/
 
 # Builds
 target/
+/tripview
 *.log
 *.apk
 /app/android/.gradle/

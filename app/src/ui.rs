@@ -91,6 +91,8 @@ use add_page::Adding;
 
 const ORANGE: u32 = 0xff8a00ff;
 const BLUE: u32 = 0x2563ebff;
+/// What deletes.
+const RED: u32 = 0xe11d48ff;
 const PANEL: f32 = 420.;
 
 /// What the panel shows, and where pressing something leads.
