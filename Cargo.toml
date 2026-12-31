@@ -81,15 +81,20 @@ plugin = "9.5.3" # com.android.application
 # The Java half of rustls-platform-verifier, which is only published here. Its version is that of the Rust half, from Cargo.lock.
 rustls-maven = "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/"
 
+# Only what was changed is built again: `web` and `small` are for giving away, and slow.
 [profile.release]
 opt-level = 3
 debug = false
 strip = true
-# To try things on the phone: only what was changed is built again. `small` is for giving it away.
+incremental = true
+# To try things on the phone.
 [profile.phone]
 inherits = "release"
 opt-level = 2
-incremental = true
+# To try the page for shared trips: `web/build.py quick`.
+[profile.quick]
+inherits = "release"
+opt-level = 1
 # The page for shared trips: as small as it gets.
 [profile.web]
 inherits = "release"
@@ -97,6 +102,8 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+incremental = false
 [profile.small]
 inherits = "release"
 lto = "thin"
+incremental = false

@@ -1,14 +1,15 @@
-"""python3 -I web/build.py [folder]: the page for shared trips, ready to be put online, into target/page/ or that folder. It is TripView itself (app/src/web.rs), with the pictures of planes and logos beside it.
-Needs the target wasm32-unknown-unknown (rustup), and fetches wasm-bindgen of the version in Cargo.lock into target/tools/. To try it: python3 -I -m http.server --bind 127.0.0.1 in there."""
+"""python3 -I web/build.py [quick] [folder]: the page for shared trips, ready to be put online, into target/page/ or that folder. It is TripView itself (app/src/web.rs), with the pictures of planes and logos beside it.
+Needs the target wasm32-unknown-unknown (rustup), and fetches wasm-bindgen of the version in Cargo.lock into target/tools/. `quick` is for trying things: only what was changed is built again, and the program is larger. To try it: python3 -I -m http.server --bind 127.0.0.1 in there."""
 import gzip, json, pathlib, re, shutil, subprocess, sys
-R = pathlib.Path(__file__).resolve().parent.parent; TO = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else R / "target/page").resolve(); TOOLS = R / "target/tools"
+args = sys.argv[1:]; HOW = "quick" if "quick" in args[:1] else "web"; args = args[HOW == "quick":]
+R = pathlib.Path(__file__).resolve().parent.parent; TO = pathlib.Path(args[0] if args else R / "target/page").resolve(); TOOLS = R / "target/tools"
 def run(*a): subprocess.run([str(x) for x in a], cwd=R, check=True)
 version = re.search(r'name = "wasm-bindgen"\nversion = "([^"]+)"', (R / "Cargo.lock").read_text()).group(1); bind = TOOLS / "bin/wasm-bindgen"
 if not bind.exists() or version not in subprocess.run([bind, "--version"], capture_output=True, text=True).stdout: run("cargo", "install", "--root", TOOLS, "wasm-bindgen-cli", "--version", version, "--locked")
-run("cargo", "build", "--locked", "-p", "tripview", "--lib", "--profile", "web", "--target", "wasm32-unknown-unknown")
+run("cargo", "build", "--locked", "-p", "tripview", "--lib", "--profile", HOW, "--target", "wasm32-unknown-unknown")
 if TO.exists(): shutil.rmtree(TO)
 TO.mkdir(parents=True)
-run(bind, "--target", "web", "--no-typescript", "--out-dir", TO, "--out-name", "tripview", R / "target/wasm32-unknown-unknown/web/tripview.wasm")
+run(bind, "--target", "web", "--no-typescript", "--out-dir", TO, "--out-name", "tripview", R / "target/wasm32-unknown-unknown" / HOW / "tripview.wasm")
 for f in ("index.html", "start.js"): shutil.copy(R / "web" / f, TO)
 icon = (R / "app/linux/tripview.svg").read_text(); (TO / "icon.svg").write_text(icon)
 # While it loads: the plane goes round the planet, in front of it and then behind, as `planet` in app/src/frame.rs draws it.
