@@ -63,7 +63,7 @@ impl App_ {
             let (Some(a), Some(b)) = d.ends_at(r) else { return vec![] };
             if d.shape(r) != Shape::Journey || a == b { return vec![] }
             let by: Vec<Spot> = [a].into_iter().chain(d.via(r).iter().map(|x| (x.lon, x.lat))).chain([b]).collect();
-            by.windows(2).map(|w| Route { from: w[0], to: w[1], air: r.kind() == "flight", times: 1 }).collect()
+            by.windows(2).map(|w| Route { from: w[0], to: w[1], air: r.kind() == "flight", times: 1, tint: None }).collect()
         };
         let same = |a: Spot, b: Spot| (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3;
         let view = match &self.page {
@@ -80,7 +80,11 @@ impl App_ {
                 (pins, routes) = network(d, d.at_airport(p).into_iter(), "", true);
                 match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }
-            Page::Settings | Page::Add | Page::Totals | Page::Compare(_) | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
+            Page::Totals | Page::Compare(_) => {
+                (pins, routes) = self.compared();
+                fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
+            }
+            Page::Settings | Page::Add | Page::Licences | Page::Libraries(_) | Page::Licence(_) => Self::world(room, &[]),
             Page::Stats(_) | Page::Card(_) | Page::Flights(..) => {
                 (pins, routes) = network(d, counted.iter().filter_map(|i| d.get(i)), "", true);
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
@@ -109,7 +113,7 @@ impl App_ {
                     let whole = d.route_of(r);
                     for w in whole.windows(2) {
                         let (a, b) = ((w[0].lon, w[0].lat), (w[1].lon, w[1].lat));
-                        if !routes.iter().any(|x| same(x.from, a) && same(x.to, b)) { routes.push(Route { from: a, to: b, air: true, times: 1 }) }
+                        if !routes.iter().any(|x| same(x.from, a) && same(x.to, b)) { routes.push(Route { from: a, to: b, air: true, times: 1, tint: None }) }
                     }
                     for a in whole { let at = (a.lon, a.lat); if !pins.iter().any(|p| tripview_core::airports::distance(p.at.into(), at.into()) < 20.) { let place = format!("place:{}", a.code); pins.push(Pin { at, name: d.airport_town(&place), go: Page::Airport(place), chosen: false }) } }
                     match pins[..] {
@@ -229,7 +233,7 @@ impl App_ {
             let part = ease((t - i as f32 * wait) / 1.) as f64;
             if part < 0.01 { continue }
             let to = along(r.from, r.to, part);
-            let [red, green, blue] = worn(r.times, most);
+            let [red, green, blue] = r.tint.unwrap_or_else(|| worn(r.times, most));
             let colour = pack_color(MapColour { r: red, g: green, b: blue, a: if many { 0.7 } else { 0.95 } });
             let arc = ArcInstance { source: [r.from.0 as f32, r.from.1 as f32], target: [to.0 as f32, to.1 as f32], source_color: colour, target_color: colour,
                  width_px: if many { 1.6 } else { 3. }, filter: f32::NAN };

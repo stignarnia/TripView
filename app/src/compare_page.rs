@@ -10,6 +10,10 @@ fn figures(y: &Year) -> [(&'static str, String, f64); 6] {
     [("Flights", thousands(y.flights), y.flights as f64), ("Distance", distance_words(y.km()), y.km()), ("Time in the air", length_in_hours(y.minutes), y.minutes as f64),
         ("Countries", y.countries.len().to_string(), y.countries.len() as f64), ("Airports", y.airports.len().to_string(), y.airports.len() as f64), ("Airlines", y.airlines.len().to_string(), y.airlines.len() as f64)]
 }
+/// The routes on the map: the user's, the friend's, and those of both.
+const ONE: [f32; 3] = [0.15, 0.39, 0.92];
+const OTHER: [f32; 3] = [1., 0.54, 0.];
+const BOTH: [f32; 3] = [0.66, 0.33, 0.78];
 fn length_in_hours(minutes: u64) -> String { format!("{} h", thousands((minutes + 30) / 60)) }
 fn lands(codes: &[String]) -> Div {
     let mut all: Vec<_> = codes.iter().map(|c| (crate::words::country(c), c)).collect(); all.sort();
@@ -18,6 +22,27 @@ fn lands(codes: &[String]) -> Div {
 
 impl App_ {
     fn mine(&self) -> Option<(Totals, bool)> { Some(compare::own(self.data.as_ref().ok()?, self.today)) }
+    /// The airports and routes on the map: of the one whose link was opened, or of both, each in their colour.
+    pub(super) fn compared(&self) -> (Vec<Pin>, Vec<Route>) {
+        let (year, theirs) = match &self.page { Page::Compare(p) => (self.follow.year, self.data.as_ref().ok().and_then(|d| compare::of_friend(d.get(THEIRS), p)).map(|t| t.1)), _ => (None, None) };
+        let Some(first) = (if self.page == Page::Totals { crate::guest::totals() } else { self.mine().map(|m| m.0) }) else { return (vec![], vec![]) };
+        let year = year.filter(|y| first.years.contains_key(y) || theirs.as_ref().is_some_and(|t| t.years.contains_key(y)));
+        let (a, b) = (first.of(year), theirs.as_ref().map(|t| t.of(year)));
+        let at = |c: &str| tripview_core::airports::airport(c).map(|a| (a.lon, a.lat));
+        // A guest has no page to go to.
+        let go = |c: &str| if crate::guest::is() { self.page.clone() } else { Page::Airport(format!("place:{c}")) };
+        let none = Default::default();
+        let (ports, ways) = b.as_ref().map_or((&none, None), |b| (&b.airports, Some(&b.routes)));
+        let codes: BTreeSet<&String> = a.airports.keys().chain(ports.keys()).collect();
+        let pins = codes.into_iter().filter_map(|c| Some(Pin { at: at(c)?, name: c.clone(), go: go(c), chosen: false })).collect();
+        let mut routes: Vec<Route> = a.routes.keys().chain(ways.into_iter().flat_map(|w| w.keys()).filter(|w| !a.routes.contains_key(*w))).filter_map(|w| {
+            let tint = ways.map(|o| match (a.routes.contains_key(w), o.contains_key(w)) { (true, true) => BOTH, (true, false) => ONE, _ => OTHER });
+            Some(Route { from: at(&w.0)?, to: at(&w.1)?, air: true, times: a.routes.get(w).map_or(1, |n| *n as usize), tint })
+        }).collect();
+        // Those of both on top.
+        routes.sort_by_key(|r| (r.tint == Some(BOTH), r.times));
+        (pins, routes)
+    }
     fn my_link(&self) -> Option<String> { let r = self.data.as_ref().ok()?.get(MINE); r.and_then(|r| r.get("share")).filter(|v| v["over"] != true)?; links::told(r, "share", "link").map(Into::into) }
     /// All the totals of somebody, for the window before they are shared, and for whoever opens the link.
     fn totals_card(&self, t: &Totals, look: Look) -> Div {
@@ -53,7 +78,7 @@ impl App_ {
         let (t, whole) = self.mine()?;
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
         if !whole { return Some(vec![soft(tr("Some past years are only on your server. Download them from your statistics first.")).into_any_element()]) }
-        let mut out = vec![soft(tr("Anyone with the link can see your totals for each year and the names below. Dates, flights, routes, trips and people are not included.")).into_any_element(),
+        let mut out = vec![soft(tr("Anyone with the link can see your totals for each year and the names below, and your routes on a map. Dates, flight numbers, trips and people are not included.")).into_any_element(),
             self.input(tr("Your name, as friends will see it"), &self.name, look).into_any_element(), div().pt_3().child(self.totals_card(&t, look)).into_any_element()];
         out.extend(self.names_in(&t, look).into_iter().map(IntoElement::into_any_element));
         let make = self.pill(Button::Stat("make statistics link".into()), tr("Create link"), true, look, |a, w, cx| {
@@ -145,7 +170,7 @@ impl App_ {
         let year = self.follow.year.filter(|y| years.contains(y));
         let mut out = vec![];
         if !whole && let Some(y) = self.years_away(look, cx) { out.push(self.come(0, y)) }
-        let row = self.year_row(&years, year, look, |a, y, _, cx| { a.follow.year = y; cx.notify() }, cx);
+        let row = self.year_row(&years, year, look, |a, y, w, cx| { a.follow.year = y; a.chart_map(w, cx); cx.notify() }, cx);
         out.push(self.come(0, row));
         let (a, b) = (mine.of(year), theirs.of(year));
         let (blue, orange): (Hsla, Hsla) = (mix(BLUE, 0x8db4ffff, look.night), rgba(ORANGE).into());
@@ -160,6 +185,12 @@ impl App_ {
                 .child(div().mt_1().h(px(6.)).flex().gap(px(2.)).child(div().h_full().rounded_full().w(relative(at)).bg(blue)).child(div().h_full().flex_1().rounded_full().bg(orange))));
         }
         out.push(self.come(1, both));
+        if !(a.routes.is_empty() && b.routes.is_empty()) {
+            let both = a.routes.keys().filter(|w| b.routes.contains_key(*w)).count();
+            let mark = |c: [f32; 3], name: String, n: usize| div().flex().items_center().gap_2().child(div().w(px(16.)).h(px(4.)).rounded_full().bg(gpui::Rgba { r: c[0], g: c[1], b: c[2], a: 1. })).child(div().text_sm().child(name)).child(div().text_sm().text_color(look.soft).child(n.to_string()));
+            let rows = [(ONE, tr("Only you").to_string(), a.routes.len() - both), (OTHER, say("Only {}", &[&name]), b.routes.len() - both), (BOTH, tr("Both of you").into(), both)].into_iter().filter(|r| r.2 > 0).map(|(c, t, n)| mark(c, t, n));
+            out.push(self.heading(5, tr("Routes"), look)); out.push(self.come(6, card(look).p_4().flex().flex_wrap().gap_x_4().gap_y_2().children(rows)));
+        }
         let n = [a.untimed, b.untimed];
         if n != [0, 0] { out.push(self.come(2, div().px_1().child(soft(&say("Flights without a known duration are not in the hours: {} of yours, {} of {}.", &[&n[0].to_string(), &n[1].to_string(), &name])).text_xs()))) }
         let [common, me, them] = compare::apart(&a.countries, &b.countries);
@@ -203,7 +234,7 @@ impl App_ {
     pub(super) fn play_compare(&mut self, what: &str, t: f32, window: &mut Window, cx: &mut Context<Self>) {
         if what == "statistics" { if self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) } if t > 6. && self.modals.open.is_none() { self.open_shared_statistics(cx) } }
         else if t > 4. && self.asked_totals().is_some() { self.add_totals(None, window, cx) }
-        else if t > 10. { self.look_often(window, cx); if self.follow.year.is_none() { self.follow.year = self.mine().and_then(|m| m.0.years.keys().next_back().copied()); cx.notify() } }
+        else if t > 10. { self.look_often(window, cx); if self.follow.year.is_none() { self.follow.year = self.mine().and_then(|m| m.0.years.keys().next_back().copied()); self.chart_map(window, cx); cx.notify() } }
         if t > std::env::var("TRIP_LONG").ok().and_then(|l| l.parse().ok()).unwrap_or(14.) { cx.quit() }
     }
 }

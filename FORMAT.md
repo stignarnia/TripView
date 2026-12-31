@@ -107,7 +107,7 @@ All kinds with all their fields are in [`core/src/kinds.rs`](core/src/kinds.rs).
 
 ## Shared statistics
 
-**Statistics → Share my statistics** writes one more file into `shared/`, for friends who compare themselves with you. It holds totals, and nothing they were counted from: no dates, flights, routes, trips, seats or other people.
+**Statistics → Share my statistics** writes one more file into `shared/`, for friends who compare themselves with you. It holds totals, and nothing they were counted from: no dates, flight numbers, trips, seats or other people.
 
 ```json
 {
@@ -121,7 +121,8 @@ All kinds with all their fields are in [`core/src/kinds.rs`](core/src/kinds.rs).
         "year": 2030, "flights": 2, "km": 3370, "minutes": 340, "untimed": 0,
         "countries": [{ "code": "IT", "name": "Italy" }, { "code": "PT", "name": "Portugal" }],
         "airports": [{ "code": "LIN", "name": "Milano Linate" }, { "code": "LIS", "name": "Lisbon" }],
-        "airlines": [{ "code": "TP", "name": "TAP" }]
+        "airlines": [{ "code": "TP", "name": "TAP" }],
+        "routes": [{ "between": ["LIN", "LIS"], "flights": 2 }]
       }
     ]
   }
@@ -130,6 +131,7 @@ All kinds with all their fields are in [`core/src/kinds.rs`](core/src/kinds.rs).
 
 - `name` is what you chose to be called there. `years` begins with the newest, and has only years in which you flew.
 - Only flights already flown count. `minutes` is their time from gate to gate, as planned; `untimed` is how many flights are not in it, for their duration is not known.
+- `routes` says how many flights there were between two airports, either way. Files written before 31 December 2026 lack it.
 - What has no `code` has only a `name`. The names of countries are in English.
 - To count several years, add up the numbers, but join the lists: the same country may be in each.
 

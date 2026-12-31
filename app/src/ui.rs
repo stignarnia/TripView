@@ -135,7 +135,8 @@ fn id_of(what: &impl Hash) -> usize { let mut h = DefaultHasher::new(); std::any
 #[derive(Clone)]
 struct Pin { at: Spot, name: String, go: Page, chosen: bool }
 /// `times`: how often it was travelled, in either direction.
-struct Route { from: Spot, to: Spot, air: bool, times: usize }
+/// `tint`: its colour, where that does not say how often.
+struct Route { from: Spot, to: Spot, air: bool, times: usize, tint: Option<[f32; 3]> }
 
 /// Every airport or station with its code, and every route once. `away`: whose journeys count of the years that are not here, and whether those by air or on the ground. The most travelled come last, on top.
 fn network<'a>(d: &'a Data, journeys: impl Iterator<Item = &'a Record>, away: &str, air: bool) -> (Vec<Pin>, Vec<Route>) {
@@ -146,7 +147,7 @@ fn network<'a>(d: &'a Data, journeys: impl Iterator<Item = &'a Record>, away: &s
         for (at, p) in [(a, r.text("from")), (b, r.text("to"))] { if let (Some(at), Some(p)) = (at, p) { places.entry(key(at)).or_insert((at, p, vec![])).2.push(r.id.clone()) } }
         let (Some(from), Some(to)) = (a, b) else { continue };
         let (x, y) = (key(from), key(to));
-        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air: r.kind() == "flight", times: 0 }).times += 1 }
+        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air: r.kind() == "flight", times: 0, tint: None }).times += 1 }
     }
     // Years that are not here: only how often each way was gone.
     for w in d.years.iter().flat_map(|y| &y.ways).filter(|w| w.air == air) {
@@ -154,7 +155,7 @@ fn network<'a>(d: &'a Data, journeys: impl Iterator<Item = &'a Record>, away: &s
         let (Some(from), Some(to)) = (d.spot(&w.from), d.spot(&w.to)) else { continue };
         for (at, p) in [(from, &w.from), (to, &w.to)] { places.entry(key(at)).or_insert((at, p, vec![])); }
         let (x, y) = (key(from), key(to));
-        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air, times: 0 }).times += n }
+        if x != y { routes.entry((x.min(y), x.max(y))).or_insert(Route { from, to, air, times: 0, tint: None }).times += n }
     }
     // An airport leads to its page, a station to what left or arrived there.
     let pins = places.into_values().map(|(at, p, all)| Pin { at, name: d.code(p).map_or_else(|| d.town(p), Into::into), go: if d.airport(p).is_some() { Page::Airport(p.into()) } else if let [one] = all.as_slice() { Page::Item(one.clone()) } else { Page::Flights(d.town(p), all) }, chosen: false }).collect();
