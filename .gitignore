@@ -2,6 +2,7 @@
 *.json
 !/vendor/**/*.json
 !/planes/index.json
+!/seats/index.json
 !/planes/about/*.json
 !/tools/planes/*.json
 !/tools/planes/logos/**/*.json

@@ -18,10 +18,6 @@ use Type::*;
 /// `shared`: whoever gets a trip by link sees it. Every field has to say `shared` or `private`, or nothing compiles: so a new one is neither forgotten there nor given away by mistake.
 /// Private is what tells about people, what a booking could be changed with, and what was written for oneself.
 pub struct Field { pub key: &'static str, pub name: &'static str, pub is: Type, pub section: &'static str, pub shared: bool }
-#[allow(non_upper_case_globals)]
-const shared: bool = true;
-#[allow(non_upper_case_globals)]
-const private: bool = false;
 
 pub struct Kind {
     pub id: &'static str,
@@ -38,7 +34,8 @@ pub enum Shape { None, Journey, Stay, Visit }
 
 const fn f(section: &'static str, open: bool, key: &'static str, name: &'static str, is: Type) -> Field { Field { key, name, is, section, shared: open } }
 
-macro_rules! fields { ($($section:literal: $($who:ident $key:literal $name:literal $is:expr),+;)+) => { &[$($(f($section, $who, $key, $name, $is)),+),+] } }
+macro_rules! open { (shared) => { true }; (private) => { false } }
+macro_rules! fields { ($($section:literal: $($who:ident $key:literal $name:literal $is:expr),+;)+) => { &[$($(f($section, open!($who), $key, $name, $is)),+),+] } }
 
 /// Things said of one traveller on one item, under `people/<id>/…`.
 pub const TRAVELLER: &[Field] = fields! { "Travellers":

@@ -562,7 +562,7 @@ impl App_ {
             }).await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.sky = false;
-                let mut rest = |a: &mut Self, s| { a.shown.rest.insert(REST.into(), Instant::now() + Duration::from_secs(s)); };
+                let rest = |a: &mut Self, s| { a.shown.rest.insert(REST.into(), Instant::now() + Duration::from_secs(s)); };
                 let (path, said) = match got { Ok(Some(g)) => g, other => { if let Err(e) = other { log::warn!("taking the weather of long ago: {e}") } return rest(a, 900) } };
                 a.sync.taken.extend(path.map(|p| (p, Instant::now())));
                 let kept = said.and_then(|all| { let s = a.store.as_mut().ok_or_else(|| "no data".to_string())?; s.edit(|e| { for (id, v) in all { e.set(&id, "answer", v)? } Ok(()) }).map_err(|e| format!("{e:#}")) });

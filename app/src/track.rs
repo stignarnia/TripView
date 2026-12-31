@@ -152,7 +152,7 @@ pub async fn hex(tail: &str) -> Result<Option<String>, String> {
 }
 
 /// The flight a plane is on now, or the last it was on.
-pub struct Flown { pub tail: String, pub hex: String, /// Its type, in four letters.
+pub struct Flown { pub tail: String, /// Its type, in four letters.
     pub kind: String, pub callsign: Option<String>, pub from: &'static Airport, /// Where it landed. None: it flies, and it does not say where to.
     pub to: Option<&'static Airport>, /// Off the runway, in seconds since 1970.
     pub up: f64, pub track: Track }
@@ -176,7 +176,7 @@ fn last_flight(v: &Value, tail: &str) -> Option<Flown> {
     let callsign = p[r].iter().rev().find_map(|x| x.more.as_ref()?["flight"].as_str().map(plain)).filter(|c| !c.is_empty());
     let track = Track { points: points(&cut(std::slice::from_ref(v), &leg, to.is_some())?) };
     let word = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    Some(Flown { tail: v["r"].as_str().unwrap_or(tail).to_string(), hex: word("icao"), kind: word("t"), callsign, from, to, up, track })
+    Some(Flown { tail: v["r"].as_str().unwrap_or(tail).to_string(), kind: word("t"), callsign, from, to, up, track })
 }
 
 /// The whole track of a flight that has landed, as a file to keep. None: nobody heard it, or it is not surely this flight.

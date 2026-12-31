@@ -452,6 +452,7 @@ impl App_ {
     }
 
     /// Such as that it is not shared any more: the trip goes.
+    #[cfg(target_family = "wasm")]
     pub fn guest_says(&mut self, text: &str, _: &Window, cx: &mut Context<Self>) { self.data = Err(text.into()); cx.notify() }
     /// Another trip came, or the same one anew: see `guest.rs`.
     pub fn show_guest(&mut self, window: &Window, cx: &mut Context<Self>) {

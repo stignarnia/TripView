@@ -3,9 +3,11 @@
 //! A write says which version it was made from (`previous`), and is refused if another device was first. So all devices write the same files.
 //! Read in the source of github.com/Dvorinka/cloudreve and tried on 4.23.30. What is only in that one says so.
 use crate::dav::{Listed, Problem, client, lost, no, unreached};
+#[cfg(not(target_family = "wasm"))]
 use crate::words::{Language, language, t};
 use reqwest::{Client, Method, Url};
 use serde_json::{Value, json};
+#[cfg(not(target_family = "wasm"))]
 use sha2::{Digest, Sha256};
 use crate::system::Instant;
 use std::{sync::Arc, time::Duration};
@@ -19,6 +21,7 @@ pub const BACK: &str = "http://127.0.0.1/callback";
 /// Writing includes reading, and the page of the admin keeps only the one: whoever asks for both is refused.
 pub const SCOPES: [&str; 4] = ["openid", "offline_access", "Files.Write", "Shares.Write"];
 /// So long the user may take in the browser.
+#[cfg(not(target_family = "wasm"))]
 const PATIENCE: Duration = Duration::from_secs(600);
 pub const ENDED: &str = "Your session has expired. Sign in again in Settings.";
 const STRANGE: &str = "This is not a Cloudreve server.";
@@ -56,6 +59,7 @@ pub(crate) fn base64(b: &[u8]) -> String {
 }
 /// The address with these words behind it, written as they must be.
 fn with(mut url: Url, words: &[(&str, &str)]) -> Url { if !words.is_empty() { url.query_pairs_mut().extend_pairs(words); } url }
+#[cfg(not(target_family = "wasm"))]
 fn form(words: &[(&str, &str)]) -> String { with("http://x/".parse().expect("an address"), words).query().unwrap_or_default().to_string() }
 fn at(path: &str) -> String { if path == "." { FOLDER.into() } else { format!("{FOLDER}/{path}") } }
 
@@ -176,6 +180,7 @@ impl Cloud {
         let v = self.tell(Method::PUT, "file/source", json!({ "uris": paths.iter().map(|p| at(p)).collect::<Vec<_>>() })).await?;
         paths.iter().map(|p| v.as_array().into_iter().flatten().find(|l| l["file_url"] == at(p)).and_then(|l| l["link"].as_str()).map(Into::into).ok_or(no("Could not create the link. A server admin must enable direct links for your group."))).collect()
     }
+    #[cfg(test)]
     pub async fn unlink(&self, link: &str) -> Result<(), Problem> {
         let Some(id) = link.split("/f/").nth(1).and_then(|r| r.split('/').next()).filter(|i| !i.is_empty() && i.bytes().all(|b| b.is_ascii_alphanumeric())) else { return Ok(()) };
         match self.ask(Method::DELETE, &format!("file/source/{id}"), &[], None).await { Ok(_) => Ok(()), Err(r) if r.code == 404 || r.code == NOT_THERE || r.code == NO_PATH => Ok(()), Err(r) => Err(r.into()) }
@@ -212,6 +217,7 @@ impl Cloud {
     }
 
     /// The same as the check of a WebDAV folder: writes, is refused a second time, reads and removes.
+    #[cfg(not(target_family = "wasm"))]
     async fn check(&self) -> Result<(), Problem> {
         self.make_folder("").await?;
         let name = format!("tripview-test-{}", hex(&random::<8>()?));
@@ -262,6 +268,7 @@ pub async fn sign_in(base: Url, app: App, done: String, open: impl FnOnce(String
     Ok(Arc::new(cloud))
 }
 /// What the browser shows at the end, looking like the app. All of it is in the page: whoever answers here is gone a moment later.
+#[cfg(not(target_family = "wasm"))]
 fn shown(done: &str, good: bool) -> String {
     let logo = include_str!("../linux/tripview.svg");
     let (sign, colour, text) = if good { ("M5 13l5 5L20 7", "#16a34a", done) } else { ("M6 6l12 12M18 6L6 18", "#e11d48", t("Access was denied.")) };

@@ -236,7 +236,7 @@ bytes = "1"
 glam = { version = "0.34", features = ["bytemuck", "f64"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 lyon = "1.0"
-wgpu = "=31.0.1"
+wgpu = "31"
 pollster = "1.0"
 serde_json = "1"
 sha2 = "0.11"
@@ -301,7 +301,7 @@ unicode-segmentation = "1.13.3"
 # Ferrostar releases weekly before 1.0, and `src/nav/route_source.rs` is the
 # one place its OSRM adapter is touched. `default-features = false` drops
 # `uniffi` (the Swift/Kotlin bindings); `std` is all the Rust core needs.
-ferrostar = { version = "=0.61.0", default-features = false, features = ["std"] }
+ferrostar = { version = "0.61", default-features = false, features = ["std"] }
 # The ETA is read in local time, and std cannot say what that is: `nav`
 # takes the offset as `format::WallClock::utc_offset_min`, and native reads
 # it from `chrono::Local`. chrono is already in the graph (Ferrostar's).
@@ -358,10 +358,10 @@ rusqlite = { version = "0.44", features = ["bundled"], optional = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # WebGL2 as well as WebGPU: a browser without WebGPU (or a headless one with
 # no GPU) still gets a map. Same version as above; features unify.
-wgpu = { version = "=31.0.1", features = ["webgl"] }
+wgpu = { version = "31", features = ["webgl"] }
 # Ferrostar stamps locations with web-time's SystemTime in a browser, the type
 # `nav::time` names there.
-ferrostar = { version = "=0.61.0", default-features = false, features = ["std", "wasm_js"] }
+ferrostar = { version = "0.61", default-features = false, features = ["std", "wasm_js"] }
 reqwest = { version = "0.13", default-features = false }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 wasm-bindgen-futures = "0.4"
@@ -373,9 +373,8 @@ getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] 
 getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
 getrandom_02 = { package = "getrandom", version = "0.2", features = ["js"] }
 # The engine's own browser fetch paths (`*/fetch_web.rs`, `timing`,
-# `render::solar`), the same set the web shell names. `wasm-bindgen` is
-# pinned to the CLI version, as there.
-wasm-bindgen = "=0.2.131"
+# `render::solar`), the same set the web shell names.
+wasm-bindgen = "0.2"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = ["Window", "Performance", "Request", "RequestInit", "RequestMode", "Response", "Headers", "AbortController", "AbortSignal", "ReadableStream", "ReadableStreamDefaultReader", "console", "Worker", "WorkerOptions", "WorkerType", "MessageEvent", "Event", "Document", "Element", "Node", "HtmlElement", "HtmlCanvasElement", "CssStyleDeclaration", "DomRect"] }
 # `web_layer`: gpui's canvas, from the window's raw handle.

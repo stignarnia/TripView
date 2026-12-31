@@ -3,7 +3,7 @@ use serde_json::Value;
 use std::{io::Read, sync::LazyLock};
 
 pub struct Library { pub name: &'static str, pub version: &'static str, pub licence: &'static str, pub from: &'static str, texts: Vec<usize> }
-struct All { texts: Vec<String>, libraries: Vec<Library>, #[cfg_attr(not(test), allow(dead_code))] left: Vec<String> }
+struct All { texts: Vec<String>, libraries: Vec<Library>, #[cfg(test)] left: Vec<String> }
 static ALL: LazyLock<All> = LazyLock::new(|| {
     let mut raw = String::new();
     flate2::read::GzDecoder::new(&include_bytes!("licences.json.gz")[..]).read_to_string(&mut raw).expect("our own file");
@@ -11,7 +11,7 @@ static ALL: LazyLock<All> = LazyLock::new(|| {
     let v: &'static Value = Box::leak(Box::new(serde_json::from_str(&raw).expect("our own file")));
     let words = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|t| t.as_str().map(String::from)).collect();
     let libraries = v["libraries"].as_array().into_iter().flatten().map(|l| Library { name: l[0].as_str().unwrap_or_default(), version: l[1].as_str().unwrap_or_default(), licence: l[2].as_str().unwrap_or_default(), from: l[3].as_str().unwrap_or_default(), texts: l[4].as_array().into_iter().flatten().filter_map(|n| n.as_u64().map(|n| n as usize)).collect() }).collect();
-    All { texts: words("texts"), libraries, left: words("left") }
+    All { texts: words("texts"), libraries, #[cfg(test)] left: words("left") }
 });
 pub fn libraries() -> &'static [Library] { &ALL.libraries }
 /// By the letter they begin with: which letter, and how many.

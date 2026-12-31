@@ -71,7 +71,7 @@ pub use follow::SCHEME;
 pub use icons::Icons;
 
 /// Where `planes/` and `logos/` were unpacked to: on Android there is nothing beside the app.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(target_os = "android")]
 static UNPACKED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// A folder of the repo that comes with the app: beside it, or above it. `proof` is a file in it.
 #[cfg(target_family = "wasm")]
@@ -79,7 +79,11 @@ fn beside(name: &str, proof: &str) -> Option<PathBuf> { Some(PathBuf::from(name)
 #[cfg(not(target_family = "wasm"))]
 fn beside(name: &str, proof: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().unwrap_or_default();
-    UNPACKED.get().map(PathBuf::as_path).into_iter().chain(exe.ancestors()).map(|a| a.join(name)).find(|p| p.join(proof).exists())
+    #[cfg(target_os = "android")]
+    let unpacked = UNPACKED.get().map(PathBuf::as_path);
+    #[cfg(not(target_os = "android"))]
+    let unpacked = None;
+    unpacked.into_iter().chain(exe.ancestors()).map(|a| a.join(name)).find(|p| p.join(proof).exists())
 }
 /// Takes `planes/`, `logos/` and `seats/` out of the package, where only Android can read. Files that are there already stay.
 #[cfg(target_os = "android")]

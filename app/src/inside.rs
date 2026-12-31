@@ -80,7 +80,7 @@ impl App_ {
                 let found = match got {
                     Ok(b) => {
                         let folder = a.folder.join("files");
-                        let mut write = || -> anyhow::Result<()> {
+                        let write = || -> anyhow::Result<()> {
                             let Some(s) = &mut a.store else { return Ok(()) };
                             let file = tripview_core::Files::open(folder)?.put(&b)?;
                             s.edit(|e| {
