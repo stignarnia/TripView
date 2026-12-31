@@ -43,6 +43,8 @@ pub mod guest;
 mod web;
 mod camera;
 mod links;
+mod follow;
+pub mod door;
 mod two;
 mod ui;
 mod taps;
@@ -65,6 +67,7 @@ use gpui::{prelude::*, *};
 use std::path::PathBuf;
 use ui::App_;
 
+pub use follow::SCHEME;
 pub use icons::Icons;
 
 /// Where `planes/` and `logos/` were unpacked to: on Android there is nothing beside the app.

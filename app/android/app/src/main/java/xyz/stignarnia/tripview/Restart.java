@@ -10,7 +10,7 @@ public final class Restart extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Process.killProcess(getIntent().getIntExtra("process", 0));
-        startActivity(new Intent(this, TripActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        startActivity(new Intent(this, TripActivity.class).setData(getIntent().getData()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
         Process.killProcess(Process.myPid());
     }

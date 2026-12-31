@@ -24,3 +24,12 @@ pub fn store() -> Result<Store> {
     if let Some(f) = GIVEN.lock().unwrap().as_deref() { s.merge(&crate::format::read(f)?.entries)?; }
     Ok(s)
 }
+/// What opens TripView with the trip on this page. Only in a browser; `TRIP_FOLLOW` stands for it on the PC, to look at the button.
+#[cfg(target_family = "wasm")]
+pub fn app_link() -> Option<String> { let h = web_sys::window()?.location().hash().ok()?; Some(format!("{}{}", crate::follow::SCHEME, h.strip_prefix('#')?)) }
+#[cfg(not(target_family = "wasm"))]
+pub fn app_link() -> Option<String> { std::env::var("TRIP_FOLLOW").ok() }
+#[cfg(target_family = "wasm")]
+pub fn open_app(link: &str) { if let Some(Err(e)) = web_sys::window().map(|w| w.location().set_href(link)) { log::warn!("the app: {e:?}") } }
+#[cfg(not(target_family = "wasm"))]
+pub fn open_app(_: &str) {}

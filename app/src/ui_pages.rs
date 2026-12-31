@@ -14,7 +14,7 @@ impl App_ {
         let sub = [if t.away.is_some() { tr("On the server").into() } else { d.contents(t) }, if with.is_empty() { String::new() } else { say("with {}", &[&with.join(", ")]) }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let inside = div().p_3().flex().items_center().gap_3().child(match &t.picture { Some(p) => img(p.clone()).flex_none().size(px(38.)).rounded(px(10.)).object_fit(ObjectFit::Cover).into_any_element(), None => self.mark(&first, look) })
             .child(div().flex_1().min_w_0().child(div().font_weight(FontWeight::BOLD).truncate().child(t.name.clone())).child(div().text_xs().text_color(look.soft).truncate().child(sub)))
-            .child(div().flex_none().text_xs().text_color(look.soft).child(short(t)));
+            .children(d.followed(trip).map(|_| follow_page::live_sign())).child(div().flex_none().text_xs().text_color(look.soft).child(short(t)));
         let go = Page::Trip(t.id.clone());
         self.row(n, go, look, inside, cx)
     }
@@ -100,6 +100,8 @@ impl App_ {
             buttons.push(self.pill(Button::KeepMap, &words, going.is_some_and(|g| g.0), look, move |a, w, cx| a.keep_map(&id, w, cx), cx));
         }
         out.push(self.come(1, div().flex().flex_wrap().gap_2().children(buttons)));
+        if crate::guest::is() && let Some(c) = self.guest_card(look, cx) { out.push(self.come(1, c)) }
+        if let Some(c) = self.live_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(c) = self.shared_card(trip, look, cx) { out.push(self.come(1, c)) }
         if let Some(f) = self.forecast(trip, look) { out.push(self.heading(2, tr("Weather"), look)); out.push(self.come(3, f)) }
         let monies = self.data.as_ref().ok().filter(|_| !crate::guest::is()).map(|d| money::of_trip(d, trip, jiff::Timestamp::now(), self.today)).unwrap_or_default();
@@ -311,6 +313,9 @@ impl App_ {
         let mut out: Vec<AnyElement> = [sky, picture.map(|p| photo(p, 170.).mb_1()), Some(head)].into_iter().flatten().map(|e| self.come(0, e)).collect();
         out.push(self.come(1, div().flex().flex_wrap().justify_center().gap_2().children(where_).child(change).children(aboard).children(booked).child(share).when(looked, |e| e.child(div().w_full().text_center().text_sm().text_color(look.soft).child(tr(if asking { "Loading gate…" } else { "Not in your trips" }).to_string())))));
 
+        // On the page of its trip it says more; one that was moved into another trip says it here.
+        let live = self.data.as_ref().ok().and_then(|d| Some((d.followed(item)?, d.get(item)?.text("trip")?.to_string())));
+        if let Some((from, trip)) = live { let c = if from == trip { Some(div().flex().justify_center().child(follow_page::live_sign())) } else { self.live_card(item, look, cx) }; if let Some(c) = c { out.push(self.come(1, c)) } }
         let legs = self.legs_rows(item, look, cx);
         if !legs.is_empty() {
             let n = out.len(); out.push(self.heading(n, tr("The whole flight"), look));

@@ -309,6 +309,7 @@ impl Data {
     }
     /// Whether it is this service's turn to be asked about a flight. `on`: all that can be asked now, for they share the work.
     pub fn due(&self, r: &Record, shop: &live::Shop, on: &[&live::Shop], now: jiff::Timestamp, pressed: bool) -> bool {
+        if self.is_told_by_others(&r.id) { return false }
         let known = |s: &str| self.get(&live::answer_id(&r.id, s));
         let pace = live::pace(shop, on);
         // The one that followed it to the end has said what there is.

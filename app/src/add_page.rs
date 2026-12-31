@@ -26,7 +26,7 @@ impl Adding {
     pub fn new(window: &mut Window, cx: &mut Context<App_>) -> Self {
         let field = |cx: &mut Context<App_>| cx.new(|cx| Field::new("", "", false, cx));
         let (text, form) = (field(cx), std::array::from_fn(|_| field(cx)));
-        let mut listening = vec![cx.subscribe_in(&text, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { let t = f.read(cx).text().to_string(); a.understand(&t, cx) } Said::Here => { a.fold_help(cx); } Said::Enter => a.add_flights(w, cx), Said::Escape => a.back(w, cx) })];
+        let mut listening = vec![cx.subscribe_in(&text, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { let t = f.read(cx).text().to_string(); if crate::follow::address(&t).is_some() { f.update(cx, |f, cx| f.set("", cx)); a.open_link(&t, cx) } else { a.understand(&t, cx) } } Said::Here => { a.fold_help(cx); } Said::Enter => a.add_flights(w, cx), Said::Escape => a.back(w, cx) })];
         for f in &form {
             listening.push(cx.subscribe_in(f, window, |a, f, e: &Said, w, cx| match e { Said::Changed => { a.picked_typing(f.entity_id()); a.corrected(cx) } Said::Here => a.pick_at(f.entity_id(), cx), Said::Enter => a.add_flights(w, cx), Said::Escape => if !a.fold_help(cx) { a.back(w, cx) } }));
         }

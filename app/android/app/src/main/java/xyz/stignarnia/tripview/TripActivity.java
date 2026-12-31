@@ -19,7 +19,7 @@ public final class TripActivity extends GpuiInputActivity {
     @Override protected void onCreate(Bundle state) {
         if (started) {
             // Android may open a second one before it has closed the first. The app starts again in a new process.
-            startActivity(new Intent(this, Restart.class).putExtra("process", Process.myPid()));
+            startActivity(new Intent(this, Restart.class).setData(getIntent().getData()).putExtra("process", Process.myPid()));
             Process.killProcess(Process.myPid());
         }
         started = true;
@@ -29,6 +29,20 @@ public final class TripActivity extends GpuiInputActivity {
             nativeKeyboard(insets.getInsets(WindowInsets.Type.ime()).bottom);
             return view.onApplyWindowInsets(insets);
         });
+        // Not again when Android only brings back what was there.
+        if (state == null) take(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        take(intent);
+    }
+
+    /** A link that opened the app, such as that of a shared trip. */
+    private static void take(Intent intent) {
+        if (intent == null || intent.getData() == null || !"tripview".equals(intent.getData().getScheme())) return;
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        nativeLink(intent.getData().toString());
     }
 
     /** The local network has a permission of its own from Android 17 on. */
@@ -51,6 +65,8 @@ public final class TripActivity extends GpuiInputActivity {
     private static final int HOME = 1;
 
     private static native void nativeHomeSaid();
+
+    private static native void nativeLink(String link);
 
     private static native void nativeKeyboard(int high);
 }

@@ -51,6 +51,8 @@ mod away_page;
 mod cloud_page;
 #[path = "link_page.rs"]
 mod link_page;
+#[path = "follow_page.rs"]
+mod follow_page;
 #[path = "connect_page.rs"]
 mod connect_page;
 #[path = "board_page.rs"]
@@ -207,6 +209,8 @@ pub struct App_ {
     cloud: cloud_page::CloudForm,
     /// A new device is being connected, from this side or from the other.
     connect: connect_page::Connecting,
+    /// Trips that friends share, kept fresh here.
+    follow: follow_page::Following,
     /// The trips that fit what is searched.
     found: Option<BTreeSet<String>>,
     turns: f32,
@@ -326,6 +330,8 @@ impl App_ {
             cx.background_executor().timer(Duration::from_secs(to)).await;
             if this.update(cx, |a: &mut Self, cx| { if a.counting { cx.notify() } a.remind(cx) }).is_err() { break }
         }).detach();
+        // Links that open the app.
+        if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| loop { let l = crate::door::comes().await; if this.update_in(cx, |a: &mut Self, w, cx| { w.activate_window(); a.open_link(&l, cx) }).is_err() { break } }).detach() }
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
         if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| {
             let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx) });
@@ -368,7 +374,7 @@ impl App_ {
                 let _ = this.update_in(cx, |a, w, cx| match c { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s); a.hear(w, cx) } Err(e) => a.sync.bad = Some(e) });
             }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_bags(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.keep_following(w, cx); a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_bags(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach() }
@@ -377,7 +383,7 @@ impl App_ {
         let today = jiff::ZonedDateTime::now().date();
         let counts = Self::counted(&data, today);
         Self {
-            cloud, connect, tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
+            cloud, connect, follow: Default::default(), tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: vec![], page: Page::Trips, scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
             sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),

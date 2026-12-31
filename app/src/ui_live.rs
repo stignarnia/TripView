@@ -27,7 +27,7 @@ impl App_ {
         if self.round.is_some() || self.script.is_some() { return }
         self.round = Some(Round { since: Instant::now(), met: false, alone: false, troubles: vec![] });
         // What failed before is tried again.
-        self.live.rest.clear(); self.shown.rest.clear(); self.live.sought = None;
+        self.live.rest.clear(); self.shown.rest.clear(); self.follow.next.clear(); self.live.sought = None;
         self.turning.get_or_insert(Instant::now());
         self.sync_now(window, cx);
         cx.notify();
@@ -48,9 +48,9 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_for_ways(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
+        self.keep_following(window, cx); self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_for_ways(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
-        if (self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.shown.bags || self.delays.busy || self.boards_busy() || waits) && !long { return true }
+        if (self.follow.busy || self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.shown.bags || self.delays.busy || self.boards_busy() || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
         said.extend(self.not_asked());
         said.dedup();

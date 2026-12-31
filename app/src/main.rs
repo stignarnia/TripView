@@ -6,6 +6,14 @@ fn main() {
     use gpui::*;
     // `TRIP_GUEST=file`: a shared trip, as those it was sent to see it.
     if let Some(f) = std::env::var_os("TRIP_GUEST") { std::fs::read(f).map_err(anyhow::Error::from).and_then(tripview::guest::begin).expect("a shared trip") }
+    let link = std::env::args().nth(1).filter(|a| a.starts_with(tripview::SCHEME)).or_else(|| std::env::var("TRIP_FOLLOW").ok());
+    #[cfg(target_os = "linux")]
+    {
+        // It is open already: that one gets the link.
+        if link.as_ref().is_some_and(|l| tripview::door::hand_over(&folders().1, l)) { return }
+        tripview::door::listen(&folders().1);
+    }
+    if let Some(l) = link { tripview::door::opened(l) }
     gpui_platform::application().with_assets(tripview::Icons).run(|cx: &mut App| {
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit() }).detach();
         let (home, data) = folders();

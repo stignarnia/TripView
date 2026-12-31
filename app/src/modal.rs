@@ -4,7 +4,7 @@ use super::*;
 
 /// What can be opened.
 #[derive(Clone, PartialEq, Hash)]
-pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String), /** What may be owed for this flight, or for the connecting ones that begin with it, and by which laws. */ Owed(String, bool), /** The secret for a new device. */ Invite, /** Where it is scanned or pasted. */ Join }
+pub(super) enum About { /** How the delay of this flight is worked out. */ Delay(String), /** What may be owed for this flight, or for the connecting ones that begin with it, and by which laws. */ Owed(String, bool), /** The secret for a new device. */ Invite, /** Where it is scanned or pasted. */ Join, /** A trip that somebody shares, before it is added. */ Follow }
 /// `shown` stays until it has faded away.
 #[derive(Default)]
 pub(super) struct Modals { pub open: Option<About>, shown: Option<About>, pub scroll: ScrollHandle, /** The sign that is explained now, and how far that has come; and the last one, until it has faded. */ hint: Option<usize>, hinted: Option<usize>, hint_at: f32, /** What it needs was asked for. */ asked: bool }
@@ -18,7 +18,8 @@ impl App_ {
         match about { About::Delay(flight) => Some((tr("Possible delays").into(), self.how_late(flight, look, cx)?)),
             About::Owed(flight, way) => Some((tr("Compensation").into(), self.how_owed(flight, *way, look, cx)?)),
             About::Invite => Some((tr("Connect a new device").into(), self.invite_window(look, cx))),
-            About::Join => Some((tr("Connect to another device").into(), self.join_window(look, cx))) }
+            About::Join => Some((tr("Connect to another device").into(), self.join_window(look, cx))),
+            About::Follow => Some((tr("Shared trip").into(), self.follow_window(look, cx)?)) }
     }
     pub(super) fn open_modal(&mut self, about: About, cx: &mut Context<Self>) {
         self.springs.put(Kind::Sheet, id_of(&"modal"), 0.);

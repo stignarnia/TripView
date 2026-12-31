@@ -104,6 +104,7 @@ impl App_ {
         window.request_animation_frame();
         let t = start.elapsed().as_secs_f32();
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "stats") { return self.play_stats(t, window, cx) }
+        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "follow") { return self.play_follow(t, window, cx) }
         // A finger drawn across the statistics from its fourth second on: `TRIP_SWIPE=x,y,x,y`, from where to where.
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "swipe") {
             if self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) }
@@ -440,6 +441,10 @@ impl App_ {
     pub(super) fn pill(&mut self, what: Button, text: &str, strong: bool, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
         // Whoever was sent a trip only looks at it: a button changes something or asks somebody. One that is for them too is no pill.
         if crate::guest::is() { return Empty.into_any_element() }
+        self.press_pill(what, text, strong, look, on, cx)
+    }
+    /// The same, for guests too.
+    pub(super) fn press_pill(&mut self, what: Button, text: &str, strong: bool, look: Look, on: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static, cx: &mut Context<Self>) -> AnyElement {
         let id = id_of(&what);
         let level = self.level(id);
         let ink = if strong { white() } else { look.text };

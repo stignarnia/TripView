@@ -15,7 +15,7 @@ pub fn secret_name() -> anyhow::Result<String> { Ok(format!("shared/{}.json", (0
 pub const LINKS: &str = "setting:links";
 /// A field for each trip: `{"file", "link"}`, and `over` once it is to end.
 pub const SHARED: &str = "setting:shared";
-const PAGE: &str = "https://stignarnia.github.io/TripView/";
+pub const PAGE: &str = "https://stignarnia.github.io/TripView/";
 
 /// The page that shows what lies under a link. What follows the # stays in the browser: the page's own server never hears it. None: a page on the internet may not read from a server without https.
 pub fn page_for(link: &str) -> Option<String> { Some(format!("{PAGE}#{}", link.strip_prefix("https://")?)) }
