@@ -33,7 +33,7 @@ On Android:
 
 | Trips | A trip | A flight |
 |---|---|---|
-| ![The globe over the list of trips](screenshots/android-trips.png) | ![The map over the days of a trip](screenshots/android-trip.png) | ![The plane and the ticket of a flight](screenshots/android-flight.png) |
+| ![The globe over the list of trips](screenshots/android-trips.png) | ![The map over a trip and its weather](screenshots/android-trip.png) | ![The plane and the ticket of a flight](screenshots/android-flight.png) |
 
 ## What it does
 
