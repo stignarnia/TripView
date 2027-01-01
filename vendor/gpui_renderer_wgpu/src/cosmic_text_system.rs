@@ -1,3 +1,4 @@
+// Changed for TripView: see TripView's Cargo.toml. Apache-2.0, see LICENSE-APACHE.
 use anyhow::{Context as _, Ok, Result};
 use cosmic_text::{
     Attrs, AttrsList, Ellipsize, Family, Font as CosmicTextFont,
@@ -554,7 +555,19 @@ impl CosmicTextSystemState {
         }
 
         let glyph_id: u16 = params.glyph_id.0.try_into()?;
-        Ok(renderer.render(&mut scaler, glyph_id))
+        let mut image = renderer.render(&mut scaler, glyph_id);
+        // TripView: a picture in an `sbix` table is placed from the lower left corner of the glyph's box in `glyf`.
+        // Swash takes it from the baseline, which puts the flags of Android (NotoColorEmojiFlags.ttf) too high.
+        // Once swash does it itself, this has to go, or they are too low: `flags_lie_alike` in the app's `words.rs` tells.
+        if params.is_emoji
+            && let Some(image) = image.as_mut()
+            && matches!(image.source, Source::ColorBitmap(_))
+            && let Some(lowest) = sbix_box_bottom(|tag| font_ref.table(swash::tag_from_bytes(tag)), glyph_id)
+        {
+            let units = f32::from(font_ref.metrics(&[]).units_per_em).max(1.);
+            image.placement.top += (f32::from(lowest) * pixel_size * params.scale_factor / units).round() as i32;
+        }
+        Ok(image)
     }
 
     /// This is used when cosmic_text has chosen a fallback font instead of using the requested
@@ -1193,6 +1206,23 @@ fn has_color_glyphs(db: &cosmic_text::fontdb::Database, id: cosmic_text::fontdb:
             .unwrap_or(false)
     })
     .unwrap_or(false)
+}
+
+/// Where the box of a glyph begins, in font units, in a font that keeps its pictures in `sbix`.
+fn sbix_box_bottom<'a>(table: impl Fn(&[u8; 4]) -> Option<&'a [u8]>, glyph: u16) -> Option<i16> {
+    table(b"sbix")?;
+    let (head, loca, glyf) = (table(b"head")?, table(b"loca")?, table(b"glyf")?);
+    let at = |i: usize| -> Option<usize> {
+        Some(if head.get(50..52)? == [0, 0] {
+            usize::from(u16::from_be_bytes(loca.get(i * 2..i * 2 + 2)?.try_into().ok()?)) * 2
+        } else {
+            u32::from_be_bytes(loca.get(i * 4..i * 4 + 4)?.try_into().ok()?) as usize
+        })
+    };
+    let (from, to) = (at(glyph.into())?, at(usize::from(glyph) + 1)?);
+    // A glyph without an outline has no box.
+    (to > from).then_some(())?;
+    Some(i16::from_be_bytes(glyf.get(from + 4..from + 6)?.try_into().ok()?))
 }
 
 #[cfg(test)]
