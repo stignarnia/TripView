@@ -240,7 +240,7 @@ impl App_ {
     }
     pub(super) fn save_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.name.read(cx).text().trim().to_string();
-        if name.is_empty() { return }
+        if name.is_empty() { return self.say_so(tr("Enter a name."), cx) }
         match self.ask.clone() {
             Some(Ask::Name(r)) => self.change(tr("Renamed.").into(), edit::rename(&r, &name), window, cx),
             _ => {}

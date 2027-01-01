@@ -98,7 +98,7 @@ impl App_ {
         let marks: Vec<(Hsla, Hsla, &str)> = [(cabin.lines.iter().any(|l| matches!(l, Line::Row { more, .. } if !more.is_empty())), rgba(ROOM).into(), Hsla::from(rgba(ROOM)).opacity(0.14), "More legroom"), (cabin.lines.iter().any(|l| matches!(l, Line::Row { dark, .. } if !dark.is_empty())), line, look.text.opacity(0.14), "No window")].into_iter().filter(|m| m.0).map(|m| (m.1, m.2, m.3)).collect();
         // This airline had more than one such cabin, and nothing tells which.
         let which = self.which.min(several.len().saturating_sub(1));
-        let choose = (several.len() > 1).then(|| { let mut pills = div().flex().flex_wrap().gap_2(); for (i, n) in several.iter().enumerate() { let name = format!("{} · {}", i + 1, say("{} seats", &[&n.to_string()])); pills = pills.child(self.pill(Button::Pick(format!("{id} cabin {i}")), &name, i == which, look, move |a, _, cx| { a.which = i; cx.notify() }, cx)) } div().child(note(tr("This airline has several layouts. Which one is yours?").into()).pb_2()).child(pills) });
+        let choose = (several.len() > 1).then(|| { let mut pills = vec![]; for (i, n) in several.iter().enumerate() { let name = format!("{} · {}", i + 1, say("{} seats", &[&n.to_string()])); pills.push(self.pill(Button::Pick(format!("{id} cabin {i}")), &name, i == which, look, move |a, _, cx| { a.which = i; cx.notify() }, cx)) } div().child(note(tr("This airline has several layouts. Which one is yours?").into()).pb_2()).child(button_rows(None, pills)) });
         div().flex().flex_col().gap_2()
             .children(choose)
             .when(similar, |e| e.child(note(tr("Seat map of a similar aircraft. Rows may differ.").into()).text_color(rgba(ORANGE))))

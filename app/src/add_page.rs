@@ -278,7 +278,7 @@ impl App_ {
                 let on = chosen == id;
                 picks.push(self.pill(Button::Pick(format!("trip {id:?}")), &name, on, look, move |a, _, cx| { a.adding.trip = Some(id.clone()); cx.notify() }, cx));
             }
-            out.push(self.come(6, div().flex().flex_wrap().gap_2().children(picks)));
+            out.push(self.come(6, button_rows(None, picks)));
         }
         let new = there.iter().filter(|t| !**t).count();
         let text = if new == 0 && !there.is_empty() { tr("Add missing details").to_string() } else if new > 1 { say("Add {} items", &[&new.to_string()]) } else { match what { 0 => tr("Add the flight"), 3 => tr("Add the stay"), _ => tr("Add the journey") }.to_string() };

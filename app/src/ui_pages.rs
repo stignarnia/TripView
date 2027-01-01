@@ -56,7 +56,7 @@ impl App_ {
         let stars: Vec<_> = self.data.as_ref().ok().filter(|_| self.found.is_none()).map(|d| d.favourites().into_iter().map(|p| (d.airport_town(&p), p)).collect()).unwrap_or_default();
         if !stars.is_empty() {
             let chips: Vec<_> = stars.into_iter().map(|(town, p)| self.pill(Button::Airport(p.clone()), &format!("{} · {town}", &p[6..]), false, look, move |a, w, cx| a.go(Page::Airport(p.clone()), w, cx), cx)).collect();
-            let n = out.len(); out.push(self.heading(n, tr("Your airports"), look)); out.push(self.come(n + 1, div().flex().flex_wrap().gap_2().children(chips)));
+            let n = out.len(); out.push(self.heading(n, tr("Your airports"), look)); out.push(self.come(n + 1, button_rows(None, chips)));
         }
         let mut year = None;
         for (id, start, _) in mine {
@@ -553,7 +553,7 @@ impl App_ {
         let sure = match ask { Ask::Delete(_) => Some((tr("Delete"), RED)), Ask::Import => Some((tr("Import"), BLUE)), _ => None };
         let buttons = match sure {
             Some((name, colour)) => { let ask = ask.clone(); let yes = self.filled_pill(Button::Pick("sure".into()), name, Some(colour), look, move |a, w, cx| a.answer(&ask, "yes", w, cx), cx); button_rows(None, vec![cancel, yes]) }
-            None => div().flex().gap_2().children(save).child(cancel),
+            None => button_rows(None, [cancel].into_iter().chain(save).collect()),
         };
         let one_more = matches!(ask, Ask::Aboard(_)).then(|| self.pill(Button::Pick("one more".into()), tr("Add"), false, look, |a, _, cx| { a.tick_new(cx); }, cx));
         let field = typed.map(|t| div().flex().items_end().gap_2().child(self.input(t, &self.name, look).flex_1().min_w_0()).children(one_more));
