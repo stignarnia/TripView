@@ -44,6 +44,7 @@ pub mod guest;
 mod web;
 mod camera;
 mod links;
+mod changes;
 mod follow;
 mod compare;
 pub mod door;

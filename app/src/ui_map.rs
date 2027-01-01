@@ -80,7 +80,7 @@ impl App_ {
                 (pins, routes) = network(d, d.at_airport(p).into_iter(), "", true);
                 match d.spot(p).or_else(|| d.airport(p).map(|a| (a.lon, a.lat))) { Some(at) if pins.len() < 2 => { pins = vec![Pin { at, name: d.airport_town(p), go: self.page.clone(), chosen: true }]; Pose { lon: at.0, lat: at.1, zoom: 12.5, pitch: 0.6, bearing: 0. } } _ => fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).unwrap_or(Self::world(room, &[])) }
             }
-            Page::Totals | Page::Compare(_) => {
+            Page::Compare(_) => {
                 (pins, routes) = self.compared();
                 fit(&pins.iter().map(|p| p.at).collect::<Vec<_>>(), room).filter(|p| p.zoom > 2.2).unwrap_or(Self::world(room, &[]))
             }
@@ -127,6 +127,8 @@ impl App_ {
             },
         };
         if let Some((_, p)) = self.at_gate.as_ref().filter(|g| g.0 == self.page) { pins.push(p.clone()) }
+        // A guest has no page for an airport.
+        if crate::guest::is() { for p in &mut pins { if !p.go.is_for_guests() { p.go = self.page.clone() } } }
         (self.pins, self.routes) = (pins, routes);
         view
     }

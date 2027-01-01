@@ -1,6 +1,6 @@
-//! Comparing oneself with a friend: the window that shows what is shared before the link is made, the one that asks whose the totals behind a link are, the page with both side by side, and the one that others see in a browser. What is counted, written and let in is in `compare.rs`.
+//! Comparing oneself with a friend: the window that shows what is shared before the link is made, the one that asks whose the totals behind a link are, and the page with both side by side. Whoever opens the link in a browser sees the user's own page (`stats_page.rs`). What is counted, written and let in is in `compare.rs`.
 use super::{*, stats_page::distance_words};
-use crate::{compare::{self, MINE, Named, THEIRS, Totals, Year}, follow, links};
+use crate::{compare::{self, MINE, THEIRS, Totals, Year}, follow, links};
 use serde_json::{Value, json};
 
 /// A day: they change with each flight, and not more often.
@@ -22,15 +22,14 @@ fn lands(codes: &[String]) -> Div {
 
 impl App_ {
     fn mine(&self) -> Option<(Totals, bool)> { Some(compare::own(self.data.as_ref().ok()?, self.today)) }
-    /// The airports and routes on the map: of the one whose link was opened, or of both, each in their colour.
+    /// The airports and routes on the map: of both, each in their colour.
     pub(super) fn compared(&self) -> (Vec<Pin>, Vec<Route>) {
         let (year, theirs) = match &self.page { Page::Compare(p) => (self.follow.year, self.data.as_ref().ok().and_then(|d| compare::of_friend(d.get(THEIRS), p)).map(|t| t.1)), _ => (None, None) };
-        let Some(first) = (if self.page == Page::Totals { crate::guest::totals() } else { self.mine().map(|m| m.0) }) else { return (vec![], vec![]) };
+        let Some((first, _)) = self.mine() else { return (vec![], vec![]) };
         let year = year.filter(|y| first.years.contains_key(y) || theirs.as_ref().is_some_and(|t| t.years.contains_key(y)));
         let (a, b) = (first.of(year), theirs.as_ref().map(|t| t.of(year)));
         let at = |c: &str| tripview_core::airports::airport(c).map(|a| (a.lon, a.lat));
-        // A guest has no page to go to.
-        let go = |c: &str| if crate::guest::is() { self.page.clone() } else { Page::Airport(format!("place:{c}")) };
+        let go = |c: &str| Page::Airport(format!("place:{c}"));
         let none = Default::default();
         let (ports, ways) = b.as_ref().map_or((&none, None), |b| (&b.airports, Some(&b.routes)));
         let codes: BTreeSet<&String> = a.airports.keys().chain(ports.keys()).collect();
@@ -44,22 +43,13 @@ impl App_ {
         (pins, routes)
     }
     fn my_link(&self) -> Option<String> { let r = self.data.as_ref().ok()?.get(MINE); r.and_then(|r| r.get("share")).filter(|v| v["over"] != true)?; links::told(r, "share", "link").map(Into::into) }
-    /// All the totals of somebody, for the window before they are shared, and for whoever opens the link.
+    /// All the totals of somebody, for whoever takes them from a link.
     fn totals_card(&self, t: &Totals, look: Look) -> Div {
         let all = t.of(None);
         let mut grid = div().flex().flex_wrap().gap_y_3();
         for (name, value, _) in figures(&all) { grid = grid.child(div().w(relative(1. / 3.)).flex().flex_col().items_center().child(div().text_lg().font_weight(FontWeight::BOLD).child(value)).child(div().text_xs().text_color(look.soft).child(tr(name).to_string()))) }
         card(look).p_4().child(grid)
     }
-    /// The names in it, for the same two.
-    fn names_in(&self, t: &Totals, look: Look) -> Vec<Div> {
-        let all = t.of(None);
-        let words = |n: &Named| n.values().cloned().collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ");
-        let soft = |t: String| div().text_sm().text_color(look.soft).child(t);
-        [("Countries", lands(&all.countries.keys().cloned().collect::<Vec<_>>())), ("Airports", soft(words(&all.airports))), ("Airlines", soft(words(&all.airlines)))].into_iter()
-            .map(|(name, inside)| div().pt_3().child(div().pb_1().text_sm().font_weight(FontWeight::BOLD).child(tr(name).to_string())).child(inside)).collect()
-    }
-
     /// On the user's own statistics, and where they are compared: the button, until there is a link.
     pub(super) fn share_statistics(&mut self, strong: bool, look: Look, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.data.as_ref().ok()?.get(MINE).is_some_and(|r| r.get("share").is_some()) { return None }
@@ -73,14 +63,14 @@ impl App_ {
         self.name.update(cx, |f, cx| f.set(&name, cx));
         self.open_modal(modal::About::Statistics, cx)
     }
-    /// All that will be in the file, before anybody can read it.
+    /// What others will see, before anybody can.
     pub(super) fn statistics_window(&mut self, look: Look, cx: &mut Context<Self>) -> Option<Vec<AnyElement>> {
-        let (t, whole) = self.mine()?;
+        // The link opens the page that is behind this window.
+        let whole = self.data.as_ref().is_ok_and(|d| d.trips.iter().all(|t| t.away.is_none()));
         let soft = |t: &str| div().text_sm().text_color(look.soft).child(t.to_string());
         if !whole { return Some(vec![soft(tr("Some past years are only on your server. Download them from your statistics first.")).into_any_element()]) }
-        let mut out = vec![soft(tr("Anyone with the link can see your totals for each year and the names below, and your routes on a map. Dates, flight numbers, trips and people are not included.")).into_any_element(),
-            self.input(tr("Your name, as friends will see it"), &self.name, look).into_any_element(), div().pt_3().child(self.totals_card(&t, look)).into_any_element()];
-        out.extend(self.names_in(&t, look).into_iter().map(IntoElement::into_any_element));
+        let mut out = vec![soft(tr("Anyone with the link can see this statistics page and its flights, with dates, numbers and planes. Trip names, seat numbers, bookings, notes and people are not included.")).into_any_element(),
+            self.input(tr("Your name, as friends will see it"), &self.name, look).into_any_element()];
         let make = self.pill(Button::Stat("make statistics link".into()), tr("Create link"), true, look, |a, w, cx| {
             let name = a.name.read(cx).text().trim().to_string();
             if name.is_empty() { return a.say_so(tr("Enter your name."), cx) }
@@ -92,7 +82,7 @@ impl App_ {
         Some(out)
     }
     pub(super) fn statistics_link(&mut self, look: Look, cx: &mut Context<Self>) -> Option<Div> {
-        self.link_card(MINE, "share", tr("Your statistics are shared"), tr("Anyone with this link can see your totals for each year. They update after your flights."), tr("My flight statistics").into(), look, cx)
+        self.link_card(MINE, "share", tr("Your statistics are shared"), tr("Anyone with this link can see your statistics page and its flights. It updates after your flights."), tr("My flight statistics").into(), look, cx)
     }
 
     /// Whose the totals behind a link are: in the window of a link (`follow_page.rs`).
@@ -212,21 +202,6 @@ impl App_ {
         let mut last = div().pt_2().flex().flex_col().gap_2();
         if let Some(t) = theirs.updated { last = last.child(div().px_1().text_xs().text_color(look.soft).child(say("Updated {}.", &[&crate::words::by_the_clock(t)]))) }
         let n = out.len(); out.push(self.come(n, last.child(button_rows(None, share.into_iter().chain([stop]).collect()))));
-        out
-    }
-
-    /// What others see who open the link in a browser.
-    pub(super) fn totals_page(&mut self, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(t) = crate::guest::totals() else { return vec![] };
-        let mut out = vec![self.come(0, self.totals_card(&t, look))];
-        if let Some(c) = self.guest_card(tr("Compare in TripView"), look, cx) { out.push(self.come(1, c)) }
-        let names = self.names_in(&t, look);
-        out.push(self.come(2, card(look).p_4().pt_1().children(names)));
-        for (y, one) in t.years.iter().rev() {
-            let line = [count(one.flights as usize, "flight"), distance_words(one.km()), length_in_hours(one.minutes)].join(" · ");
-            let n = out.len(); out.push(self.come(n, card(look).px_4().py_3().flex().items_center().justify_between().child(div().font_weight(FontWeight::BOLD).child(y.to_string())).child(div().text_sm().text_color(look.soft).child(line))));
-        }
-        if let Some(t) = t.updated { let n = out.len(); out.push(self.come(n, div().pt_2().px_1().text_xs().text_color(look.soft).child(say("Updated {}.", &[&crate::words::by_the_clock(t)])))) }
         out
     }
 

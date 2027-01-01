@@ -5,8 +5,8 @@
 use crate::{data::{Data, Trip}, format, weather};
 use jiff::{Timestamp, civil::Date};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
-use tripview_core::{Entry, Record, kinds, parcels};
+use std::collections::{BTreeMap, BTreeSet};
+use tripview_core::{Entry, Record, kinds::{self, ME}, parcels};
 
 /// The short code in a link of Cloudreve is no secret: it has four or five letters, and nobody limits who tries them all. What protects a file is its name, which has to be right too.
 /// So whatever gets a link is a copy with a name nobody can guess, made for that link and deleted with it. The files of the trips themselves never get one: whoever had the link once would know their names for good.
@@ -15,6 +15,8 @@ pub fn secret_name() -> anyhow::Result<String> { Ok(format!("shared/{}.json", (0
 pub const LINKS: &str = "setting:links";
 /// A field for each trip: `{"file", "link"}`, and `over` once it is to end.
 pub const SHARED: &str = "setting:shared";
+/// The private link that writes: `{"id", "link"}` of the way into `changes/`, and `over` once it is to end.
+pub const CHANGES: &str = "setting:changes";
 pub const PAGE: &str = "https://stignarnia.github.io/TripView/";
 
 /// The page that shows what lies under a link. What follows the # stays in the browser: the page's own server never hears it. None: a page on the internet may not read from a server without https.
@@ -64,6 +66,46 @@ pub fn for_others(d: &Data, t: &Trip) -> anyhow::Result<Value> {
     if let Some(v) = d.get(weather::SETTING).and_then(|r| r.get("value")) { tell(weather::SETTING, "value", v)?; }
     let all: Vec<Record> = d.records.values().cloned().collect();
     Ok(serde_json::from_str(&format::write("trips/shared", None, &out.iter().collect::<Vec<_>>(), &format::names(&all))?)?)
+}
+/// The user's flights for their shared statistics, so that the link opens the very page of the app: of each what `kinds.rs` calls `shared`, and of the user only what is counted there, which is class, kind of seat and purpose. Never the seat itself, the name of a trip, a booking, a note or who else was there.
+pub fn flights<'a>(d: &Data, all: impl Iterator<Item = &'a Record>) -> anyhow::Result<Vec<Entry>> {
+    let mut out: BTreeMap<(String, String), Entry> = BTreeMap::new();
+    let mut tell = |id: &str, k: &str, v: &Value| -> anyhow::Result<()> { out.insert((id.into(), k.into()), serde_json::from_value(json!({ "id": id, "field": k, "value": v, "changed": "2000-01-01T00:00:00.000Z-000000-shared" }))?); Ok(()) };
+    let open = |r: &Record| kinds::kind(r.kind()).into_iter().flat_map(|k| k.fields.iter().filter(|f| f.shared)).filter_map(|f| Some((f, r.get(f.key)?.clone()))).collect::<Vec<_>>();
+    for r in all {
+        for (f, v) in open(r) {
+            tell(&r.id, f.key, &v)?;
+            // Of its trip there is only that the user was on it.
+            if f.key == "trip" { if let Some(t) = v.as_str() { tell(t, &format!("people/{ME}"), &json!(true))? } continue }
+            if let (kinds::Type::Of(_), Some(to)) = (f.is, v.as_str().and_then(|i| d.get(i))) { for (f, v) in open(to) { tell(&to.id, f.key, &v)? } }
+        }
+        tell(&r.id, &format!("people/{ME}"), &json!(true))?;
+        for (k, v) in [("cabin", r.text(&format!("people/{ME}/cabin")).map(String::from)), ("seat_type", d.seat_type(r, ME)), ("seat_special", d.seat_is(r, ME).map(|s| crate::seats::kept(&s)))] { if let Some(v) = v { tell(&r.id, &format!("people/{ME}/{k}"), &json!(v))? } }
+        if let Some(p) = d.purpose(r) { tell(&r.id, "purpose", &json!(p))? }
+        for a in answers_of(&r.id, r.text("registration")) { if let Some(v) = d.get(&a).and_then(|a| a.get("answer")) { tell(&a, "answer", v)? } }
+    }
+    Ok(out.into_values().collect())
+}
+/// Its stops, and how old its plane is.
+fn answers_of(flight: &str, tail: Option<&str>) -> Vec<String> { [format!("answer:legs-{}", flight.trim_start_matches("flight:"))].into_iter().chain(tail.map(crate::live::plane_id)).collect() }
+/// Out of the file as it was: the flights of trips that are not on this device. None: it holds no flights yet.
+pub fn flights_of(before: &[u8], trips: &BTreeSet<String>) -> Option<Vec<Entry>> {
+    let all = format::read(before).ok()?.entries;
+    if !all.iter().any(|e| e.record.starts_with("flight:")) { return None }
+    let ours: BTreeSet<&str> = all.iter().filter(|e| e.field == "trip" && e.value.as_str().is_some_and(|t| trips.contains(t))).map(|e| e.record.as_str()).collect();
+    let mut with: BTreeSet<String> = ours.iter().map(|f| f.to_string()).collect();
+    for e in all.iter().filter(|e| ours.contains(e.record.as_str())) {
+        with.extend(e.value.as_str().filter(|_| ["from", "to", "airline", "operator", "trip"].contains(&e.field.as_str())).map(Into::into));
+        with.extend(answers_of(&e.record, e.value.as_str().filter(|_| e.field == "registration")));
+    }
+    Some(all.into_iter().filter(|e| with.contains(&e.record)).collect())
+}
+/// The file of the shared statistics: the totals, which friends compare themselves with, and the flights.
+pub fn statistics(totals: Value, d: &[Entry], more: &[Entry], names: &format::Names) -> anyhow::Result<Value> {
+    // Those of this device last: they are newer.
+    let all: BTreeMap<(&str, &str), &Entry> = more.iter().chain(d).map(|e| ((e.record.as_str(), e.field.as_str()), e)).collect();
+    let mut v: Value = serde_json::from_str(&format::write("common/shared", None, &all.into_values().collect::<Vec<_>>(), names)?)?;
+    v["statistics"] = totals["statistics"].clone(); Ok(v)
 }
 /// Whether it is written again: something in it changed, or, while the trip goes on, an hour is over. Then the page can say that this is still how it is.
 pub fn is_due(before: Option<(u64, i64)>, print: u64, now: Timestamp, t: &Trip, today: Date) -> bool {

@@ -601,9 +601,12 @@ pub(super) fn numbers(c: &Count, look: Look) -> Div {
 }
 /// Buttons that belong together, as a block with straight edges: two beside each other, all equally wide. `first` has a row of its own, and so has the last if it would be alone. Whoever adds a row of buttons takes this.
 pub(super) fn button_rows(first: Option<AnyElement>, rest: Vec<AnyElement>) -> Div {
-    let mut all = div().w_full().flex().flex_col().gap_2();
     // What is for the user alone is not there for a guest (`pill`), and no gap in its place.
-    if crate::guest::is() { return all }
+    if crate::guest::is() { div() } else { rows_for_all(first, rest) }
+}
+/// The same, of buttons that are for guests too (`press_pill`).
+pub(super) fn rows_for_all(first: Option<AnyElement>, rest: Vec<AnyElement>) -> Div {
+    let mut all = div().w_full().flex().flex_col().gap_2();
     let cell = |b: AnyElement| div().flex_1().min_w_0().flex().flex_col().child(b);
     if let Some(b) = first { all = all.child(div().flex().child(cell(b))) }
     let mut rest = rest.into_iter();

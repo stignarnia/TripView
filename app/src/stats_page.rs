@@ -218,15 +218,15 @@ impl App_ {
         if let Some(p) = v.purpose { said.push(tr(&cap(p)).to_string()) }
         if v.from.is_some() || v.to.is_some() { said.push(match (v.from, v.to) { (Some(a), Some(b)) => span(Some(a), Some(b)), (Some(a), _) => say("from {}", &[&date(a)]), (_, Some(b)) => say("until {}", &[&date(b)]), _ => String::new() }) }
         let words = if finer { said.join(" · ") } else { tr("Filters").into() };
-        let mut row = vec![self.pill(Button::Stat("filters".into()), &words, finer, look, |a, _, cx| { a.chosen.sifting = !a.chosen.sifting; a.chosen.picking = None; cx.notify() }, cx)];
+        let mut row = vec![self.press_pill(Button::Stat("filters".into()), &words, finer, look, |a, _, cx| { a.chosen.sifting = !a.chosen.sifting; a.chosen.picking = None; cx.notify() }, cx)];
         let whose = person.to_string();
-        row.push(self.pill(Button::Stat("card".into()), tr("Card to share"), false, look, move |a, w, cx| a.go(Page::Card(whose.clone()), w, cx), cx));
-        if !v.open() { row.push(self.pill(Button::Stat("reset".into()), tr("Reset all"), false, look, |a, w, cx| { a.chosen.picking = None; a.sift(|s| *s = Sieve::default(), w, cx) }, cx)) }
-        let mut share = (person == ME).then(|| self.share_statistics(false, look, cx)).flatten();
+        if !crate::guest::is() { row.push(self.pill(Button::Stat("card".into()), tr("Card to share"), false, look, move |a, w, cx| a.go(Page::Card(whose.clone()), w, cx), cx)); }
+        if !v.open() { row.push(self.press_pill(Button::Stat("reset".into()), tr("Reset all"), false, look, |a, w, cx| { a.chosen.picking = None; a.sift(|s| *s = Sieve::default(), w, cx) }, cx)) }
+        let mut share = (person == ME && !crate::guest::is()).then(|| self.share_statistics(false, look, cx)).flatten();
         // Two rows of two, or one that is whole.
         let first = if (row.len() + usize::from(share.is_some())) % 2 == 1 { share.take() } else { None };
         row.extend(share);
-        let mut out = vec![years, button_rows(None, row)];
+        let mut out = vec![years, rows_for_all(None, row)];
         if let Some(f) = first { out.push(button_rows(Some(f), vec![])) }
         if self.chosen.sifting {
             let why = self.choice(vec![("Every purpose", v.purpose.is_none()), ("Leisure", v.purpose == Some("leisure")), ("Business", v.purpose == Some("business")), ("Other", v.purpose == Some("other"))], look, |a, i, w, cx| a.sift(|s| s.purpose = [None, Some("leisure"), Some("business"), Some("other")][i], w, cx), cx);
@@ -234,7 +234,7 @@ impl App_ {
             for (first, name, day) in [(true, "From", v.from), (false, "To", v.to)] {
                 let on = self.chosen.picking.is_some_and(|p| p.0 == first);
                 let month = day.or(if first { s.all_years.last().map(|y| Date::constant(*y, 1, 1)) } else { None }).unwrap_or(self.today).first_of_month();
-                ends.push(div().flex_1().child(div().px_1().pb_1().text_xs().text_color(look.soft).child(tr(name).to_string())).child(self.pill(Button::Stat(name.into()), &day.map_or(tr("Any day").into(), date), on, look, move |a, _, cx| { a.chosen.picking = if on { None } else { Some((first, month)) }; cx.notify() }, cx)));
+                ends.push(div().flex_1().child(div().px_1().pb_1().text_xs().text_color(look.soft).child(tr(name).to_string())).child(self.press_pill(Button::Stat(name.into()), &day.map_or(tr("Any day").into(), date), on, look, move |a, _, cx| { a.chosen.picking = if on { None } else { Some((first, month)) }; cx.notify() }, cx)));
             }
             let mut box_ = card(look).flex().flex_col().gap_3().child(why).child(div().flex().gap_2().children(ends));
             if let Some((first, month)) = self.chosen.picking { box_ = box_.child(self.picker(first, month, if first { v.from } else { v.to }, look, cx)) }
@@ -332,10 +332,11 @@ impl App_ {
         if s.all_years.is_empty() { if let Some(y) = self.years_away(look, cx) { return vec![self.come(0, y)] } return vec![self.come(0, card(look).text_color(look.soft).child(tr("No flights yet.")))] }
         let mut out = vec![];
         if let Some(y) = self.years_away(look, cx) { out.push(self.come(0, y)) }
+        if crate::guest::is() && let Some(c) = self.guest_card(tr("Compare in TripView"), look, cx) { out.push(self.come(7, c)) }
         for (i, e) in self.sieve(person, &s, look, cx).into_iter().enumerate() { out.push(self.come(i, e)) }
         if person == ME && let Some(c) = self.statistics_link(look, cx) { out.push(self.come(2, c)) }
         if s.flights.is_empty() {
-            let reset = self.pill(Button::Stat("again".into()), tr("Reset all"), true, look, |a, w, cx| a.sift(|s| *s = Sieve::default(), w, cx), cx);
+            let reset = self.press_pill(Button::Stat("again".into()), tr("Reset all"), true, look, |a, w, cx| a.sift(|s| *s = Sieve::default(), w, cx), cx);
             out.push(self.come(3, card(look).p_4().flex().flex_col().items_center().gap_3().child(div().text_color(look.soft).child(tr("No flight fits these filters."))).child(reset)));
             return out;
         }
@@ -475,6 +476,7 @@ impl App_ {
             let worst = s.worst.as_ref().map(|w| self.peak("late", "The worst delay", w, length(w.much as u64), late_colour(99, look), look, cx));
             block(self, tr("Delays").into(), div().child(Self::figures(head)).child(parts).children(worst).child(div().px_1().pt_2().text_xs().text_color(look.soft).child(say("Arrivals 15+ minutes late. Data for {} of {} flights.", &[&known.to_string(), &s.flights.len().to_string()]))));
         }
+        if let Some(t) = crate::guest::updated() { let n = out.len(); out.push(self.come(n, div().pt_2().px_1().text_xs().text_color(look.soft).child(say("Updated {}.", &[&crate::words::by_the_clock(t)])))) }
         out
     }
 

@@ -29,6 +29,7 @@ pub struct Spot { pub base: String, pub parcel: String, pub device: Option<Strin
 fn is_name(s: &str) -> bool { !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') }
 fn is_time(p: &str) -> bool { p == NOW || parcels::is_year(p) }
 pub fn path(base: &str, device: Option<&str>) -> String { match device { Some(d) => format!("{base}.{d}.json"), None => format!("{base}.json") } }
+pub fn is_setting(id: &str) -> bool { id.starts_with("setting:") || id.starts_with("budget:") }
 /// None: it is not one of ours, or the list.
 pub fn read_path(path: &str) -> Option<Spot> {
     let (folder, file) = path.split_once('/')?;

@@ -31,7 +31,11 @@ const EXISTS: i64 = 40004;
 const NO_PATH: i64 = 40016;
 const NOT_THERE: i64 = 40044;
 const LOCKED: i64 = 40073;
+pub const NO_ASSISTANTS: &str = "Not available on this server. AI assistants require the Dvorinka edition of Cloudreve.";
 const STALE: i64 = 40076;
+const BUSY: i64 = 40090;
+/// How many seconds a file has to stay empty to be nobody's.
+const ABANDONED: u64 = 10;
 const SEVERAL: i64 = 40081;
 /// Its database: with SQLite that is mostly another write at the same moment.
 const DATABASE: i64 = 50001;
@@ -42,7 +46,7 @@ pub struct App { pub id: String, pub secret: String }
 struct Tokens { access: String, until: Instant, refresh: String, /** Not in the keyring yet. */ fresh: bool }
 /// The key of an assistant, without its secret.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Token { pub id: String, pub made: jiff::Timestamp }
+pub struct Token { /** It can leave changes too. */ pub write: bool, pub id: String, pub made: jiff::Timestamp }
 pub struct Cloud { client: Client, base: Url, app: App, tokens: Mutex<Tokens>, /** So that the server does not tell us of our own changes. */ me: String }
 
 /// Something the server did not do: its own number for it, if it said one.
@@ -61,6 +65,7 @@ pub(crate) fn base64(b: &[u8]) -> String {
 fn with(mut url: Url, words: &[(&str, &str)]) -> Url { if !words.is_empty() { url.query_pairs_mut().extend_pairs(words); } url }
 #[cfg(not(target_family = "wasm"))]
 fn form(words: &[(&str, &str)]) -> String { with("http://x/".parse().expect("an address"), words).query().unwrap_or_default().to_string() }
+use crate::changes::FOLDER as FOLDER_OF_CHANGES;
 fn at(path: &str) -> String { if path == "." { FOLDER.into() } else { format!("{FOLDER}/{path}") } }
 
 impl Cloud {
@@ -163,10 +168,21 @@ impl Cloud {
     async fn make(&self, path: &str) -> Result<Option<String>, Problem> {
         match self.tell(Method::POST, "file/create", json!({ "uri": at(path), "type": "file", "err_on_conflict": true })).await { Ok(v) => Ok(Some(v["primary_entity"].as_str().ok_or(no(STRANGE))?.into())), Err(r) if r.code == EXISTS || r.code == LOCKED => Ok(None), Err(r) => Err(r.into()) }
     }
-    /// See `Server::write_over`. Without a version Cloudreve would write over whatever is there, so a new file is made first, empty.
+    /// See `Server::write_over`. The same for every Cloudreve (tried with 4.20.0 of cloudreve/cloudreve, 4.23.30 and 4.23.32 of Dvorinka's):
+    /// a file with something in it is replaced only in the version we know. A new one is made first, empty, which only one device can do, and that one fills it without naming a version: from 4.23.32 on, an empty file has none to name.
     pub async fn write_over(&self, path: &str, bytes: Vec<u8>, from: Option<&str>) -> Result<Option<Option<String>>, Problem> {
-        let made; let from = match from { Some(f) => f, None => { let Some(m) = self.make(path).await? else { return Ok(None) }; made = m; &made } };
-        match self.put(path, &bytes, Some(from)).await { Ok(t) => Ok(Some(t)), Err(r) if r.code == STALE || r.code == LOCKED => Ok(None), Err(r) => Err(r.into()) }
+        if from.is_none() && self.make(path).await?.is_none() && !(self.take_away_empty(path).await? && self.make(path).await?.is_some()) { return Ok(None) }
+        match self.put(path, &bytes, from).await { Ok(t) => Ok(Some(t)), Err(r) if r.code == STALE || r.code == LOCKED => Ok(None), Err(r) => Err(r.into()) }
+    }
+    /// A file is empty between being made and being filled, which takes an instant. One that stays so was left by a device that stopped in between.
+    async fn take_away_empty(&self, path: &str) -> Result<bool, Problem> {
+        let (folder, name) = path.rsplit_once('/').unwrap_or((".", path)); let mut first = None;
+        for n in 0..=ABANDONED {
+            if n > 0 { tokio::time::sleep(Duration::from_secs(1)).await }
+            let Some(f) = self.list(folder).await?.unwrap_or_default().into_iter().find(|f| f.name == name && f.size == Some(0)) else { return Ok(false) };
+            if first.get_or_insert_with(|| f.tag.clone()) != &f.tag { return Ok(false) }
+        }
+        self.remove(path).await?; Ok(true)
     }
     pub async fn claim(&self, path: &str, bytes: Vec<u8>) -> Result<bool, Problem> { Ok(self.write_over(path, bytes, None).await?.is_some()) }
     pub async fn make_folder(&self, folder: &str) -> Result<(), Problem> { self.tell(Method::POST, "file/create", json!({ "uri": if folder.is_empty() { FOLDER.into() } else { at(folder) }, "type": "folder", "err_on_conflict": false })).await?; Ok(()) }
@@ -187,17 +203,43 @@ impl Cloud {
     }
     /// The keys that let an assistant read the trips. Only the Cloudreve of github.com/Dvorinka/cloudreve has them.
     pub async fn tokens(&self) -> Result<Vec<Token>, Problem> {
-        let none = || no("This Cloudreve server does not support AI assistants. They require the Dvorinka edition.");
+        let none = || no(NO_ASSISTANTS);
         let v = match self.ask(Method::GET, "user/mcp/token", &[], None).await { Ok(v) => v, Err(r) if r.code == 404 || r.why.0 == STRANGE => return Err(none()), Err(r) => return Err(r.into()) };
         let ours = |t: &&Value| t["roots"].as_array().is_some_and(|r| !r.is_empty() && r.iter().all(|r| r.as_str().is_some_and(|r| r.starts_with(FOLDER))));
-        Ok(v.as_array().ok_or_else(none)?.iter().filter(ours).filter_map(|t| Some(Token { id: t["id"].as_str()?.into(), made: t["created_at"].as_str()?.parse().ok()? })).collect())
+        Ok(v.as_array().ok_or_else(none)?.iter().filter(ours).filter_map(|t| Some(Token { write: t["scopes"].as_array().is_none_or(|s| s.is_empty() || s.iter().any(|s| s == "Files.Write")), id: t["id"].as_str()?.into(), made: t["created_at"].as_str()?.parse().ok()? })).collect())
     }
     /// It reads the trips and what belongs to them, and nothing else: the settings hold the keys of the services. It is good until it is taken back.
-    pub async fn make_token(&self) -> Result<String, Problem> {
-        let v = self.tell(Method::POST, "user/mcp/token", json!({ "ttl_seconds": 0, "scopes": ["Files.Read"], "roots": [at("trips"), at("common"), at("files")] })).await?;
+    /// `write`: it can also leave changes in `changes/`, which the app then does (`changes.rs`). Cloudreve has one right for all folders of a key, so it could write over the other files as well: the app puts back what it holds.
+    pub async fn make_token(&self, write: bool) -> Result<String, Problem> {
+        let mut roots = vec![at("trips"), at("common"), at("files")];
+        if write { self.make_folder(FOLDER_OF_CHANGES).await?; roots.push(at(FOLDER_OF_CHANGES)) }
+        let v = self.tell(Method::POST, "user/mcp/token", json!({ "ttl_seconds": 0, "scopes": [if write { "Files.Write" } else { "Files.Read" }], "roots": roots })).await?;
         v["access_token"].as_str().map(Into::into).ok_or(no(STRANGE))
     }
     pub async fn drop_token(&self, id: &str) -> Result<(), Problem> { self.ask(Method::DELETE, &format!("user/mcp/token/{id}"), &[], None).await?; Ok(()) }
+
+    /// A way in for programs that cannot sign in: whoever has the address can leave a file in `changes/`, and can see and change nothing. The id of the share, to end it with, and the address, to which the name of the file is added.
+    /// The short id in it can be guessed, the password cannot.
+    pub async fn open_changes(&self) -> Result<(String, String), Problem> {
+        let none = || no("This Cloudreve server does not accept files without signing in. This requires the Dvorinka edition.");
+        self.make_folder(FOLDER_OF_CHANGES).await?;
+        let password = hex(&random::<16>()?);
+        let v = self.tell(Method::PUT, "share", json!({ "uri": at(FOLDER_OF_CHANGES), "is_private": true, "password": password, "upload_only": true, "hide_readme": true })).await?;
+        let id = v.as_str().and_then(|l| l.split("/s/").nth(1)?.split('/').next()).filter(|i| !i.is_empty()).ok_or(no(STRANGE))?.to_string();
+        let into = |name: &str| Ok::<_, Problem>(with(self.api("file/content")?, &[("uri", &format!("cloudreve://{id}:{password}@share/{name}"))]));
+        // Another edition of Cloudreve makes a share that only reads: better to know now.
+        let name = format!("tripview-test-{}", hex(&random::<8>()?));
+        let tried = async {
+            let put = said(self.send(self.client.put(into(&name)?).header("Content-Type", "application/octet-stream").body("{}")).await?).await?;
+            let list = self.client.get(with(self.api("file")?, &[("uri", &format!("cloudreve://{id}:{password}@share")), ("page_size", "50")]));
+            let seen = said(self.send(list).await?).await?;
+            if put["code"] == 0 && !seen["data"]["files"].as_array().is_some_and(|f| !f.is_empty()) { Ok(()) } else { Err(none()) }
+        }.await;
+        self.remove(&format!("{FOLDER_OF_CHANGES}/{name}")).await?;
+        if let Err(e) = tried { self.close_changes(&id).await?; return Err(e) }
+        Ok((id.clone(), into("")?.into()))
+    }
+    pub async fn close_changes(&self, id: &str) -> Result<(), Problem> { match self.ask(Method::DELETE, &format!("share/{id}"), &[], None).await { Ok(_) => Ok(()), Err(r) if r.code == 404 || r.code == NOT_THERE => Ok(()), Err(r) => Err(r.into()) } }
 
     /// Listens for what other devices change, and says each time that there is something. `heard(true)`: it listens now, for the first time. Ends when the connection does.
     #[cfg(target_family = "wasm")]
@@ -238,7 +280,10 @@ fn refusal(b: &[u8]) -> Option<Value> { if b.len() > 4096 { return None } serde_
 async fn said(answer: reqwest::Response) -> Result<Value, Problem> {
     let status = answer.status();
     let bytes = answer.bytes().await.map_err(lost)?;
-    serde_json::from_slice(&bytes).map_err(|_| if status.is_server_error() { Problem("Could not reach the server.", status.to_string()) } else { no(STRANGE) })
+    let v: Result<Value, _> = serde_json::from_slice(&bytes);
+    // It writes this one answer differently from all others.
+    if v.as_ref().is_ok_and(|v| v["Code"] == BUSY || v["code"] == BUSY) { return Err(no("Too many requests to the server. Try again later.")) }
+    v.map_err(|_| if status.is_server_error() { Problem("Could not reach the server.", status.to_string()) } else { no(STRANGE) })
 }
 fn words(v: &Value) -> String { ["msg", "error"].iter().find_map(|k| v[k].as_str().filter(|t| !t.is_empty())).unwrap_or_default().into() }
 /// How long a key is good, less a minute for the way.
@@ -342,7 +387,7 @@ mod tests {
                 let back = with(q["redirect_uri"].as_str().unwrap().parse().unwrap(), &[("code", r["data"]["code"].as_str().unwrap()), ("state", q["state"].as_str().unwrap())]); assert_eq!(c.get(back).send().await.unwrap().text().await.unwrap().contains("Done"), true);
             }); } };
             let a = sign_in(base.clone(), app.clone(), "Done".into(), agree(s("admin"), base.clone())).await.unwrap();
-            let wrong = sign_in(base.clone(), App { secret: "no".into(), ..app.clone() }, "Done".into(), agree(s("admin"), base.clone())).await.err().unwrap(); assert!(wrong.0.starts_with("Cloudreve did not let"), "{wrong:?}");
+            let wrong = sign_in(base.clone(), App { secret: "no".into(), ..app.clone() }, "Done".into(), agree(s("admin"), base.clone())).await.err().unwrap(); assert!(wrong.0.starts_with("Sign-in failed"), "{wrong:?}");
             let refresh = a.fresh().await.unwrap(); assert!(a.fresh().await.is_none());
             // The next start: only what was in the keyring.
             let b = Arc::new(Cloud::new(base.clone(), app.clone(), &refresh).unwrap());
@@ -358,13 +403,23 @@ mod tests {
             let l = b.list("trips").await.unwrap().unwrap(); let f = l.iter().find(|f| f.name == "now-1.json").unwrap(); assert_eq!((f.tag.as_ref(), f.size), (Some(&t1), Some(3)));
             let t2 = b.write_over("trips/now-1.json", b"two!".to_vec(), Some(&t1)).await.unwrap().unwrap().unwrap(); assert!(t1 != t2 && a.write_over("trips/now-1.json", b"late".to_vec(), Some(&t1)).await.unwrap().is_none());
             assert_eq!(a.read("trips/now-1.json").await.unwrap().unwrap(), b"two!");
+            // One that a device left empty is taken over, one that is being filled is not, and of several at once one is first.
+            a.make("trips/left.json").await.unwrap().unwrap(); assert!(b.write_over("trips/left.json", b"x".to_vec(), None).await.unwrap().is_some()); assert_eq!(a.read("trips/left.json").await.unwrap().unwrap(), b"x");
+            a.make("trips/soon.json").await.unwrap().unwrap(); let (r, _) = tokio::join!(b.write_over("trips/soon.json", b"b".to_vec(), None), async { tokio::time::sleep(Duration::from_secs(1)).await; a.put("trips/soon.json", b"a", None).await.ok() }); assert!(r.unwrap().is_none()); assert_eq!(a.read("trips/soon.json").await.unwrap().unwrap(), b"a");
+            for n in 0..5 { let p = format!("trips/race{n}.json"); let (x, y) = tokio::join!(a.write_over(&p, b"a".to_vec(), None), b.write_over(&p, b"b".to_vec(), None)); let (x, y) = (x.unwrap().is_some(), y.unwrap().is_some()); assert!(x != y); assert_eq!(a.read(&p).await.unwrap().unwrap(), if x { b"a" } else { b"b" }); }
             // More than one page, and a paper of some size.
             let big = vec![7u8; 6_000_000]; a.write("files/big", big.clone()).await.unwrap(); assert!(b.read("files/big").await.unwrap().unwrap() == big); a.remove("files/big").await.unwrap(); assert_eq!(a.read("files/big").await.unwrap(), None);
             // Links and assistants.
             let l = a.link(&["trips/now-1.json".into(), "trips/own.json".into()]).await.unwrap(); assert!(l[0].ends_with("/now-1.json") && l[1].ends_with("/own.json")); assert_eq!(a.link(&["trips/now-1.json".into()]).await.unwrap()[0], l[0]);
             let open = |l: String| { let base = base.clone(); async move { let u: Url = l.parse().unwrap(); client(&base, Duration::from_secs(60), false).unwrap().get(base.join(u.path().trim_start_matches('/')).unwrap()).send().await.unwrap().status().as_u16() } };
             assert_eq!(open(l[0].clone()).await, 302); a.unlink(&l[0]).await.unwrap(); a.unlink(&l[0]).await.unwrap(); assert_eq!((open(l[0].clone()).await, open(l[1].clone()).await), (404, 302));
-            let n = a.tokens().await.unwrap().len(); assert!(a.make_token().await.unwrap().len() > 100); let all = a.tokens().await.unwrap(); assert_eq!(all.len(), n + 1); for t in all { a.drop_token(&t.id).await.unwrap() } assert!(a.tokens().await.unwrap().is_empty());
+            let before = a.tokens().await.unwrap(); let writing = |t: &[Token]| t.iter().filter(|t| t.write).count(); for write in [false, true] { assert!(a.make_token(write).await.unwrap().len() > 100) } let all = a.tokens().await.unwrap(); assert_eq!((all.len(), writing(&all)), (before.len() + 2, writing(&before) + 1));
+            // The link that writes: in goes a file, and nothing comes out.
+            let (id, link) = a.open_changes().await.unwrap(); assert_eq!(a.list("changes").await.unwrap().unwrap().iter().filter(|f| f.name.starts_with("tripview-test")).count(), 0);
+            let c = client(&base, Duration::from_secs(60), false).unwrap(); let put = |l: String| { let c = c.clone(); async move { said(c.put(l).header("Content-Type", "application/octet-stream").body("{\"changes\":[]}").send().await.unwrap()).await.ok().and_then(|v| v["code"].as_i64()) } };
+            assert_eq!(put(format!("{link}one.json")).await, Some(0)); assert_eq!(a.read("changes/one.json").await.unwrap().unwrap(), b"{\"changes\":[]}"); assert_ne!(put(link.replace("%40share", "x%40share") + "two.json").await, Some(0));
+            a.close_changes(&id).await.unwrap(); a.close_changes(&id).await.unwrap(); /* To one that is gone it says 500, with nothing in it. */ assert_ne!(put(format!("{link}three.json")).await, Some(0)); a.remove("changes/one.json").await.unwrap(); assert!(a.list("changes").await.unwrap().unwrap().is_empty());
+            let all = a.tokens().await.unwrap(); for t in all { a.drop_token(&t.id).await.unwrap() } assert!(a.tokens().await.unwrap().is_empty());
             // A key that is refused is renewed once, and who was thrown out hears it in clear words.
             b.tokens.lock().await.access = "eyJhbGciOiJIUzI1NiJ9.e30.x".into(); assert!(b.list("trips").await.unwrap().is_some());
             let out = Cloud::new(base.clone(), app, "nonsense").unwrap(); assert_eq!(out.list("trips").await.unwrap_err().0, ENDED);

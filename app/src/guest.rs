@@ -17,13 +17,13 @@ fn trip_in(file: &[u8]) -> Result<String> {
     v["trip"]["id"].as_str().filter(|_| v["updated"].is_string()).map(Into::into).context("not a shared trip")
 }
 pub fn trip() -> Option<String> { trip_in(GIVEN.lock().unwrap().as_deref()?).ok() }
-/// Statistics were shared, and no trip.
+/// Statistics were shared, and no trip: then the guest opens that page, as it is in the app.
 pub fn totals() -> Option<crate::compare::Totals> { crate::compare::read(GIVEN.lock().unwrap().as_deref()?).ok() }
 pub fn updated() -> Option<Timestamp> { serde_json::from_slice::<Value>(GIVEN.lock().unwrap().as_deref()?).ok()?["updated"].as_str()?.parse().ok() }
 /// Only in memory: nothing of it stays with the guest.
 pub fn store() -> Result<Store> {
     let mut s = Store::in_memory()?;
-    if totals().is_none() && let Some(f) = GIVEN.lock().unwrap().as_deref() { s.merge(&crate::format::read(f)?.entries)?; }
+    if let Some(f) = GIVEN.lock().unwrap().as_deref() { s.merge(&crate::format::read(f)?.entries)?; }
     Ok(s)
 }
 /// What opens TripView with the trip on this page. Only in a browser; `TRIP_FOLLOW` stands for it on the PC, to look at the button.

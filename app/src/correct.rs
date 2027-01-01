@@ -261,8 +261,7 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
         }
         // It is another flight than the one that was asked about.
         let other = is("number") || is("from") || is("to") || moved != 0;
-        if other { out.extend(live::SERVICES.iter().map(|s| live::answer_id(id, s)).chain([crate::legs::id(id)]).filter(|a| d.get(a).is_some()).map(Step::Delete)) }
-        if other || is("registration") { let track = track::id(id); if d.get(&track).is_some() { out.push(Step::Delete(track)) } }
+        another(d, id, other, is("registration"), &mut out);
     }
     if let Some(trip) = own.text("trip") {
         let span = |m: Option<Moment>| m.map(|m| m.local.date());
@@ -278,6 +277,14 @@ pub fn steps(d: &Data, own: &Record, all: &[Entry], today: Date) -> Result<Resul
     }
     Ok(Ok(out))
 }
+
+/// What services said of a flight that is now another one, or has another plane.
+pub(crate) fn another(d: &Data, id: &str, other: bool, plane: bool, out: &mut Vec<Step>) {
+    if other { out.extend(live::SERVICES.iter().map(|s| live::answer_id(id, s)).chain([crate::legs::id(id)]).filter(|a| d.get(a).is_some()).map(Step::Delete)) }
+    if other || plane { let track = track::id(id); if d.get(&track).is_some() { out.push(Step::Delete(track)) } }
+}
+/// The few words a field takes, where it is not free.
+pub(crate) fn one_of(key: &str) -> Option<&'static [&'static str]> { picks(key.rsplit('/').next().unwrap_or(key)) }
 
 /// The company of that name or code, or a new one.
 fn company(d: &Data, kind: &str, text: &str, out: &mut Vec<Step>) -> Result<Value> {

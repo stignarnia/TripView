@@ -69,7 +69,7 @@ A page for each airport in the world: its departures and arrivals, how late thin
 - Each person has their own trips, seats, loyalty numbers and documents.
 - Look back at the trips you took together.
 - Add a trip that a friend shares by link: gates, times and delays keep themselves up to date, and you can put yourself on it too. Stop whenever you like, and the trip stays.
-- Compare yourself with friends who use TripView too: countries, distance, hours in the air. Each of you shares a link with only your totals, and can take it back.
+- Compare yourself with friends who use TripView too: countries, distance, hours in the air. Each of you shares a link to your statistics, which opens the very page you see yourself, and can take it back.
 
 ### Your travel history
 
@@ -81,7 +81,7 @@ What a flight service answers is shown only where you have said nothing. Whateve
 
 ### Ask an assistant
 
-With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assistant of your choice can read your trips and answer questions about them, on your phone too. The settings make the key for it, which can only read, and take it back. With Google Drive, connect the assistant to your Drive in its own settings: it may then see your other files there too, and you disconnect it in the same place. Either way, TripView's settings and your service keys stay closed to it. What it reads goes to the assistant you connect.
+With [Cloudreve](https://github.com/Dvorinka/cloudreve) as your server, an assistant of your choice can read your trips and answer questions about them, on your phone too, and, if you let it, add and change them: TripView tells you what was changed. The settings make a key for it, one that only reads or one that also edits, and take it back. This needs the Cloudreve of that link; the official one has no assistants. With Google Drive, connect the assistant to your Drive in its own settings: it may then see your other files there too, and you disconnect it in the same place. Either way, TripView's settings and your service keys stay closed to it. What it reads goes to the assistant you connect.
 
 ### Share a trip
 
@@ -89,7 +89,7 @@ One press makes a link to send with any app. Whoever opens it sees the trip on a
 
 ### Make your own view
 
-Your trips are plain files that any program can read: a widget, a script, a web page. [FORMAT.md](FORMAT.md) tells how, and how a program gets in.
+Your trips are plain files that any program can read: a widget, a script, a web page. [FORMAT.md](FORMAT.md) tells how, how a program gets in, and how it changes something.
 
 ## Your data stays yours
 

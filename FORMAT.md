@@ -2,9 +2,19 @@
 
 TripView keeps your trips as plain JSON files on your own server. The same files are in the zip that **Settings → Export and import** makes.
 Read them with whatever you like, and make your own view of your trips: a widget, a script, a web page, an assistant.
-Nothing in them has to be worked out from TripView's code. This page describes version **2** of the format.
+Nothing in them has to be worked out from TripView's code. This page describes version **2** of the format. TripView keeps a copy of it on the server, in `common/FORMAT.md`.
 
-**Only read them.** Change trips in the app: a program that writes here can damage what your devices agree on.
+## If you are an assistant
+
+You are here to help with the trips, so answer about those and not about the server.
+
+- All paths on this page are inside `cloudreve://my/TripView/`: the list of trips is `cloudreve://my/TripView/common/trips.json`. Your key opens `trips/`, `common/` and `files/`, and `changes/` if it can write. Everything above these folders is refused, so do not list it.
+- Begin with `read_text` on `common/trips.json`. Then read only the trips you need, each at the path in its `file`.
+- `person:me` is the user you are talking to. Of a field, show its `value`. Leave out what is under `deleted`.
+- Times are those of the clock at that place. Say so where two places differ.
+- **To change something, write a new file into `changes/`** ([how](#changing-something)). Never write, rename or delete anything in the other folders. Ask the user before you change or delete something.
+
+**Only read the files.** To change something, leave a file in [`changes/`](#changing-something): a program that writes into the other files can damage what your devices agree on.
 
 ## Where to find what
 
@@ -20,6 +30,7 @@ Nothing in them has to be worked out from TripView's code. This page describes v
 | `settings/settings` | Settings, **and the keys of the flight services**: never give this one away |
 | `files/<hash>` | Documents, pictures, flight tracks and airport floors, as they are |
 | `shared/` | What is open to whoever has its link: trips shared with other people, in the format of `trips/` but only with what others may see, and when it was `updated`, [shared statistics](#shared-statistics), and, while there is a private link, a list and a copy of each trip for it |
+| `changes/` | Where programs leave [what they want changed](#changing-something). TripView does it and takes the file away |
 | `taken/` | Notes of the devices to each other. Of no interest |
 
 The names end in `.json`. In the name of a trip's file, `now` means that the trip is under way, to come, or ended no more than 7 days ago. After that the year stands there: `trips/2030-8f3a….json`. So a file changes its name once: go by the list, or by the `id`.
@@ -50,9 +61,42 @@ On WebDAV, `file` is what the names of the trip's files begin with.
 ## How to get in
 
 - **A program that can sign in** reads the folder over WebDAV, or over the API of Cloudreve.
-- **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → AI assistants** gives the address and a key that can only read, and does not open `settings/`.
-- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Private link** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
+- **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → AI assistants** gives the address and a key, which can only read or write too, and never opens `settings/`. Tell it to read `common/FORMAT.md` first.
+- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Links for other apps → Read only** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
   Whoever has that link reads everything, booking codes too, until you take it back.
+- **To change something without signing in** there is a second link there, **Edit only**, which only takes files for [`changes/`](#changing-something) and shows nothing.
+
+## Changing something
+
+Put a file of your own, with a name nobody had before that ends in `.json`, into `changes/`:
+
+```json
+{
+  "changes": [
+    { "id": "trip:rome-2030", "name": "Rome" },
+    { "id": "flight:rome-out", "trip": "trip:rome-2030", "number": "AZ 2011", "airline": "company:AZ", "from": "place:LIN", "to": "place:FCO",
+      "departs": "2030-05-02T09:00:00", "arrives": "2030-05-02T10:10:00", "people/person:me/seat": "12A" },
+    { "id": "stay:rome", "trip": "trip:rome-2030", "name": "Hotel Roma", "arrives": "2030-05-02", "departs": "2030-05-05", "note": "Late check-in" }
+  ]
+}
+```
+
+- Each thing has its `id` and only the fields that are to change. `null` empties a field. `"deleted": true` deletes the thing, and a trip with all that is in it.
+- **A new thing** gets an `id` you make up: its kind, a colon, and letters, digits, `-` or `_`. A trip, person, place or company needs a `name`. What is in a trip needs its `trip` and when it begins.
+- Fields and what they take are in [the table](#all-fields). A time is as it stands on the ticket, or `{"local": "…", "zone": "Europe/Rome"}`; a day alone where the hour is not known. Without a `zone` it is that of the place.
+- Airports are `place:` and their three letters, airlines `company:` and their two: these need not be made.
+- Who is not said to be on a new thing (`"people/person:me": true`) is taken to be everyone on its trip. The days of the trip grow by themselves.
+- All of a file is done, or nothing of it. At most 300 things and 256 KB.
+
+TripView does it the next time it runs on any device, tells the user, who can undo it, and takes the file away. If something is wrong, `<name>.refused.json` lies there instead for a day, with the reason in `why`. A trip of a past year is changed by a device that has that year.
+
+With the **Edit only** link, add the name of the file to the end of the link and send the file there:
+
+```sh
+curl -X PUT -H 'Content-Type: application/octet-stream' --data-binary @rome.json '<link>rome-8f3a.json'
+```
+
+A web page cannot do that from a browser, for Cloudreve does not let other pages send it files.
 
 ## A trip
 
@@ -103,11 +147,31 @@ A `value` that is `null` is empty: show nothing.
 - `booking` is the `id` of one in `bookings`.
 - What can be worked out is not in the files: durations, nights, distances, countdowns, what is next.
 
-All kinds with all their fields are in [`core/src/kinds.rs`](core/src/kinds.rs).
+## All fields
+
+What is not said to be something else is a text. **day** is `2030-03-01`, **time** is as above, **money** is `{"amount": 120, "currency": "EUR"}`. Travellers are `people/<person>`: `true`, and documents `files/<document>`: `true`.
+
+| Kind | Fields |
+|---|---|
+| `trip` | `name`, `owner` (id of a person), `start` (day), `end` (day), `destination` (id of a place), `purpose` (leisure / business / other), `note`, `cover` (id of a file) |
+| `flight` | `number`, `airline` (id of a company), `operator` (id of a company), `codeshare`, `status`, `cancelled` (true / false), `from` (id of a place), `from_terminal`, `from_gate`, `check_in`, `boarding` (time), `departs` (time), `departs_expected` (time), `departed` (time), `took_off` (time), `to` (id of a place), `to_terminal`, `to_gate`, `belt`, `arrives` (time), `arrives_expected` (time), `landed` (time), `arrived` (time), `purpose` (leisure / business / other), `aircraft`, `registration`, `picture` (id of a file), `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `train` | `service`, `number`, `company` (id of a company), `status`, `cancelled` (true / false), `from` (id of a place), `from_platform`, `departs` (time), `departs_expected` (time), `departed` (time), `to` (id of a place), `to_platform`, `arrives` (time), `arrives_expected` (time), `arrived` (time), `coach`, `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `bus` | `service`, `number`, `company` (id of a company), `status`, `cancelled` (true / false), `from` (id of a place), `from_platform`, `departs` (time), `departs_expected` (time), `departed` (time), `to` (id of a place), `to_platform`, `arrives` (time), `arrives_expected` (time), `arrived` (time), `coach`, `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `ferry` | `service`, `number`, `company` (id of a company), `status`, `cancelled` (true / false), `from` (id of a place), `from_platform`, `departs` (time), `departs_expected` (time), `departed` (time), `to` (id of a place), `to_platform`, `arrives` (time), `arrives_expected` (time), `arrived` (time), `coach`, `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `transfer` | `service`, `number`, `company` (id of a company), `status`, `cancelled` (true / false), `from` (id of a place), `from_platform`, `departs` (time), `departs_expected` (time), `departed` (time), `to` (id of a place), `to_platform`, `arrives` (time), `arrives_expected` (time), `arrived` (time), `coach`, `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `car` | `company` (id of a company), `car_type`, `details`, `cancelled` (true / false), `from` (id of a place), `departs` (time), `to` (id of a place), `arrives` (time), `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `stay` | `name`, `place` (id of a place), `arrives` (time), `departs` (time), `cancelled` (true / false), `room`, `room_type`, `rooms` (number), `guests` (number), `door`, `wifi`, `phone`, `website` (link), `summary`, `about`, `stars` (number), `score` (number), `reviews` (number), `picture` (id of a file), `booking` (id of a booking), `note`, `trip` (id of a trip) |
+| `activity` | `name`, `type`, `place` (id of a place), `arrives` (time), `departs` (time), `phone`, `website` (link), `cancelled` (true / false), `booking` (id of a booking), `note`, `picture` (id of a file), `trip` (id of a trip) |
+| `note` | `name`, `note`, `arrives` (time), `place` (id of a place), `trip` (id of a trip) |
+| `booking` | `code`, `reference`, `booked` (day), `cancelled` (true / false), `site` (id of a company), `phone`, `price` (money), `payment`, `policies`, `note` |
+| `company` | `name`, `code`, `phone`, `website` (link), `logo` (id of a file), `note` |
+| `person` | `name`, `first`, `last`, `relation`, `picture` (id of a file), `colour`, `birthday` (day), `follow` (true / false), `phone`, `email`, `loyalty`, `note`, `home` (id of a place) |
+| `place` | `name`, `type`, `code`, `city`, `nearest_airport`, `country`, `address`, `at` ([longitude, latitude]), `zone`, `phone`, `website` (link), `note` |
+| a traveller, under `people/<person>/` | `seat`, `seat_type` (window / middle / aisle), `seat_special`, `coach`, `cabin` (economy / premium economy / business / first), `ticket`, `loyalty`, `boarding_pass` (id of a file), `group` |
 
 ## Shared statistics
 
-**Statistics → Share my statistics** writes one more file into `shared/`, for friends who compare themselves with you. It holds totals, and nothing they were counted from: no dates, flight numbers, trips, seats or other people.
+**Statistics → Share my statistics** writes one more file into `shared/`, for friends who compare themselves with you. It holds your totals, and the flights they were counted from, for the link opens the statistics page of TripView itself. The flights are in `records` and `items`, as in a trip, with their dates, numbers, airports, planes and delays, your class, the kind of seat and the purpose. Names of trips, seat numbers, bookings, notes and other people are not in it. Friends who compare keep only the totals.
 
 ```json
 {

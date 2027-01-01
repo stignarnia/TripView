@@ -105,7 +105,8 @@ impl App_ {
             let still = |a: &Self| a.sync.server.as_ref().is_some_and(|s| s.url() == url);
             let next = this.update_in(cx, |a, w, cx| -> anyhow::Result<Option<(sync::Pack, tripview_core::Files)>> {
                 if !still(a) { return Ok(None) }
-                let pulled = pulled.map_err(|p| anyhow::anyhow!("{} {}", tr(p.0), p.1))?;
+                let mut pulled = pulled.map_err(|p| anyhow::anyhow!("{} {}", tr(p.0), p.1))?;
+                let left = std::mem::take(&mut pulled.changes);
                 let folder = a.folder.clone();
                 let Some(store) = &mut a.store else { return Ok(None) };
                 let quiet = pulled.quiet(&sync::Seen::load(store, &url)?);
@@ -118,6 +119,7 @@ impl App_ {
                 }
                 if !taken.back.is_empty() { a.say_so(tr("A deleted trip was restored because it was edited on another device."), cx) }
                 if taken.more { a.sync.more = true }
+                a.do_changes(left, w, cx);
                 if quiet && !look && !a.sync.dirty && taken.changed.is_empty() { return Ok(None) }
                 let Some(store) = &mut a.store else { return Ok(None) };
                 if let Ok(d) = &a.data && a.sync.bad.is_none() { crate::years::keep(store, d, &sync::here(store)?, today)? }
@@ -156,6 +158,7 @@ impl App_ {
                         let more = std::mem::take(&mut a.sync.more);
                         if more { a.sync.dirty = true }
                         if again || more { a.sync_soon(w, cx) }
+                        a.clear_changes(&server, again, cx);
                         a.tend(w, cx);
                         a.end_invite(cx);
                     }

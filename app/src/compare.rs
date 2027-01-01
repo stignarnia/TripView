@@ -151,10 +151,42 @@ mod tests {
         s.edit(|e| e.set("year:2024", "mine", v)).unwrap(); let (t, whole) = own(&data(&s), TODAY); assert!(!whole && t.of(None).flights == before.0.of(None).flights);
         s.edit(|e| e.set("year:2024", "mine", Value::Null)).unwrap(); assert!(!own(&data(&s), TODAY).1);
     }
+    fn shared(d: &Data, more: &[tripview_core::Entry]) -> Value {
+        let names = crate::format::names(&d.records.values().cloned().collect::<Vec<_>>()).into_iter().filter(|n| !n.0.starts_with("person:")).collect();
+        let mut v = crate::links::statistics(file(&own(d, TODAY).0), &crate::links::flights(d, d.flown(ME, TODAY)).unwrap(), more, &names).unwrap(); v["updated"] = json!("2031-01-01T08:00:00Z"); v
+    }
+    fn guest(v: &Value) -> Data { let mut s = Store::in_memory().unwrap(); s.merge(&crate::format::read(v.to_string().as_bytes()).unwrap().entries).unwrap(); data(&s) }
+    /// The link opens the very page of the app, so every number on it has to be the same.
     #[test]
-    fn only_totals_get_out() {
+    fn a_guest_sees_the_same_statistics() {
+        let mut s = made();
+        s.edit(|e| {
+            e.set("trip:1", "purpose", "business")?; e.set("flight:2", "purpose", "leisure")?; e.set("flight:1", "registration", "XX-ABC")?; e.set("flight:1", "aircraft", "Airbus A320")?;
+            e.set("answer:plane-XX-ABC", "answer", json!({ "since": "2020-03-01" }))?; e.set("flight:2", "people/person:me/cabin", "Economy")?; e.set("flight:2", "people/person:me/seat_type", "window")?; e.set("flight:2", "people/person:me/seat", "SECRET")?;
+            e.set("flight:2", "people/person:me/seat_special", "exit row")?; e.set("flight:3", "cancelled", true)?; e.set("flight:1", "arrived", json!({ "local": "2024-03-01T13:15:00", "zone": "Europe/Rome" }))
+        }).unwrap();
+        let d = data(&s); let v = shared(&d, &[]); let g = guest(&v);
+        for sieve in [Sieve::default(), Sieve { year: Some(2024), ..Default::default() }, Sieve { purpose: Some("business"), ..Default::default() }] { assert_eq!(format!("{:?}", g.stats(ME, TODAY, &sieve)), format!("{:?}", d.stats(ME, TODAY, &sieve))) }
+        assert_eq!(g.stats(ME, TODAY, &Sieve::default()).aged.len(), 1); assert!(!v.to_string().contains("SECRET"));
+        assert!(crate::ui::Page::Stats(ME.into()).is_for_guests() && crate::ui::Page::Flights(String::new(), vec![]).is_for_guests());
+    }
+    /// A device without the old years leaves those flights as they are in the file.
+    #[test]
+    fn flights_that_are_not_here_stay_in_the_file() {
+        let mut s = made(); s.settle(TODAY, &BTreeSet::new()).unwrap(); let d = data(&s); let whole = shared(&d, &[]);
+        let old: BTreeSet<String> = ["2024".to_string()].into(); crate::years::keep(&mut s, &d, &["2024".to_string(), "2025".into(), "2030".into()].into(), TODAY).unwrap(); s.forget(&old).unwrap();
+        let d = data(&s); let away: BTreeSet<String> = d.trips.iter().filter(|t| t.away.is_some()).map(|t| t.id.clone()).collect(); assert!(!away.is_empty() && d.get("flight:1").is_none());
+        let more = crate::links::flights_of(whole.to_string().as_bytes(), &away).unwrap(); assert_eq!(shared(&d, &more), whole);
+        // A trip that is deleted goes; a file from before the flights were in it does not do.
+        assert!(!crate::links::flights_of(whole.to_string().as_bytes(), &BTreeSet::new()).unwrap().iter().any(|e| e.record.starts_with("flight:")));
+        let mut v = file(&own(&d, TODAY).0); v["updated"] = json!("2031-01-01T08:00:00Z"); assert!(crate::links::flights_of(v.to_string().as_bytes(), &away).is_none());
+    }
+    #[test]
+    fn nothing_private_gets_out() {
         let d = data(&made()); let mut v = file(&own(&d, TODAY).0); let text = v.to_string();
-        for no in ["SECRET", "SK4711", "place:", "flight:", "trip:", "person:", "-03-", "T10:", "company:"] { assert!(!text.contains(no), "{no} is in {text}") }
+        for no in ["SECRET", "SK4711", "place:", "flight:", "trip:", "person:", "-03-", "T10:", "company:"] { assert!(!text.contains(no), "{no} is in the totals") }
+        let all = shared(&d, &[]).to_string(); assert!(all.contains("SK4711"));
+        for no in ["SECRET", "person:b", "\"note\"", "owner"] { assert!(!all.contains(no), "{no} is in the file") }
         assert!(read(text.as_bytes()).is_err()); v["updated"] = json!("2031-01-01T08:00:00Z");
         let t = read(v.to_string().as_bytes()).unwrap(); let mine = own(&d, TODAY).0;
         assert_eq!((t.name.as_str(), t.of(None).flights, t.of(None).minutes, t.of(None).airports, t.updated.is_some()), ("Ann", 3, 300, mine.of(None).airports, true)); assert_eq!(t.of(None).routes, mine.of(None).routes);
@@ -179,6 +211,7 @@ mod tests {
     #[ignore = "writes a file"]
     fn shared_statistics_to_look_at() {
         let f = std::path::PathBuf::from(std::env::var("TRIPVIEW_DATA").unwrap()); let d = Data::from(&Store::open(&f.join("tripview.db")).unwrap(), f).unwrap();
-        let mut v = file(&own(&d, jiff::ZonedDateTime::now().date()).0); v["updated"] = json!(Timestamp::now().to_string()); std::fs::write(std::env::var("TRIP_OUT").unwrap(), v.to_string()).unwrap();
+        let today = jiff::ZonedDateTime::now().date(); let names = crate::format::names(&d.records.values().cloned().collect::<Vec<_>>()).into_iter().filter(|n| !n.0.starts_with("person:")).collect();
+        let mut v = crate::links::statistics(file(&own(&d, today).0), &crate::links::flights(&d, d.flown(ME, today)).unwrap(), &[], &names).unwrap(); v["updated"] = json!(Timestamp::now().to_string()); std::fs::write(std::env::var("TRIP_OUT").unwrap(), v.to_string()).unwrap();
     }
 }

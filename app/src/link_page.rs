@@ -1,6 +1,6 @@
 //! What a Cloudreve can do beyond sync, where the user meets it: assistants and the private link in the settings, a trip shared by link on its page. And `tend`, which carries out what they asked for.
 use super::*;
-use crate::{cloud::Token, compare::{self, MINE}, links::{self, LINKS, SHARED}};
+use crate::{cloud::Token, compare::{self, MINE}, links::{self, CHANGES, LINKS, SHARED}};
 use serde_json::{Value, json};
 
 /// What the settings know of the keys for assistants.
@@ -46,7 +46,7 @@ impl App_ {
         }
         // The files that stay when the private link goes.
         let keep: std::collections::BTreeSet<String> = of(SHARED).into_iter().flat_map(|r| r.fields()).filter_map(|f| links::told(of(SHARED), f, "file").map(Into::into)).chain(links::told(of(MINE), "share", "file").map(Into::into)).collect();
-        let (mut write, mut end) = (vec![], vec![]);
+        let (mut write, mut end, mut mine) = (vec![], vec![], None);
         let shared = of(SHARED);
         for id in shared.iter().flat_map(|r| r.fields()) {
             let Some(file) = links::told(shared, id, "file") else { continue };
@@ -64,8 +64,15 @@ impl App_ {
         if let Some(file) = links::told(of(MINE), "share", "file") {
             if of(MINE).and_then(|r| r.get("share")).is_some_and(|v| v["over"] == true) { end.push((MINE, "share".into(), file.into())) }
             else if let (own, true) = compare::own(d, self.today) {
-                let mut v = compare::file(&own); let (p, linked) = (print(&v), links::told(of(MINE), "share", "link").map(String::from));
-                if linked.is_none() || every || seen.get("share").and_then(|x| x[0].as_u64()) != Some(p) { v["updated"] = json!(now.to_string()); write.push((MINE, "share".into(), file.into(), v.to_string(), p, linked)) }
+                let linked = links::told(of(MINE), "share", "link").map(String::from);
+                // The name of the user is the one they gave for this, and is in the totals.
+                let names: crate::format::Names = crate::format::names(&all).into_iter().filter(|n| !n.0.starts_with("person:")).collect();
+                let flown = match links::flights(d, d.flown(ME, self.today)) { Ok(f) => f, Err(e) => return log::error!("the statistics: {e:#}") };
+                let totals = compare::file(&own); let p = match links::statistics(totals.clone(), &flown, &[], &names) { Ok(v) => print(&v), Err(e) => return log::error!("the statistics: {e:#}") };
+                if linked.is_none() || every || seen.get("share").and_then(|x| x[0].as_u64()) != Some(p) {
+                    let away = d.trips.iter().filter(|t| t.away.is_some()).map(|t| t.id.clone()).collect::<std::collections::BTreeSet<_>>();
+                    mine = Some((file.to_string(), totals, flown, names, away, p, linked));
+                }
             }
         }
         // The list behind the private link, once each trip in it has its own.
@@ -74,7 +81,9 @@ impl App_ {
             let (p, link) = (print(&json!(text)), told("list", "link"));
             if link.is_none() || seen.get("list").and_then(|x| x[0].as_u64()) != Some(p) || every { list = Some((path, text, p, link)) }
         }
-        if list.is_none() && copies.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() { return }
+        // The link that writes: made, or ended.
+        let door = of(CHANGES).and_then(|r| r.get("share")).filter(|v| v["over"] == true || v["link"].is_null()).cloned();
+        if door.is_none() && list.is_none() && copies.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() && mine.is_none() { return }
         self.cloud.tending = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -92,6 +101,15 @@ impl App_ {
                         let l = c.link(std::slice::from_ref(&path)).await?;
                         if linked.as_ref() != Some(&l[0]) { steps.push((LINKS, "list".into(), json!({ "path": path, "link": l[0] }))) }
                         fresh.push(("list".into(), p));
+                    }
+                    if let Some(x) = door {
+                        if x["over"] == true { if let Some(id) = x["id"].as_str() { c.close_changes(id).await? } steps.push((CHANGES, "share".into(), Value::Null)) }
+                        else { match c.open_changes().await { Ok((id, link)) => steps.push((CHANGES, "share".into(), json!({ "id": id, "link": link }))), Err(e) => { steps.push((CHANGES, "share".into(), Value::Null)); return Err(e) } } }
+                    }
+                    if let Some((file, totals, flown, names, away, p, linked)) = mine {
+                        // Flights of years that are not here stay as another device wrote them. Where none did yet, it is left to one that has them all.
+                        let more = if away.is_empty() { Some(vec![]) } else { c.read(&file).await?.and_then(|b| links::flights_of(&b, &away)) };
+                        if let Some(more) = more { match links::statistics(totals, &flown, &more, &names) { Ok(mut v) => { v["updated"] = json!(now.to_string()); write.push((MINE, "share".into(), file, v.to_string(), p, linked)) } Err(e) => log::error!("the statistics: {e:#}") } }
                     }
                     for (of, id, file, text, p, linked) in write {
                         c.write(&file, text.into_bytes()).await?;
@@ -181,14 +199,14 @@ impl App_ {
         Some(out)
     }
 
-    /// Asks which assistants have a key. Before that, `what`: Some(None) makes one, Some(Some(id)) takes one back.
-    fn with_tokens(&mut self, what: Option<Option<String>>, cx: &mut Context<Self>) {
+    /// Asks which assistants have a key. Before that, one is made, which writes too or not, or the one with this id is taken back.
+    fn with_tokens(&mut self, what: Option<Result<bool, String>>, cx: &mut Context<Self>) {
         let Some(c) = self.cloud_now().filter(|_| !self.cloud.assistants.asking) else { return };
         self.cloud.assistants.asking = true;
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
             let done = runtime.spawn(async move {
-                let fresh = match what { Some(None) => Some(c.make_token().await?), Some(Some(id)) => { c.drop_token(&id).await?; None } None => None };
+                let fresh = match what { Some(Ok(write)) => Some(c.make_token(write).await?), Some(Err(id)) => { c.drop_token(&id).await?; None } None => None };
                 Ok::<_, dav::Problem>((fresh, c.tokens().await?))
             }).await;
             let _ = this.update(cx, |a, cx| {
@@ -204,31 +222,93 @@ impl App_ {
         if self.cloud.assistants.all.is_none() && !self.cloud.assistants.asking && self.script.is_none() { self.with_tokens(None, cx) }
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());
         let title = |t: &str| div().pt_5().pb_1().font_weight(FontWeight::BOLD).child(t.to_string());
-        let mut out = div().child(title(tr("AI assistants"))).child(soft(tr("Give an assistant such as Claude read-only access to your trips, people, places and documents, including booking codes and notes. Your settings and API keys are not shared.")));
-        let mcp = c.base().join("api/v4/mcp").map(String::from).unwrap_or_default();
+        let red = |t: String| div().pt_2().text_color(rgb(0xe11d48)).child(t);
+        // Reading and editing are two lines of the same kind, each with what it allows and its own button.
+        let line = |name: &str, does: &str, button: Option<AnyElement>| div().pt_3().flex().items_center().justify_between().gap_3().child(div().min_w_0().child(div().font_weight(FontWeight::BOLD).child(name.to_string())).child(soft(does))).children(button.map(|b| div().flex_none().child(b)));
+        // The official Cloudreve has neither assistants nor a way to leave files without signing in.
+        let plain = matches!(&self.cloud.assistants.all, Some(Err(e)) if e == tr(crate::cloud::NO_ASSISTANTS));
+        let mut out = div().child(title(tr("AI assistants")));
         match &self.cloud.assistants.all {
-            None => out = out.child(div().pt_2().child(soft(tr("Loading…")))),
-            Some(Err(e)) => { out = out.child(div().pt_2().text_color(rgb(0xe11d48)).child(e.clone())); out = out.child(div().pt_2().flex().child(self.pill(Button::Stat("ask tokens".into()), tr("Try again"), false, look, |a, _, cx| a.with_tokens(None, cx), cx))) }
+            Some(Err(e)) if plain => out = out.child(soft(e)),
+            None => out = out.child(soft(tr("Loading…"))),
+            Some(Err(e)) => out = out.child(red(e.clone())).child(div().pt_2().flex().child(self.pill(Button::Stat("ask tokens".into()), tr("Try again"), false, look, |a, _, cx| a.with_tokens(None, cx), cx))),
             Some(Ok(all)) => {
-                let all: Vec<(String, String)> = all.iter().map(|t| (t.id.clone(), say("Key created on {}", &[&crate::words::day(t.made.to_zoned_datetime(jiff::tz::TimeZone::system()).date())]))).collect();
-                if let Some(key) = self.cloud.assistants.fresh.clone() {
-                    out = out.child(div().pt_2().child(soft(tr("Add this MCP server to your assistant. The key is shown only once. Tap to copy."))));
-                    for (n, v) in [(tr("Address"), mcp), (tr("Key"), format!("Bearer {key}"))] { let inside = div().py_1().child(div().text_xs().text_color(look.soft).child(if n == tr("Key") { "Authorization" } else { n })).child(div().text_xs().child(v.clone())); out = out.child(self.copyable(&format!("mcp {n}"), v, look, inside, cx)); }
+                out = out.child(soft(tr("Let an assistant such as Claude work with your trips. It never sees your settings and API keys.")));
+                let all: Vec<(bool, String, String)> = all.iter().map(|t| { let day = crate::words::day(t.made.to_zoned_datetime(jiff::tz::TimeZone::system()).date()); (t.write, t.id.clone(), say("Key created on {}", &[&day])) }).collect();
+                for (write, name, does) in [(false, "Read only", "Sees trips, bookings, notes and documents."), (true, "Read and edit", "Can also add, change and delete trips.")] {
+                    let make = self.pill(Button::Stat(format!("key {name}")), tr("Create key"), false, look, move |a, _, cx| a.with_tokens(Some(Ok(write)), cx), cx);
+                    out = out.child(line(tr(name), tr(does), Some(make.into_any_element())));
+                    for (_, id, when) in all.iter().filter(|k| k.0 == write).cloned() {
+                        let gone = self.pill(Button::Stat(format!("drop {id}")), tr("Revoke"), false, look, move |a, _, cx| a.with_tokens(Some(Err(id.clone())), cx), cx);
+                        out = out.child(div().pt_2().pl_3().flex().items_center().justify_between().gap_2().child(div().min_w_0().child(when)).child(gone))
+                    }
                 }
-                for (id, name) in all { let gone = self.pill(Button::Stat(format!("drop {id}")), tr("Revoke"), false, look, move |a, _, cx| a.with_tokens(Some(Some(id.clone())), cx), cx); out = out.child(div().pt_2().flex().items_center().justify_between().child(name).child(gone)) }
-                let more = self.pill(Button::Stat("make token".into()), tr("Create access key"), false, look, |a, _, cx| a.with_tokens(Some(None), cx), cx);
-                out = out.child(div().pt_2().flex().child(more));
+                let key = self.cloud.assistants.fresh.clone();
+                if !all.is_empty() {
+                    out = out.child(div().pt_3().child(soft(tr(if key.is_some() { "Add this MCP server to your assistant. The key is shown only once. Tap to copy." } else { "Add this MCP server to your assistant. Tap to copy." }))));
+                    // What an assistant is told first. All else is in that file, so nothing has to be pasted again when it changes.
+                    let (mcp, first) = (c.base().join("api/v4/mcp").map(String::from).unwrap_or_default(), format!("Read {}/{} first.", crate::cloud::FOLDER, crate::changes::GUIDE));
+                    for (n, v) in [(tr("Address"), Some(mcp)), ("Authorization", key.map(|k| format!("Bearer {k}"))), (tr("Instructions"), Some(first))] { let Some(v) = v else { continue }; let inside = div().py_1().child(div().text_xs().text_color(look.soft).child(n)).child(div().text_xs().child(v.clone())); out = out.child(self.copyable(&format!("mcp {n}"), v, look, inside, cx)); }
+                }
             }
         }
+        out = out.child(title(tr("Links for other apps"))).child(soft(tr("For apps that cannot sign in, such as Claude widgets. Keep these links private.")));
+        let waits = |over: bool| div().pt_2().child(soft(tr(if over { "Revoking link. It keeps working until TripView can reach your server." } else { "Creating link…" })));
         let r = self.data.as_ref().ok().and_then(|d| d.get(LINKS)).cloned();
         let (on, link) = (links::is_on(r.as_ref()), links::told(r.as_ref(), "list", "link").map(String::from));
-        out = out.child(title(tr("Private link"))).child(soft(tr("For apps that cannot sign in, such as Claude widgets. Anyone with this link can read all your trips, including booking codes and notes. Do not share it.")));
-        if on { match link { Some(l) => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } None => out = out.child(div().pt_2().child(soft(tr("Creating link…")))) } }
-        else if link.is_some() { out = out.child(div().pt_2().child(soft(tr("Revoking link. It keeps working until TripView can reach your server.")))) }
-        if let Some(t) = self.cloud.trouble.clone() { out = out.child(div().pt_2().text_color(rgb(0xe11d48)).child(t)) }
-        Some(out.child(div().pt_2().flex().child(self.pill(Button::Stat("private link".into()), tr(if on { "Revoke" } else { "Create private link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
+        let button = self.pill(Button::Stat("private link".into()), tr(if on { "Revoke" } else { "Create link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
             if !on { let Ok(p) = links::secret_name() else { return }; to.push(("list".into(), json!({ "path": p }))) }
             a.wish(LINKS, to, w, cx); a.tend(w, cx)
-        }, cx))))
+        }, cx);
+        out = out.child(line(tr("Read only"), tr("Anyone with this link sees all your trips, including booking codes and notes."), Some(button.into_any_element())));
+        match link { Some(l) if on => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } Some(_) => out = out.child(waits(true)), None if on => out = out.child(waits(false)), None => {} }
+        let door = self.data.as_ref().ok().and_then(|d| d.get(CHANGES)?.get("share").cloned());
+        let (over, there) = (door.as_ref().is_some_and(|v| v["over"] == true), door.clone());
+        let button = (!over && (!plain || door.is_some())).then(|| self.pill(Button::Stat("changes link".into()), tr(if door.is_some() { "Revoke" } else { "Create link" }), false, look, move |a, w, cx| {
+            let to = match &there { Some(v) => { let mut v = v.clone(); v["over"] = json!(true); v } None => json!({}) };
+            a.wish(CHANGES, vec![("share".into(), to)], w, cx); a.tend(w, cx)
+        }, cx).into_any_element());
+        out = out.child(line(tr("Edit only"), tr(if plain { "Not available on this server. Requires the Dvorinka edition of Cloudreve." } else { "Anyone with this link can add, change and delete trips, but cannot see them." }), button));
+        match door.as_ref().map(|v| v["link"].as_str().filter(|_| !over)) {
+            Some(Some(l)) => { let inside = div().py_1().text_xs().child(l.to_string()); out = out.child(self.copyable("changes link", l.into(), look, inside, cx)) }
+            Some(None) => out = out.child(waits(over)),
+            None => {}
+        }
+        if let Some(t) = self.cloud.trouble.clone() { out = out.child(red(t)) }
+        Some(out)
+    }
+
+    /// Does what others left in `changes/`, before this round is sent.
+    pub(super) fn do_changes(&mut self, left: Vec<crate::changes::Left>, window: &Window, cx: &mut Context<Self>) {
+        use crate::changes::{Found, about, understand};
+        let (mut undo, mut names, mut bad) = (vec![], std::collections::BTreeSet::new(), 0);
+        for f in left {
+            // Done already, and not taken away yet.
+            if self.sync.came.iter().any(|c| c.0 == f.path) { continue }
+            let (Ok(d), Some(s)) = (&self.data, &mut self.store) else { return };
+            match understand(d, &|id| s.record(id).ok().flatten(), &f.bytes) {
+                Found::Elsewhere => {}
+                Found::Refused(why) => { log::warn!("{}: {why}", f.path); bad += 1; self.sync.came.push((f.path, Some(why))) }
+                Found::Do(steps) if steps.is_empty() => self.sync.came.push((f.path, None)),
+                Found::Do(steps) => {
+                    names.insert(about(d, &steps));
+                    match edit::apply(s, &steps) { Ok(back) => { undo.splice(0..0, back); self.sync.came.push((f.path, None)) } Err(e) => { log::error!("{}: {e:#}", f.path); self.sync.came.push((f.path, Some("it could not be written".into()))) } }
+                    self.show_again(window, cx); self.sync.dirty = true;
+                    if let Ok(d) = &self.data { names.insert(about(d, &steps)); }
+                }
+            }
+        }
+        names.remove("");
+        if !undo.is_empty() { let all = names.into_iter().collect::<Vec<_>>().join(", "); self.say_done(if all.is_empty() { tr("Changed by another app.").into() } else { say("Changed by another app: {}", &[&all]) }, undo, cx) }
+        else if bad > 0 { self.say_so(tr("Another app sent a change that TripView could not read."), cx) }
+    }
+    /// Once what was done is on the server, the files go. `again`: something is still to be sent.
+    pub(super) fn clear_changes(&mut self, server: &dav::Server, again: bool, cx: &mut Context<Self>) {
+        if again || self.sync.came.is_empty() { return }
+        let (s, done, runtime) = (server.clone(), self.sync.came.clone(), self.runtime.clone());
+        cx.spawn(async move |this, cx| {
+            let all = done.clone();
+            match runtime.spawn(async move { crate::sync::clear(&s, &all, jiff::Timestamp::now()).await }).await { Ok(Ok(())) => { let _ = this.update(cx, |a, _| a.sync.came.retain(|c| !done.contains(c))); } Ok(Err(e)) => log::warn!("changes: {e:?}"), Err(e) => log::warn!("changes: {e}") }
+        }).detach();
     }
 }

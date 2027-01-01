@@ -6,7 +6,7 @@
 //! On any other, each device writes its own, `trips/2024-<trip>.<device>.json`, and they are laid together here.
 //! What is at hand is read by everybody. The files of a year that is over are read by who holds it: a device holds what was opened on it, or everything if the user wants so.
 //! Documents (`files/`) are sent by who has them, and fetched ahead only if they belong to what is at hand (`at_hand`). The others are fetched when they are looked at (`fetch`).
-use crate::{dav::{Listed, Problem, Server}, format::{self, COMMON, LIST, LOOKED, SETTINGS, TRIPS, read_path}};
+use crate::{changes::{self, GUIDE, Left, WORDS}, dav::{Listed, Problem, Server}, format::{self, COMMON, LIST, LOOKED, SETTINGS, TRIPS, read_path}};
 use crate::system::Goes;
 use anyhow::{Result, ensure};
 use jiff::civil::Date;
@@ -38,6 +38,8 @@ pub struct Seen {
     files: BTreeSet<String>,
     /// The list of trips that lies there.
     list: String,
+    /// The description of the files (`FORMAT.md`), as this device put it there last. What another version of the app wrote over it stays, or two would never come to rest.
+    guide: String,
 }
 impl Seen {
     pub fn load(store: &Store, url: &str) -> Result<Self> {
@@ -45,9 +47,9 @@ impl Seen {
         if v["at"] != url { return Ok(Self::default()) } // another server knows other things
         let map = |k: &str| v[k].as_object().into_iter().flatten().filter_map(|(k, t)| Some((k.clone(), t.as_str()?.to_string()))).collect();
         let set = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
-        Ok(Self { tags: map("tags"), mine: map("mine"), broken: map("broken"), closed: set("closed"), there: set("there"), whole: set("whole"), files: set("files"), list: v["list"].as_str().unwrap_or_default().into() })
+        Ok(Self { tags: map("tags"), mine: map("mine"), broken: map("broken"), closed: set("closed"), there: set("there"), whole: set("whole"), files: set("files"), list: v["list"].as_str().unwrap_or_default().into(), guide: v["guide"].as_str().unwrap_or_default().into() })
     }
-    fn save(&self, store: &Store, url: &str) -> Result<()> { store.set_here(SEEN, &json!({ "at": url, "tags": self.tags, "mine": self.mine, "broken": self.broken, "closed": self.closed, "there": self.there, "whole": self.whole, "files": self.files, "list": self.list }).to_string()) }
+    fn save(&self, store: &Store, url: &str) -> Result<()> { store.set_here(SEEN, &json!({ "at": url, "tags": self.tags, "mine": self.mine, "broken": self.broken, "closed": self.closed, "there": self.there, "whole": self.whole, "files": self.files, "list": self.list, "guide": self.guide }).to_string()) }
 }
 const SEEN: &str = "seen";
 
@@ -79,12 +81,12 @@ pub fn want(store: &mut Store, url: &str, looked: bool, today: Date) -> Result<W
 impl Want { fn holds(&self, parcel: &str) -> bool { parcel == NOW || self.all || self.held.contains(parcel) } }
 
 struct Theirs { path: String, tag: Option<String>, sheet: Result<format::Sheet> }
-pub struct Pulled { theirs: Vec<Theirs>, listed: BTreeSet<String>, looked: bool, shared: bool, /** The list of trips, if it changed, and whether it is there. */ list: (Option<(String, Option<String>)>, bool) }
+pub struct Pulled { theirs: Vec<Theirs>, listed: BTreeSet<String>, looked: bool, shared: bool, /** The list of trips, if it changed, and whether it is there. */ list: (Option<(String, Option<String>)>, bool), /** The description of the files is there. */ guide: bool, /** What others want changed. */ pub changes: Vec<Left> }
 impl Pulled {
     /// How many meet there, this one too, though its files may be yet to come. None: they share their files, which do not tell.
     pub fn devices(&self, own: &str) -> Option<usize> { (!self.shared).then(|| self.listed.iter().filter_map(|p| read_path(p)?.device).chain([own.to_string()]).collect::<BTreeSet<_>>().len()) }
     /// Nothing changed on the server, and what we wrote is there.
-    pub fn quiet(&self, seen: &Seen) -> bool { self.theirs.is_empty() && !seen.mine.is_empty() && self.list.1 && self.list.0.is_none() && seen.mine.keys().all(|p| self.unseen(p) || self.listed.contains(p)) }
+    pub fn quiet(&self, seen: &Seen) -> bool { self.theirs.is_empty() && !seen.mine.is_empty() && self.list.1 && self.list.0.is_none() && self.guide && seen.guide == print(WORDS.as_bytes()) && seen.mine.keys().all(|p| self.unseen(p) || self.listed.contains(p)) }
     fn unseen(&self, path: &str) -> bool { !self.looked && path.starts_with(LOOKED) }
 }
 
@@ -115,7 +117,7 @@ async fn all<T: Goes + 'static, F: Future<Output = Result<T, Problem>> + Goes + 
 /// Every file that changed since it was last taken in, of the parcels this device holds.
 /// Our own are among them: after a backup was put back, or when the folder was copied to a second computer, they know more than we do.
 pub async fn pull(server: &Server, want: Want) -> Result<Pulled, Problem> {
-    let mut out = Pulled { theirs: vec![], listed: BTreeSet::new(), looked: want.looked, shared: server.is_shared(), list: (None, false) };
+    let mut out = Pulled { theirs: vec![], listed: BTreeSet::new(), looked: want.looked, shared: server.is_shared(), list: (None, false), guide: false, changes: vec![] };
     let mut todo = vec![];
     for folder in [TRIPS, COMMON, SETTINGS, LOOKED] {
         if folder == LOOKED && !want.looked { continue }
@@ -123,6 +125,7 @@ pub async fn pull(server: &Server, want: Want) -> Result<Pulled, Problem> {
             let path = format!("{folder}/{}", f.name);
             let known = f.tag.is_some() && f.tag.as_ref() == want.seen.tags.get(&path);
             if path == LIST { out.list.1 = true; if !known { out.list.0 = server.read(LIST).await?.map(|b| (print(&b), f.tag)); } continue }
+            if path == GUIDE { out.guide = true }
             // Such as one of another device, on a server that all of them share.
             let Some(spot) = read_path(&path).filter(|s| s.device.is_none() == out.shared) else { continue };
             out.listed.insert(path.clone());
@@ -132,11 +135,28 @@ pub async fn pull(server: &Server, want: Want) -> Result<Pulled, Problem> {
     }
     for (bytes, path, tag) in all(AT_ONCE, todo).await? {
         // Gone since it was listed: as if it had not been there.
-        let Some(bytes) = bytes else { out.listed.remove(&path); continue };
+        // So is one all devices share that is still empty (see `write_over` in `cloud.rs`).
+        let Some(bytes) = bytes.filter(|b| !out.shared || !b.is_empty()) else { out.listed.remove(&path); continue };
         out.theirs.push(Theirs { sheet: open(&path, &bytes), path, tag });
     }
     out.theirs.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut left = server.list(changes::FOLDER).await?.unwrap_or_default(); left.retain(|f| !f.name.ends_with(changes::WHY)); left.sort_by(|a, b| a.name.cmp(&b.name));
+    for f in left.into_iter().take(changes::FILES) {
+        // One that is being written is empty for a moment. One that is too long is not even fetched.
+        let path = format!("{}/{}", changes::FOLDER, f.name);
+        let bytes = if f.size.is_some_and(|s| s > changes::MOST) { b"too long".to_vec() } else { server.read(&path).await?.unwrap_or_default() };
+        if !bytes.is_empty() { out.changes.push(Left { path, bytes }) }
+    }
     Ok(out)
+}
+
+/// What was done of `changes/` is taken away, and of what could not be done it is said why.
+pub async fn clear(server: &Server, done: &[(String, Option<String>)], now: jiff::Timestamp) -> Result<(), Problem> {
+    for (path, why) in done {
+        if let Some(w) = why { server.write(&format!("{}{}", path.trim_end_matches(".json"), changes::WHY), json!({ "at": now.to_string(), "file": path, "why": w }).to_string().into_bytes()).await?; }
+        server.remove(path).await?;
+    }
+    Ok(())
 }
 
 /// A file that cannot be understood costs what is new in it, and is tried again next time.
@@ -151,6 +171,7 @@ pub fn take_in(store: &mut Store, url: &str, pulled: Pulled, today: Date) -> Res
     seen.broken.retain(|p, _| pulled.unseen(p) && pulled.listed.contains(p));
     if !pulled.list.1 { seen.list.clear(); seen.tags.remove(LIST); }
     if let Some((print, tag)) = pulled.list.0 { seen.list = print; match tag { Some(t) => { seen.tags.insert(LIST.into(), t); } None => { seen.tags.remove(LIST); } } }
+    if !pulled.guide { seen.guide.clear() }
     seen.there.retain(|p| !pulled.looked && parcels::is_looked(p));
     seen.there.extend(pulled.listed.iter().filter_map(|p| parcel_of(p)));
     let known: BTreeSet<String> = if pulled.theirs.is_empty() { BTreeSet::new() } else { store.records()?.into_iter().map(|r| r.id).collect() };
@@ -159,7 +180,10 @@ pub fn take_in(store: &mut Store, url: &str, pulled: Pulled, today: Date) -> Res
         let ours = pulled.shared || spot.device.as_deref() == Some(&own);
         seen.closed.remove(&t.path);
         let newer = t.sheet.as_ref().is_err_and(|e| e.is::<format::Newer>());
-        match t.sheet.and_then(|s| { if ours { seen.mine.insert(t.path.clone(), format::print(&s)); } store.merge(&s.entries) }) {
+        match t.sheet.and_then(|s| { if ours { seen.mine.insert(t.path.clone(), format::print(&s)); } 
+            // Whoever may write trips, such as an assistant, gets no setting in by them.
+            if t.path.starts_with(SETTINGS) { store.merge(&s.entries) } else { store.merge(&s.entries.into_iter().filter(|e| !format::is_setting(&e.record)).collect::<Vec<_>>()) }
+        }) {
             Ok(c) => { changed.extend(c); match t.tag { Some(tag) => { seen.tags.insert(t.path, tag); } None => { seen.tags.remove(&t.path); } } }
             // One of ours that is damaged is written anew, over the very version that was read. What another device had put there, that device still has.
             Err(_) if ours && !newer => { seen.tags.remove(&t.path); if pulled.shared { seen.mine.remove(&t.path); bad.insert(spot.parcel); if let Some(tag) = t.tag { seen.broken.insert(t.path, tag); } } else { seen.mine.insert(t.path, String::new()); } }
@@ -184,7 +208,7 @@ pub fn take_in(store: &mut Store, url: &str, pulled: Pulled, today: Date) -> Res
 
 /// A file to write: its text, what it holds, the version it is made from, and whether more is in it than before.
 struct Sheaf { path: String, text: String, print: String, from: Option<String>, more: bool }
-pub struct Pack { files: Vec<Sheaf>, gone: Vec<String>, list: Option<String>, documents: BTreeSet<String>, ahead: BTreeSet<String>, there: BTreeSet<String>, look: bool }
+pub struct Pack { files: Vec<Sheaf>, gone: Vec<String>, list: Option<String>, guide: bool, documents: BTreeSet<String>, ahead: BTreeSet<String>, there: BTreeSet<String>, look: bool }
 
 /// What this device knows of the parcels it holds, and which documents belong to it. `look`: the documents there are counted again, else only if one may be missing.
 pub fn pack(store: &mut Store, url: &str, shared: bool, look: bool, today: Date) -> Result<Pack> {
@@ -200,7 +224,7 @@ pub fn pack(store: &mut Store, url: &str, shared: bool, look: bool, today: Date)
     let list = Some(format::list(&records, &format::names(&records), shared, false, today)?).filter(|l| print(l.as_bytes()) != seen.list);
     let documents: BTreeSet<String> = records.iter().filter(|r| r.kind() == "file" && !r.is_deleted()).map(|r| r.id.clone()).collect();
     let ahead = if store.keeps_all()? { documents.clone() } else { parcels::at_hand(&records, &homes).intersection(&documents).cloned().collect() };
-    Ok(Pack { files, gone, list, documents, ahead, there: seen.files, look })
+    Ok(Pack { files, gone, list, guide: seen.guide != print(WORDS.as_bytes()), documents, ahead, there: seen.files, look })
 }
 /// Every file this device should have there, by its path: its text, and what it holds.
 fn written(store: &Store, homes: &parcels::Homes, shared: bool, today: Date) -> Result<BTreeMap<String, (String, String)>> {
@@ -214,14 +238,14 @@ fn written(store: &Store, homes: &parcels::Homes, shared: bool, today: Date) -> 
 }
 
 #[derive(Debug, Default)]
-pub struct Sent { mine: Vec<(String, String, Option<String>)>, gone: Vec<String>, list: Option<(String, Option<String>)>, /// Another device was first with a file: another round, at once.
+pub struct Sent { mine: Vec<(String, String, Option<String>)>, gone: Vec<String>, list: Option<(String, Option<String>)>, guide: bool, /// Another device was first with a file: another round, at once.
     pub again: bool, there: Option<BTreeSet<String>>, pub files_up: usize, pub files_down: usize, /// Documents that no one has sent yet.
     pub awaited: usize, pub troubles: Vec<Trouble> }
 
 /// The records first, for they matter most. Then the documents that are not there yet, and those that belong here: one that fails does not hold up the others.
 pub async fn push(server: &Server, pack: Pack, here: &Files) -> Result<Sent, Problem> {
     let mut out = Sent::default();
-    let folders: BTreeSet<&str> = pack.files.iter().filter_map(|f| Some(f.path.split_once('/')?.0)).chain(pack.list.is_some().then_some(COMMON)).collect();
+    let folders: BTreeSet<&str> = pack.files.iter().filter_map(|f| Some(f.path.split_once('/')?.0)).chain((pack.list.is_some() || pack.guide).then_some(COMMON)).collect();
     for folder in folders { server.make_folder(folder).await? }
     // What grew goes first: a flight that was moved is in both files for a moment, and never in none.
     let (more, less): (Vec<_>, Vec<_>) = pack.files.into_iter().partition(|f| f.more);
@@ -232,6 +256,7 @@ pub async fn push(server: &Server, pack: Pack, here: &Files) -> Result<Sent, Pro
     }
     for path in pack.gone { server.remove(&path).await?; out.gone.push(path) }
     if let Some(l) = pack.list { let print = print(l.as_bytes()); out.list = Some((print, server.write(LIST, l.into_bytes()).await?)) }
+    if pack.guide { server.write(GUIDE, WORDS.as_bytes().to_vec()).await?; out.guide = true }
     if pack.documents.is_empty() || !pack.look && pack.documents.iter().all(|f| if here.size(f).is_some() { pack.there.contains(f) } else { !pack.ahead.contains(f) }) { return Ok(out) }
     let listed = match server.list(FILES).await {
         Ok(Some(l)) => l,
@@ -323,7 +348,7 @@ pub async fn litter(server: &Server, documents: &BTreeSet<String>, now: jiff::Ti
         let at = server.read(&path).await?.and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v["at"].as_str()?.parse::<jiff::Timestamp>().ok());
         if at.is_none_or(|t| now.duration_since(t).as_secs().abs() > PATIENCE) { out.push((path, f.size.unwrap_or(0), "a question that was answered long ago")) }
     }
-    for folder in [TRIPS, COMMON, SETTINGS, LOOKED] { for f in server.list(folder).await?.unwrap_or_default() { let p = format!("{folder}/{}", f.name); if p != LIST && read_path(&p).is_none_or(|s| s.device.is_none() != server.is_shared()) { out.push((p, f.size.unwrap_or(0), "not of this app")) } } }
+    for folder in [TRIPS, COMMON, SETTINGS, LOOKED] { for f in server.list(folder).await?.unwrap_or_default() { let p = format!("{folder}/{}", f.name); if p != LIST && p != GUIDE && read_path(&p).is_none_or(|s| s.device.is_none() != server.is_shared()) { out.push((p, f.size.unwrap_or(0), "not of this app")) } } }
     for f in server.list(".").await?.unwrap_or_default() { out.push((f.name.clone(), f.size.unwrap_or(0), if f.name.starts_with("tripview-test") { "left by a check of the server" } else { "KEPT: not of this app" })) }
     Ok(out)
 }
@@ -359,14 +384,20 @@ pub async fn tidy(server: &Server, now: jiff::Timestamp) -> Result<usize, Proble
         let one = all.entry(f.name.rsplit_once('-').map_or(f.name.as_str(), |x| x.0).to_string()).or_default();
         one.0.push(path); one.1 |= at.is_some_and(|t| now.duration_since(t).as_secs().abs() <= PATIENCE);
     }
-    let old: Vec<String> = all.into_values().filter(|x| !x.1).flat_map(|x| x.0).collect();
+    let mut old: Vec<String> = all.into_values().filter(|x| !x.1).flat_map(|x| x.0).collect();
+    // Why something could not be done is there for a day.
+    for f in server.list(changes::FOLDER).await?.unwrap_or_default().into_iter().filter(|f| f.name.ends_with(changes::WHY)) {
+        let path = format!("{}/{}", changes::FOLDER, f.name);
+        let at = server.read(&path).await?.and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v["at"].as_str()?.parse::<jiff::Timestamp>().ok());
+        if at.is_none_or(|t| now.duration_since(t).as_secs() > 86400) { old.push(path) }
+    }
     for p in &old { server.remove(p).await? }
     Ok(old.len())
 }
 
 /// Only what has truly arrived is noted.
 pub fn sent(store: &Store, url: &str, s: &Sent) -> Result<()> {
-    if s.mine.is_empty() && s.gone.is_empty() && s.list.is_none() && s.there.is_none() { return Ok(()) }
+    if s.mine.is_empty() && s.gone.is_empty() && s.list.is_none() && !s.guide && s.there.is_none() { return Ok(()) }
     let mut seen = Seen::load(store, url)?;
     for (path, print, tag) in &s.mine {
         seen.mine.insert(path.clone(), print.clone()); seen.broken.remove(path);
@@ -376,6 +407,7 @@ pub fn sent(store: &Store, url: &str, s: &Sent) -> Result<()> {
     }
     for path in &s.gone { seen.mine.remove(path); seen.tags.remove(path); }
     if let Some((print, tag)) = &s.list { seen.list = print.clone(); match tag { Some(t) => { seen.tags.insert(LIST.into(), t.clone()); } None => { seen.tags.remove(LIST); } } }
+    if s.guide { seen.guide = print(WORDS.as_bytes()) }
     if let Some(t) = &s.there { seen.files = t.clone() }
     seen.save(store, url)
 }
@@ -452,7 +484,7 @@ mod tests {
         for fails in ["PROPFIND", "GET", "PUT"] {
             p.state().fails = Some(fails.into()); assert!(b.round(&p).is_err(), "{fails}");
         }
-        assert_eq!(p.state().files.len(), 2); p.state().fails = None;
+        assert_eq!(p.state().files.len(), 3); p.state().fails = None;
         b.well(&p); a.well(&p); assert_eq!((a.all().len(), a.all()), (2, b.all())); }
     }
 
@@ -572,9 +604,9 @@ mod tests {
     fn another_or_an_emptied_server_gets_everything() {
         for (p, q) in both().into_iter().zip(both()) { let mut a = device();
             a.say("trip:1", "name", "X"); a.add_file(b"paper"); a.well(&p); a.well(&q);
-            // The trip, the paper and what is known of it, and the list.
-            assert_eq!(q.state().files.len(), 4);
-            q.state().files.clear(); q.state().folders.retain(|f| f == "/dav/"); a.well(&q); assert_eq!(q.state().files.len(), 4); }
+            // The trip, the paper and what is known of it, the list, and what describes them all.
+            assert_eq!(q.state().files.len(), 5);
+            q.state().files.clear(); q.state().folders.retain(|f| f == "/dav/"); a.well(&q); assert_eq!(q.state().files.len(), 5); }
     }
 
     /// Devices edit, delete, go away, lose the server half way, and come back in any order.
@@ -726,6 +758,31 @@ mod tests {
         assert_eq!(wait(tidy(&s, at("2029-01-01T01:00:00Z"))).unwrap(), 1);
         assert_eq!(wait(take(&s, "again", "c", at("2029-01-01T01:00:00Z"))).unwrap(), None);
         assert_eq!(wait(tidy(&s, at("2029-01-01T02:00:00Z"))).unwrap(), 2);
+    }
+    #[test]
+    fn what_others_want_changed_is_found_once_and_why_not_is_said() {
+        for shared in [true, false] {
+            let (mut p, mut a) = (Pretend::new(true, true), device()); p.shared = shared; let s = server(&p); a.well(&p);
+            assert_eq!(wait(s.read(GUIDE)).unwrap().unwrap(), WORDS.as_bytes());
+            // Another version of the app wrote another one: it stays, or the two would never come to rest. One that is gone comes back.
+            wait(s.write(GUIDE, b"other".to_vec())).unwrap(); a.well(&p); assert_eq!(wait(s.read(GUIDE)).unwrap().unwrap(), b"other"); wait(s.remove(GUIDE)).unwrap(); a.well(&p); assert!(wait(s.read(GUIDE)).unwrap().is_some());
+            assert!(!wait(litter(&s, &BTreeSet::new(), jiff::Timestamp::now())).unwrap().iter().any(|f| f.0 == GUIDE));
+            wait(s.make_folder("changes")).unwrap(); wait(s.write("changes/b.json", b"{}".to_vec())).unwrap(); wait(s.write("changes/a.json", b"1".to_vec())).unwrap(); wait(s.write("changes/empty.json", vec![])).unwrap(); wait(s.write("changes/long.json", vec![b'x'; 300_000])).unwrap();
+            let look = |a: &mut Device| { let w = want(&mut a.store, s.url(), false, today()).unwrap(); wait(pull(&s, w)).unwrap().changes.into_iter().map(|l| (l.path, l.bytes.len())).collect::<Vec<_>>() };
+            assert_eq!(look(&mut a), [("changes/a.json".to_string(), 1), ("changes/b.json".into(), 2), ("changes/long.json".into(), 8)]);
+            let now: jiff::Timestamp = "2029-01-01T00:00:00Z".parse().unwrap(); wait(clear(&s, &[("changes/a.json".into(), None), ("changes/b.json".into(), Some("no".into())), ("changes/long.json".into(), None)], now)).unwrap();
+            assert!(look(&mut a).is_empty()); let why: Value = serde_json::from_slice(&wait(s.read("changes/b.refused.json")).unwrap().unwrap()).unwrap(); assert_eq!(why["why"], "no");
+            wait(tidy(&s, "2029-01-01T12:00:00Z".parse().unwrap())).unwrap(); assert!(wait(s.read("changes/b.refused.json")).unwrap().is_some()); wait(tidy(&s, "2029-01-03T00:00:00Z".parse().unwrap())).unwrap(); assert!(wait(s.read("changes/b.refused.json")).unwrap().is_none());
+        }
+    }
+    #[test]
+    fn no_setting_gets_in_by_a_trip() {
+        let (mut p, mut a) = (Pretend::new(true, true), device()); p.shared = true; a.say("trip:1", "name", "X"); a.say("setting:key-x", "value", "mine"); a.well(&p); let s = server(&p);
+        let path = wait(s.list("trips")).unwrap().unwrap().remove(0).name; let path = format!("trips/{path}"); let was = wait(s.read(&path)).unwrap().unwrap();
+        let of = |id: &str, field: &str, v: &str| Entry { record: id.into(), field: field.into(), value: json!(v), stamp: serde_json::from_value(json!("2099-01-01T00:00:00.000Z-000000-0000beef")).unwrap() };
+        let mut all = open(&path, &was).unwrap().entries; all.retain(|e| e.field != "name"); all.extend([of("trip:1", "name", "Y"), of("setting:key-x", "value", "theirs"), of("setting:new", "value", "theirs")]);
+        wait(s.write(&path, format::write("trips/now-1", None, &all.iter().collect::<Vec<_>>(), &BTreeMap::new()).unwrap().into_bytes())).unwrap();
+        a.well(&p); let has = |x: &str| a.all().iter().any(|e| e.value == x); assert!(has("Y") && has("mine") && !has("theirs")); a.well(&p); assert!(!String::from_utf8(wait(s.read(&path)).unwrap().unwrap()).unwrap().contains("theirs"));
     }
     /// The same with a real Cloudreve on this computer, one of one's own to try things on: `TRIP_CLOUD=file` as in `cloud.rs`, with a `refresh` too. Everything in its folder TripView is taken away first.
     #[test]
