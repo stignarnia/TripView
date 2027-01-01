@@ -42,7 +42,7 @@ Whose they are and what they may be used for is in `LICENSE`.
 | `regiojet`, RegioJet | https://commons.wikimedia.org/wiki/File:Regiojet_logo.svg |
 | `lner`, LNER | https://commons.wikimedia.org/wiki/File:LNER_Logo.svg |
 | `amtrak`, Amtrak | https://commons.wikimedia.org/wiki/File:Amtrak_logo.svg |
-| `flixbus`, FlixBus | https://en.wikipedia.org/wiki/File:Flixbus_logo.svg |
+| `flixbus`, FlixBus | the letters of https://cdn-cf.cms.flixbus.com/drupal-assets/logos/flixbus.svg, on the green of their icon, https://cdn-cf.cms.flixbus.com/drupal-assets/favicon/flixbus/apple-icon-180x180.png |
 | `alsa`, ALSA | https://en.wikipedia.org/wiki/File:ALSA_2019_logo.svg |
 | `caronte`, Caronte & Tourist | https://it.wikipedia.org/wiki/File:Logo_Caronte&Tourist.svg |
 | `blujet`, Blu Jet | https://commons.wikimedia.org/wiki/File:Logo_Blu_Jet.svg |
