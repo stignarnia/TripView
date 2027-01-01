@@ -92,7 +92,13 @@ pub fn add_paper(d: &Data, to: &str, file: &str, name: &str, bytes: &[u8]) -> Ve
     out.push(set(to, &format!("files/{file}"), true));
     out
 }
-pub fn sort_paper(file: &str, sort: &str) -> Vec<Step> { vec![set(file, "sort", sort)] }
+/// `what`: for one that is something else, what it is. It may be empty.
+pub fn sort_paper(d: &Data, file: &str, sort: &str, what: &str) -> Vec<Step> {
+    let (new, old) = (Some(what.trim()).filter(|w| sort == "other" && !w.is_empty()), d.get(file).and_then(|f| f.text("sort_other")));
+    let mut out = vec![set(file, "sort", sort)];
+    if new != old { out.push(set(file, "sort_other", new.map_or(Value::Null, |w| w.into()))) }
+    out
+}
 /// Takes it away from the record, or from its booking. The document itself stays, for it may be elsewhere too.
 pub fn drop_paper(d: &Data, from: &str, file: &str) -> Vec<Step> {
     let booking = d.get(from).and_then(|r| r.text("booking"));
@@ -146,7 +152,12 @@ mod tests {
         let undo = { let steps = add_paper(&data(&s), "flight:1", &id, "Pass.pdf", b"%PDF-1"); apply(&mut s, &steps).unwrap() };
         assert_eq!(data(&s).get(&id).unwrap().text("type"), Some("application/pdf"));
         assert_eq!(papers(&s), [("Mail".into(), Some("booking")), ("Pass.pdf".into(), None)]);
-        apply(&mut s, &sort_paper(&id, "boarding")).unwrap();
+        // Something else, and what: said in its place, and gone with another sort.
+        let sorted = |s: &mut Store, sort: &str, what: &str| { let steps = sort_paper(&data(s), &id, sort, what); apply(s, &steps).unwrap(); let d = data(s); d.papers(d.get("flight:1").unwrap()).into_iter().find(|p| p.id == id).unwrap().about };
+        assert!(sorted(&mut s, "other", " Ski pass ").starts_with("Ski pass"));
+        assert!(sorted(&mut s, "other", "").starts_with("Something else"));
+        assert!(sorted(&mut s, "other", "Ski pass").starts_with("Ski pass") && sorted(&mut s, "boarding", "").starts_with("Boarding pass"));
+        assert_eq!(data(&s).get(&id).unwrap().text("sort_other"), None);
         assert_eq!(papers(&s), [("Pass.pdf".into(), Some("boarding")), ("Mail".into(), Some("booking"))]);
         // One that hangs on the booking goes from there, and comes back.
         let back = { let steps = drop_paper(&data(&s), "flight:1", "file:mail"); apply(&mut s, &steps).unwrap() };

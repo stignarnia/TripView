@@ -128,6 +128,10 @@ fn open_in(options: WindowOptions, data: PathBuf, cache: Option<PathBuf>, cx: &m
 /// How much of the window the keyboard of the phone covers, in its own pixels.
 static KEYBOARD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static KEYBOARD_WAITS: std::sync::Mutex<Option<std::task::Waker>> = std::sync::Mutex::new(None);
+/// When it was closed last.
+static KEYBOARD_GONE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+/// Whether the back button was meant for the keyboard. Android closes it by itself and tells the app too, sometimes only once it is gone.
+pub(crate) fn back_is_for_keyboard() -> bool { keyboard() > 0 || KEYBOARD_GONE.lock().unwrap().is_some_and(|t| t.elapsed().as_millis() < 400) }
 pub(crate) fn keyboard() -> u32 { KEYBOARD.load(std::sync::atomic::Ordering::Acquire) }
 /// Waits until it is no longer `known`.
 pub(crate) async fn keyboard_moves(known: u32) -> u32 {
@@ -141,7 +145,8 @@ pub(crate) async fn keyboard_moves(known: u32) -> u32 {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 extern "C" fn Java_xyz_stignarnia_tripview_TripActivity_nativeKeyboard(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void, high: i32) {
-    KEYBOARD.store(high.max(0) as u32, std::sync::atomic::Ordering::Release);
+    let before = KEYBOARD.swap(high.max(0) as u32, std::sync::atomic::Ordering::AcqRel);
+    if before > 0 && high <= 0 { *KEYBOARD_GONE.lock().unwrap() = Some(std::time::Instant::now()) }
     if let Some(w) = KEYBOARD_WAITS.lock().unwrap().take() { w.wake() }
 }
 

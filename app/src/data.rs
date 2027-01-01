@@ -836,7 +836,7 @@ impl Data {
         let name = r.text("name").unwrap_or(what);
         let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
         let sort = Self::sort(r).filter(|_| !attached);
-        let words = [sort.or(r.text("sort")).map(|s| SORTS.iter().find(|x| x.0 == s).map_or(s, |x| t(x.1)).to_string()), Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
+        let words = [sort.or(r.text("sort")).map(|s| r.text("sort_other").filter(|_| s == "other").unwrap_or_else(|| SORTS.iter().find(|x| x.0 == s).map_or(s, |x| t(x.1))).to_string()), r.text("sort_other").filter(|_| r.text("sort") != Some("other")).map(Into::into), Some(what.to_string()).filter(|w| w != name), r.text("subject").filter(|s| *s != name).map(Into::into), r.text("from").map(Into::into), r.moment("received").map(|m| [Some(moment(&m)), offset(&m)].into_iter().flatten().collect::<Vec<_>>().join(" · ")), size, r.text("note").map(Into::into)];
         Some(Paper { id: file.into(), name: name.into(), about: words.into_iter().flatten().collect::<Vec<_>>().join(" · "), attached, #[cfg(test)] sort, picture: if mime.starts_with("image/") { self.path(file) } else { None } })
     }
     /// Keeps a document. Returns its id.

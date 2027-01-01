@@ -109,7 +109,7 @@ impl Page {
 enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
-enum Ask { /** What an exported file holds. */ Import, Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** A thing, into another trip. */ Move(String), /** A flight that was only looked at, into a trip. */ Add(String), Delete(String) }
+enum Ask { /** What an exported file holds. */ Import, Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** The same, for one that is something else: what it is can be typed. */ Other(String, String), /** A thing, into another trip. */ Move(String), /** A flight that was only looked at, into a trip. */ Add(String), Delete(String) }
 /// Meeting the other devices on the user's server.
 #[derive(Default)]
 struct Sync { server: Option<dav::Server>, busy: bool, /// Something was changed here since it was last sent.
@@ -778,6 +778,8 @@ impl Render for App_ {
         let body = if beside { body.pb(px(0.)).child(panel.flex_none().w(px(PANEL)).h_full()).child(div().flex_1().min_w_0().flex().pr(px(GAP)).pb(px(GAP)).child(map)) }
             else { body.flex_col().child(div().flex_none().h(hole.size.height).flex().px(px(gap)).child(map)).child(panel.flex_1().min_h_0().w_full().when(whole, |e| e.bg(look.back).shadow(shade(1., night)))) };
         div().size_full().relative().text_color(look.text).font_family("Inter").track_focus(&self.focus)
+            // With the keyboard of the phone open, the back button only closes that. Before any field or page hears of it.
+            .capture_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| if e.keystroke.key == "escape" && crate::back_is_for_keyboard() && !a.focus.is_focused(w) { w.focus(&a.focus, cx); cx.stop_propagation(); cx.notify() }))
             .on_key_down(cx.listener(|a, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
                 // Also the back button of Android, which closes the app unless told that something came of it.
                 "escape" => {

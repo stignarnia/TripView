@@ -515,7 +515,7 @@ impl App_ {
                 picks.extend(near.into_iter().take(12).map(|t| (t.id.clone(), t.name.clone(), format!("{} · {}", span(t.start, t.end), d.contents(t)))));
                 (tr("Merge with which trip?"), Some(tr("Its contents will be moved here.")), None)
             }
-            Ask::Paper(_, file) => {
+            Ask::Paper(_, file) | Ask::Other(_, file) => {
                 let is = d.get(file).and_then(|f| f.text("sort"));
                 picks.extend(SORTS.iter().map(|(id, name)| (id.to_string(), tr(name).to_string(), if is == Some(id) { tr("Keep current").to_string() } else { String::new() })));
                 picks.push(("away".into(), tr("Remove").into(), String::new()));
@@ -544,10 +544,15 @@ impl App_ {
         for (id, name, sub) in picks {
             let person = id.starts_with("person:");
             let inside = div().px_3().py_2().flex().items_center().gap_3().when(person, |e| e.child(face(&id, &name, 28.))).child(div().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::BOLD).truncate().child(name.clone())).when(!sub.is_empty(), |e| e.child(div().text_xs().text_color(look.soft).truncate().child(sub))));
+            // What else it is, is typed in the very row.
+            if id == "other" && matches!(ask, Ask::Other(..)) {
+                let inside = div().child(div().text_sm().font_weight(FontWeight::BOLD).child(name)).child(self.input(tr("Description (optional)"), &self.name, look));
+                list.push(self.growing("else", true, inside, look, cx).flex_none().into_any_element()); continue
+            }
             let ask = ask.clone();
             list.push(self.press_row(0, id_of(&Button::Pick(id.clone())), look, inside, cx.listener(move |a, _, w, cx| a.answer(&ask, &id, w, cx)), cx));
         }
-        let save = typed.is_some().then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| if matches!(a.ask, Some(Ask::Aboard(_))) { a.save_aboard(w, cx) } else { a.save_name(w, cx) }, cx));
+        let save = (typed.is_some() || matches!(ask, Ask::Other(..))).then(|| self.pill(Button::Save, tr("Save"), true, look, |a, w, cx| if matches!(a.ask, Some(Ask::Aboard(_))) { a.save_aboard(w, cx) } else { a.save_name(w, cx) }, cx));
         let cancel = self.pill(Button::Cancel, tr("Cancel"), false, look, |a, w, cx| a.leave_ask(w, cx), cx);
         // Yes or no: two buttons beside each other, and red where something goes.
         let sure = match ask { Ask::Delete(_) => Some((tr("Delete"), RED)), Ask::Import => Some((tr("Import"), BLUE)), _ => None };
@@ -571,10 +576,15 @@ impl App_ {
     /// Does what was asked about: with the one chosen, or "yes".
     fn answer(&mut self, ask: &Ask, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         if *ask == Ask::Import { return self.import_now(window, cx) }
+        if let Ask::Paper(from, file) = ask && id == "other" {
+            // It grows from the height of a row.
+            let tall = id_of(&("tall", "else")); self.tall.insert(tall, 44.); self.springs.put(Kind::Sheet, tall, 44.);
+            return self.ask(Ask::Other(from.clone(), file.clone()), window, cx)
+        }
         let Ok(d) = &self.data else { return };
         let (text, steps) = match ask {
             Ask::Merge(t) => (tr("Trips merged."), edit::merge(d, t, id)),
-            Ask::Paper(from, file) => if id == "away" { (tr("Document removed."), edit::drop_paper(d, from, file)) } else { (tr("Document type changed."), edit::sort_paper(file, id)) },
+            Ask::Paper(from, file) | Ask::Other(from, file) => if id == "away" { (tr("Document removed."), edit::drop_paper(d, from, file)) } else { (tr("Document type changed."), edit::sort_paper(d, file, id, "")) },
             Ask::Move(item) => (tr("Moved."), crate::correct::hand_over(d, item, id)),
             Ask::Add(item) => match crate::correct::take_in(d, item, Some(id).filter(|t| *t != "new"), self.today) { Ok(steps) => (tr("Flight added."), steps), Err(e) => return self.say_so(&say("Something went wrong: {}", &[&format!("{e:#}")]), cx) },
             Ask::Delete(id) => (tr("Deleted."), crate::correct::delete(d, id)),

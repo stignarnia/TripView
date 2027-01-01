@@ -231,15 +231,16 @@ impl App_ {
         self.reload(window, cx);
     }
     pub(super) fn ask(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
-        let now = match (&ask, &self.data) { (Ask::Name(r), Ok(d)) => d.get(r).and_then(|r| r.text("name")).unwrap_or_default().to_string(), _ => String::new() };
+        let now = match (&ask, &self.data) { (Ask::Name(r), Ok(d)) => d.get(r).and_then(|r| r.text("name")).unwrap_or_default().to_string(), (Ask::Other(_, f), Ok(d)) => d.get(f).and_then(|f| f.text("sort_other")).unwrap_or_default().to_string(), _ => String::new() };
         self.name.update(cx, |f, cx| f.set(&now, cx));
-        if let Ask::Name(_) = ask { window.focus(&self.name.read(cx).focus.clone(), cx) }
+        if let Ask::Name(_) | Ask::Other(..) = ask { window.focus(&self.name.read(cx).focus.clone(), cx) }
         if let Ask::Aboard(id) = &ask { self.begin_ticking(id) }
         self.ask = Some(ask);
         cx.notify();
     }
     pub(super) fn save_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.name.read(cx).text().trim().to_string();
+        if let (Some(Ask::Other(_, file)), Ok(d)) = (&self.ask, &self.data) { let steps = edit::sort_paper(d, file, "other", &name); return self.change(tr("Document type changed.").into(), steps, window, cx) }
         if name.is_empty() { return self.say_so(tr("Enter a name."), cx) }
         match self.ask.clone() {
             Some(Ask::Name(r)) => self.change(tr("Renamed.").into(), edit::rename(&r, &name), window, cx),
