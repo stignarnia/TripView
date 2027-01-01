@@ -1,5 +1,5 @@
 plugins { id("com.android.application") }
-// Of the Cargo.toml of the repository: 1.2.3 is 1002003, for Android wants a number that grows.
+// Of the last tag (`settings.gradle.kts`): 1.2.3 is 1002003, for Android wants a number that grows.
 val version = gradle.extra["version"] as String
 android {
     namespace = "xyz.stignarnia.tripview"

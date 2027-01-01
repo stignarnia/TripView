@@ -17,10 +17,8 @@ jobs:
     if: github.ref_type == 'tag'
     steps:
       - uses: actions/checkout@v7
-      - name: The tag is the version of the app
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
+      - name: The tag is a version
+        run: python3 -I tools/version.py "$GITHUB_REF_NAME"
       # Without the key every package would be signed with another one, and none could be installed over the one before.
       - name: The key for Android is there
         env:
@@ -40,6 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Everything has the version of the tag
+        if: github.ref_type == 'tag'
+        run: python3 -I tools/version.py "$GITHUB_REF_NAME"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-dev libfontconfig-dev libxkbcommon-dev mesa-vulkan-drivers
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked -p tripview-core
@@ -52,8 +53,11 @@ jobs:
     # An old system on purpose: what is built on it runs on all that are newer.
     container: debian:12
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl file git libclang-dev libfontconfig-dev libxkbcommon-dev pkg-config
+      - run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl file git libclang-dev libfontconfig-dev libxkbcommon-dev pkg-config python3
       - uses: actions/checkout@v7
+      - name: Everything has the version of the tag
+        if: github.ref_type == 'tag'
+        run: python3 -I tools/version.py "$GITHUB_REF_NAME"
       - run: curl --fail --silent --show-error --location https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: app/linux/appimage.sh
       - uses: actions/upload-artifact@v7
@@ -69,6 +73,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Everything has the version of the tag
+        if: github.ref_type == 'tag'
+        run: python3 -I tools/version.py "$GITHUB_REF_NAME"
       - uses: actions/setup-java@v6
         with:
           java-version: 21

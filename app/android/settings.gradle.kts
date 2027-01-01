@@ -13,6 +13,8 @@ fun library(name: String): Any? = (cargo.at("packages") as List<*>).single { it.
 gradle.extra["gpuiMobile"] = File(library("gpui-mobile").at("manifest_path") as String).resolveSibling("src/android/java")
 gradle.extra["rustls"] = "org.rustls:rustls-platform-verifier:" + library("rustls-platform-verifier-android").at("version")
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven(cargo.at("metadata").at("android").at("rustls-maven") as String) { content { includeGroup("org.rustls") } } } }
-gradle.extra["version"] = library("tripview").at("version")
+// The version is that of the last tag, so that what is built here can be installed over a release too. Without git or tags, that of Cargo.toml.
+val tag = providers.exec { workingDir(rootDir); commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v*.*.*"); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
+gradle.extra["version"] = tag.removePrefix("v").ifEmpty { library("tripview").at("version") as String }
 rootProject.name = "tripview"
 include(":app", ":gpui-mobile")

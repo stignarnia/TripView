@@ -17,6 +17,9 @@ jobs:
       url: ${{ steps.page.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - name: Everything has the version of the tag
+        if: github.ref_type == 'tag'
+        run: python3 -I tools/version.py "$GITHUB_REF_NAME"
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
       - run: python3 -I web/build.py
       - uses: actions/configure-pages@v6

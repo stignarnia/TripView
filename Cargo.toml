@@ -3,7 +3,7 @@ resolver = "3"
 members = ["app", "core"]
 exclude = ["vendor"]
 
-# The one version of everything: app, core, the page and Android. A release is the tag `v<version>`, and no other is let through.
+# The one version of everything: app, core, the page and Android. A release takes it from its tag (`tools/version.py`): nobody has to change it here.
 [workspace.package]
 version = "0.0.7"
 
