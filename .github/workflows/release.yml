@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libclang-dev mesa-vulkan-drivers
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-dev libfontconfig-dev libxkbcommon-dev mesa-vulkan-drivers
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked -p tripview-core
       - run: cargo test --locked -p tripview --lib
@@ -52,7 +52,7 @@ jobs:
     # An old system on purpose: what is built on it runs on all that are newer.
     container: debian:12
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl file git libclang-dev libxkbcommon-dev pkg-config
+      - run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl file git libclang-dev libfontconfig-dev libxkbcommon-dev pkg-config
       - uses: actions/checkout@v7
       - run: curl --fail --silent --show-error --location https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: app/linux/appimage.sh
