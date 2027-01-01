@@ -101,7 +101,6 @@ Built, tested by programs and with made-up trips, but the user has not looked at
 | 14 | Adding from text, email, PDF and boarding pass | the +; no real pass yet |
 | 15 | Trains, buses and hotels out of confirmations | the + |
 | 18 | Reminders, and the button to check-in | page of a flight |
-| 19 | Documents: add, sort, take away | page of an item |
 | 22 | New stations and hotels put on the map | after adding one |
 | 23 | An assistant that reads the trips | settings, Cloudreve |
 
