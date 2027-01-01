@@ -33,10 +33,19 @@ fn main() {
     });
 }
 
+/// Where the program lies. Of an AppImage it is the file itself: what is in it can only be read, in a folder that is gone once it closes.
+#[cfg(not(target_os = "android"))]
+fn program() -> std::path::PathBuf {
+    let exe = std::env::current_exe().expect("the program's own path");
+    // Whatever another AppImage starts inherits these two from it.
+    let inside = std::env::var_os("APPDIR").is_some_and(|d| std::fs::canonicalize(d).is_ok_and(|d| exe.starts_with(d)));
+    std::env::var_os("APPIMAGE").filter(|_| inside).map(Into::into).unwrap_or(exe)
+}
+
 /// Portable: everything is kept in the folder above the program that has the data, or beside the program. Nothing goes in the user's home.
 #[cfg(not(target_os = "android"))]
 fn folders() -> (std::path::PathBuf, std::path::PathBuf) {
-    let exe = std::env::current_exe().expect("the program's own path");
+    let exe = program();
     let home = exe.ancestors().skip(1).find(|f| f.join("data/tripview.db").exists()).or(exe.parent()).expect("a folder").to_path_buf();
     // TRIPVIEW_DATA: another folder, to try things without touching the real one.
     let data = std::env::var_os("TRIPVIEW_DATA").map(Into::into).unwrap_or_else(|| home.join("data"));

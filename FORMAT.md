@@ -43,7 +43,7 @@ On Cloudreve and in the zip there is one file, and nothing to compare.
 ```json
 {
   "tripview": 2,
-  "app": "0.3.0",
+  "app": "0.0.7",
   "trips": [
     {
       "id": "trip:8f3a", "name": "Lisbon", "start": "2030-03-01", "end": "2030-03-08",
@@ -121,7 +121,7 @@ async function change(changes, name, what) {
 ```json
 {
   "tripview": 2,
-  "app": "0.3.0",
+  "app": "0.0.7",
   "trip": { "id": "trip:8f3a", "kind": "trip", "name": { "value": "Lisbon", "by": "you", "changed": "…" } },
   "items": [
     {
@@ -194,7 +194,7 @@ What is not said to be something else is a text. **day** is `2030-03-01`, **time
 ```json
 {
   "tripview": 2,
-  "app": "0.3.0",
+  "app": "0.0.7",
   "updated": "2030-03-08T19:20:00Z",
   "statistics": {
     "name": "Ann",

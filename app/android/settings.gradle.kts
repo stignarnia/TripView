@@ -13,5 +13,6 @@ fun library(name: String): Any? = (cargo.at("packages") as List<*>).single { it.
 gradle.extra["gpuiMobile"] = File(library("gpui-mobile").at("manifest_path") as String).resolveSibling("src/android/java")
 gradle.extra["rustls"] = "org.rustls:rustls-platform-verifier:" + library("rustls-platform-verifier-android").at("version")
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven(cargo.at("metadata").at("android").at("rustls-maven") as String) { content { includeGroup("org.rustls") } } } }
+gradle.extra["version"] = library("tripview").at("version")
 rootProject.name = "tripview"
 include(":app", ":gpui-mobile")

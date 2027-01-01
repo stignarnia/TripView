@@ -12,7 +12,7 @@
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
 > the map, wind and turbulence, the weather reports of airports, signing in to Cloudreve on the phone
 > itself (connect it from the PC with a QR code), and Google Drive, which is planned and not started.
-> There are no releases: you build it yourself.
+> The [releases](https://github.com/stignarnia/TripView/releases) have an APK for Android and an AppImage for Linux.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
 Your trips, on one beautiful map. Flights, trains, hotels, cars and everything in between, for you and the people you care about, on Linux and Android.
@@ -116,6 +116,13 @@ There is no TripView account and no TripView server. Your devices sync through a
 >
 > Sync is not a backup: a deletion reaches every device. **Settings → Export and import** puts everything into one zip
 > file, also what is only on your server or Google Drive, and takes it in again. It works without a server too. The file is not encrypted.
+
+## Install
+
+Download the newest version from the [releases](https://github.com/stignarnia/TripView/releases).
+
+- **Android** 8 or later, 64-bit ARM: open the `.apk` on your phone.
+- **Linux**, 64-bit PC (x86_64), with Wayland: put the `.AppImage` in a folder of its own, make it executable and open it. Your trips are kept in the folder `data` beside it. To update, put the new file in the same folder.
 
 ## Getting started
 

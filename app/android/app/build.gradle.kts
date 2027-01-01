@@ -1,4 +1,6 @@
 plugins { id("com.android.application") }
+// Of the Cargo.toml of the repository: 1.2.3 is 1002003, for Android wants a number that grows.
+val version = gradle.extra["version"] as String
 android {
     namespace = "xyz.stignarnia.tripview"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -7,10 +9,13 @@ android {
         applicationId = "xyz.stignarnia.tripview"
         minSdk = 26
         targetSdk = 37 // The newest, always. A target has no minor version, as compileSdk has.
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = version.split(".").fold(0) { all, part -> all * 1000 + part.toInt() }
+        versionName = version
     }
-    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; signingConfig = signingConfigs.getByName("debug")
+    // The key of the releases comes from `.github/workflows/release.yml`. Without it, the debug key of this computer.
+    val key = System.getenv("KEYSTORE")?.let { file -> signingConfigs.create("release") {
+        storeFile = File(file); storePassword = System.getenv("STORE_PASSWORD"); keyAlias = System.getenv("KEY_ALIAS"); keyPassword = System.getenv("KEY_PASSWORD") } }
+    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; signingConfig = key ?: signingConfigs.getByName("debug")
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro") } }
     lint { warningsAsErrors = true; checkReleaseBuilds = false } // `assembleRelease` runs all of it, below.
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" } }
