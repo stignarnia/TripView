@@ -1,12 +1,12 @@
 //! One journey as a ticket to share: its way on a map, and below it from where to where, when and with whom.
 //! Never the booking code, the seat or a name: whoever has the code and the name can change the booking.
 use crate::{card::{LAND, frame, sign, text}, fly::along, words::{say, t}};
-use std::fmt::Write;
+use std::{fmt::Write, path::PathBuf};
 
 #[derive(Clone, Default, PartialEq)]
 pub struct Side { /** "LIN", or nothing for a station. */ pub code: String, pub town: String, pub date: String, pub time: String }
 #[derive(Clone, Default, PartialEq)]
-pub struct Pass { pub name: String, pub from: Side, pub to: Side, pub took: String, pub far: String, pub plane: String, pub made: String, pub way: Option<((f64, f64), (f64, f64))>, pub air: bool }
+pub struct Pass { /** With the number, as it is said in words. */ pub name: String, pub number: String, /** Of who sells it. Where there is none, the sign of the app and the name are in its place. */ pub logo: Option<PathBuf>, pub from: Side, pub to: Side, pub took: String, pub far: String, pub plane: String, pub made: String, pub way: Option<((f64, f64), (f64, f64))>, pub air: bool }
 
 /// The part of the card with the map.
 const MAP: (f64, f64, f64, f64) = (50., 180., 980., 640.);
@@ -18,11 +18,20 @@ impl Pass {
         let more = [&self.took, &self.far, &self.plane].into_iter().filter(|w| !w.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
         [self.name.clone(), end(&self.from), format!("→ {}", end(&self.to)), more].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join("\n")
     }
-    pub fn drawing(&self) -> String {
+    /// `logo`: the picture itself.
+    pub fn drawing(&self, logo: Option<&[u8]>) -> String {
         let (ink, soft) = ("#1b2559", "#7480a8");
         let mut o = String::new();
-        sign(&mut o, 96., 92., "#ff8a00");
-        text(&mut o, 150., 107., fit(&self.name, 44., 850.), true, ink, "start", &self.name);
+        if let Some((wide, high, data)) = logo.and_then(trimmed) {
+            // As large as there is room, so that a wide one and a tall one look alike.
+            let k = (400. / wide as f32).min(104. / high as f32);
+            let (w, h) = (wide as f32 * k, high as f32 * k);
+            let _ = write!(o, r#"<image x="80" y="{}" width="{w}" height="{h}" href="data:image/png;base64,{data}"/>"#, 96. - h / 2.);
+            text(&mut o, 1000., 114., fit(&self.number, 52., 480.), true, ink, "end", &self.number);
+        } else {
+            sign(&mut o, 96., 92., "#ff8a00");
+            text(&mut o, 150., 107., fit(&self.name, 44., 850.), true, ink, "start", &self.name);
+        }
         self.map(&mut o);
         for (s, x, anchor) in [(&self.from, 80., "start"), (&self.to, 1000., "end")] {
             // A station has no code: its name is the large word.
@@ -83,6 +92,16 @@ impl Pass {
         o.push_str("</g>");
     }
 }
+/// A logo without the empty space around it: how wide and high it is, and the picture for a drawing.
+fn trimmed(png: &[u8]) -> Option<(u32, u32, String)> {
+    let all = image::load_from_memory(png).ok()?.into_rgba8();
+    let seen = all.enumerate_pixels().filter(|p| p.2.0[3] > 8).fold(None, |b: Option<[u32; 4]>, (x, y, _)| Some(b.map_or([x, y, x, y], |b| [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)])))?;
+    let (wide, high) = (seen[2] - seen[0] + 1, seen[3] - seen[1] + 1);
+    let mut out = std::io::Cursor::new(vec![]);
+    image::imageops::crop_imm(&all, seen[0], seen[1], wide, high).to_image().write_to(&mut out, image::ImageFormat::Png).ok()?;
+    // Ours is for web addresses, which write two of the signs differently.
+    Some((wide, high, crate::cloud::base64(&out.into_inner()).replace('-', "+").replace('_', "/")))
+}
 /// The size at which words are not wider than there is room: a bold letter is some 0.6 as wide as high.
 fn fit(words: &str, size: f32, room: f32) -> f32 { size.min(room / (words.chars().count().max(1) as f32 * 0.6)) }
 
@@ -91,7 +110,7 @@ mod tests {
     use super::*;
     fn sample() -> Pass {
         let side = |code: &str, town: &str, date: &str, time: &str| Side { code: code.into(), town: town.into(), date: date.into(), time: time.into() };
-        Pass { name: "XX 1 · Reed & Co".into(), from: side("OSL", "Oslo", "1 Mar 2030", "12:00"), to: side("NRT", "Tokyo Narita", "2 Mar 2030", "08:00"), took: "12 h".into(), far: "8 400 km".into(), plane: "Airbus A350-900".into(), made: "1 Mar 2030".into(), way: Some(((11.1, 60.2), (140.4, 35.8))), air: true }
+        Pass { name: "XX 1 · Reed & Co".into(), number: "XX 1".into(), logo: None, from: side("OSL", "Oslo", "1 Mar 2030", "12:00"), to: side("NRT", "Tokyo Narita", "2 Mar 2030", "08:00"), took: "12 h".into(), far: "8 400 km".into(), plane: "Airbus A350-900".into(), made: "1 Mar 2030".into(), way: Some(((11.1, 60.2), (140.4, 35.8))), air: true }
     }
     #[test]
     fn a_ticket_is_drawn_and_told() {
@@ -100,10 +119,25 @@ mod tests {
         let over = Pass { way: Some(((140.4, 35.8), (-122.4, 37.6))), ..sample() };
         let short = Pass { from: Side { code: String::new(), town: "Oslo Central".into(), ..sample().from }, to: Side { code: String::new(), town: "Bergen".into(), ..sample().to }, way: Some(((10.75, 59.9), (5.3, 60.4))), plane: String::new(), air: false, ..sample() };
         for (name, p) in [("long", sample()), ("over", over), ("short", short), ("nowhere", Pass { way: None, ..sample() })] {
-            let svg = p.drawing(); assert!(svg.contains("Reed &amp; Co") && !svg.contains("NaN") && !svg.contains("inf"));
+            let svg = p.drawing(None); assert!(svg.contains("Reed &amp; Co") && !svg.contains("NaN") && !svg.contains("inf"));
             let png = crate::card::png(&svg).unwrap(); assert!(png.len() > 20_000);
             // To look at: `CARD=/tmp/card cargo test --lib a_ticket_is`
             if let Ok(to) = std::env::var("CARD") { std::fs::write(format!("{to}-{name}.png"), png).unwrap() }
         }
+    }
+    #[test]
+    fn a_logo_stands_for_the_name() {
+        let logos = crate::logos::Logos::nearby();
+        let drawn = |svg: &str| image::load_from_memory(&crate::card::png(svg).unwrap()).unwrap().into_rgba8();
+        for brand in ["AZ", "sj"] {
+            let svg = sample().drawing(Some(&std::fs::read(logos.find(brand, None).unwrap()).unwrap()));
+            assert!(!svg.contains("Reed") && svg.contains(">XX 1<"), "{brand}");
+            // It is really there: without the picture the corner is another one.
+            let (with, without) = (drawn(&svg), drawn(&svg.replace("<image", "<g").replace("data:image", "")));
+            assert!((80..480).any(|x| (44..149).any(|y| with.get_pixel(x, y) != without.get_pixel(x, y))), "{brand}");
+            if let Ok(to) = std::env::var("CARD") { with.save(format!("{to}-{brand}.png")).unwrap() }
+        }
+        // What is not a picture changes nothing.
+        assert!(sample().drawing(Some(b"no")).contains("Reed"));
     }
 }

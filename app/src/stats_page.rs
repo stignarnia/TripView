@@ -528,7 +528,7 @@ impl App_ {
         // Seen from the edge half way round.
         let seen = wide * (part * std::f32::consts::PI).cos().abs().max(0.02);
         let face = match &self.chosen.card { Some(c) => div().size_full().child(img(c[side].clone()).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().rounded(px(22.)).bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Creating image…")) };
-        let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().id(id).relative().top(px(-3. * level)).w(px(seen)).h(px(high)).rounded(px(22.)).shadow(shade(0.6 + level, look.night)).child(face).child(touchable(id, cx.entity(), 22., look.wave))
+        let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().id(id).relative().top(px(-3. * level)).w(px(seen)).h(px(high)).rounded(px(22.)).shadow(under(level, look.night)).child(face).child(touchable(id, cx.entity(), 22., look.wave))
             .on_click(cx.listener(|a, _, _, cx| { a.chosen.turned = !a.chosen.turned; cx.notify() })));
         let mut out = vec![self.come(0, shown), self.come(1, div().flex().justify_center().text_xs().text_color(look.soft).child(tr("Tap the card to flip it")))];
         if self.chosen.card.is_some() {

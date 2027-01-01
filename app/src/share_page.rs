@@ -9,14 +9,14 @@ impl App_ {
         let (air, way) = (r.kind() == "flight", match d.ends_at(r) { (Some(a), Some(b)) if a != b => Some((a, b)), _ => None });
         // For anything on the ground the straight line is not the way.
         let far = way.filter(|_| air).map(|(a, b)| stats_page::distance_words(tripview_core::airports::distance([a.0, a.1], [b.0, b.1]))).unwrap_or_default();
-        Some(Pass { name: d.called_by(r), from: side(true), to: side(false), took: d.minutes(r).map(length).unwrap_or_default(), far, plane: d.plane(r).and_then(|p| p.model).unwrap_or_default(), made: date(self.today), way, air })
+        Some(Pass { name: d.called_by(r), number: d.numbered(r), logo: d.logo(r), from: side(true), to: side(false), took: d.minutes(r).map(length).unwrap_or_default(), far, plane: d.plane(r).and_then(|p| p.model).unwrap_or_default(), made: date(self.today), way, air })
     }
     pub(super) fn share_page(&mut self, item: &str, look: Look, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(pass) = self.pass_of(item) else { return vec![] };
         if self.pass.as_ref().is_none_or(|p| p.0 != pass) {
             self.pass = Some((pass.clone(), None));
             let asked = pass.clone();
-            let drawn = cx.background_spawn(async move { card::png(&pass.drawing()) });
+            let drawn = cx.background_spawn(async move { let logo = match &pass.logo { Some(l) => crate::system::picture(l).await.map_err(|e| log::warn!("{}: {e:#}", l.display())).ok(), None => None }; card::png(&pass.drawing(logo.as_deref())) });
             cx.spawn(async move |this, cx| {
                 let drawn = drawn.await;
                 let _ = this.update(cx, |a, cx| {
@@ -30,7 +30,7 @@ impl App_ {
         let picture = self.pass.as_ref().and_then(|p| p.1.clone());
         let ready = picture.is_some();
         let face = match picture { Some(p) => div().size_full().child(img(p).size_full().object_fit(ObjectFit::Fill)), None => div().size_full().bg(look.card).flex().items_center().justify_center().text_color(look.soft).child(tr("Creating image…")) };
-        let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().relative().w(px(wide)).h(px(high)).rounded(px(22.)).shadow(shade(0.6, look.night)).child(face));
+        let shown = div().h(px(high + 14.)).flex().items_center().justify_center().child(div().relative().w(px(wide)).h(px(high)).rounded(px(22.)).shadow(under(0., look.night)).child(face));
         let mut out = vec![self.come(0, shown), self.come(1, div().text_center().text_xs().text_color(look.soft).child(tr("Your name, seat and booking code are not included")))];
         if ready {
             let pills = self.picture_pills(|a| Some((a.pass.as_ref()?.1.clone()?, "tripview-ticket.png")), look, cx);

@@ -77,6 +77,13 @@ pub(super) fn shade(level: f32, dark: f32) -> Vec<BoxShadow> {
         BoxShadow::new(px(0.), px(1.), hsla(0., 0., 0., 0.10)).blur_radius(px(2.)),
     ]
 }
+/// Below a picture that is the first thing on its page: nearly nothing of it is above, where the list ends and would cut it off in a line.
+pub(super) fn under(level: f32, dark: f32) -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), px(11. + 3. * level), hsla(0.6, 0.4, 0.05, 0.20 + 0.06 * level + 0.2 * dark)).blur_radius(px(11. + 3. * level)).spread_radius(px(-9.)),
+        BoxShadow::new(px(0.), px(1.), hsla(0., 0., 0., 0.10)).blur_radius(px(2.)),
+    ]
+}
 
 pub fn dot(window: &mut Window, at: Point<Pixels>, radius: f32, colour: Hsla) {
     if radius <= 0. { return }

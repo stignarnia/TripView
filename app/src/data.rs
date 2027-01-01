@@ -736,8 +736,10 @@ impl Data {
         let of = |m: Moment| Some(jiff::tz::Offset::UTC.to_timestamp(m.local).ok()?.duration_since(m.instant()?).as_secs() / 60);
         Some(of(self.ends(r)?)? - of(self.begins(r)?)?)
     }
+    /// "AZ 1", or "Frecciarossa 9600".
+    pub fn numbered(&self, r: &Record) -> String { [r.text("service").map(String::from), self.number(r)].into_iter().flatten().collect::<Vec<_>>().join(" ") }
     pub fn called_by(&self, r: &Record) -> String {
-        let number = [r.text("service").map(String::from), self.number(r)].into_iter().flatten().collect::<Vec<_>>().join(" ");
+        let number = self.numbered(r);
         let name = match (self.airline(r), self.company(r)) {
             // Under its brand, as on the plane. Its own name is in the details.
             (Some(f), Some(c)) if c.id.strip_prefix("company:") != Some(f.brand.code) => Some(f.brand.name.into()),
