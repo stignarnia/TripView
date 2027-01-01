@@ -399,30 +399,99 @@ pub(super) fn rest(stops: [f32; 3], at: f32, speed: f32) -> usize {
 }
 /// The panel in someone's hand.
 #[derive(Clone, Copy)]
-pub(super) struct Grip { pub(super) from: Pixels, pub(super) high: f32, pub(super) at: Pixels, pub(super) when: Instant, pub(super) speed: f32, pub(super) far: f32 }
+pub(super) struct Grip { pub(super) from: Pixels, pub(super) high: f32, pub(super) at: Pixels, pub(super) when: Instant, pub(super) speed: f32, pub(super) far: f32, /** Held by its bar, and not by the title below. */ pub(super) bar: bool }
 
 /// The bar to pull the panel by, with a finger or the mouse. Pressed, it gives the room to the other one.
+/// A finger is no mouse: the title below pulls as well, but for what can be pressed there.
 pub(super) fn grip(app: Entity<App_>, look: Look, asked: bool) -> impl IntoElement {
-    div().relative().flex_none().h(px(26.)).w_full().flex().items_center().justify_center()
+    // A question has its title below the gap, and room at its sides. The panel has its header there.
+    let (high, below, aside) = if asked { (26., 36., 16.) } else { (26., 50., 0.) };
+    div().relative().flex_none().h(px(high)).w_full().flex().items_center().justify_center()
         .child(div().w(px(40.)).h(px(5.)).rounded_full().bg(look.soft.opacity(0.45)))
-        .child(canvas(|b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal), move |_, hitbox, window, _| {
+        .child(canvas(|b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal), move |b, hitbox, window, _| {
             window.set_cursor_style(CursorStyle::ResizeUpDown, &hitbox);
+            let bar = b.top() + px(high);
+            // What lies over it hears of a press first.
+            let free = |a: &App_| a.press.is_none_or(|p| p.1.elapsed() > Duration::from_millis(50));
             window.on_mouse_event({ let (app, hitbox) = (app.clone(), hitbox.clone()); move |e: &TouchDragEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble { return }
                 match e.phase {
-                    TouchPhase::Started => if hitbox.is_hovered(window) { window.prevent_default(); app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, cx) }) },
+                    TouchPhase::Started => if hitbox.is_hovered(window) && free(app.read(cx)) { window.prevent_default(); app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, e.position.y < bar, cx) }) },
                     TouchPhase::Moved => app.update(cx, |a, cx| if asked { a.pull_ask(e.position.y, cx) } else { a.pull(e.position.y, window, cx) }),
                     _ => app.update(cx, |a, cx| if asked { a.drop_ask(window, cx) } else { a.let_go(window, cx) }),
                 }
             }});
             window.on_mouse_event({ let (app, hitbox) = (app.clone(), hitbox.clone()); move |e: &MouseDownEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) { app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, cx) }) }
+                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) && free(app.read(cx)) { app.update(cx, |a, cx| if asked { a.hold_ask(e.position.y, cx) } else { a.take_hold(e.position.y, e.position.y < bar, cx) }) }
             }});
             window.on_mouse_event({ let app = app.clone(); move |e: &MouseMoveEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture && e.pressed_button == Some(MouseButton::Left) { app.update(cx, |a, cx| if asked { a.pull_ask(e.position.y, cx) } else { a.pull(e.position.y, window, cx) }) }
             }});
             window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| if phase == DispatchPhase::Capture { app.update(cx, |a, cx| if asked { a.drop_ask(window, cx) } else { a.let_go(window, cx) }) });
-        }).absolute().size_full())
+        }).absolute().top_0().left(px(-aside)).right(px(-aside)).h(px(high + below)))
+}
+
+/// A finger that scrolls: what is left of its way once the content is at its end pulls the panel, or the question.
+#[derive(Default)]
+pub(super) struct Drawn { /** It is on the glass, and came down here. */ finger: bool, /** It pulls. Once it is lifted: what still glides is not for the content. */ held: bool, /** How far, and which way it began. */ way: f32, sign: f32, /** The list of a question. */ pub(super) picks: ScrollHandle }
+
+/// What of a movement is left for the panel, when the content can still go `free` that way, and the panel is at `at` between `low` and `high`.
+pub(super) fn left_over(by: f32, free: f32, at: f32, [low, high]: [f32; 2]) -> Option<f32> {
+    let left = by.abs() - free.max(0.);
+    (left > 0.5 && if by > 0. { at < high - 0.5 } else { at > low + 0.5 }).then_some(left * by.signum())
+}
+
+impl App_ {
+    /// True when it pulls, and the content is not to scroll.
+    fn draw_on(&mut self, e: &ScrollEvent, here: bool, asked: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let by = f32::from(e.delta.pixel_delta(px(20.)).y);
+        match e.touch_phase {
+            TouchPhase::Started => (self.drawn.finger, self.drawn.held) = (here, false),
+            TouchPhase::Moved => {}
+            _ => {
+                if std::mem::take(&mut self.drawn.finger) && self.drawn.held { if asked { self.drop_ask(window, cx) } else { self.let_go(window, cx) } return true }
+                return std::mem::take(&mut self.drawn.held);
+            }
+        }
+        if !self.drawn.finger { return self.drawn.held }
+        let list = if asked { self.drawn.picks.clone() } else { self.scroll.clone() };
+        if self.drawn.held {
+            self.drawn.way += by;
+            if self.drawn.way * self.drawn.sign < 0. {
+                // Back where it began: from here on the content moves again.
+                if asked { self.pull_ask(px(0.), cx); self.ask_held = None } else { self.pull(px(0.), window, cx); self.grip = None }
+                self.drawn.held = false;
+                let at = list.offset();
+                list.set_offset(point(at.x, (at.y + px(self.drawn.way)).clamp(-list.max_offset().y, px(0.))));
+                cx.notify();
+                return true;
+            }
+        } else {
+            // Above the list nothing scrolls.
+            let free = if !list.bounds().contains(&e.position) { 0. } else if by > 0. { -f32::from(list.offset().y) } else { f32::from(list.max_offset().y + list.offset().y) };
+            let (at, ends) = if asked { (0., [0., f32::MAX]) } else { let s = Self::stops(window); (self.sheet_at, [s[0], s[2]]) };
+            let Some(left) = left_over(by, free, at, ends) else { return false };
+            if free > 0. { list.set_offset(point(list.offset().x, if by > 0. { px(0.) } else { -list.max_offset().y })) }
+            (self.drawn.held, self.drawn.way, self.drawn.sign, self.press) = (true, left, left.signum(), None);
+            if asked { self.hold_ask(px(0.), cx) } else { self.take_hold(px(0.), false, cx) }
+        }
+        let way = px(self.drawn.way);
+        if asked { self.pull_ask(way, cx) } else { self.pull(way, window, cx) }
+        true
+    }
+}
+
+/// Lies under all that is on the panel, or on a question: a finger may pull it from anywhere. Not the wheel of a mouse.
+pub(super) fn drawn(app: Entity<App_>, asked: bool) -> impl IntoElement {
+    canvas(|_, _, _| (), move |b, _, window, _| window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
+        if phase != DispatchPhase::Capture || e.source != gpui::ScrollSource::Touch { return }
+        let took = app.update(cx, |a, cx| {
+            if a.ask.is_some() != asked { return false }
+            let here = b.contains(&e.position) && a.modals.open.is_none();
+            a.draw_on(e, here, asked, window, cx)
+        });
+        if took { cx.stop_propagation() }
+    })).absolute().inset_0()
 }
 
 /// Space taken by the status and navigation bars: top, bottom.

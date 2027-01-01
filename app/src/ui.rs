@@ -247,7 +247,7 @@ pub struct App_ {
     /// How high the cards are that grow.
     tall: std::collections::HashMap<usize, f32>,
     smooth: smooth::Smooth, modals: modal::Modals,
-    grip: Option<Grip>,
+    grip: Option<Grip>, drawn: Drawn,
     pins: Vec<Pin>,
     routes: Vec<Route>, /** How far they are lifted now. */ bulge: f32,
     runtime: crate::system::Runtime,
@@ -399,7 +399,7 @@ impl App_ {
             cloud, connect, follow: Default::default(), tiles, at_gate: None, ground: None, floors: None, floors_of: None, inside: Default::default(), signs: BTreeSet::new(), place_service, pass: None, moving: Default::default(), delays: Default::default(), crowd: Default::default(), modals: Default::default(), boards: Default::default(), fetching: Default::default(), seen: Default::default(), ticked: vec![], folder, store, data, editing: None, picking: None, folding: None, which: 0, ask: None, asked: None, ask_down: 0., ask_held: None, facing: 0., typing: (None, 0, None), rails: false, splitting: false, sync: Sync { dirty: true, ..Default::default() }, shown: Shown::default(), toast: None, server: Server::Unasked, search, name, address, user, password, found: None, turns: 0., copied: None, counting: false, chosen: Chosen::default(), adding, _listening: listening,
             counts, today, past: vec![], page: Page::Trips, scroll: ScrollHandle::new(), focus: cx.focus_handle(), map, area: Bounds::default(), pins: vec![], routes: vec![],
             runtime, cache, dark, entered: now, flight: None, arcs: None, reveal: None, pulse: None, ripple: None, springs: Springs::default(), hover: None, hover_pin: false, press: None,
-            sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
+            sheet: 1, sheet_at: 0., tall: Default::default(), smooth: Default::default(), turning: None, round: None, grip: None, drawn: Default::default(), pins_at: Vec::new(), down_at: None, ignore_up: false, pinching: false, two: TwoFingers::default(), clock: now, finger_down: None, taps: Taps::default(),
             began: false, bulge: 0., last: now, times: Vec::new(), script: std::env::var_os("TRIP_SCRIPT").map(|_| now),
             live: Live { keys: vec![], shop: 0, tried: Server::Unasked, busy: false, rest: vec![], aloft: None, seeking: false, sought: None, following: None, recalled: false }, key, open: None,
         }
@@ -410,7 +410,7 @@ impl App_ {
         let (m, [top, bottom]) = (frame::margins(window), insets());
         stops(f32::from(window.viewport_size().height - m.top - m.bottom) - if frame::ours(window) { BAR } else { 0. }, top.into(), bottom.into())
     }
-    fn take_hold(&mut self, y: Pixels, cx: &mut Context<Self>) { let high = self.sheet_at; self.grip = Some(Grip { from: y, high, at: y, when: Instant::now(), speed: 0., far: 0. }); cx.notify() }
+    fn take_hold(&mut self, y: Pixels, bar: bool, cx: &mut Context<Self>) { let high = self.sheet_at; self.grip = Some(Grip { from: y, high, at: y, when: Instant::now(), speed: 0., far: 0., bar }); cx.notify() }
     fn pull(&mut self, y: Pixels, window: &Window, cx: &mut Context<Self>) {
         let Some(g) = &mut self.grip else { return };
         let (now, stops) = (Instant::now(), Self::stops(window));
@@ -424,6 +424,7 @@ impl App_ {
     fn let_go(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(g) = self.grip.take() else { return };
         let speed = if g.when.elapsed().as_secs_f32() < 0.1 { g.speed } else { 0. };
+        if g.far < 6. && !g.bar { return cx.notify() }
         // Only pressed: up from the bottom, else down to give the map its room.
         self.sheet = if g.far < 6. { if self.sheet == 2 { 1 } else { self.sheet + 1 } } else { rest(Self::stops(window), self.sheet_at, speed) };
         if self.sheet > 0 { let view = self.marks(window); self.fly(view, window, cx) }
@@ -620,7 +621,7 @@ impl Render for App_ {
         }
         // On a trip or an item it is a document of that. Anywhere else, flights are looked for in it.
         let onto = match &self.page { Page::Trip(i) | Page::Item(i) => Some(i.clone()), _ => None };
-        let panel = div().relative().flex().flex_col().when(!crate::guest::is(), |e| e.on_drop(cx.listener(move |a, p: &ExternalPaths, w, cx| match &onto { Some(to) => a.add_papers(to, p.paths(), w, cx), None => a.read_files(p.paths().to_vec(), w, cx) }))).when(beside, |e| e.pt(top)).when(!beside, |e| e.child(grip(app.clone(), look, false)))
+        let panel = div().relative().flex().flex_col().when(!crate::guest::is(), |e| e.on_drop(cx.listener(move |a, p: &ExternalPaths, w, cx| match &onto { Some(to) => a.add_papers(to, p.paths(), w, cx), None => a.read_files(p.paths().to_vec(), w, cx) }))).when(beside, |e| e.pt(top)).when(!beside, |e| e.child(drawn(app.clone(), false)).child(grip(app.clone(), look, false)))
             .child(div().flex_none().px_4().pt_1().pb_2().child(header))
             .children(below.map(|b| div().flex_none().px_4().pb_2().child(b)))
             // Only up and down: else a finger drawn sideways, over the years, moves the page.
@@ -800,7 +801,7 @@ impl Render for App_ {
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, rest, stops, thousands, worn};
+    use super::{fit, left_over, rest, stops, thousands, worn};
     use gpui::{px, size};
     #[test]
     fn routes_turn_orange_the_more_they_are_travelled() {
@@ -813,6 +814,13 @@ mod tests {
         let s = stops(900., 30., 20.);
         assert!(s[0] < s[1] && s[1] < s[2] && s[2] < 900. - 20. - 80.);
         assert_eq!((rest(s, 380., 0.), rest(s, 380., 2500.), rest(s, 380., -2500.), rest(s, 760., 0.)), (1, 2, 0, 2));
+    }
+    #[test]
+    fn the_content_scrolls_first_and_then_the_panel() {
+        let ends = [30., 760.];
+        // Down by 50: all of it is for the content, or what is left, or none of it where the panel is at its end already.
+        assert_eq!((left_over(50., 80., 380., ends), left_over(50., 20., 380., ends), left_over(50., 0., 380., ends), left_over(50., 0., 760., ends)), (None, Some(30.), Some(50.), None));
+        assert_eq!((left_over(-50., 80., 380., ends), left_over(-50., 20., 380., ends), left_over(-50., 0., 30., ends), left_over(0., 0., 380., ends)), (None, Some(-30.), None, None));
     }
     #[test]
     fn a_view_holds_every_place_even_across_the_pacific() {

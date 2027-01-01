@@ -51,5 +51,8 @@ gpui-mobile.workspace = true
 jni.workspace = true
 rustls-platform-verifier.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu.workspace = true
+
 [lints]
 workspace = true

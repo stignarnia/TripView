@@ -243,6 +243,12 @@ fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(android_logger::Config::default()
         .with_max_level(log::LevelFilter::Info).with_tag("tripview"));
     jni::install_panic_hook();
+    // To look at one page without touching the phone: `adb shell setprop debug.tripview.script planes`, and `.down`. Only adb can set these.
+    for (of, name) in [("script", "TRIP_SCRIPT"), ("down", "TRIP_DOWN")] {
+        let said = std::process::Command::new("/system/bin/getprop").arg(format!("debug.tripview.{of}")).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+        // Nothing else of the app runs yet.
+        if !said.is_empty() { unsafe { std::env::set_var(name, said) } }
+    }
     let cache = app.internal_data_path().map(|p| p.join("tiles"));
     let data = app.internal_data_path().unwrap_or_default().join("data");
     if let Err(e) = unpack(&app, app.internal_data_path().unwrap_or_default().join("packed")) { log::error!("planes and logos: {e}") }

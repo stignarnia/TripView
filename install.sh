@@ -33,7 +33,7 @@ install_it() {
     # These mean something else in a menu entry.
     case $here in *[\"\`\$\\%]*) die "the path of this folder must not contain \" \` \$ \\ or %: $here" ;; esac
 
-    echo "Building TripView. The first time takes several minutes."
+    echo "Building TripView. This can take about ten minutes."
     (cd "$here/app" && cargo build --locked --profile "$profile" --bin tripview --target-dir "$here/target")
     # `install` puts a new file in place of the old one, so it works while TripView is open.
     install -m 755 "$here/target/$profile/tripview" "$program"

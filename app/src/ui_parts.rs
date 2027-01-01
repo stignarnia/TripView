@@ -106,22 +106,29 @@ impl App_ {
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "stats") { return self.play_stats(t, window, cx) }
         if let Some(s) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s == "compare" || s == "statistics") { return self.play_compare(&s, t, window, cx) }
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "follow") { return self.play_follow(t, window, cx) }
-        // A finger drawn across the statistics from its fourth second on: `TRIP_SWIPE=x,y,x,y`, from where to where.
-        if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "swipe") {
-            if self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) }
-            let way: Vec<f32> = std::env::var("TRIP_SWIPE").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
-            if let [ax, ay, bx, by] = way[..] && t > 4. && !self.ignore_up {
+        // A finger drawn across the statistics from its fourth second on, or with `swipe:here` across whatever is open.
+        // `TRIP_SWIPE=x,y,x,y`, through any number of points; the last one twice: it rests there first. After a `;` comes the next finger, three seconds later.
+        if let Some(s) = std::env::var("TRIP_SCRIPT").ok().filter(|s| s.starts_with("swipe")) {
+            if s == "swipe" && self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) }
+            let all = std::env::var("TRIP_SWIPE").unwrap_or_default();
+            let ways: Vec<Vec<f32>> = all.split(';').map(|w| w.split(',').filter_map(|n| n.trim().parse().ok()).collect()).collect();
+            if t > 4. && !self.ignore_up {
                 self.ignore_up = true;
-                cx.spawn_in(window, async move |_, cx| {
-                    for i in 0..=20 {
-                        let (k, phase) = (i as f32 / 20., match i { 0 => gpui::TouchPhase::Started, 20 => gpui::TouchPhase::Ended, _ => gpui::TouchPhase::Moved });
-                        let at = point(px(ax + (bx - ax) * k), px(ay + (by - ay) * k));
+                let ways = ways.clone();
+                cx.spawn_in(window, async move |_, cx| for way in ways {
+                    let spots: Vec<Point<Pixels>> = way.chunks_exact(2).map(|p| point(px(p[0]), px(p[1]))).collect();
+                    let last = spots.len().saturating_sub(1) * 20;
+                    for i in 0..=last {
+                        let (from, k) = (spots[(i / 20).min(spots.len().saturating_sub(2))], if i == last { 1. } else { (i % 20) as f32 / 20. });
+                        let to = spots[(i / 20 + 1).min(spots.len() - 1)];
+                        let (at, phase) = (from + (to - from) * k, if i == 0 { gpui::TouchPhase::Started } else if i == last { gpui::TouchPhase::Ended } else { gpui::TouchPhase::Moved });
                         let _ = cx.update(|w, cx| w.dispatch_event(gpui::PlatformInput::Touch(gpui::TouchEvent { id: gpui::TouchId(1), phase, position: at, predicted_position: None, force: None }), cx));
                         cx.background_executor().timer(Duration::from_millis(16)).await;
                     }
+                    cx.background_executor().timer(Duration::from_millis(3000 - (last as u64 * 16).min(2000))).await;
                 }).detach();
             }
-            if t > 12. { cx.quit() }
+            if t > 12. + 3. * (ways.len() - 1) as f32 { cx.quit() }
             return
         }
         // The licences: what is not a library, the letters, one letter, one text.

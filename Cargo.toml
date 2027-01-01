@@ -90,7 +90,8 @@ incremental = true
 inherits = "release"
 opt-level = 3
 incremental = false
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 
 [profile.android-dev]
 inherits = "release"
@@ -101,7 +102,8 @@ incremental = true
 inherits = "release"
 opt-level = 3
 incremental = false
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 
 # The page for shared trips. Whoever opens a link has to download it, so its release is made small, not fast.
 [profile.web-dev]

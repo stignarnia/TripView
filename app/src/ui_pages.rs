@@ -497,7 +497,7 @@ impl App_ {
         let open = if self.ask.is_some() { 1. } else { 0. };
         let (come, down) = (self.springs.to(Kind::Sheet, id_of(&"asked"), open), if self.ask_held.is_some() { self.ask_down } else { self.springs.to(Kind::Sheet, id_of(&"pulled"), 0.) });
         if come != open || self.ask_held.is_none() && down != 0. { window.request_animation_frame() }
-        if self.ask.is_some() { self.asked = self.ask.clone() } else if come < 0.02 { self.asked = None }
+        if self.ask.is_some() { self.asked = self.ask.clone() } else if come < 0.02 { if self.asked.take().is_some() { self.drawn.picks = ScrollHandle::new() } }
         let ask = self.asked.clone()?;
         let Ok(d) = &self.data else { return None };
         let mut picks: Vec<(String, String, String)> = vec![]; // id, name, below it
@@ -568,9 +568,9 @@ impl App_ {
         Some(div().absolute().inset_0().occlude().flex().flex_col().justify_end().p_3()
             .child(div().id("beside").absolute().inset_0().bg(look.back.opacity(0.75 * come.clamp(0., 1.))).on_click(cx.listener(|a, _, w, cx| a.leave_ask(w, cx))))
             .child(card(look).relative().top(px((1. - come) * (high + 24.) + down)).occlude().p_4().pt_0().rounded(px(18.)).shadow(shade(1., look.night)).max_h(relative(0.9)).flex().flex_col().gap_2()
-                .child(measure).child(grip(app, look, true))
+                .child(measure).child(drawn(app.clone(), true)).child(grip(app, look, true))
                 .child(div().text_lg().font_weight(FontWeight::BOLD).child(title.to_string())).children(with.map(|n| div().text_sm().font_weight(FontWeight::BOLD).child(n))).children(note.map(|n| div().text_sm().text_color(look.soft).child(n.to_string())))
-                .when(!list.is_empty(), |e| e.child(div().id("picks").flex_1().min_h_0().overflow_y_scroll().restrict_scroll_to_axis().p_1().flex().flex_col().gap_2().children(list)))
+                .when(!list.is_empty(), |e| e.child(div().id("picks").flex_1().min_h_0().overflow_y_scroll().restrict_scroll_to_axis().track_scroll(&self.drawn.picks).p_1().flex().flex_col().gap_2().children(list)))
                 .children(field).child(div().pt_1().child(buttons))).into_any_element())
     }
     /// Does what was asked about: with the one chosen, or "yes".

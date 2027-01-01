@@ -364,6 +364,27 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
     use tripview_core::kinds::{KINDS, TRAVELLER};
+    /// Flags are as high in the font of Android as in that of Linux, which keep their pictures in tables of their own.
+    /// `TRIP_FLAGS=NotoColorEmojiFlags.ttf,NotoColorEmoji.ttf cargo test --lib flags_lie_alike -- --ignored --nocapture`: the first from /system/fonts of a phone.
+    #[test]
+    #[ignore]
+    fn flags_lie_alike() {
+        use gpui::{FontRun, PlatformTextSystem, RenderGlyphParams, px};
+        let all: Vec<Vec<i32>> = std::env::var("TRIP_FLAGS").unwrap().split(',').map(|file| {
+            let t = gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("none");
+            t.add_fonts(vec![include_bytes!("../fonts/Inter-Regular.otf").as_slice().into(), std::fs::read(file).unwrap().into()]).unwrap();
+            let id = t.font_id(&gpui::font("Inter")).unwrap();
+            [(14., 1.), (20., 1.), (14., 2.625), (20., 2.625)].into_iter().map(|(size, scale)| {
+                let text = flag("IT");
+                let line = t.layout_line(&text, px(size), &[FontRun { font_id: id, len: text.len() }]);
+                let (run, glyph) = (&line.runs[0], &line.runs[0].glyphs[0]);
+                let b = t.glyph_raster_bounds(&RenderGlyphParams { font_id: run.font_id, glyph_id: glyph.id, font_size: px(size), subpixel_variant: Default::default(), scale_factor: scale, is_emoji: true, subpixel_rendering: false, dilation: 0 }).unwrap();
+                println!("{size} × {scale}: {b:?}");
+                b.bottom().into()
+            }).collect()
+        }).collect();
+        assert!(all[0].iter().zip(&all[1]).all(|(a, b)| (a - b).abs() <= 1), "{all:?}");
+    }
     #[test]
     fn everything_the_app_says_is_translated() {
         let known: BTreeSet<&str> = ITALIAN.iter().map(|w| w.0).collect();
