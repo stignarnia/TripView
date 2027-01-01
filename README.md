@@ -5,13 +5,13 @@
 
 > **Work in progress.** This README describes the finished app. Working today, on Linux and Android:
 > trips, people, statistics, the map, live flight status, what may delay a flight, airports with their
-> departures, arrivals and floors, adding and editing, documents, the weather, and sync with a WebDAV
-> server.
+> departures, arrivals and floors, adding and editing, documents, the weather, sync with a WebDAV server
+> or Cloudreve, and with Cloudreve trips and statistics shared by link, comparing yourself with friends,
+> and access for your own programs and assistants.
 > **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
-> the map, wind and turbulence, the weather reports of airports,
-> comparing yourself with friends, Cloudreve as a server, with trips shared by link and open to
-> your own programs and assistants, and Google Drive, which is planned and not started.
+> the map, wind and turbulence, the weather reports of airports, signing in to Cloudreve on the phone
+> itself (connect it from the PC with a QR code), and Google Drive, which is planned and not started.
 > There are no releases: you build it yourself.
 > [`CLAUDE.md`](CLAUDE.md) tracks the real status, under "Order of work".
 
@@ -41,7 +41,8 @@ On Android:
 
 - **A globe that goes down to the street.** Spin the world, tap a trip, and fly down to the 3D buildings around your hotel.
 - **A timeline beside the map.** Each day in order, with local times everywhere. Choose something in one and the other follows.
-- **Rain, snow and clouds** on the map, with one button.
+- **Rain, snow and clouds** on the map, with one button, and photos of the ground with another.
+- **Your plane and your seat.** A drawing of the plane in its livery, often that very plane, and a map of its seats with yours.
 - **What you need, when you need it.** Gate, seat, confirmation code or address at the top. Every other detail is one scroll away.
 - **All kinds of travel.** Flights, trains, buses, ferries, transfers, cars, stays, activities and notes.
 - **Your documents with it.** Tickets, boarding passes and confirmation emails sit next to the booking they belong to.
@@ -73,7 +74,7 @@ A page for each airport in the world: its departures and arrivals, how late thin
 
 ### Your travel history
 
-Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers. Search it in your own words: "longest this year", "from Newark in business". No AI, and nothing leaves your device.
+Every flight and trip you ever took: distance, hours in the air, airports, airlines and countries. Your friends' flights stay out of your numbers. Share it as a card, and any journey as a ticket. Search it in your own words: "longest this year", "from Newark in business". No AI, and nothing leaves your device.
 
 ### What you say wins
 
@@ -97,7 +98,7 @@ There is no TripView account and no TripView server. Your devices sync through a
 
 - **Works offline.** Everything is stored on each device. Download a trip's maps before you go.
 - **Nothing gets lost.** Change a hotel on your phone and a note on your laptop at the same time, and both changes stay.
-- **Deleted by mistake?** Restore a trip with everything that was in it.
+- **Deleted by mistake?** Press Undo, and the trip is back with everything that was in it.
 - **The floors of an airport** are asked once of OpenStreetMap (Overpass), when the map comes close to it. It is told where the airport is, and nothing else.
 - **New stations and hotels** are looked up once at OpenStreetMap to put them on the map: the name, and for a hotel the address. Never whose trip it is, nor when. You can turn this off in the settings.
 - **Sparing with your keys.** Every answer from a flight data service is shared between your devices, so none of them asks twice. The settings show what each service says is left, and the app stops before it runs out.
@@ -147,6 +148,9 @@ For Android you also need the Android SDK and NDK, a current JDK and `cargo-ndk`
 |---|---|
 | `app/` | The app: screens, map and animations |
 | `core/` | The data: trips, people, and how devices agree |
+| `web/` | The page that opens shared links: the same app, for the browser |
+| `planes/`, `seats/`, `logos/` | Drawings of planes, seat maps, and logos of airlines and railways |
+| `tools/` | Scripts that draw planes, make seat maps and find your phone |
 | `vendor/` | Libraries adapted for TripView. Where each is from, and why, is in [Cargo.toml](Cargo.toml) |
 
 Run the tests with `cargo test`.
@@ -165,6 +169,8 @@ Run the tests with `cargo test`.
 - [rxing](https://github.com/rxing-core/rxing), for bar codes, Apache-2.0, and [pdf-extract](https://github.com/jrmuizel/pdf-extract), for the words in PDFs, MIT
 - [Material Design Icons](https://github.com/google/material-design-icons) by Google, Apache-2.0
 - [Inter](https://github.com/rsms/inter), the font, SIL Open Font License
+- [Julien Scavini](https://creativecommons.org/licenses/by-sa/3.0/), for the drawings behind the Airbus A320 family and the Boeing 737-800, CC BY-SA 3.0
+- [Unicode CLDR](https://cldr.unicode.org), for the names of countries and currencies
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
 - [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
 - [CarrySizer](https://carrysizer.com/open-data/), for what each airline lets you take on board, CC BY 4.0

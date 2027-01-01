@@ -133,10 +133,10 @@ impl App_ {
             return
         }
         if let Some((what, file)) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.split_once(':').filter(|w| w.0 == "export" || w.0 == "import").map(|w| (w.0.to_string(), w.1.to_string()))) { return self.play_moving(&what, &file, t, window, cx) }
-        // `TRIP_SCRIPT=planes`: the planes in the statistics, `TRIP_DOWN=<points>` down, by model and from the sixth second on by tail number.
+        // `TRIP_SCRIPT=planes`: the planes in the statistics, `TRIP_DOWN=<points>` down, by model, from the fourth second on by maker and from the seventh by tail number.
         if std::env::var("TRIP_SCRIPT").is_ok_and(|s| s == "planes") {
             if self.page != Page::Stats(ME.into()) { self.go(Page::Stats(ME.into()), window, cx) }
-            if t > 6. { self.chosen.by_tail() }
+            if t > 4. { self.chosen.planes_by(if t > 7. { 2 } else { 1 }) }
             self.scroll.set_offset(point(px(0.), -px(std::env::var("TRIP_DOWN").ok().and_then(|d| d.parse().ok()).unwrap_or(2000.)).min(self.scroll.max_offset().y)));
             if t > 12. { cx.quit() }
             return

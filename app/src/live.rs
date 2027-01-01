@@ -208,6 +208,11 @@ const TYPES: &[(&str, &str)] = &[("AT43", "ATR 42-300"), ("AT45", "ATR 42-500"),
         ("MD83", "McDonnell Douglas MD-83"), ("MD88", "McDonnell Douglas MD-88"), ("MD90", "McDonnell Douglas MD-90"), ("SF34", "Saab 340"), ("SU95", "Sukhoi Superjet 100")];
 /// All the types there are, as the app writes them.
 pub fn planes() -> impl Iterator<Item = String> { TYPES.iter().map(|x| plane_typed(x.0)) }
+/// Who made a plane, out of its name as the app writes it. None where that does not begin with a maker, such as a bare code.
+pub fn maker(model: &str) -> Option<&'static str> {
+    fn of(name: &'static str) -> &'static str { let n = if ["De ", "Hawker ", "McDonnell "].iter().any(|t| name.starts_with(t)) { 2 } else { 1 }; name.match_indices(' ').nth(n - 1).map_or(name, |(i, _)| &name[..i]) }
+    TYPES.iter().map(|t| of(t.1)).find(|m| model.strip_prefix(m).is_some_and(|r| r.is_empty() || r.starts_with(' ')))
+}
 /// The code of a type called by its full name.
 pub fn type_named(name: &str) -> Option<&'static str> { TYPES.iter().find(|t| t.1 == name.trim()).map(|t| t.0) }
 /// The type as the app writes it, "Airbus A320neo (A20N)", from its code. One that is not here is only its code.

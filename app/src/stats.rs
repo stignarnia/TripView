@@ -50,7 +50,7 @@ pub struct Stats {
     /// Minutes lost on the flights that were late, and the worst of them.
     pub lost: u64, pub worst: Option<Peak>,
     pub countries: Vec<Group>, pub airports: Vec<Group>, pub airlines: Vec<Group>, /// By who flew. Empty if that was always the one that sold it.
-    pub operators: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
+    pub operators: Vec<Group>, pub alliances: Vec<Group>, pub models: Vec<Group>, pub makers: Vec<Group>, pub tails: Vec<Group>, pub routes: Vec<Group>,
     pub seats: Vec<Group>, pub cabins: Vec<Group>, /** Seats with something special, such as more legroom. */ pub special: Vec<Group>, /** Flights of which it is known: by the map of the plane, or as the user said. */ pub mapped: Flights, pub purposes: Vec<Group>,
 }
 
@@ -87,7 +87,7 @@ impl Data {
     /// The same over some of this person's flights.
     pub fn stats_of<'a>(&self, person: &str, flights: impl Iterator<Item = &'a Record>, sieve: &Sieve) -> Stats {
         let mut s = Stats::default();
-        let [mut lands, mut ports, mut lines, mut groups, mut models, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers, mut special]: [Count; 12] = Default::default();
+        let [mut lands, mut ports, mut lines, mut groups, mut models, mut makers, mut tails, mut routes, mut seats, mut cabins, mut why, mut flyers, mut special]: [Count; 13] = Default::default();
         let mut others = false;
         let mut years: BTreeMap<i16, Flights> = BTreeMap::new();
         let (mut months, mut weekdays): ([Flights; 12], [Flights; 7]) = Default::default();
@@ -132,7 +132,7 @@ impl Data {
             others |= flew.is_some();
             if let Some(n) = flew.or_else(|| self.airline(f).map(|a| a.brand.name.into())).or_else(|| self.called_by_airline(f)) { flyers.add(id, n.clone(), n, "") }
             let model = f.text("aircraft").map(|a| a.split(" (").next().unwrap_or(a));
-            if let Some(m) = model { models.add(id, m, m, "") }
+            if let Some(m) = model { models.add(id, m, m, ""); if let Some(m) = crate::live::maker(m) { makers.add(id, m, m, "") } }
             if let Some(a) = self.age(f) { s.age += a; s.aged.push(own()); peaks(&mut s.by_age, id, a) }
             if let Some(t) = f.text("registration") { tails.add(id, t, t, model.unwrap_or_default()) }
             for (what, v) in [(&mut seats, self.seat_type(f, person)), (&mut cabins, f.text(&format!("people/{person}/cabin")).map(String::from))] { if let Some(v) = v { let v = v.to_lowercase(); what.add(id, v.clone(), v, "") } }
@@ -148,7 +148,7 @@ impl Data {
         s.months = months.into_iter().enumerate().map(|(i, flights)| Column { foot: month_name(i).chars().take(1).flat_map(char::to_uppercase).collect(), name: crate::words::whole_month(i), flights }).collect();
         s.weekdays = weekdays.into_iter().enumerate().map(|(i, flights)| Column { foot: weekday_name(i), name: crate::words::whole_weekday(i), flights }).collect();
         s.columns = if s.years.len() > 1 { s.years.clone() } else { s.months.clone() };
-        [s.countries, s.airports, s.airlines, s.alliances, s.models, s.tails, s.routes, s.seats, s.cabins, s.special, s.purposes] = [lands, ports, lines, groups, models, tails, routes, seats, cabins, special, why].map(Count::ranked);
+        [s.countries, s.airports, s.airlines, s.alliances, s.models, s.makers, s.tails, s.routes, s.seats, s.cabins, s.special, s.purposes] = [lands, ports, lines, groups, models, makers, tails, routes, seats, cabins, special, why].map(Count::ranked);
         if others { s.operators = flyers.ranked() }
         s
     }
@@ -200,6 +200,12 @@ mod tests {
             assert_eq!(d.age(d.get("flight:1").unwrap()).map(|a| a.round() as i32), age);
             assert_eq!((d.plane_unknown(), d.stats(ME, date(2030, 12, 31), &Sieve::default()).aged.len()), (None, age.iter().len()));
         }
+    }
+    #[test]
+    fn every_type_has_its_maker() {
+        use crate::live::maker;
+        for p in crate::live::planes() { let m = maker(&p).unwrap(); assert!(!["De", "Hawker", "McDonnell"].contains(&m), "{p}: {m}") }
+        assert_eq!([maker("Boeing 737 MAX 200 (B38M)"), maker("McDonnell Douglas MD-82 (MD82)"), maker("De Havilland Dash 8-400"), maker("ATR 72-500"), maker("B738"), maker("Airbuses")], [Some("Boeing"), Some("McDonnell Douglas"), Some("De Havilland"), Some("ATR"), None, None]);
     }
     #[test]
     fn months_have_their_days() { assert_eq!((length_of(2028, 2), length_of(2030, 2), length_of(2030, 12)), (29, 28, 31)) }

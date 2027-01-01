@@ -19,16 +19,17 @@ pub struct Chosen {
     pub sifting: bool,
     /// The day being chosen: the first or the last one, and the month on show.
     pub picking: Option<(bool, Date)>,
-    tails: bool, far: bool,
+    /// The planes: by model, by who made them, or each by its tail number.
+    planes: usize, far: bool,
     /// The card to share: both its sides once drawn, and whether it lies on its face.
     card: Option<[Arc<Image>; 2]>, drawing: bool, pub turned: bool,
     /// Counts the changes, so that a card drawn for other flights is thrown away.
     turn: usize,
 }
-impl Default for Chosen { fn default() -> Self { Self { sieve: Sieve::default(), counted: None, grown: Instant::now(), unfolded: BTreeSet::new(), sifting: false, picking: None, tails: false, far: false, card: None, drawing: false, turned: false, turn: 0 } } }
+impl Default for Chosen { fn default() -> Self { Self { sieve: Sieve::default(), counted: None, grown: Instant::now(), unfolded: BTreeSet::new(), sifting: false, picking: None, planes: 0, far: false, card: None, drawing: false, turned: false, turn: 0 } } }
 impl Chosen {
     /// For the script `planes`.
-    pub fn by_tail(&mut self) { self.tails = true }
+    pub fn planes_by(&mut self, by: usize) { self.planes = by }
     /// For the tour: every list open, or none.
     pub fn unfold(&mut self, all: bool) { if !all { self.unfolded.clear() } else { self.unfolded.extend(["country", "airport", "route", "airline", "operator", "alliance", "model"].map(|k| id_of(&("fold", k)))) } }
     pub fn forget(&mut self) { (self.counted, self.grown, self.card, self.drawing) = (None, Instant::now(), None, false); self.turn += 1 }
@@ -343,8 +344,8 @@ impl App_ {
         let blue = mix(BLUE, 0x8db4ffff, look.night); let orange: Hsla = rgba(ORANGE).into();
         let mut block = |a: &Self, title: String, inside: Div| {
             let n = out.len();
-            // The planes are one section, by model as by tail number.
-            let name = title.split(" · ").next().unwrap_or_default(); let name = if name == tr("Tail numbers") { tr("Planes") } else { name }.to_string();
+            // The planes are one section, however they are listed.
+            let name = title.split(" · ").next().unwrap_or_default(); let name = if [tr("Tail numbers"), tr("Manufacturers")].contains(&name) { tr("Planes") } else { name }.to_string();
             out.push(a.heading_as(n, &name, title, look)); out.push(a.come(n + 1, card(look).p_2().child(inside)))
         };
         let flights = tr("flights").to_string();
@@ -428,18 +429,20 @@ impl App_ {
             block(self, format!("{} · {}", tr(title), all.len()), rows);
         }
 
-        // Planes: by model or each by its own number, and the ends by time or distance.
+        // Planes: by model, by maker or each by its own number, and the ends by time or distance.
         if !s.models.is_empty() || !s.tails.is_empty() {
-            let tails = self.chosen.tails && !s.tails.is_empty() || s.models.is_empty();
-            let all = if tails { &s.tails } else { &s.models };
-            let which = self.choice(vec![("Models", !tails), ("Tail numbers", tails)], look, |a, i, _, cx| { a.chosen.tails = i == 1; cx.notify() }, cx);
-            // A model is of no airline: without a livery. A tail number is that very plane.
+            // Each: its name, what its first is called, what it is folded as, and the planes.
+            let ways = [("Models", "Top model", "model", &s.models), ("Manufacturers", "Top manufacturer", "maker", &s.makers), ("Tail numbers", "Top plane", "tail", &s.tails)];
+            let way = if ways[self.chosen.planes].3.is_empty() { ways.iter().position(|w| !w.3.is_empty()).unwrap_or(0) } else { self.chosen.planes };
+            let (name, top, fold, all) = ways[way]; let tails = way == 2;
+            let which = self.choice(ways.iter().enumerate().map(|(i, w)| (w.0, i == way)).collect(), look, |a, i, _, cx| { a.chosen.planes = i; cx.notify() }, cx);
+            // A model or a maker is of no airline: without a livery. A tail number is that very plane.
             let picture = self.data.as_ref().ok().and_then(|d| all[0].flights.iter().rev().find_map(|f| { let r = d.get(f)?; if tails { d.plane(r)?.picture } else { d.bare(r) } })).map(|p| div().px_2().pt_2().flex().justify_center().child(drawing(p.path, 350., (p.high / p.wide * 350.).round())));
             let title = all[0].name.clone();
-            let top = self.figure(title.clone(), &format!("{} · {}", tr(if tails { "Top plane" } else { "Top model" }), count(all[0].flights.len(), "flight")), &title, &all[0].flights, look, cx);
+            let top = self.figure(title.clone(), &format!("{} · {}", tr(top), count(all[0].flights.len(), "flight")), &title, &all[0].flights, look, cx);
             let most = all[0].flights.len(); let mut rows = vec![];
             for g in all { rows.push(self.line("plane", g, icon("flight", 17., blue).into_any_element(), most, g.flights.len().to_string(), look, cx)) }
-            let rows = self.fold(if tails { "tail" } else { "model" }, rows, look, cx);
+            let rows = self.fold(fold, rows, look, cx);
             let far_ = self.chosen.far;
             let by = self.choice(vec![("By time", !far_), ("By distance", far_)], look, |a, i, _, cx| { a.chosen.far = i == 1; cx.notify() }, cx);
             let ages = s.by_age.clone().map(|(old, new)| {
@@ -449,7 +452,7 @@ impl App_ {
                 out
             });
             let ends = self.ends("plane", if far_ { &s.by_distance } else { &s.by_time }, far_, look, cx);
-            block(self, format!("{} · {}", tr(if tails { "Tail numbers" } else { "Planes" }), all.len()), div().child(which).children(picture).child(div().flex().pt_1().child(top)).child(rows).child(div().pt_3().child(by)).children(ends).children(ages));
+            block(self, format!("{} · {}", tr(if way == 0 { "Planes" } else { name }), all.len()), div().child(which).children(picture).child(div().flex().pt_1().child(top)).child(rows).child(div().pt_3().child(by)).children(ends).children(ages));
         }
 
         // Seats, classes and why.

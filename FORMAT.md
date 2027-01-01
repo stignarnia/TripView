@@ -61,10 +61,10 @@ On WebDAV, `file` is what the names of the trip's files begin with.
 ## How to get in
 
 - **A program that can sign in** reads the folder over WebDAV, or over the API of Cloudreve.
-- **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → AI assistants** gives the address and a key, which can only read or write too, and never opens `settings/`. Tell it to read `common/FORMAT.md` first.
+- **An assistant** uses the MCP server of Cloudreve, which only the [Dvorinka edition](https://github.com/Dvorinka/cloudreve) has: **Settings → Sync → AI assistants** gives the address and a key, **Read only** or **Read and edit**, which never opens `settings/`. Tell it to read `common/FORMAT.md` first.
 - **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Link for other apps** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
   Whoever has that link reads everything, booking codes too, until you take it back.
-- **To change something without signing in**, make that link with **Read and edit**. Its list then has an address in `changes`, beside `trips`, [which takes your changes](#without-signing-in) and shows nothing. A link that is **Read only** has no `changes`.
+- **To change something without signing in**, make that link with **Read and edit** (the Dvorinka edition again). Its list then has an address in `changes`, beside `trips`, [which takes your changes](#without-signing-in) and shows nothing. A link that is **Read only** has no `changes`.
 
 ## Changing something
 
