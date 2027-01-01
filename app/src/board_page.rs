@@ -291,7 +291,7 @@ impl App_ {
         let Some(b) = self.boards.all.get(code) else { out.push(self.come(1, card(look).text_sm().text_color(look.soft).child(tr("Loading…").to_string()))); return out };
         let (rows, today) = (b.sides[on as usize].clone(), b.there(jiff::Timestamp::now()).date());
         let mut last = today;
-        for r in rows { if r.plan.date() != last { last = r.plan.date(); let n = out.len(); out.push(self.heading(n, day(last), look)) } let n = out.len(); out.push(self.board_row(n, r, place, on, look, cx)) }
+        for r in rows { if r.plan.date() != last { last = r.plan.date(); let n = out.len(); out.push(self.minor(n, day(last), look)) } let n = out.len(); out.push(self.board_row(n, r, place, on, look, cx)) }
         out
     }
 }

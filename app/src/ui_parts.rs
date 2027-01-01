@@ -372,6 +372,7 @@ impl App_ {
         let t = ease_out((self.entered.elapsed().as_secs_f32() - n.min(16) as f32 * 0.03) / 0.34);
         what.relative().top(px(18. * (1. - t))).opacity(t).into_any_element()
     }
+    /// The heading of a part of the page. There are four sizes, each plainly smaller than the one above: the title of the page (`ui.rs`), this, `minor` for what is inside such a part, and `inner` inside a card.
     pub(super) fn heading(&self, n: usize, text: impl Into<SharedString>, look: Look) -> AnyElement {
         let text = text.into();
         // Without the number behind it: what is under it stays the same thing when that changes.
@@ -382,7 +383,15 @@ impl App_ {
     pub(super) fn heading_as(&self, n: usize, name: &str, text: impl Into<SharedString>, look: Look) -> AnyElement {
         let text = text.into();
         let mut head = div(); head.interactivity().element_id = Some(("head", id_of(&name)).into());
-        self.come(n, head.pt_3().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text))
+        // What stands behind the name, such as how many there are, is less than the name.
+        let (name, more) = match text.split_once(" · ") { Some((a, b)) => (a.to_string(), Some(b.to_string())), None => (text.to_string(), None) };
+        self.come(n, head.pt(px(20.)).px_1().flex().flex_wrap().items_baseline().gap_x_2().text_size(px(18.)).line_height(px(23.)).font_weight(FontWeight::BOLD).text_color(look.text).child(div().max_w_full().child(name))
+            .children(more.map(|m| div().text_sm().font_weight(FontWeight::NORMAL).text_color(look.soft).child(m))))
+    }
+    /// A heading below another one, such as a day among the departures.
+    pub(super) fn minor(&self, n: usize, text: impl Into<SharedString>, look: Look) -> AnyElement {
+        let text = text.into(); let mut head = div(); head.interactivity().element_id = Some(("head", id_of(&text.to_string())).into());
+        self.come(n, head.pt_2().px_1().text_sm().font_weight(FontWeight::BOLD).text_color(look.soft).child(text))
     }
 
     /// The plane one flew on, over the sky of that hour. Without its picture, only what is known of it in words.
@@ -545,6 +554,8 @@ pub(super) fn stars(wide: f32, high: f32) -> Vec<Div> {
         div().absolute().left(px(x * wide)).top(px(4. + y * y * (high - 8.))).size(px(size)).rounded_full().bg(white().opacity((0.35 + 0.6 * k) * (1. - 0.6 * y)))
     }).collect()
 }
+/// The heading of a part inside a card, with a line above it.
+pub(super) fn inner(text: &str, look: Look) -> Div { div().mt_5().pt_4().pb_1().border_t_1().border_color(look.line).text_size(px(15.5)).font_weight(FontWeight::BOLD).text_color(look.text).child(text.to_string()) }
 pub(super) fn late_chip(m: i64, look: Look) -> Div { let c = late_colour(m, look); div().flex().items_center().gap_1().px_2().rounded(px(8.)).bg(c.opacity(0.13)).text_xs().font_weight(FontWeight::BOLD).text_color(c).child(div().size(px(5.)).rounded_full().bg(c)).child(late_words(m)) }
 /// An end on the ticket: the code large, the town, and the time in the colour of how it went.
 /// The logo of who runs it, or the sign of its kind.

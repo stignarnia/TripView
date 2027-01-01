@@ -597,7 +597,7 @@ impl Render for App_ {
             let first = crate::guest::is() && self.past.is_empty();
             div().h(px(46.)).flex().items_center().gap_3()
                 .children((!first).then(|| div().relative().flex_none().size(px(42.)).child(round(id, level).child(div().relative().left(px(-2. * level.max(0.) - 1.)).top(px(-2.)).text_2xl().child("‹")).on_click(cx.listener(|a, _, w, cx| { a.step_back(w, cx); })))))
-                .child(div().flex_1().min_w_0().text_lg().font_weight(FontWeight::BOLD).truncate().child(title))
+                .child(div().flex_1().min_w_0().text_size(px(22.)).font_weight(FontWeight::BOLD).truncate().child(title))
         };
         let mut asked = self.asked(look, window, cx);
         let modal = self.modal(look, window, cx);

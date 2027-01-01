@@ -275,10 +275,12 @@ pub fn does(there: &str, wanted: &str) -> bool {
 }
 
 /// The list of all trips, newest first: what a program looks at to know which there are. It is made only out of what every device has. Where each device writes its own files, a trip has several: then `file` is what their names begin with.
-/// `links`: the one behind the private link, in which each trip has its own. The other has none.
+/// `links`: the one behind the private link, in which each trip has its own, and which says where changes are left if it also edits. The other has neither.
 pub fn list(all: &[Record], names: &Names, shared: bool, links: bool, today: Date) -> Result<String> {
     let mut out: BTreeMap<String, (Option<String>, Value)> = BTreeMap::new();
-    let links = all.iter().find(|r| links && r.id == crate::links::LINKS && crate::links::is_on(Some(r)));
+    let of = |id: &str| all.iter().find(|r| links && r.id == id);
+    let way_in = crate::links::way_in(of(crate::links::LINKS), of(crate::links::CHANGES));
+    let links = of(crate::links::LINKS).filter(|r| crate::links::is_on(Some(r)));
     let mut put = |id: &str, name: &str, start: Option<&str>, end: Option<&str>, people: Vec<&str>, owner: Option<&str>, parcel: &str| {
         let people: Vec<Value> = people.into_iter().map(|p| json!({ "id": p, "name": name_of(p, names) })).collect();
         let file = format!("{TRIPS}/{parcel}-{}{}", id.trim_start_matches("trip:"), if shared { ".json" } else { "" });
@@ -294,7 +296,8 @@ pub fn list(all: &[Record], names: &Names, shared: bool, links: bool, today: Dat
     for t in all.iter().filter(|r| r.kind() == "trip" && !r.is_deleted() && parcels::of_trip(r, today) == NOW) { put(&t.id, t.text("name").unwrap_or("Trip"), t.text("start"), t.text("end"), t.members("people").collect(), t.text("owner"), NOW) }
     let mut trips: Vec<(Option<String>, Value)> = out.into_values().collect();
     trips.sort_by(|a, b| (&b.0, b.1["id"].as_str()).cmp(&(&a.0, a.1["id"].as_str())));
-    let mut v = head(None); v.insert("trips".into(), trips.into_iter().map(|t| t.1).collect());
+    let mut v = head(None); if let Some(w) = way_in { v.insert("changes".into(), json!(w)); }
+    v.insert("trips".into(), trips.into_iter().map(|t| t.1).collect());
     Ok(serde_json::to_string_pretty(&v)?)
 }
 

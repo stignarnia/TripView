@@ -31,6 +31,7 @@ const EXISTS: i64 = 40004;
 const NO_PATH: i64 = 40016;
 const NOT_THERE: i64 = 40044;
 const LOCKED: i64 = 40073;
+pub const NO_CHANGES: &str = "This Cloudreve server does not accept files without signing in. This requires the Dvorinka edition.";
 pub const NO_ASSISTANTS: &str = "Not available on this server. AI assistants require the Dvorinka edition of Cloudreve.";
 const STALE: i64 = 40076;
 const BUSY: i64 = 40090;
@@ -218,10 +219,10 @@ impl Cloud {
     }
     pub async fn drop_token(&self, id: &str) -> Result<(), Problem> { self.ask(Method::DELETE, &format!("user/mcp/token/{id}"), &[], None).await?; Ok(()) }
 
-    /// A way in for programs that cannot sign in: whoever has the address can leave a file in `changes/`, and can see and change nothing. The id of the share, to end it with, and the address, to which the name of the file is added.
+    /// The half of the private link that writes, for programs that cannot sign in: whoever has the address can leave a file in `changes/`, and can see and change nothing. The id of the share, to end it with, and the address, to which the name of the file is added.
     /// The short id in it can be guessed, the password cannot.
     pub async fn open_changes(&self) -> Result<(String, String), Problem> {
-        let none = || no("This Cloudreve server does not accept files without signing in. This requires the Dvorinka edition.");
+        let none = || no(NO_CHANGES);
         self.make_folder(FOLDER_OF_CHANGES).await?;
         let password = hex(&random::<16>()?);
         let v = self.tell(Method::PUT, "share", json!({ "uri": at(FOLDER_OF_CHANGES), "is_private": true, "password": password, "upload_only": true, "hide_readme": true })).await?;

@@ -178,9 +178,9 @@ impl App_ {
         let keeping = used.is_some().then(|| self.keeping(look, cx));
         div().text_sm().children(join.map(|j| j.pb_4())).child(which).child(div().pt_3().child(what)).children(other).child(body)
             .when(http, |e| e.child(div().pt_2().text_color(rgba(ORANGE)).child(tr(if on { "This connection is not encrypted (no HTTPS). Others on the network can read your data and your sign-in." } else { "This connection is not encrypted (no HTTPS). Others on the network can read your password." }))))
-            .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(keeping).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
+            .child(div().pt_3().flex().flex_col().gap_2().children(buttons)).children(answer.map(|(s, c)| div().pt_2().text_color(c).child(s)))
             .children(state.map(|(s, c)| div().pt_2().text_color(c).child(s)))
-            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Your changes sync within seconds. Changes from other devices arrive within a minute."))).children(readers)
+            .child(div().pt_2().text_xs().text_color(look.soft).child(tr("Your changes sync within seconds. Changes from other devices arrive within a minute."))).children(keeping).children(readers)
     }
     fn cloud_fields(&mut self, look: Look, buttons: &mut Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());

@@ -35,7 +35,7 @@ impl App_ {
         if links::is_on(of(LINKS)) {
             let (Ok(entries), Ok(held)) = (s.entries(), s.held()) else { return };
             let (texts, there) = match links::copies(&all, &entries, |p| p == tripview_core::parcels::NOW || held.contains(p), today) { Ok(c) => c, Err(e) => return log::error!("the copies: {e:#}") };
-            gone = of(LINKS).into_iter().flat_map(|r| r.fields()).filter(|f| !["on", "list"].contains(f) && !there.contains(*f)).filter_map(|f| Some((f.to_string(), told(f, "path")?))).collect();
+            gone = of(LINKS).into_iter().flat_map(|r| r.fields()).filter(|f| !links::NO_TRIPS.contains(f) && !there.contains(*f)).filter_map(|f| Some((f.to_string(), told(f, "path")?))).collect();
             for (id, text) in texts {
                 let (p, link) = (print(&json!(text)), told(&id, "link"));
                 let due = link.is_none() || seen.get(&format!("copy:{id}")).and_then(|x| x[0].as_u64()) != Some(p);
@@ -75,15 +75,19 @@ impl App_ {
                 }
             }
         }
-        // The list behind the private link, once each trip in it has its own.
+        // The copies of a link that was replaced.
+        let old: Vec<String> = of(LINKS).filter(|r| links::is_on(Some(r))).and_then(|r| r.get("old")?.as_array().cloned()).into_iter().flatten().filter_map(|p| p.as_str().map(Into::into)).collect();
+        // The way in for changes: open while the private link edits. One that is over is closed first.
+        let share = of(CHANGES).and_then(|r| r.get("share")).cloned();
+        let wants = links::edits(of(LINKS)); let way_in = links::way_in(of(LINKS), of(CHANGES));
+        let (close, open) = (share.filter(|_| way_in.is_none()), wants && way_in.is_none());
+        // The list behind the private link, once each trip in it has its own, and there is a way in if there is to be one.
         let mut list = None;
-        if links::is_on(of(LINKS)) && copies.iter().all(|c| c.link.is_some()) && let (Some(path), Ok(text)) = (told("list", "path"), crate::format::list(&all, &crate::format::names(&all), true, true, today)) {
+        if links::is_on(of(LINKS)) && !open && copies.iter().all(|c| c.link.is_some()) && let (Some(path), Ok(text)) = (told("list", "path"), crate::format::list(&all, &crate::format::names(&all), true, true, today)) {
             let (p, link) = (print(&json!(text)), told("list", "link"));
             if link.is_none() || seen.get("list").and_then(|x| x[0].as_u64()) != Some(p) || every { list = Some((path, text, p, link)) }
         }
-        // The link that writes: made, or ended.
-        let door = of(CHANGES).and_then(|r| r.get("share")).filter(|v| v["over"] == true || v["link"].is_null()).cloned();
-        if door.is_none() && list.is_none() && copies.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() && mine.is_none() { return }
+        if close.is_none() && !open && old.is_empty() && list.is_none() && copies.is_empty() && gone.is_empty() && off.is_empty() && write.is_empty() && end.is_empty() && mine.is_none() { return }
         self.cloud.tending = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -96,15 +100,20 @@ impl App_ {
                         for f in c.list("shared").await?.unwrap_or_default() { let p = format!("shared/{}", f.name); if !keep.contains(&p) { c.remove(&p).await? } }
                         steps.extend(off.into_iter().map(|f| (LINKS, f, Value::Null)));
                     }
+                    if !old.is_empty() { for p in old { c.remove(&p).await? } steps.push((LINKS, "old".into(), Value::Null)) }
+                    if let Some(x) = close { if let Some(id) = x["id"].as_str() { c.close_changes(id).await? } steps.push((CHANGES, "share".into(), Value::Null)) }
+                    if open {
+                        match c.open_changes().await {
+                            Ok((id, link)) => steps.push((CHANGES, "share".into(), json!({ "id": id, "link": link }))),
+                            // A server that cannot do it never will: no link then, rather than one that does less than was asked for.
+                            Err(e) => { if e.0 == crate::cloud::NO_CHANGES { steps.push((LINKS, "on".into(), Value::Null)) } return Err(e) }
+                        }
+                    }
                     if let Some((path, text, p, linked)) = list {
                         c.write(&path, text.into_bytes()).await?;
                         let l = c.link(std::slice::from_ref(&path)).await?;
                         if linked.as_ref() != Some(&l[0]) { steps.push((LINKS, "list".into(), json!({ "path": path, "link": l[0] }))) }
                         fresh.push(("list".into(), p));
-                    }
-                    if let Some(x) = door {
-                        if x["over"] == true { if let Some(id) = x["id"].as_str() { c.close_changes(id).await? } steps.push((CHANGES, "share".into(), Value::Null)) }
-                        else { match c.open_changes().await { Ok((id, link)) => steps.push((CHANGES, "share".into(), json!({ "id": id, "link": link }))), Err(e) => { steps.push((CHANGES, "share".into(), Value::Null)); return Err(e) } } }
                     }
                     if let Some((file, totals, flown, names, away, p, linked)) = mine {
                         // Flights of years that are not here stay as another device wrote them. Where none did yet, it is left to one that has them all.
@@ -221,10 +230,10 @@ impl App_ {
         let c = self.cloud_now()?;
         if self.cloud.assistants.all.is_none() && !self.cloud.assistants.asking && self.script.is_none() { self.with_tokens(None, cx) }
         let soft = |t: &str| div().text_color(look.soft).child(t.to_string());
-        let title = |t: &str| div().pt_5().pb_1().font_weight(FontWeight::BOLD).child(t.to_string());
+        let title = |t: &str| inner(t, look);
         let red = |t: String| div().pt_2().text_color(rgb(0xe11d48)).child(t);
         // Reading and editing are two lines of the same kind, each with what it allows and its own button.
-        let line = |name: &str, does: &str, button: Option<AnyElement>| div().pt_3().flex().items_center().justify_between().gap_3().child(div().min_w_0().child(div().font_weight(FontWeight::BOLD).child(name.to_string())).child(soft(does))).children(button.map(|b| div().flex_none().child(b)));
+        let line = |name: &str, does: &str, button: Option<AnyElement>| div().pt_3().flex().items_center().justify_between().gap_3().child(div().min_w_0().child(div().child(name.to_string())).child(soft(does))).children(button.map(|b| div().flex_none().child(b)));
         // The official Cloudreve has neither assistants nor a way to leave files without signing in.
         let plain = matches!(&self.cloud.assistants.all, Some(Err(e)) if e == tr(crate::cloud::NO_ASSISTANTS));
         let mut out = div().child(title(tr("AI assistants")));
@@ -252,30 +261,35 @@ impl App_ {
                 }
             }
         }
-        out = out.child(title(tr("Links for other apps"))).child(soft(tr("For apps that cannot sign in, such as Claude widgets. Keep these links private.")));
-        let waits = |over: bool| div().pt_2().child(soft(tr(if over { "Revoking link. It keeps working until TripView can reach your server." } else { "Creating link…" })));
+        out = out.child(title(tr("Link for other apps"))).child(soft(tr("For apps that cannot sign in, such as Claude widgets. Keep this link private.")));
         let r = self.data.as_ref().ok().and_then(|d| d.get(LINKS)).cloned();
-        let (on, link) = (links::is_on(r.as_ref()), links::told(r.as_ref(), "list", "link").map(String::from));
-        let button = self.pill(Button::Stat("private link".into()), tr(if on { "Revoke" } else { "Create link" }), false, look, move |a, w, cx| { let mut to = vec![("on".to_string(), if on { Value::Null } else { json!(true) })];
-            if !on { let Ok(p) = links::secret_name() else { return }; to.push(("list".into(), json!({ "path": p }))) }
-            a.wish(LINKS, to, w, cx); a.tend(w, cx)
-        }, cx);
-        out = out.child(line(tr("Read only"), tr("Anyone with this link sees all your trips, including booking codes and notes."), Some(button.into_any_element())));
-        match link { Some(l) if on => { let inside = div().py_1().text_xs().child(l.clone()); out = out.child(self.copyable("private link", l, look, inside, cx)) } Some(_) => out = out.child(waits(true)), None if on => out = out.child(waits(false)), None => {} }
-        let door = self.data.as_ref().ok().and_then(|d| d.get(CHANGES)?.get("share").cloned());
-        let (over, there) = (door.as_ref().is_some_and(|v| v["over"] == true), door.clone());
-        let button = (!over && (!plain || door.is_some())).then(|| self.pill(Button::Stat("changes link".into()), tr(if door.is_some() { "Revoke" } else { "Create link" }), false, look, move |a, w, cx| {
-            let to = match &there { Some(v) => { let mut v = v.clone(); v["over"] = json!(true); v } None => json!({}) };
-            a.wish(CHANGES, vec![("share".into(), to)], w, cx); a.tend(w, cx)
-        }, cx).into_any_element());
-        out = out.child(line(tr("Edit only"), tr(if plain { "Not available on this server. Requires the Dvorinka edition of Cloudreve." } else { "Anyone with this link can add, change and delete trips, but cannot see them." }), button));
-        match door.as_ref().map(|v| v["link"].as_str().filter(|_| !over)) {
-            Some(Some(l)) => { let inside = div().py_1().text_xs().child(l.to_string()); out = out.child(self.copyable("changes link", l.into(), look, inside, cx)) }
-            Some(None) => out = out.child(waits(over)),
-            None => {}
+        let (on, edits, link) = (links::is_on(r.as_ref()), links::edits(r.as_ref()), links::told(r.as_ref(), "list", "link").map(String::from));
+        // One link, of one kind. Revoked, it is shown as such until the server has done it.
+        if on { out = out.child(soft(tr("Switching creates a new link and revokes the current one."))) }
+        else if link.is_some() { out = out.child(div().pt_2().child(soft(tr("Revoking link. It keeps working until TripView can reach your server.")))) }
+        for (edit, name, does) in [(false, "Read only", "Anyone with this link sees all your trips, including booking codes and notes."), (true, "Read and edit", "Anyone with this link can also add, change and delete trips.")] {
+            let (this, cannot) = (on && edits == edit, edit && plain);
+            let button = (this || !cannot).then(|| self.pill(Button::Stat(format!("private link {name}")), tr(if this { "Revoke" } else if on { "Switch" } else { "Create link" }), false, look, move |a, w, cx| a.private_link((!this).then_some(edit), w, cx), cx).into_any_element());
+            out = out.child(line(tr(name), tr(if cannot { "Not available on this server. Requires the Dvorinka edition of Cloudreve." } else { does }), button));
+            if !this { continue }
+            out = match &link { Some(l) => { let inside = div().py_1().text_xs().child(l.clone()); out.child(self.copyable("private link", l.clone(), look, inside, cx)) } None => out.child(div().pt_2().child(soft(tr("Creating link…")))) };
+            // Cloudreve lets other pages read, but not send.
+            if edit && link.is_some() {
+                let set = "[CORS]\nAllowOrigins = https://example.com"; let inside = div().py_1().text_xs().child(set);
+                out = out.child(div().pt_2().child(soft(tr("To let web pages edit too, add this to data/conf.ini on your Cloudreve server with the address of the page, then restart it. Tap to copy.")))).child(self.copyable("cors", set.into(), look, inside, cx));
+            }
         }
         if let Some(t) = self.cloud.trouble.clone() { out = out.child(red(t)) }
         Some(out)
+    }
+
+    /// Makes the private link, which also edits or not, in place of the one there is, or ends it.
+    fn private_link(&mut self, to: Option<bool>, window: &Window, cx: &mut Context<Self>) {
+        let Ok(d) = &self.data else { return };
+        let steps = match links::turn(d.get(LINKS), d.get(CHANGES), to) { Ok(s) => s, Err(e) => return log::error!("{e:#}") };
+        let steps: Vec<Step> = steps.into_iter().map(|(r, f, v)| Step::Set(r.into(), f, v)).collect();
+        if let Some(s) = &mut self.store && let Err(e) = edit::apply(s, &steps) { log::error!("{e:#}") }
+        self.reload(window, cx); self.tend(window, cx)
     }
 
     /// Does what others left in `changes/`, before this round is sent.

@@ -109,7 +109,7 @@ impl App_ {
             (a.sync.looked, a.sync.more) = (None, true); a.sync_now(w, cx); cx.notify()
         }, cx);
         let free = (!all).then(|| { let busy = self.fetching.freeing; self.pill(Button::Stat("make room".into()), tr(if busy { "Freeing up space…" } else { "Free up space" }), false, look, |a, w, cx| a.make_room(w, cx), cx) });
-        div().pt_4().child(div().pb_2().text_color(look.soft).child(tr("Storage on this device. Upcoming trips are always available offline. Past trips and documents can stay on the server and download when you open them."))).child(which)
+        div().child(inner(tr("Storage on this device"), look)).child(div().pb_2().text_color(look.soft).child(tr("Upcoming trips are always available offline. Past trips and documents can stay on the server and download when you open them."))).child(which)
             .children(free.map(|f| div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().text_color(look.soft).child(tr("Removes past trips from this device. They stay on your server."))).child(f)))
     }
     fn make_room(&mut self, window: &Window, cx: &mut Context<Self>) {

@@ -62,9 +62,9 @@ On WebDAV, `file` is what the names of the trip's files begin with.
 
 - **A program that can sign in** reads the folder over WebDAV, or over the API of Cloudreve.
 - **An assistant** reads it over the MCP server of Cloudreve: **Settings → Sync → AI assistants** gives the address and a key, which can only read or write too, and never opens `settings/`. Tell it to read `common/FORMAT.md` first.
-- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Links for other apps → Read only** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
+- **A program that cannot sign in**, such as a widget, needs the private link that **Settings → Sync → Link for other apps** makes on Cloudreve. It opens a list like `common/trips.json`, in which each trip has a `link` of its own. Any web page may read them. Behind the links are copies, written again whenever the trip changes, and deleted when you take the link back.
   Whoever has that link reads everything, booking codes too, until you take it back.
-- **To change something without signing in** there is a second link there, **Edit only**, which only takes files for [`changes/`](#changing-something) and shows nothing.
+- **To change something without signing in**, make that link with **Read and edit**. Its list then has an address in `changes`, beside `trips`, [which takes your changes](#without-signing-in) and shows nothing. A link that is **Read only** has no `changes`.
 
 ## Changing something
 
@@ -90,13 +90,31 @@ Put a file of your own, with a name nobody had before that ends in `.json`, into
 
 TripView does it the next time it runs on any device, tells the user, who can undo it, and takes the file away. If something is wrong, `<name>.refused.json` lies there instead for a day, with the reason in `why`. A trip of a past year is changed by a device that has that year.
 
-With the **Edit only** link, add the name of the file to the end of the link and send the file there:
+### Without signing in
+
+Open the private link, take the address in `changes`, add the name of your file to its end, and send the file there:
 
 ```sh
-curl -X PUT -H 'Content-Type: application/octet-stream' --data-binary @rome.json '<link>rome-8f3a.json'
+curl -X PUT -H 'Content-Type: application/octet-stream' --data-binary @rome.json '<changes>rome-8f3a.json'
 ```
 
-A web page cannot do that from a browser, for Cloudreve does not let other pages send it files.
+**A web page** can read through the link, but it can send changes only if the admin of the Cloudreve allows its address, in `data/conf.ini` or with the variable `CR_CONF_CORS.AllowOrigins`, and starts Cloudreve again:
+
+```ini
+[CORS]
+AllowOrigins = https://my-page.example.org
+```
+
+Then it sends the file in two steps, for browsers refuse the single one above even so:
+
+```js
+async function change(changes, name, what) {
+  const to = new URL(changes), upload = to.origin + '/api/v4/file/upload', body = new TextEncoder().encode(JSON.stringify(what));
+  const ask = async (url, how) => { const a = await (await fetch(url, how)).json(); if (a.code) throw new Error(a.msg); return a.data; };
+  const s = await ask(upload, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uri: to.searchParams.get('uri') + name, size: body.length, last_modified: Date.now() }) });
+  await ask(`${upload}/${s.session_id}/0`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body });
+}
+```
 
 ## A trip
 

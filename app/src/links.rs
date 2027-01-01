@@ -1,5 +1,5 @@
 //! What lies open to whoever has its link, on a Cloudreve. Two things, each only once the user has asked for it:
-//! - the private link (`LINKS`), for programs that cannot sign in: the list of trips, in which each trip has a link of its own to its file. It opens everything.
+//! - the private link (`LINKS`), for programs that cannot sign in: the list of trips, in which each trip has a link of its own to its file. It opens everything. If the user wants it to edit too, the list also says where changes are left (`CHANGES`).
 //! - a trip that is shared (`SHARED`): a copy for other people, with little in it, which one page for everybody shows (`web.rs`).
 //! The user's wish is in the data, so it holds for all devices. `tend` in `link_page.rs` carries it out, now or once the server can be reached.
 use crate::{data::{Data, Trip}, format, weather};
@@ -11,16 +11,34 @@ use tripview_core::{Entry, Record, kinds::{self, ME}, parcels};
 /// The short code in a link of Cloudreve is no secret: it has four or five letters, and nobody limits who tries them all. What protects a file is its name, which has to be right too.
 /// So whatever gets a link is a copy with a name nobody can guess, made for that link and deleted with it. The files of the trips themselves never get one: whoever had the link once would know their names for good.
 pub fn secret_name() -> anyhow::Result<String> { Ok(format!("shared/{}.json", (0..2).map(|_| tripview_core::new_id("s").map(|i| i[2..].to_string())).collect::<anyhow::Result<String>>()?)) }
-/// `on`, `list`, and a field for each trip: `{"path", "link"}`, of its copy.
+/// `on`, `edit` if it also edits, `list`, and a field for each trip: `{"path", "link"}`, of its copy. `old`: the copies of a link that was replaced, until they are gone.
 pub const LINKS: &str = "setting:links";
 /// A field for each trip: `{"file", "link"}`, and `over` once it is to end.
 pub const SHARED: &str = "setting:shared";
-/// The private link that writes: `{"id", "link"}` of the way into `changes/`, and `over` once it is to end.
+/// The half of the private link that writes, for Cloudreve has no link that does both: `share`, which is `{"id", "link"}` of the way into `changes/`, and `over` once it is to end.
 pub const CHANGES: &str = "setting:changes";
 pub const PAGE: &str = "https://stignarnia.github.io/TripView/";
 
 /// The page that shows what lies under a link. What follows the # stays in the browser: the page's own server never hears it. None: a page on the internet may not read from a server without https.
 pub fn page_for(link: &str) -> Option<String> { Some(format!("{PAGE}#{}", link.strip_prefix("https://")?)) }
+/// The fields of `LINKS` that are no trip.
+pub const NO_TRIPS: [&str; 4] = ["on", "edit", "list", "old"];
+pub fn edits(r: Option<&Record>) -> bool { is_on(r) && r.and_then(|r| r.get("edit")) == Some(&json!(true)) }
+/// Where the private link leaves changes: None if it only reads, or the way is not open yet, or no longer.
+pub fn way_in(links: Option<&Record>, changes: Option<&Record>) -> Option<String> { told(changes, "share", "link").filter(|_| edits(links) && changes.and_then(|r| r.get("share")).is_some_and(|v| v["over"] != true)).map(Into::into) }
+/// What to write so that the private link is made (`Some`: whether it also edits) or ended. A new one shares nothing with the one before, neither its files nor its way in: whoever had that could else go on, or edit all at once.
+pub fn turn(links: Option<&Record>, changes: Option<&Record>, to: Option<bool>) -> anyhow::Result<Vec<(&'static str, String, Value)>> {
+    let mut out = vec![];
+    if let Some(mut v) = changes.and_then(|r| r.get("share")).cloned() { v["over"] = json!(true); out.push((CHANGES, "share".into(), v)) }
+    let Some(edit) = to else { out.push((LINKS, "on".into(), Value::Null)); return Ok(out) };
+    let mut old: Vec<Value> = links.and_then(|r| r.get("old")).and_then(Value::as_array).cloned().unwrap_or_default();
+    for f in links.into_iter().flat_map(|r| r.fields()) {
+        if let Some(p) = told(links, f, "path") { old.push(json!(p)) }
+        if !NO_TRIPS.contains(&f) { out.push((LINKS, f.to_string(), Value::Null)) }
+    }
+    out.extend([("on", json!(true)), ("edit", if edit { json!(true) } else { Value::Null }), ("list", json!({ "path": secret_name()? })), ("old", if old.is_empty() { Value::Null } else { json!(old) })].map(|(k, v)| (LINKS, k.to_string(), v)));
+    Ok(out)
+}
 pub fn is_on(r: Option<&Record>) -> bool { r.and_then(|r| r.get("on")) == Some(&json!(true)) }
 /// What a field says of its file and its link.
 pub fn told<'a>(r: Option<&'a Record>, field: &str, what: &str) -> Option<&'a str> { r?.get(field)?[what].as_str() }
@@ -204,6 +222,25 @@ mod tests {
         let list = |links, s: &Store| format::list(&s.records().unwrap(), &format::Names::new(), true, links, day).unwrap(); assert!(list(true, &s).contains("https://x/f/b") && !list(false, &s).contains("/f/"));
         s.edit(|e| e.set(LINKS, "on", Value::Null)).unwrap(); assert!(!list(true, &s).contains("/f/"));
         let (a, b) = (secret_name().unwrap(), secret_name().unwrap()); assert!(a != b && a.len() == "shared/.json".len() + 32, "{a}");
+    }
+    /// One link, which reads or also edits. Another one shares nothing with it.
+    #[test]
+    fn the_private_link_reads_or_also_edits() {
+        let mut s = made();
+        let turn_to = |s: &mut Store, to| { let steps = turn(s.record(LINKS).unwrap().as_ref(), s.record(CHANGES).unwrap().as_ref(), to).unwrap(); s.edit(|e| { for (r, f, v) in steps { e.set(r, &f, v)? } Ok(()) }).unwrap(); };
+        let list = |s: &Store, links| serde_json::from_str::<Value>(&format::list(&s.records().unwrap(), &format::Names::new(), true, links, date(2030, 3, 1)).unwrap()).unwrap();
+        let path = |s: &Store| told(s.record(LINKS).unwrap().as_ref(), "list", "path").unwrap().to_string();
+        turn_to(&mut s, Some(true)); assert!(list(&s, true).get("changes").is_none()); let first = path(&s);
+        s.edit(|e| { e.set(CHANGES, "share", json!({ "id": "a", "link": "https://x/in/" }))?; e.set(LINKS, "trip:1", json!({ "path": "shared/b.json", "link": "https://x/f/b" })) }).unwrap();
+        // Only the list behind the link says it, never the one in `common/`.
+        assert_eq!(list(&s, true)["changes"], "https://x/in/"); assert!(list(&s, false).get("changes").is_none());
+        turn_to(&mut s, Some(false)); let r = s.record(LINKS).unwrap();
+        assert!(list(&s, true).get("changes").is_none() && !list(&s, true).to_string().contains("/f/b") && path(&s) != first && !edits(r.as_ref()) && is_on(r.as_ref()));
+        let mut old: Vec<&str> = r.as_ref().unwrap().get("old").unwrap().as_array().unwrap().iter().filter_map(Value::as_str).collect(); old.sort(); let mut both = [first.as_str(), "shared/b.json"]; both.sort(); assert_eq!(old, both);
+        assert_eq!(s.record(CHANGES).unwrap().unwrap().get("share").unwrap()["over"], true);
+        // Wanted again before the old way in is closed: that one is still not used.
+        turn_to(&mut s, Some(true)); assert!(list(&s, true).get("changes").is_none());
+        turn_to(&mut s, None); assert!(!is_on(s.record(LINKS).unwrap().as_ref()));
     }
     #[test]
     fn it_is_written_again_when_it_must_be() {
