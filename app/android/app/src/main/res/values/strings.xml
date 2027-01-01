@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="add_booking">Add to TripView</string></resources>
+<resources><string name="add_booking">Add to TripView</string>
+    <string name="reminders">Reminders</string>
+    <string name="changes">Changes to your trips</string></resources>

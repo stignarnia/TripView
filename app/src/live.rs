@@ -430,6 +430,26 @@ pub fn news(before: &Record, after: &Record) -> Vec<(&'static str, Option<Value>
     }).collect()
 }
 
+/// A flight as the title of its news.
+pub fn titled(d: &crate::data::Data, f: &Record) -> String { format!("{} · {} → {}", d.called_by(f), f.text("from").map(|p| d.town(p)).unwrap_or_default(), f.text("to").map(|p| d.town(p)).unwrap_or_default()) }
+/// What is asked, for the mark that it is taken: the same words on every device that knows the same.
+pub fn question(d: &crate::data::Data, f: &Record, shop: &Shop) -> String { format!("{} {} {}", shop.service, f.id, d.get(&answer_id(&f.id, shop.service)).and_then(|a| a.get("answer")?["asked"].as_str()).unwrap_or("never")) }
+/// Writes down an answer, how often was asked and what the service says is left. True: there was an answer before, so what differs is news.
+/// `answer`: None if it failed, which counts all the same, for they count it too.
+pub fn keep(s: &mut tripview_core::Store, flight: &str, shop: &Shop, asked: u64, answer: Option<Option<Value>>, left: Option<Value>, now: Timestamp) -> anyhow::Result<bool> {
+    if let Some(left) = left { s.edit(|e| e.set(&said_id(shop), "said", left))?; }
+    let (id, mine) = (budget_id(shop, &jiff::ZonedDateTime::now().strftime("%Y-%m").to_string()), format!("calls/{}", s.device()));
+    let before = s.get(&id)?.and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
+    s.edit(|e| e.set(&id, &mine, before + shop.cost * asked))?;
+    let Some(reply) = answer else { return Ok(false) };
+    let id = answer_id(flight, shop.service);
+    let before = s.get(&id)?.and_then(|r| r.get("answer").cloned());
+    // One that was known and is missing now is kept as it was, and only asked again later.
+    let after = match (reply, &before) { (Some(r), Some(b)) => kept(b, r), (Some(r), None) => r, (None, Some(b)) => { let mut b = b.clone(); b["asked"] = now.to_string().into(); b } (None, None) => nothing(now) };
+    s.edit(|e| e.set(&id, "answer", after))?;
+    Ok(before.is_some())
+}
+
 /// One piece of news in words.
 pub fn sentence((k, before, after): &(&'static str, Option<Value>, Value)) -> String {
     let text = |v: &Value| match serde_json::from_value::<Moment>(v.clone()) { Ok(m) => m.local.strftime("%H:%M").to_string(), Err(_) => v.as_str().unwrap_or_default().to_string() };

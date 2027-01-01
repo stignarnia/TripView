@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Only for the code of another device. Asked for when "Scan the code" is pressed. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Reminders and changes. Asked for when there is first something to be reminded of. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Alarms are forgotten when the phone is turned off. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The round while the app is closed waits for a network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <!-- The back button comes as a key, which gpui-mobile hands to the app: with the newer way of Android 16 it would never arrive. -->
@@ -32,10 +38,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="message/rfc822" />
+                <data android:mimeType="application/vnd.apple.pkpass" />
+                <data android:mimeType="application/vnd.apple.pkpasses" />
                 <data android:mimeType="text/html" />
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Notices" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".Watch" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".Scan" android:exported="false" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
         <activity android:name=".Restart" android:exported="false" android:process=":restart"

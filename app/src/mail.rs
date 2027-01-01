@@ -25,7 +25,7 @@ fn attached(head: &str, body: &[u8], deep: usize, out: &mut Vec<Vec<u8>>) {
     let kind = header(head, "content-type").unwrap_or_default();
     let what = kind.split(';').next().unwrap_or_default().trim().to_lowercase();
     if what.starts_with("multipart/") { if deep < 8 && let Some(mark) = setting(&kind, "boundary") { for p in parts(body, &mark) { let (h, b) = split(p); attached(&h, b, deep + 1, out) } } return }
-    if out.len() >= 40 || !(what.starts_with("image/") || ["application/pdf", "application/octet-stream"].contains(&what.as_str())) { return }
+    if out.len() >= 40 || !(what.starts_with("image/") || ["application/pdf", "application/octet-stream", crate::pkpass::KIND].contains(&what.as_str())) { return }
     if header(head, "content-transfer-encoding").is_some_and(|e| e.eq_ignore_ascii_case("base64")) { out.push(base64(body)) }
 }
 /// What lies between the marks of an email.

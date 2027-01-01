@@ -247,7 +247,7 @@ impl App_ {
         // What was read besides, and is kept too.
         let besides = all.get(at).and_then(|n| match n { New::Stay(s) => Some([(s.guests > 0).then(|| count(s.guests as usize, "guest")), (s.rooms > 0).then(|| count(s.rooms as usize, "room")), (!s.phone.is_empty()).then(|| s.phone.clone()), s.price.as_ref().map(|p| format!("{} {}", p.0, p.1))].into_iter().flatten().collect::<Vec<_>>().join(" · ")),
             New::Ride(r) => Some([r.company.clone(), r.service.clone(), r.code.clone(), r.price.as_ref().map(|p| format!("{} {}", p.0, p.1)).unwrap_or_default(), r.riders.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join(", ")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ")),
-            New::Flight(f) => Some(f.riders.iter().map(|(n, s)| format!("{n} {}", if f.riders.len() > 1 { s.as_str() } else { "" }).trim().to_string()).collect::<Vec<_>>().join(" · ")) }).filter(|t| !t.is_empty())
+            New::Flight(f) => Some((!f.boarding.is_empty()).then(|| say("Boarding at {}", &[&f.boarding])).into_iter().chain(f.riders.iter().map(|(n, s)| format!("{n} {}", if f.riders.len() > 1 { s.as_str() } else { "" }).trim().to_string())).collect::<Vec<_>>().join(" · ")) }).filter(|t| !t.is_empty())
             .map(|t| div().pt_2().text_xs().text_color(look.soft).child(t));
         let form = card(look).on_key_down(cx.listener(|a, k: &KeyDownEvent, w, cx| if k.keystroke.key == "tab" {
             let n = a.adding.form.len();

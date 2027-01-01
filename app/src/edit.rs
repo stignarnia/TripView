@@ -88,7 +88,11 @@ pub fn aboard(d: &Data, id: &str, who: &[String], new: &str) -> Result<Vec<Step>
 pub fn add_paper(d: &Data, to: &str, file: &str, name: &str, bytes: &[u8]) -> Vec<Step> {
     let mut out = vec![];
     // One that is known keeps its name.
-    if d.get(file).is_none() { out.extend([Create(file.into()), set(file, "name", name), set(file, "type", what_is(bytes, name)), set(file, "bytes", bytes.len() as u64)]) }
+    if d.get(file).is_none() {
+        let kind = what_is(bytes, name);
+        out.extend([Create(file.into()), set(file, "name", name), set(file, "type", kind), set(file, "bytes", bytes.len() as u64)]);
+        if kind == crate::pkpass::KIND { out.push(set(file, "sort", "boarding")) }
+    }
     out.push(set(to, &format!("files/{file}"), true));
     out
 }
@@ -112,6 +116,7 @@ fn what_is(bytes: &[u8], name: &str) -> &'static str {
         b if b.starts_with(b"\x89PNG") => "image/png",
         b if b.starts_with(b"\xff\xd8\xff") => "image/jpeg",
         b if b.starts_with(b"GIF8") => "image/gif",
+        b if crate::pkpass::is(b) => crate::pkpass::KIND,
         b if b.starts_with(b"BEGIN:VCALENDAR") => "text/calendar",
         _ if end == "eml" => "message/rfc822",
         _ if end == "html" || end == "htm" => "text/html",

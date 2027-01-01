@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="add_booking">Aggiungi a TripView</string></resources>
+<resources><string name="add_booking">Aggiungi a TripView</string>
+    <string name="reminders">Promemoria</string>
+    <string name="changes">Modifiche ai viaggi</string></resources>

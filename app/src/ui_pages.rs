@@ -486,9 +486,20 @@ impl App_ {
             let away = self.pill(Button::ForgetMaps, tr("Delete"), false, look, |a, _, cx| if let (Some(f), None) = (kept_maps(&a.cache), &a.shown.map) { if let Err(e) = maps::forget(&f) { log::error!("the maps: {e}") } a.shown.maps = None; cx.notify() }, cx);
             div().pt_3().flex().items_center().justify_between().gap_2().child(div().flex_1().min_w_0().child(say("Offline maps: {} MB", &[&(n >> 20).max(1).to_string()]))).child(away)
         });
+        #[cfg(target_os = "android")]
+        let notices = {
+            let words = if crate::notify::allowed() { "You get reminders and changes to your trips even when TripView is closed." } else { "Notifications are off. Turn them on to get reminders and changes to your trips." };
+            let all = div().text_sm().child(div().pb_3().text_color(look.soft).child(tr(words))).child(div().flex().flex_col().child(self.pill(Button::Notices, tr("Notification settings"), false, look, |_, _, _| crate::notify::open(false), cx)));
+            vec![self.heading(15, tr("Notifications").to_string(), look), { let all = self.growing("notices", true, all, look, cx); self.come(16, all) }]
+        };
+        #[cfg(not(target_os = "android"))]
+        let notices: Vec<AnyElement> = vec![];
         let moving = self.moving_card(look, cx); let moving = self.growing("moving", true, moving.text_sm(), look, cx);
         let licences = self.row(20, Page::Licences, look, div().px_3().py_2().flex().items_center().justify_between().text_sm().child(tr("Open source licences").to_string()).child(icon("open", 16., look.soft)), cx);
-        vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your currency").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("Place lookup").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies), self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), self.heading(18, tr("Export and import").to_string(), look), self.come(19, moving), licences]
+        let mut all = vec![self.heading(0, tr("Language").to_string(), look), self.come(1, tongue), self.heading(2, tr("Appearance").to_string(), look), self.come(3, shade_of), self.heading(4, tr("Distances").to_string(), look), self.come(5, units), self.heading(6, tr("Your currency").to_string(), look), self.come(7, monies), self.heading(8, tr("Sync").to_string(), look), self.come(9, sync), self.heading(10, tr("Flights to come").to_string(), look), self.come(11, flights), self.heading(12, tr("Place lookup").to_string(), look), self.come(13, lookup), self.heading(14, tr("Weather").to_string(), look), self.come(15, skies)];
+        all.extend(notices);
+        all.extend([self.heading(16, tr("Your data").to_string(), look), self.come(17, card(look).text_sm().child(here).children(room)), self.heading(18, tr("Export and import").to_string(), look), self.come(19, moving), licences]);
+        all
     }
 
     /// What is being asked, over the panel.
@@ -662,7 +673,7 @@ impl App_ {
         for p in paths {
             let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let done = std::fs::metadata(p).map_err(anyhow::Error::from).and_then(|m| { anyhow::ensure!(m.is_file() && m.len() <= MOST, "{}", tr("Maximum file size: 50 MB.")); let b = std::fs::read(p)?; Ok((d.keep(&b)?, b)) });
-            match done { Ok((id, b)) => { if !added.contains(&id) { steps.extend(edit::add_paper(d, to, &id, &name, &b)); added.push(id) } } Err(e) => bad = Some(format!("{name}: {e:#}")) }
+            match done { Ok((id, b)) => { if !added.contains(&id) { steps.extend(edit::add_paper(d, to, &id, &name, &b)); if let Some(r) = d.get(to) { steps.extend(crate::add::boarding_of(d, r, &b, self.today)) } added.push(id) } } Err(e) => bad = Some(format!("{name}: {e:#}")) }
         }
         let text = if added.len() == 1 { tr("Document added.").to_string() } else { say("{} documents added.", &[&added.len().to_string()]) };
         self.change(text, steps, window, cx);

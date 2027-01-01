@@ -31,9 +31,6 @@ pub struct Line { pub name: String, pub value: String, pub link: Option<String>,
 pub const SORTS: &[(&str, &str)] = &[("boarding", "Boarding pass"), ("booking", "Booking"), ("insurance", "Insurance"), ("visa", "Visa"), ("other", "Something else")];
 /// The airports with a star: a field for each, so that two devices can each add one.
 pub const FAVOURITES: &str = "setting:favourites";
-/// What to be reminded of: `key` is the same for the same thing, so that it is said once.
-#[derive(Debug, PartialEq)]
-pub struct Reminder { pub key: String, pub item: String, pub text: &'static str, pub minutes: i64 }
 /// A document, or what came attached to the one above it.
 pub struct Paper { pub id: String, pub name: String, pub about: String, pub attached: bool, /// Sorted by the user, or an email.
     #[cfg(test)] pub sort: Option<&'static str>, pub picture: Option<PathBuf> }
@@ -713,25 +710,6 @@ impl Data {
         self.last_day(r, now)?;
         crate::sites::of(self, self.airline(r)?.brand.code)
     }
-    /// What the user should be told of now, on their own trips. Said late rather than not at all, if the app was not running, but never once it is over.
-    pub fn reminders(&self, now: jiff::Timestamp) -> Vec<Reminder> {
-        let mut out = vec![];
-        for r in self.trips.iter().filter(|t| t.people.iter().any(|p| p == ME)).flat_map(|t| &t.items).filter_map(|i| self.get(i)) {
-            if self.shape(r) != Shape::Journey || r.get("cancelled") == Some(&Value::Bool(true)) || r.get(&format!("people/{ME}")) == Some(&Value::Bool(false)) { continue }
-            let mut add = |what: &str, text, minutes| out.push(Reminder { key: format!("{} {what}", r.id), item: r.id.clone(), text, minutes });
-            // Who has the boarding pass has checked in.
-            let ready = r.members("files").filter_map(|f| self.get(f)).any(|f| f.text("sort") == Some("boarding")) || r.text(&format!("people/{ME}/boarding_pass")).is_some();
-            // From three hours before, the one that it leaves says enough.
-            if let Some(left) = self.last_day(r, now).filter(|left| !ready && *left > 180) { add("check-in", "Leaves in {}. Checked in?", left) }
-            let Some((text, left)) = self.next(r, now) else { continue };
-            match text {
-                "Boarding in {}" if left <= 30 => add("boarding", text, left),
-                "Leaves in {}" if left <= if r.kind() == "flight" { 180 } else { 60 } => add("leaves", text, left),
-                _ => {}
-            }
-        }
-        out
-    }
     /// That one leaves from another airport, station or terminal than one came to: which, from, to. A station that belongs to the airport is no other place.
     pub fn moved(&self, a: &Record, b: &Record) -> Option<(&'static str, String, String)> {
         let (x, y) = (a.text("to")?, b.text("from")?);
@@ -816,7 +794,7 @@ impl Data {
     fn paper(&self, file: &str, attached: bool) -> Option<Paper> {
         let r = self.get(file)?;
         let mime = r.text("type").unwrap_or_default();
-        let what = match mime { "application/pdf" => "PDF", "text/html" => t("Email"), "text/calendar" => t("Calendar"), m if m.starts_with("image/") => t("Picture"), "" => t("Document"), m => m };
+        let what = match mime { "application/pdf" => "PDF", crate::pkpass::KIND => "Wallet", "text/html" => t("Email"), "text/calendar" => t("Calendar"), m if m.starts_with("image/") => t("Picture"), "" => t("Document"), m => m };
         let name = r.text("name").unwrap_or(what);
         let size = r.get("bytes").and_then(|b| b.as_u64()).map(|b| if b < 1000 { format!("{b} B") } else { format!("{} kB", (b + 500) / 1000) });
         let sort = Self::sort(r).filter(|_| !attached);
@@ -828,7 +806,7 @@ impl Data {
     /// A copy under a name that other programs understand.
     pub fn open(&self, file: &str) -> Result<Option<PathBuf>> {
         let Some(bytes) = self.files.get(file)? else { return Ok(None) };
-        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", Some("image/gif") => "gif", Some("message/rfc822") => "eml", _ => "bin" };
+        let end = match self.get(file).and_then(|r| r.text("type")) { Some("application/pdf") => "pdf", Some("text/html") => "html", Some("text/calendar") => "ics", Some("image/png") => "png", Some("image/jpeg") => "jpg", Some("image/gif") => "gif", Some("message/rfc822") => "eml", Some(crate::pkpass::KIND) => "pkpass", _ => "bin" };
         let folder = self.folder.join("opened"); std::fs::create_dir_all(&folder)?;
         let path = folder.join(format!("{}.{end}", &file[5..21])); std::fs::write(&path, bytes)?;
         Ok(Some(path))

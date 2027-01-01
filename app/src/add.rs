@@ -8,7 +8,8 @@ use tripview_core::{Moment, Record, airports::{self, Airport}, kinds::{ME, UNNAM
 /// As it stands in the form. What was not found is empty.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft { pub number: String, pub date: String, pub from: String, pub to: String, pub leaves: String, pub lands: String, pub code: String, pub seat: String, /// The code of the airline that flies it for the one that sells it.
-    pub operator: String, /// Whom the bar codes are for, as they write it ("REED/ANN"), each with their seat.
+    pub operator: String, /// When boarding begins: only a boarding pass says it.
+    pub boarding: String, /// Whom the bar codes are for, as they write it ("REED/ANN"), each with their seat.
     pub riders: Vec<(String, String)> }
 
 /// Whether a boarding pass that says "REED/ANNMARIAMRS" is for this person. It has room for twenty letters, and runs first names and title together.
@@ -26,11 +27,40 @@ pub fn is_named(person: &str, pass: &str) -> bool {
 
 /// All flights in a text: the code of a boarding pass, a line typed by hand, or a whole confirmation.
 pub fn read(text: &str, today: Date) -> Vec<Draft> {
-    let mut all = flights(text, today);
+    let mut all = with_boarding(text, today);
     // Certain only if one airline is named for the only flight, or the same one as many times as there are flights.
     let flown = operators(text);
     if let Some(Some(o)) = flown.first() && flown.iter().all(|x| *x == Some(*o)) && (all.len() == 1 || flown.len() >= all.len()) { for f in &mut all { f.operator = o.to_string() } }
     all
+}
+/// Boarding as every language that airlines print says it.
+pub(crate) const BOARDING: &[&str] = &["boarding", "imbarco", "embarque", "embarquement", "einsteige", "abordaje"];
+/// What is not when it begins: "boarding pass", "boarding group 3", "boarding closes 09:40".
+const NOT_BOARDING: &[&str] = &["pass", "card", "group", "gruppo", "grupo", "zone", "zona", "priority", "close", "chiu", "cierr", "cierre", "ferm", "schlie", "end", "fine", "until"];
+/// So many minutes lie between boarding and leaving.
+fn fits(boarding: Time, leaves: Time) -> bool { (10..=120).contains(&((leaves - boarding).total(jiff::Unit::Minute).unwrap_or(0.) as i64).rem_euclid(1440)) }
+/// The flights, and when boarding begins: the hour behind that word, or below it, where names and values stand in columns.
+/// It is taken out first, or it would be read as the hour the flight leaves.
+fn with_boarding(text: &str, today: Date) -> Vec<Draft> {
+    let show = |t: Time| t.strftime("%H:%M").to_string();
+    let parts: Vec<&str> = text.split_inclusive(char::is_whitespace).collect();
+    let plain = |p: &str| p.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let words: Vec<(usize, String)> = parts.iter().enumerate().map(|(i, p)| (i, plain(p))).filter(|w| !w.1.is_empty()).collect();
+    let hour = |n: usize| { let (i, w) = &words[n]; let half = words.get(n + 1).map(|w| w.1.as_str()).filter(|h| ["am", "pm"].contains(h)); Some((*i, clock(&format!("{}{}", w.replace('.', ":"), half.unwrap_or_default()))?)) };
+    let found: Vec<(usize, Time)> = (0..words.len()).filter(|n| BOARDING.iter().any(|b| words[*n].1.starts_with(b))).filter_map(|n| {
+        let end = (n + 1..words.len().min(n + 7)).find(|m| hour(*m).is_some())?;
+        (!words[n + 1..end].iter().any(|w| NOT_BOARDING.iter().any(|x| w.1.starts_with(x)))).then(|| hour(end)).flatten()
+    }).collect();
+    for (at, b) in found {
+        let rest: String = parts.iter().enumerate().map(|(i, p)| if i == at { " " } else { *p }).collect();
+        let mut all = flights(&rest, today);
+        // In columns the other one may stand first.
+        let Some((f, b, leaves)) = all.iter_mut().find_map(|f| match clock(&f.leaves) { None => Some((f, b, None)), Some(l) if fits(b, l) => Some((f, b, Some(l))), Some(l) if fits(l, b) => Some((f, l, Some(b))), _ => None }) else { continue };
+        f.boarding = show(b); if let Some(l) = leaves { f.leaves = show(l) }
+        // With no hour of leaving to hold it against, only for a single flight.
+        if leaves.is_some() || all.len() == 1 { return all }
+    }
+    flights(text, today)
 }
 /// Whoever a text names after "operated by", in its order. None is one the app does not know.
 fn operators(text: &str) -> Vec<Option<&'static str>> {
@@ -127,7 +157,7 @@ pub(crate) fn without_links(t: &str) -> String {
 }
 
 /// The bar code of a boarding pass, as text (IATA resolution 792). It has the day of the year, but no year: the nearest one is taken.
-fn boarding_pass(t: &str, today: Date) -> Option<Vec<Draft>> {
+pub(crate) fn boarding_pass(t: &str, today: Date) -> Option<Vec<Draft>> {
     if !t.is_ascii() || t.len() < 58 || !t.starts_with('M') { return None }
     let legs = t[1..2].parse::<usize>().ok().filter(|n| (1..=4).contains(n))?;
     let (mut at, mut out) = (23, vec![]);
@@ -259,7 +289,7 @@ pub(crate) fn tidy(n: &str) -> String { n.chars().filter(|c| c.is_alphanumeric()
 
 /// Checked, and ready to be written.
 #[derive(Debug)]
-pub struct Ready { pub number: String, airline: Option<String>, pub date: Date, from: &'static Airport, pub to: &'static Airport, departs: Moment, arrives: Moment, code: String, seat: String, operator: String, riders: Vec<(String, String)> }
+pub struct Ready { pub number: String, airline: Option<String>, pub date: Date, from: &'static Airport, pub to: &'static Airport, departs: Moment, arrives: Moment, boarding: Option<Moment>, code: String, seat: String, operator: String, riders: Vec<(String, String)> }
 impl Ready {
     /// Those it is for whom the app knows, with their seats. Where no name is said it is the user's own.
     fn known(&self, d: &Data) -> Vec<(String, String)> {
@@ -295,7 +325,9 @@ pub fn check(f: &Draft, today: Date) -> std::result::Result<Ready, &'static str>
     let departs = at(date, leaves, from);
     // The first day on which it lands after it left: often the next, and going east over the Pacific the one before.
     let lands_on = match (departs.instant(), lands) { (Some(gone), Some(t)) => (-1..=2).filter_map(|n| date.checked_add(n.days()).ok()).find(|d| TimeZone::get(to.zone).ok().and_then(|z| z.to_timestamp(d.to_datetime(t)).ok()).is_some_and(|x| x > gone)).unwrap_or(date), _ => date };
-    Ok(Ready { number, airline, date, from, to, departs, arrives: at(lands_on, lands, to), code: tidy(&f.code), seat: tidy(&f.seat), operator: f.operator.clone(), riders: f.riders.clone() })
+    // Shortly after midnight, it began the day before.
+    let boarding = hour(&f.boarding)?.and_then(|b| Some(at(if leaves.is_some_and(|l| b > l) { date.yesterday().ok()? } else { date }, Some(b), from)));
+    Ok(Ready { number, airline, date, from, to, boarding, departs, arrives: at(lands_on, lands, to), code: tidy(&f.code), seat: tidy(&f.seat), operator: f.operator.clone(), riders: f.riders.clone() })
 }
 
 /// The user's trips it could belong to: those that are on, then those that end or begin the day before or after.
@@ -373,6 +405,7 @@ pub fn steps(d: &Data, r: &Ready, trip: Option<&str>) -> Result<(Vec<Step>, Stri
         if d.get(&id).is_none() { out.extend([Create(id.clone()), set(&id, "code", json!(a))]) }
         out.push(set(&flight, "airline", json!(id)));
     }
+    if let Some(b) = &r.boarding { out.push(set(&flight, "boarding", serde_json::to_value(b)?)) }
     if !r.operator.is_empty() {
         let id = format!("company:{}", r.operator);
         if d.get(&id).is_none() && r.airline.as_ref() != Some(&r.operator) { out.extend([Create(id.clone()), set(&id, "code", json!(r.operator))]) }
@@ -398,14 +431,23 @@ pub fn read_file(bytes: &[u8], today: Date) -> Vec<New> {
     let (text, sent) = crate::mail::text_of(bytes).unwrap_or_default();
     let day = sent.unwrap_or(today);
     let codes: Vec<String> = crate::mail::inside(bytes).iter().flat_map(|b| crate::codes::passes(b)).collect();
-    with_passes(read_all(&text, day), codes.iter().filter_map(|c| boarding_pass(c, day)).flatten().collect())
+    let wallet = crate::mail::inside(bytes).iter().flat_map(|b| crate::pkpass::read(b, day)).collect::<Vec<_>>();
+    with_passes(read_all(&text, day), wallet.into_iter().chain(codes.iter().filter_map(|c| boarding_pass(c, day)).flatten()).collect())
+}
+/// What a boarding pass tells of a flight that is there already: when boarding begins, unless that is known.
+pub fn boarding_of(d: &Data, flight: &Record, bytes: &[u8], today: Date) -> Option<Step> {
+    if flight.kind() != "flight" || flight.moment("boarding").is_some() { return None }
+    let mut all = crate::pkpass::read(bytes, today);
+    if all.is_empty() { let (text, sent) = crate::mail::text_of(bytes)?; all = read(&text, sent.unwrap_or(today)) }
+    let r = all.into_iter().filter(|f| !f.boarding.is_empty()).filter_map(|f| check(&f, today).ok()).find(|r| is(d, r, flight))?;
+    Some(set(&flight.id, "boarding", serde_json::to_value(r.boarding?).ok()?))
 }
 /// A code fills in what the words leave out. Several passes for one flight are of several people, each with a seat of their own.
 fn with_passes(mut all: Vec<New>, passes: Vec<Draft>) -> Vec<New> {
     let mut seen: Vec<Draft> = vec![];
     for p in passes {
         match seen.iter_mut().find(|s| s.number == p.number && s.date == p.date) {
-            Some(s) => { if s.seat != p.seat { s.seat.clear() } if s.code != p.code { s.code.clear() } for r in p.riders { if !s.riders.contains(&r) { s.riders.push(r) } } }
+            Some(s) => { for (a, b) in [(&mut s.leaves, &p.leaves), (&mut s.boarding, &p.boarding)] { if a.is_empty() { a.clone_from(b) } } if s.seat != p.seat { s.seat.clear() } if s.code != p.code { s.code.clear() } for r in p.riders { if !s.riders.contains(&r) { s.riders.push(r) } } }
             None => seen.push(p),
         }
     }
@@ -420,7 +462,7 @@ fn with_passes(mut all: Vec<New>, passes: Vec<Draft>) -> Vec<New> {
         let Some(New::Flight(f)) = at.and_then(|i| all.get_mut(i)) else { all.push(New::Flight(p)); continue };
         if f.from.is_empty() && f.to.is_empty() { (f.from, f.to) = (p.from, p.to) }
         f.riders = p.riders;
-        for (a, b) in [(&mut f.number, p.number), (&mut f.date, p.date), (&mut f.seat, p.seat), (&mut f.code, p.code)] { if a.is_empty() { *a = b } }
+        for (a, b) in [(&mut f.number, p.number), (&mut f.date, p.date), (&mut f.seat, p.seat), (&mut f.code, p.code), (&mut f.leaves, p.leaves), (&mut f.boarding, p.boarding)] { if a.is_empty() { *a = b } }
     }
     all
 }
@@ -467,6 +509,36 @@ mod tests {
     fn today() -> Date { "2030-02-10".parse().unwrap() }
     fn one(t: &str) -> [String; 7] { let mut all = read(t, today()); assert_eq!(all.len(), 1, "{t}: {all:?}"); let d = all.remove(0); [d.number, d.date, d.from, d.to, d.leaves, d.lands, d.code] }
 
+    #[test]
+    fn a_pass_for_the_wallet_says_when_boarding_begins() {
+        let pass = |hour: &str| crate::pkpass::tests::pass(json!([{ "key": "boarding", "value": hour }, { "key": "departure", "value": "00:10" }]), json!({}));
+        let mut s = Store::in_memory().unwrap();
+        let data = |s: &Store| Data::from(s, std::env::temp_dir().join(format!("tripview-wallet-{}", std::process::id()))).unwrap();
+        let [New::Flight(f)] = &read_file(&pass("23:30"), today())[..] else { panic!() };
+        // Shortly after midnight it began the day before.
+        let (all, id) = { let d = data(&s); steps(&d, &check(f, today()).unwrap(), None).unwrap() }; apply(&mut s, &all).unwrap();
+        assert_eq!(data(&s).get(&id).unwrap().moment("boarding").unwrap().local.to_string(), "2030-02-28T23:30:00");
+        // As a document of a flight that is there: it fills in what nobody said, and changes nothing else.
+        let d = data(&s); assert!(boarding_of(&d, d.get(&id).unwrap(), &pass("23:40"), today()).is_none());
+        s.edit(|e| e.set(&id, "boarding", Value::Null)).unwrap();
+        let d = data(&s); let step = boarding_of(&d, d.get(&id).unwrap(), &pass("23:40"), today()).unwrap(); apply(&mut s, &[step]).unwrap();
+        assert_eq!(data(&s).get(&id).unwrap().moment("boarding").unwrap().local.to_string(), "2030-02-28T23:40:00");
+    }
+    #[test]
+    fn the_hour_of_boarding_is_read_from_the_words_of_a_pass() {
+        let of = |t: &str| { let all = read(t, today()); assert_eq!(all.len(), 1, "{t}: {all:?}"); [all[0].leaves.clone(), all[0].boarding.clone()] };
+        for (t, leaves, boarding) in [
+            ("BOARDING PASS\nAnn Reed\nAZ1234 1 March 2030 LIN → LIS\nBoarding 09:20\nDeparture 10:00 Arrival 12:00\nGate B12 Seat 12A", "10:00", "09:20"),
+            ("Carta d'imbarco AZ1234 1 marzo 2030 LIN → LIS Ora imbarco: 09:20 Partenza 10:00 Posto 12A", "10:00", "09:20"),
+            ("AZ1234 1 March 2030 LIN → LIS\nGATE BOARDING TIME SEAT\nB12 09:20 12A\nDEPARTS 10:00", "10:00", "09:20"),
+            ("AZ1234 1 March 2030 LIN → LIS\nDEPARTURE BOARDING SEAT\n10:00 09:20 12A", "10:00", "09:20"),
+            ("AZ1234 1 March 2030 LIN → LIS Boarding time 9:20 AM Departure 10:00 AM", "10:00", "09:20"),
+            ("AZ1234 1 March 2030 LIN → LIS Boarding 23:30 Departure 00:10", "00:10", "23:30"),
+            // None of these says when it begins.
+            ("AZ1234 1 March 2030 LIN → LIS Departure 10:00 Boarding closes 09:40", "10:00", ""),
+            ("AZ1234 1 March 2030 LIN → LIS 10:00 12:00 Boarding group 3", "10:00", ""),
+        ] { assert_eq!(of(t), [leaves, boarding], "{t}") }
+    }
     #[test]
     fn a_pass_is_known_by_its_name() {
         for (person, pass, yes) in [("Ann Reed", "REED/ANN", true), ("Ann Reed", "REED/ANNMRS", true), ("Ann Maria Reed", "REED/ANN", true), ("Ann Maria Reed", "REED/ANNMARIA MS", true), ("Ann De Rossi", "DE ROSSI/ANN", true), ("Reed Ann", "REED/ANN", true), ("Zoë D'Arc", "DARC/ZOE", true), ("Bartholomew Longsurname", "LONGSURNAME/BARTHOLO", true), ("Omr Reed", "REED/OMR", true),

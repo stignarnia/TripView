@@ -1,6 +1,7 @@
 //! A trip that a friend shares by link, among one's own: the window that asks before it is added, what keeps it fresh, the sign that says so, and the button that cuts the link. What is written is worked out in `follow.rs`.
 //! And the button for guests, on the page of a shared trip in the browser, that opens the app with it.
 use super::*;
+use crate::notify::{self, Notice};
 use crate::{compare::{self, Totals}, follow::{self, Copy, FOLLOWED}};
 
 /// What lies behind a link.
@@ -143,9 +144,9 @@ impl App_ {
         self.reload(window, cx);
         // Told like what a service says.
         let Ok(d) = &self.data else { return };
-        let news: Vec<(String, String)> = flights.iter().filter_map(|b| { let r = d.get(&b.id)?; let n = live::news(b, r); let town = |f| r.text(f).map(|p| d.town(p)).unwrap_or_default(); (!n.is_empty()).then(|| (format!("{} · {} → {}", d.called_by(r), town("from"), town("to")), n.iter().map(live::sentence).collect::<Vec<_>>().join("\n"))) }).collect();
-        if !news.is_empty() { self.say_so(&news.iter().map(|(t, n)| format!("{t}\n{n}")).collect::<Vec<_>>().join("\n"), cx) }
-        for (t, n) in news { tell(t, n) }
+        let news: Vec<Notice> = flights.iter().filter_map(|b| { let r = d.get(&b.id)?; let n = live::news(b, r); (!n.is_empty()).then(|| Notice::of(&r.id, live::titled(d, r), n.iter().map(live::sentence).collect::<Vec<_>>().join("\n"))) }).collect();
+        if !news.is_empty() { self.say_so(&news.iter().map(|n| format!("{}\n{}", n.title, n.text)).collect::<Vec<_>>().join("\n"), cx) }
+        for n in news { notify::tell(n) }
     }
     /// Whoever shared it has stopped: the trip stays, and is one like any other from now on.
     fn link_is_gone(&mut self, trip: &str, window: &Window, cx: &mut Context<Self>) {
@@ -154,7 +155,7 @@ impl App_ {
         if let Some(s) = &mut self.store && let Err(e) = edit::apply(s, &steps) { return log::error!("a followed trip: {e:#}") }
         self.reload(window, cx);
         let text = tr("No longer shared with you. The trip stays in TripView without live updates.");
-        self.say_so(&format!("{name}\n{text}"), cx); tell(name, text.into());
+        self.say_so(&format!("{name}\n{text}"), cx); notify::tell(Notice::of(trip, name, text.into()));
     }
 
     /// On the page of a trip, or of a thing that was moved into another one: that it is live, since when, and the way out.

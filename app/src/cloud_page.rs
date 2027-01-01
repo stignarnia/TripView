@@ -1,7 +1,7 @@
 //! In the settings: which server the user's devices meet on. WebDAV, or a Cloudreve, which can do more and is signed in to in the browser.
 use super::*;
-use crate::cloud::{self, App, Cloud};
-use serde_json::{Value, json};
+use crate::cloud::{self, App, Cloud, key_of, login};
+use serde_json::Value;
 use std::sync::Arc;
 
 /// What is typed for a Cloudreve, and what goes on with it.
@@ -11,8 +11,6 @@ pub(super) struct Ear(crate::system::AbortHandle);
 impl Drop for Ear { fn drop(&mut self) { self.0.abort() } }
 
 /// What the keyring has a Cloudreve under. Not its address alone: the WebDAV folder there may have that.
-fn key_of(base: &str) -> String { format!("{base}#cloudreve") }
-fn login(app: &App, refresh: &str) -> Vec<u8> { json!({ "secret": app.secret, "refresh": refresh }).to_string().into_bytes() }
 
 impl CloudForm {
     pub fn new(on: bool, address: &str, app: &str, cx: &mut Context<App_>) -> Self {

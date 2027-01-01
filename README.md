@@ -8,7 +8,7 @@
 > departures, arrivals and floors, adding and editing, documents, the weather, sync with a WebDAV server
 > or Cloudreve, and with Cloudreve trips and statistics shared by link, comparing yourself with friends,
 > and access for your own programs and assistants.
-> **Not finished yet:** checked baggage, reminders while the app is closed on Android, searching past
+> **Not finished yet:** checked baggage, searching past
 > flights in your own words, public holidays, other flights when yours is cancelled, rain and snow on
 > the map, wind and turbulence, the weather reports of airports, signing in to Cloudreve on the phone
 > itself (connect it from the PC with a QR code), and Google Drive, which is planned and not started.
@@ -57,7 +57,7 @@ On Android:
 
 ### Live flights
 
-Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. Bring your own key for a flight data service: SkyLink, aviationstack or AeroDataBox, and their free plans are enough. With several keys they share the work, and where one has nothing left, the next is asked. Without one, everything else still works.
+Delays, gates, terminals, baggage belts and actual times, with an alert when something changes. On Android alerts and reminders (check-in, boarding, leaving) come with the app closed too. Bring your own key for a flight data service: SkyLink, aviationstack or AeroDataBox, and their free plans are enough. With several keys they share the work, and where one has nothing left, the next is asked. Without one, everything else still works.
 
 - **What may delay it.** From six hours before: whether its plane can be there in time, queues, closed runways, strikes and other notices, flights held back in the United States, and the weather. It says the least it will be late, never a guess, and the (i) shows in drawings how it gets there.
 - **What the airline may owe you.** For a late or cancelled flight, by the law of each country that has one: the EU, Britain, Turkey, Canada, Israel, Thailand, Vietnam, Indonesia, Mexico, Colombia, Peru, Ecuador, Bolivia and Nigeria. In your own currency, with the rules of the countries it links and the day each was read.
@@ -119,7 +119,7 @@ There is no TripView account and no TripView server. Your devices sync through a
 
 ## Getting started
 
-1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF or a picture of a boarding pass, type a flight number, or fill it in yourself. On the phone you can also share a file from another app with TripView.
+1. Open TripView and press **+**. Paste a confirmation email, drop in a PDF, a wallet pass (`.pkpass`) or a picture of a boarding pass, type a flight number, or fill it in yourself. On the phone you can also share a file from another app with TripView.
 2. To use more than one device, open **Settings → Sync** on the first and sign in with Google, enter your WebDAV address and login, or sign in to your Cloudreve, where an admin registers TripView once.
    With Google Drive, sign in with the same account on every other device. With WebDAV and Cloudreve there is nothing to type there, whichever is the PC and whichever the phone:
    - On the one that syncs, press **Connect a new device**. It shows a QR code, with a key to copy below it.

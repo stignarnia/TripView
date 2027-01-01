@@ -5,6 +5,7 @@ mod correct;
 mod mail;
 mod pass;
 mod pdf;
+mod pkpass;
 mod places;
 mod rides;
 mod same;
@@ -59,7 +60,11 @@ mod text;
 mod floors;
 mod signs;
 mod gates;
+#[cfg(any(target_os = "android", test))]
+mod background;
 mod bags;
+mod notify;
+mod remind;
 mod sites;
 mod money;
 mod owed;
@@ -193,16 +198,17 @@ extern "C" fn Java_xyz_stignarnia_tripview_TripActivity_nativeHomeSaid(_env: *mu
 
 /// Hands a picture to `Pictures.java`: to share it, or to keep it among the pictures of the phone.
 #[cfg(target_os = "android")]
-pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> { give(if share { jni::jni_str!("share") } else { jni::jni_str!("keep") }, &path.to_string_lossy()) }
+pub(crate) fn picture(path: &std::path::Path, share: bool) -> Result<(), String> { call("Pictures", if share { jni::jni_str!("share") } else { jni::jni_str!("keep") }, &path.to_string_lossy()) }
 /// Android asks which app gets the text.
 #[cfg(target_os = "android")]
-pub(crate) fn share_text(text: &str) -> Result<(), String> { give(jni::jni_str!("shareText"), text) }
+pub(crate) fn share_text(text: &str) -> Result<(), String> { call("Pictures", jni::jni_str!("shareText"), text) }
+/// A function of our Java that takes the app and a text.
 #[cfg(target_os = "android")]
-fn give(to: &jni::strings::JNIStr, what: &str) -> Result<(), String> {
+pub(crate) fn call(class: &str, to: &jni::strings::JNIStr, what: &str) -> Result<(), String> {
     use gpui_mobile::android::jni::{activity, find_app_class, with_env};
     use jni::jni_sig;
     with_env(|env| {
-        let class = find_app_class(env, "xyz.stignarnia.tripview.Pictures")?;
+        let class = find_app_class(env, &format!("xyz.stignarnia.tripview.{class}"))?;
         let activity = activity(env)?;
         let what = env.new_string(what).map_err(|e| e.to_string())?;
         env.call_static_method(&class, to, jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"), &[(&activity).into(), (&what).into()])

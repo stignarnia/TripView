@@ -411,18 +411,27 @@ fn it_reminds_once_each_and_never_late() {
         e.set("trip:f", "owner", "person:x")?; e.set("trip:f", "people/person:x", true)?; e.set("bus:f", "trip", "trip:f")?; e.set("bus:f", "departs", at("2030-01-06T10:00", "UTC"))?;
         Ok(())
     }).unwrap();
-    let due = |s: &Store, t: &str| Data::from(s, std::env::temp_dir().join(format!("tripview-remind-{}", std::process::id()))).unwrap().reminders(format!("2030-01-{t}:00Z").parse().unwrap()).into_iter().map(|r| (r.key, r.minutes)).collect::<Vec<_>>();
-    let one = |k: &str, m| vec![(k.to_string(), m)];
-    assert_eq!(due(&s, "04T09:59"), vec![]);
-    assert_eq!(due(&s, "04T10:00"), one("flight:n check-in", 1440));
-    assert_eq!(due(&s, "05T06:59"), one("flight:n check-in", 181));
-    assert_eq!(due(&s, "05T07:00"), vec![]);
-    assert_eq!(due(&s, "05T08:55"), one("flight:n boarding", 25));
-    assert_eq!(due(&s, "05T10:01"), vec![]);
-    assert_eq!((due(&s, "06T08:59"), due(&s, "06T09:15"), due(&s, "06T10:00")), (vec![], one("bus:n leaves", 45), vec![]));
-    // With the boarding pass there is nothing left to check in for.
-    s.edit(|e| { e.set("file:b", "sort", "boarding")?; e.set("flight:n", "files/file:b", true) }).unwrap();
-    assert_eq!((due(&s, "04T10:00"), due(&s, "05T08:55")), (vec![], one("flight:n boarding", 25)));
+    s.edit(|e| { e.set("flight:n", "from_gate", "B12")?; e.set("flight:n", &format!("people/{ME}/seat"), "12A") }).unwrap();
+    let time = |t: &str| format!("2030-01-{t}:00Z").parse::<jiff::Timestamp>().unwrap();
+    let all = |s: &Store, t: &str| Data::from(s, std::env::temp_dir().join(format!("tripview-remind-{}", std::process::id()))).unwrap().reminders(time(t));
+    let due = |s: &Store, t: &str| all(s, t).into_iter().filter(|r| r.at <= time(t)).map(|r| r.key).collect::<Vec<_>>();
+    // All there is to come, each at its hour, for a phone that keeps its own clock.
+    assert_eq!(all(&s, "01T00:00").into_iter().map(|r| (r.key, r.at, r.until)).collect::<Vec<_>>(), [("flight:n check-in".into(), time("04T10:00"), time("05T07:00")), ("flight:n boarding".into(), time("05T08:50"), time("05T09:20")), ("bus:n leaves".into(), time("06T09:00"), time("06T10:00"))]);
+    assert_eq!(all(&s, "01T00:00").into_iter().map(|r| r.text).collect::<Vec<_>>(), ["Leaves on 5 Jan at 10:00. Checked in?", "Boarding at 09:20 · Gate B12 · Seat 12A", "Leaves at 10:00"]);
+    let none: [&str; 0] = [];
+    assert_eq!(due(&s, "04T09:59"), none);
+    assert_eq!(due(&s, "04T10:00"), ["flight:n check-in"]);
+    assert_eq!(due(&s, "05T06:59"), ["flight:n check-in"]);
+    assert_eq!(due(&s, "05T07:00"), none);
+    assert_eq!(due(&s, "05T08:55"), ["flight:n boarding"]);
+    assert_eq!(due(&s, "05T10:01"), none);
+    assert_eq!((due(&s, "06T08:59"), due(&s, "06T09:15"), due(&s, "06T10:00")), (vec![], vec!["bus:n leaves".to_string()], vec![]));
+    // With the boarding pass there is nothing left to check in for. Without an hour for boarding, the one that it leaves is said, and a delay moves it.
+    s.edit(|e| { e.set("file:b", "sort", "boarding")?; e.set("flight:n", "files/file:b", true)?; e.set("flight:n", "boarding", Value::Null)?; e.set("flight:n", "departs_expected", at("2030-01-05T11:00", "UTC")) }).unwrap();
+    assert_eq!((due(&s, "04T10:00"), due(&s, "05T07:59"), due(&s, "05T08:00")), (vec![], vec![], vec!["flight:n leaves".to_string()]));
+    // What left early is behind.
+    s.edit(|e| e.set("flight:n", "departed", at("2030-01-05T09:55", "UTC"))).unwrap();
+    assert_eq!(due(&s, "05T09:56"), none);
 }
 #[test]
 fn only_flights_already_flown_count_and_only_for_who_was_on_them() {

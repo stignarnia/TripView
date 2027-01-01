@@ -106,7 +106,7 @@ impl Page {
 }
 /// The other things that can be pressed.
 #[derive(Hash)]
-enum Button { Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
+enum Button { /** The system's own page for them. */ #[cfg(target_os = "android")] Notices, Back, Style, Compass, Settings, Meet, Planet, Window(Control), Paper(String), Link(String), Rename, Merge, Split, SplitAt(usize), Whose, Copy(String), Pick(String), Save, Cancel, Undo, Choice(&'static str), Drop(&'static str), Check, Forget, SyncNow, KeyCheck, KeyForget, PlaceService, Stat(String), AddPaper, Edit(String), Airport(String), KeepMap, ForgetMaps, Floor(i32), SortPaper(String), CheckIn, LastDays, Add, Paste, FromFile, AddFlights }
 /// Asked over the panel.
 #[derive(Clone, PartialEq)]
 enum Ask { /** What an exported file holds. */ Import, Name(String), Merge(String), /** Who is on a trip, or on one thing. */ Aboard(String), /** With what it is, and which. */ Paper(String, String), /** The same, for one that is something else: what it is can be typed. */ Other(String, String), /** A thing, into another trip. */ Move(String), /** A flight that was only looked at, into a trip. */ Add(String), Delete(String) }
@@ -339,7 +339,11 @@ impl App_ {
         if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| loop {
             let c = crate::door::comes().await;
             let done = this.update_in(cx, |a: &mut Self, w, cx| { w.activate_window(); match c {
+                // From a notification.
+                crate::door::Comes::Link(l) if l.starts_with(crate::notify::ITEM) => { let i = l[crate::notify::ITEM.len()..].to_string(); if a.data.as_ref().is_ok_and(|d| d.get(&i).is_some()) { a.go(match i.split(':').next() { Some("trip") => Page::Trip(i), Some("person") => Page::Person(i), _ => Page::Item(i) }, w, cx) } }
                 crate::door::Comes::Link(l) => a.open_link(&l, cx),
+                #[cfg(target_os = "android")]
+                crate::door::Comes::Changed => a.show_again(w, cx),
                 #[cfg(target_os = "android")]
                 crate::door::Comes::Files(f) => a.read_shared(f, w, cx),
             } });
@@ -347,7 +351,7 @@ impl App_ {
         }).detach() }
         // The keys are with the data. Then, twice a minute, whatever is due is asked.
         if !crate::guest::is() { cx.spawn_in(window, async move |this, cx| {
-            let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx) });
+            let _ = this.update_in(cx, |a: &mut Self, w, cx| { a.take_keys(cx); a.see_as_before(w, cx); a.remind(cx) });
             // Keys handed over in a file, once: `TRIP_KEY=file`, as `{"aviationstack": "…", "RapidAPI": "…"}`.
             let given = std::env::var_os("TRIP_KEY").and_then(|f| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok());
             for (name, k) in given.as_ref().and_then(|g| g.as_object()).into_iter().flatten() {
@@ -387,7 +391,7 @@ impl App_ {
                 let _ = this.update_in(cx, |a, w, cx| match c { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s); a.hear(w, cx) } Err(e) => a.sync.bad = Some(e) });
             }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.keep_following(w, cx); a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_lists(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if !crate::notify::on_screen() { return } if a.sync_is_due() { a.sync_now(w, cx) } a.keep_following(w, cx); a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_lists(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach() }

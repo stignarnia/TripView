@@ -36,6 +36,13 @@ public final class TripActivity extends GpuiInputActivity {
         Shared.waiting(this);
     }
 
+    /** Whether the app is on the screen: then it looks for changes itself, else `Watch` does. */
+    static volatile boolean visible;
+
+    @Override protected void onStart() { super.onStart(); visible = true; nativeShown(true); }
+
+    @Override protected void onStop() { visible = false; nativeShown(false); super.onStop(); }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         take(intent);
@@ -67,6 +74,8 @@ public final class TripActivity extends GpuiInputActivity {
     }
 
     private static final int HOME = 1;
+
+    private static native void nativeShown(boolean shown);
 
     private static native void nativeHomeSaid();
 

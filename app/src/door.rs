@@ -5,7 +5,7 @@ use std::{collections::VecDeque, sync::Mutex, task::{Poll, Waker}};
 #[cfg(any(target_os = "android", test))]
 use std::path::PathBuf;
 
-pub(crate) enum Comes { Link(String), /** A folder with files, only for the app: it goes once they are read. */ #[cfg(target_os = "android")] Files(PathBuf) }
+pub(crate) enum Comes { Link(String), /** A folder with files, only for the app: it goes once they are read. */ #[cfg(target_os = "android")] Files(PathBuf), /** The data changed while the app was not on the screen. */ #[cfg(target_os = "android")] Changed }
 
 static WAITING: Mutex<(VecDeque<Comes>, Option<Waker>)> = Mutex::new((VecDeque::new(), None));
 
@@ -16,6 +16,8 @@ fn put(c: Comes) {
     if w.0.len() < 8 { w.0.push_back(c) }
     if let Some(w) = w.1.take() { w.wake() }
 }
+#[cfg(target_os = "android")]
+pub(crate) fn back() { put(Comes::Changed) }
 /// Waits for the next one.
 pub(crate) async fn comes() -> Comes {
     std::future::poll_fn(|cx| { let mut w = WAITING.lock().unwrap(); match w.0.pop_front() { Some(c) => Poll::Ready(c), None => { w.1 = Some(cx.waker().clone()); Poll::Pending } } }).await

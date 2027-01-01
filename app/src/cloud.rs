@@ -41,6 +41,10 @@ const SEVERAL: i64 = 40081;
 /// Its database: with SQLite that is mostly another write at the same moment.
 const DATABASE: i64 = 50001;
 
+/// Under which name the sign-in is in the keyring, and what is in there.
+pub fn key_of(base: &str) -> String { format!("{base}#cloudreve") }
+pub fn login(app: &App, refresh: &str) -> Vec<u8> { json!({ "secret": app.secret, "refresh": refresh }).to_string().into_bytes() }
+
 /// The entry of TripView on that server.
 #[derive(Clone, Debug, PartialEq)]
 pub struct App { pub id: String, pub secret: String }

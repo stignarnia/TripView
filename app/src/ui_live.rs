@@ -1,16 +1,9 @@
 use super::*;
+use crate::notify::{self, Notice};
 
 pub(super) fn listening_key(key: &Entity<Field>, window: &mut Window, cx: &mut Context<App_>) -> Subscription {
     cx.subscribe_in(key, window, |a, _, e: &Said, w, cx| match e { Said::Enter => a.check_key(w, cx), Said::Escape => { w.focus(&a.focus, cx); cx.notify() } _ => {} })
 }
-/// Says it on the desktop, for when the app is behind other windows.
-pub(super) fn tell(title: String, text: String) {
-    #[cfg(target_os = "linux")]
-    std::thread::spawn(move || if let Err(e) = notify_rust::Notification::new().appname("TripView").summary(&title).body(&text).show() { log::warn!("a notification: {e}") });
-    #[cfg(not(target_os = "linux"))]
-    let _ = (title, text);
-}
-
 impl App_ {
     /// Two arrows in a ring: they go round while the devices meet, always to the end of a turn, and are red when that failed.
     pub(super) fn meeting(&mut self, level: f32, look: Look, window: &Window) -> Svg {
@@ -192,6 +185,7 @@ impl App_ {
         self.marks(window);
         self.pins_at = vec![None; self.pins.len()];
         self.labels(cx); self.draw_arcs(9., cx);
+        self.remind(cx);
         cx.notify();
     }
 
@@ -348,10 +342,9 @@ impl App_ {
         };
         // A ticket that names only both ends of a flight with a stop: no service knows such a flight, but its legs.
         let via = d.to_cut(f);
-        let (flight, title) = (f.clone(), format!("{} · {} → {}", d.called_by(f), f.text("from").map(|p| d.town(p)).unwrap_or_default(), f.text("to").map(|p| d.town(p)).unwrap_or_default()));
+        let (flight, title) = (f.clone(), live::titled(d, f));
         self.live.busy = true;
-        // The same words on every device that knows the same.
-        let question = format!("{} {} {}", key.shop().service, flight.id, d.get(&live::answer_id(&flight.id, key.shop().service)).and_then(|a| a.get("answer")?["asked"].as_str()).unwrap_or("never"));
+        let question = live::question(d, f, key.shop());
         let meet = self.met();
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -372,32 +365,11 @@ impl App_ {
                 (said.map(|h| { hours = h; None }), asked, left)
             };
             let _ = this.update_in(cx, |a, window, cx| {
-                a.live.busy = false; a.heard(shop, left);
-                // The call is counted even if it failed: they count it too.
-                let count = |a: &mut Self| -> anyhow::Result<()> {
-                    let Some(s) = &mut a.store else { return Ok(()) };
-                    let (id, mine) = (live::budget_id(shop, &month), format!("calls/{}", s.device()));
-                    let before = s.get(&id)?.and_then(|r| r.get(&mine)?.as_u64()).unwrap_or(0);
-                    s.edit(|e| e.set(&id, &mine, before + shop.cost * asked))
-                };
-                let failed = answer.is_err();
-                let done = count(a).and_then(|_| match answer {
-                    Ok(reply) => {
-                        let id = live::answer_id(&flight.id, shop.service);
-                        let Some(s) = &mut a.store else { return Ok(false) };
-                        let before = s.get(&id)?.and_then(|r| r.get("answer").cloned());
-                        // One that was known and is missing now is kept as it was, and only asked again later.
-                        let after = reply.map(|r| match &before { Some(b) => live::kept(b, r), None => r }).unwrap_or_else(|| match &before { Some(b) => { let mut b = b.clone(); b["asked"] = now.to_string().into(); b } None => live::nothing(now) });
-                        s.edit(|e| e.set(&id, "answer", after.clone()))?;
-                        Ok(before.is_some())
-                    }
-                    Err(e) => {
-                        // Try again later, not every minute.
-                        let (wait, why) = match e { live::Trouble::Key => (6 * 3600, tr("Invalid key.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("Too many requests. Try again later.").to_string()), live::Trouble::Other(e) => (600, say("Could not reach the service: {}", &[&e])) };
-                        a.live.rest.retain(|r| r.0 != shop.name); a.live.rest.push((shop.name, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name));
-                        Ok(false)
-                    }
-                });
+                a.live.busy = false;
+                let (failed, why) = match &answer { Ok(_) => (false, None), Err(e) => (true, Some(match e { live::Trouble::Key => (6 * 3600, tr("Invalid key.").to_string()), live::Trouble::Enough => (if shop.service == "skylink" { live::REFUSED } else { 3600 }, tr("Too many requests. Try again later.").to_string()), live::Trouble::Other(e) => (600, say("Could not reach the service: {}", &[e])) })) };
+                let done = match &mut a.store { Some(s) => live::keep(s, &flight.id, shop, asked, answer.ok(), left, now), None => Ok(false) };
+                // Try again later, not every minute.
+                if let Some((wait, why)) = why { a.live.rest.retain(|r| r.0 != shop.name); a.live.rest.push((shop.name, Instant::now() + Duration::from_secs(wait))); a.live.tried = Server::Bad(format!("{}: {why}", shop.name)); a.trouble(format!("{}: {why}", shop.name)) }
                 a.reload(window, cx);
                 if let Some(h) = hours { a.cut_flight(&flight.id, &h, window, cx) }
                 match done {
@@ -405,7 +377,7 @@ impl App_ {
                     // Nor is that of a flight in no trip: nobody the user knows is on it.
                     Ok(true) if flight.text("trip").is_some() => {
                         let news = a.data.as_ref().ok().and_then(|d| d.get(&flight.id)).map(|after| live::news(&flight, after)).unwrap_or_default();
-                        if !news.is_empty() { let text = news.iter().map(live::sentence).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); tell(title, text) }
+                        if !news.is_empty() { let text = news.iter().map(live::sentence).collect::<Vec<_>>().join("\n"); a.say_so(&format!("{title}\n{text}"), cx); notify::tell(Notice::of(&flight.id, title, text)) }
                     }
                     Ok(_) => {}
                     Err(e) => log::error!("live: {e:#}"),
@@ -941,17 +913,26 @@ impl App_ {
         }).detach();
     }
 
+    /// The reminders that are due are said, once each. On Android the phone is given all of them, and says them itself; if it may not, they are at least seen here.
     pub(super) fn remind(&mut self, cx: &mut Context<Self>) {
-        if self.script.is_some() { return }
+        if self.script.is_some() || crate::guest::is() { return }
         let (Ok(d), Some(s)) = (&self.data, &self.store) else { return };
+        let now = jiff::Timestamp::now();
         let mut said: Vec<String> = s.here("reminded").ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let due: Vec<_> = d.reminders(jiff::Timestamp::now()).into_iter().filter(|r| !said.contains(&r.key)).collect();
+        let mut due = d.reminders(now); due.retain(|r| !said.contains(&r.key));
+        #[cfg(target_os = "android")]
+        {
+            if notify::allowed() { return notify::plan(&due) }
+            // Asked once, when there is first something to be reminded of. Later, in the settings.
+            if !due.is_empty() && s.here("asked_notices").ok().flatten().is_none() { if let Err(e) = s.set_here("asked_notices", "yes") { log::error!("{e:#}") } notify::open(true) }
+        }
+        due.retain(|r| r.at <= now);
         if due.is_empty() { return }
         // Those of long ago are never due again.
         said.extend(due.iter().map(|r| r.key.clone())); let old = said.len().saturating_sub(200); said.drain(..old);
         if let Err(e) = s.set_here("reminded", &serde_json::to_string(&said).unwrap_or_default()) { return log::error!("{e:#}") }
-        let all: Vec<_> = due.iter().filter_map(|r| Some((d.title(d.get(&r.item)?), say(r.text, &[&length(r.minutes as u64)])))).collect();
-        self.say_so(&all.iter().map(|(a, b)| format!("{a}\n{b}")).collect::<Vec<_>>().join("\n"), cx);
-        for (title, text) in all { tell(title, text) }
+        self.say_so(&due.iter().map(|r| format!("{}\n{}", r.title, r.text)).collect::<Vec<_>>().join("\n"), cx);
+        #[cfg(not(target_os = "android"))]
+        for r in due { notify::tell(Notice { key: r.key, ..Notice::of(&r.item, r.title, r.text) }) }
     }
 }

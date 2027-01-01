@@ -132,8 +132,8 @@ impl App_ {
                     Ok(Some(t)) => { a.unshared(&person, false); let v = compare::keep(&t, &link); if a.data.as_ref().is_ok_and(|d| d.get(THEIRS).and_then(|r| r.get(&person)) != Some(&v)) { a.wish(THEIRS, vec![(person, v)], w, cx) } }
                     Ok(None) => if a.unshared(&person, true) {
                         let name = a.data.as_ref().map(|d| d.person(&person)).unwrap_or_default();
-                        a.wish(THEIRS, vec![(person, Value::Null)], w, cx);
-                        let text = tr("Statistics are no longer shared with you and have been removed."); a.say_so(&format!("{name}\n{text}"), cx); tell(name, text.into());
+                        a.wish(THEIRS, vec![(person.clone(), Value::Null)], w, cx);
+                        let text = tr("Statistics are no longer shared with you and have been removed."); a.say_so(&format!("{name}\n{text}"), cx); crate::notify::tell(crate::notify::Notice::of(&person, name, text.into()));
                     } else { a.follow.next.insert(person, Instant::now() + Duration::from_secs(follow::SURE as u64)); }
                     Err(e) => { log::warn!("a friend's statistics: {e:#}"); a.follow.next.insert(person, Instant::now() + Duration::from_secs(3600)); a.trouble(tr("Shared statistics: could not reach the server.").into()) }
                 }
