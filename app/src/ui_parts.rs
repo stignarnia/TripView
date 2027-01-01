@@ -187,12 +187,14 @@ impl App_ {
             if t > 45. { cx.quit() }
             return
         }
-        // `TRIP_SCRIPT=pick:<id>#<number of a field>`: it is being corrected, with the help of that field unfolded from its third second to its seventh.
+        // `TRIP_SCRIPT=pick:<id>#<number of a field>`: it is being corrected, with the help of that field unfolded from its third second to its seventh. With `TRIP_DOWN=<points>` it stays unfolded, that far down, and on a narrow window the panel is pulled up.
         if let Some(one) = std::env::var("TRIP_SCRIPT").ok().and_then(|s| s.strip_prefix("pick:").map(String::from)) {
             let (id, n) = one.split_once('#').unwrap_or((&one, "0"));
             if self.page != Page::Edit(id.into()) { self.go(Page::Edit(id.into()), window, cx) }
             let f = self.editing.iter().flat_map(|e| e.fields()).nth(n.parse().unwrap_or(0)).map(|f| f.entity_id());
-            if t > 7. { self.fold_help(cx); } else if t > 3. && self.picking.is_none() && let Some(f) = f { self.pick_at(f, cx) }
+            let down = std::env::var("TRIP_DOWN").ok().and_then(|d| d.parse::<f32>().ok());
+            if let Some(down) = down && t > 4. { self.sheet = 0; self.scroll.set_offset(point(px(0.), -px(down).min(self.scroll.max_offset().y))) }
+            if t > 7. && down.is_none() { self.fold_help(cx); } else if t > 3. && self.picking.is_none() && let Some(f) = f { self.pick_at(f, cx) }
             if t > 60. { cx.quit() }
             return
         }

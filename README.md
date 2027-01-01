@@ -29,11 +29,19 @@ Every trip in these pictures is made up.
 |---|---|
 | ![A trip with its weather, money and days beside the map](screenshots/trip.png) | ![A flight with its plane, times and countdown](screenshots/flight.png) |
 
+| Inside an airport | Statistics |
+|---|---|
+| ![The gates, shops and floors of Oslo airport on the map](screenshots/airport.png) | ![Countries and airports beside the globe with all flights](screenshots/statistics.png) |
+
+A trip shared by link, as others see it in their browser, with nothing to install:
+
+![A shared trip in a small browser window](screenshots/shared.png)
+
 On Android:
 
-| Trips | A trip | A flight |
-|---|---|---|
-| ![The globe over the list of trips](screenshots/android-trips.png) | ![The map over a trip and its weather](screenshots/android-trip.png) | ![The plane and the ticket of a flight](screenshots/android-flight.png) |
+| Trips | A trip | A flight | The seat map |
+|---|---|---|---|
+| ![The globe over the list of trips](screenshots/android-trips.png) | ![The map over a trip and its weather](screenshots/android-trip.png) | ![The plane and the ticket of a flight](screenshots/android-flight.png) | ![The seats of the plane, with the chosen one in blue](screenshots/android-seat.png) |
 
 ## What it does
 
