@@ -290,12 +290,11 @@ impl App_ {
         }
         let sky_waits = sky_there.is_none() && gone.iter().any(|l| l.sign == "cloud" && l.why == crate::lacking::Why::Again);
         let next = d.next(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
-        let check = d.check_in(r, jiff::Timestamp::now()).map(|(w, m)| say(w, &[&if m < 2880 { length(m as u64) } else { count(m as usize / 1440, "day") }]));
-        self.counting = next.is_some() || check.is_some();
-        let page = d.check_in_page(r, jiff::Timestamp::now());
+        self.counting = next.is_some();
+        let page = d.site_to_check_in(r, jiff::Timestamp::now());
         // Only for a flight still to come: what the rules were for an old one is not known.
         let bags = d.airline(r).filter(|_| !crate::guest::is() && d.state(&[r], jiff::Timestamp::now()) == State::Planned).and_then(|f| bags::of(d, f.brand.code).or_else(|| (!bags::has_come(d)).then(|| bags::Cabin { under: Default::default(), above: Default::default(), page: bags::SITE.into(), checked: None })));
-        let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Go to check-in"), true, look, move |_, _, cx| cx.open_url(u), cx)));
+        let page = page.map(|u| div().mt_2().flex().justify_center().child(self.pill(Button::CheckIn, tr("Airline website"), true, look, move |_, _, cx| cx.open_url(&u), cx)));
         let sky = self.sky(item, look, cx);
         // Like the stub of a ticket: what one shows or looks for.
         let mut stub = vec![];
@@ -306,7 +305,7 @@ impl App_ {
         if let Some(c) = code { stub.push(self.sign("code", tr("Booking code").into(), c, look, cx)) }
         if let Some(p) = purpose { stub.push(self.sign("purpose", tr("Purpose").into(), p, look, cx)) }
         let next = next.map(|n| div().mt_3().flex().justify_center().text_lg().font_weight(FontWeight::BOLD).text_color(mix(BLUE, 0x8db4ffff, look.night)).child(n));
-        let head = card(look).p_4().child(head).children(next).children(check.map(|c| div().mt_1().flex().justify_center().text_sm().text_color(look.soft).child(c))).children(page).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
+        let head = card(look).p_4().child(head).children(next).children(page).when(!stub.is_empty(), |e| e.child(div().mt_4().pt_3().border_t_1().border_dashed().border_color(look.line).flex().flex_wrap().gap_2().children(stub)));
         let (shared, share) = (item.to_string(), tr("Ticket to share"));
         let (change, booked) = self.edit_pills(item, look, cx);
         let aboard = self.data.as_ref().is_ok_and(|d| d.get(item).is_some_and(|r| r.text("trip").is_some())).then(|| self.aboard_pill(item, look, cx));

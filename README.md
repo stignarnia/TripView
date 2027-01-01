@@ -182,6 +182,7 @@ Run the tests with `cargo test`.
 - [Natural Earth](https://www.naturalearthdata.com), for the outline of the continents on the card to share. Public domain.
 - [adsb.lol](https://adsb.lol), for where planes are and the way they flew ([ODbL](https://opendatacommons.org/licenses/odbl/))
 - [CarrySizer](https://carrysizer.com/open-data/), for what each airline lets you take on board, CC BY 4.0
+- [Wikidata](https://www.wikidata.org), for the websites of the airlines, CC0
 - The [Bank of Italy](https://tassidicambio.bancaditalia.it), for the exchange rates of some 170 currencies. Sums worked out with them are the app's own, not the bank's
 - [Israel Central Bureau of Statistics](https://www.cbs.gov.il/en/Pages/Enduser-license.aspx), for the prices by which the compensation of Israel's law rises every year
 - [Aviation Weather Center](https://aviationweather.gov) (public domain) and the [FAA](https://nasstatus.faa.gov), for what may delay a flight

@@ -60,6 +60,7 @@ mod floors;
 mod signs;
 mod gates;
 mod bags;
+mod sites;
 mod money;
 mod owed;
 mod weather;

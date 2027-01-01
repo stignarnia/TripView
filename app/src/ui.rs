@@ -1,4 +1,4 @@
-use crate::{archive, bags, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
+use crate::{archive, bags, sites, gates, maps, money, places, weather, planes::Match, data::{Count, Data, SORTS, End, Paper, Rider, State, Section, Spot, Trip, length, span, time}, dav, live, sync, track::{self, Track}, edit::{self, Step}, frame::{self, BAR, Control, GAP}, fly::{Flight, Pose, along, mercator, latitude}, icons, motion::{Kind, Springs, ease, ease_out}, taps::Taps, text::{Field, Said}, two::TwoFingers, words::{LANGUAGES, fahrenheit, use_fahrenheit, warm, Language, by_code, count, country, date, day, far, flag, language, long_day, miles, month_name, of_system, say, speak, t as tr, use_miles, years}};
 use gpui::{prelude::*, *};
 use gpui_maps::{
     basemaps::{self, Basemap},
@@ -387,7 +387,7 @@ impl App_ {
                 let _ = this.update_in(cx, |a, w, cx| match c { Ok(s) => { a.sweep(s.clone()); a.sync.server = Some(s); a.hear(w, cx) } Err(e) => a.sync.bad = Some(e) });
             }
             loop {
-                if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.keep_following(w, cx); a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_bags(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
+                if this.update_in(cx, |a, w, cx| { if a.sync_is_due() { a.sync_now(w, cx) } a.keep_following(w, cx); a.watch_flights(w, cx); a.watch_plane(cx); a.watch_track(w, cx); a.dig(w, cx); a.find_places(w, cx); a.look_at_the_sky(w, cx); a.look_at_money(w, cx); a.look_at_lists(w, cx); a.look_for_ways(w, cx); a.look_for_delays(w, cx) }).is_err() { break }
                 cx.background_executor().timer(Duration::from_secs(30)).await;
             }
         }).detach() }

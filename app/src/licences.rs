@@ -52,6 +52,7 @@ pub const THANKS: &[(&str, &str, &str)] = &[
     ("Time zones of airports", "timezone-boundary-builder, from OpenStreetMap, ODbL", "https://github.com/evansiroky/timezone-boundary-builder"),
     ("Continent outlines", "Natural Earth, public domain", "https://www.naturalearthdata.com"),
     ("Hand baggage", crate::bags::CREDIT, crate::bags::SITE),
+    ("Airline websites", crate::sites::CREDIT, crate::sites::SITE),
     ("Exchange rates", crate::money::CREDIT, crate::money::SITE),
     ("Israeli inflation data for compensation amounts", crate::owed::PRICES, "https://www.cbs.gov.il/en/Pages/Enduser-license.aspx"),
     ("Country and currency names", "Unicode CLDR, Unicode-3.0", "https://cldr.unicode.org"),

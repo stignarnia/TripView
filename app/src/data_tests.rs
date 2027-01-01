@@ -413,15 +413,16 @@ fn it_reminds_once_each_and_never_late() {
     }).unwrap();
     let due = |s: &Store, t: &str| Data::from(s, std::env::temp_dir().join(format!("tripview-remind-{}", std::process::id()))).unwrap().reminders(format!("2030-01-{t}:00Z").parse().unwrap()).into_iter().map(|r| (r.key, r.minutes)).collect::<Vec<_>>();
     let one = |k: &str, m| vec![(k.to_string(), m)];
-    assert_eq!(due(&s, "03T09:00"), vec![]);
-    assert_eq!(due(&s, "03T10:00"), one("flight:n open", 2880));
-    assert_eq!(due(&s, "05T06:30"), one("flight:n closes", 150));
-    assert_eq!(due(&s, "05T08:55"), [one("flight:n closes", 5), one("flight:n boarding", 25)].concat());
+    assert_eq!(due(&s, "04T09:59"), vec![]);
+    assert_eq!(due(&s, "04T10:00"), one("flight:n check-in", 1440));
+    assert_eq!(due(&s, "05T06:59"), one("flight:n check-in", 181));
+    assert_eq!(due(&s, "05T07:00"), vec![]);
+    assert_eq!(due(&s, "05T08:55"), one("flight:n boarding", 25));
     assert_eq!(due(&s, "05T10:01"), vec![]);
     assert_eq!((due(&s, "06T08:59"), due(&s, "06T09:15"), due(&s, "06T10:00")), (vec![], one("bus:n leaves", 45), vec![]));
     // With the boarding pass there is nothing left to check in for.
     s.edit(|e| { e.set("file:b", "sort", "boarding")?; e.set("flight:n", "files/file:b", true) }).unwrap();
-    assert_eq!((due(&s, "03T10:00"), due(&s, "05T08:55")), (vec![], one("flight:n boarding", 25)));
+    assert_eq!((due(&s, "04T10:00"), due(&s, "05T08:55")), (vec![], one("flight:n boarding", 25)));
 }
 #[test]
 fn only_flights_already_flown_count_and_only_for_who_was_on_them() {

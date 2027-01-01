@@ -48,7 +48,7 @@ impl App_ {
             // The archive takes minutes for each flight: it goes on by itself.
             self.dig(window, cx);
         }
-        self.keep_following(window, cx); self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_bags(window, cx); self.look_for_ways(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
+        self.keep_following(window, cx); self.watch_flights(window, cx); self.watch_plane(cx); self.watch_track(window, cx); self.find_places(window, cx); self.look_at_the_sky(window, cx); self.look_at_money(window, cx); self.look_at_lists(window, cx); self.look_for_ways(window, cx); self.look_at_the_board(cx); self.look_at_the_flight(window, cx); self.look_for_delays(window, cx);
         let waits = self.shown.found.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
         if (self.follow.busy || self.live.busy || self.live.seeking || self.shown.busy || self.shown.finding || self.shown.sky || self.shown.money || self.shown.bags || self.delays.busy || self.boards_busy() || waits) && !long { return true }
         let mut said = self.round.take().map(|r| r.troubles).unwrap_or_default();
@@ -598,20 +598,23 @@ impl App_ {
             });
         }).detach();
     }
-    /// What may be taken on board, about once a month while a flight is to come.
-    pub(super) fn look_at_bags(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.shown.bags || self.script.is_some() || !self.may_ask() || self.shown.rest.get(bags::ANSWER).is_some_and(|t| *t > Instant::now()) { return }
+    /// The lists of all airlines, one after the other: what may be taken on board, and the websites. About once a month while a flight is to come.
+    pub(super) fn look_at_lists(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.shown.bags || self.script.is_some() || !self.may_ask() { return }
         let Ok(d) = &self.data else { return };
         let now = jiff::Timestamp::now();
-        if !bags::due(d, now, if self.round.is_some() { bags::PRESSED } else { bags::FRESH }, match &self.page { Page::Item(i) => Some(i), _ => None }) { return }
+        let (fresh, open) = (if self.round.is_some() { bags::PRESSED } else { bags::FRESH }, match &self.page { Page::Item(i) => Some(&**i), _ => None });
+        let Some(list) = [bags::ANSWER, sites::ANSWER].into_iter().find(|l| self.shown.rest.get(*l).is_none_or(|t| *t <= Instant::now()) && bags::due(d, l, now, fresh, open)) else { return };
         self.shown.bags = true;
         let runtime = self.runtime.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let got = runtime.spawn(bags::ask(now)).await.unwrap_or_else(|e| Err(e.to_string()));
+            let asked = if list == bags::ANSWER { runtime.spawn(bags::ask(now)) } else { runtime.spawn(sites::ask(now)) };
+            let got = asked.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |a, window, cx| {
                 a.shown.bags = false;
-                let kept = got.and_then(|v| a.store.as_mut().ok_or_else(|| "no data".to_string())?.edit(|e| e.set(bags::ANSWER, "answer", v)).map_err(|e| format!("{e:#}")));
-                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("bags: {e}"); a.trouble(refused(&e, tr("Hand baggage: no response from the service."))); a.shown.rest.insert(bags::ANSWER.into(), Instant::now() + Duration::from_secs(3600)); } }
+                let kept = got.and_then(|v| a.store.as_mut().ok_or_else(|| "no data".to_string())?.edit(|e| e.set(list, "answer", v)).map_err(|e| format!("{e:#}")));
+                let failed = if list == bags::ANSWER { "Hand baggage: no response from the service." } else { "Airline websites: no response from the service." };
+                match kept { Ok(_) => a.reload(window, cx), Err(e) => { log::warn!("{list}: {e}"); a.trouble(refused(&e, tr(failed))); a.shown.rest.insert(list.into(), Instant::now() + Duration::from_secs(3600)); } }
             });
         }).detach();
     }

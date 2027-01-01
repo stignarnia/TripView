@@ -702,28 +702,16 @@ impl Data {
         steps.into_iter().find_map(|(w, m)| Some((w, m.filter(|m| *m > 0)?)))
             .or_else(|| Some(("Landed {} ago", -left(&["landed", "arrived"]).filter(|m| flight && (-180..0).contains(m))?)))
     }
-    /// Online check-in, in minutes before leaving: when it opens and when it closes, as far as known. And how many minutes are left.
-    fn check_in_hours(&self, r: &Record, now: jiff::Timestamp) -> Option<(Option<i64>, Option<i64>, i64)> {
+    /// How many minutes are left until a flight leaves, in its last day, when one checks in. By the timetable: a delay does not move that.
+    /// When each airline opens and closes it is not known, for no open source says it: so nothing is said of that.
+    fn last_day(&self, r: &Record, now: jiff::Timestamp) -> Option<i64> {
         if r.kind() != "flight" || r.get("cancelled") == Some(&Value::Bool(true)) || r.moment("departed").is_some() { return None }
-        let (opens, closes) = airlines::check_in(self.airline(r)?.brand.code)?;
-        let states = ["from", "to"].iter().any(|k| r.text(k).and_then(|p| self.code(p)).and_then(airports::airport).is_some_and(|a| a.country == "US"));
-        // By the timetable: a delay does not move it.
-        let left = r.moment("departs")?.instant()?.duration_since(now).as_secs().div_euclid(60);
-        Some((opens.map(|h| if states { h.min(24) } else { h } * 60), closes, left))
+        Some(r.moment("departs")?.instant()?.duration_since(now).as_secs().div_euclid(60)).filter(|left| (1..=1440).contains(left))
     }
-    /// When online check-in opens, or closes if it is open. Only for airlines whose rule is known.
-    pub fn check_in(&self, r: &Record, now: jiff::Timestamp) -> Option<(&'static str, i64)> {
-        match self.check_in_hours(r, now)? {
-            (Some(o), _, left) if left > o => Some(("Check-in opens in {}", left - o)),
-            // Where the opening is not known, nothing is said until the last day.
-            (o, Some(c), left) if left > c && (o.is_some() || left <= 1440) => Some(("Check-in closes in {}", left - c)),
-            _ => None,
-        }
-    }
-    /// The airline's page for it, while it is open.
-    pub fn check_in_page(&self, r: &Record, now: jiff::Timestamp) -> Option<&'static str> {
-        let (opens, closes, left) = self.check_in_hours(r, now)?;
-        airlines::check_in_page(self.airline(r)?.brand.code).filter(|_| left > closes.unwrap_or(0) && left <= opens.unwrap_or(1440))
+    /// The airline's website, on the last day: one checks in there.
+    pub fn site_to_check_in(&self, r: &Record, now: jiff::Timestamp) -> Option<String> {
+        self.last_day(r, now)?;
+        crate::sites::of(self, self.airline(r)?.brand.code)
     }
     /// What the user should be told of now, on their own trips. Said late rather than not at all, if the app was not running, but never once it is over.
     pub fn reminders(&self, now: jiff::Timestamp) -> Vec<Reminder> {
@@ -733,12 +721,8 @@ impl Data {
             let mut add = |what: &str, text, minutes| out.push(Reminder { key: format!("{} {what}", r.id), item: r.id.clone(), text, minutes });
             // Who has the boarding pass has checked in.
             let ready = r.members("files").filter_map(|f| self.get(f)).any(|f| f.text("sort") == Some("boarding")) || r.text(&format!("people/{ME}/boarding_pass")).is_some();
-            if let Some((opens, closes, left)) = self.check_in_hours(r, now).filter(|_| !ready) {
-                let closes = closes.unwrap_or(60);
-                // Two days are early enough, even where it opens a month before.
-                if left > closes + 180 && left <= opens.unwrap_or(1440).min(2880) { add("open", "Check-in is open, leaves in {}", left) }
-                else if left > closes && left <= closes + 180 { add("closes", "Check-in closes in {}", left - closes) }
-            }
+            // From three hours before, the one that it leaves says enough.
+            if let Some(left) = self.last_day(r, now).filter(|left| !ready && *left > 180) { add("check-in", "Leaves in {}. Checked in?", left) }
             let Some((text, left)) = self.next(r, now) else { continue };
             match text {
                 "Boarding in {}" if left <= 30 => add("boarding", text, left),

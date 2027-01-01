@@ -33,9 +33,9 @@ pub fn of(d: &Data, brand: &str) -> Option<Cabin> {
     let bag = |v: &Value| Bag { sides: serde_json::from_value(v["sides"].clone()).ok(), sum: v["sum"].as_u64(), kilos: v["kilos"].as_f64(), together: v["together"] == true, every: v["every"].as_bool() };
     Some(Cabin { under: bag(&a["under"]), above: bag(&a["above"]), page: a["page"].as_str()?.into(), checked: a["checked"].as_str().and_then(|c| c.parse().ok()) })
 }
-/// Only while a flight is still to come: one of a trip, or the one that is open.
-pub fn due(d: &Data, now: Timestamp, fresh: i64, open: Option<&str>) -> bool {
-    let asked = d.get(ANSWER).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
+/// Whether this list, or that of the websites, is to be fetched. Only while a flight is still to come: one of a trip, or the one that is open.
+pub fn due(d: &Data, answer: &str, now: Timestamp, fresh: i64, open: Option<&str>) -> bool {
+    let asked = d.get(answer).and_then(|a| a.get("answer")?["asked"].as_str()?.parse::<Timestamp>().ok());
     let ahead = |r: &Record| r.kind() == "flight" && d.state(&[r], now) == State::Planned;
     asked.is_none_or(|t| now.duration_since(t).as_hours() >= fresh) && (open.and_then(|o| d.get(o)).is_some_and(ahead) || d.trips.iter().flat_map(|t| &t.items).filter_map(|i| d.get(i)).any(ahead))
 }
@@ -105,11 +105,11 @@ mod tests {
         let at = |t: &str| json!({ "local": t, "zone": "Europe/Rome" });
         s.edit(|e| { for (id, day) in [("flight:1", "2030-03-01"), ("flight:2", "2030-03-12")] { e.set(id, "departs", at(&format!("{day}T08:00:00")))?; e.set(id, "arrives", at(&format!("{day}T10:00:00")))? } Ok(()) }).unwrap();
         let open = |s: &Store| Data::from(s, std::env::temp_dir()).unwrap();
-        assert_eq!([None, Some("flight:1"), Some("flight:2")].map(|o| due(&open(&s), now, FRESH, o)), [false, false, true]);
+        assert_eq!([None, Some("flight:1"), Some("flight:2")].map(|o| due(&open(&s), ANSWER, now, FRESH, o)), [false, false, true]);
         s.edit(|e| { e.set("trip:1", "name", "North")?; e.set("flight:2", "trip", "trip:1") }).unwrap();
-        assert!(due(&open(&s), now, FRESH, None));
+        assert!(due(&open(&s), ANSWER, now, FRESH, None));
         s.edit(|e| e.set(ANSWER, "answer", json!({ "asked": "2030-03-08T12:00:00Z", "all": {} }))).unwrap();
-        assert!(!due(&open(&s), now, FRESH, None) && due(&open(&s), now, PRESSED, None));
+        assert!(!due(&open(&s), ANSWER, now, FRESH, None) && due(&open(&s), ANSWER, now, PRESSED, None));
     }
     /// `TRIP_BAGS=file cargo test --lib the_real_list -- --ignored --nocapture` shows how the file as it is today is read.
     #[test]

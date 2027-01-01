@@ -73,20 +73,6 @@ pub fn named(text: &str) -> Option<&'static str> {
     PARTS.iter().map(|p| (p.1, p.0)).chain(BRANDS.iter().map(|b| (b.name, b.code))).filter(|n| whole(n.0)).max_by_key(|n| n.0.len()).and_then(|n| airline(n.1, None)).map(|f| f.code).or_else(|| (whole("ITA")).then_some("AZ"))
 }
 
-/// Online check-in, as the airlines' own pages say (December 2026): hours before leaving that it opens, without a seat paid for, and minutes before that it closes.
-/// None is not known for sure. To and from the United States it is never open before 24 hours.
-const CHECK_IN: &[(&str, Option<i64>, Option<i64>)] = &[("FR", None, Some(120)), ("U2", Some(720), Some(120)), ("AZ", Some(48), Some(60)), ("SK", Some(30), Some(60)), ("W6", Some(24), Some(180)), ("TP", Some(36), None), ("BA", Some(24), None)];
-pub fn check_in(brand: &str) -> Option<(Option<i64>, Option<i64>)> { CHECK_IN.iter().find(|c| c.0 == brand).map(|c| (c.1, c.2)) }
-
-/// Where one checks in online, or is told how: pages of the airlines' own sites (December 2026).
-const CHECK_IN_PAGES: &[(&str, &str)] = &[
-    ("FR", "https://www.ryanair.com/gb/en/check-in"), ("U2", "https://www.easyjet.com/en/help/booking-and-check-in/check-in"),
-    ("AZ", "https://www.ita-airways.com/us/en/manage-my-bookings/manage/check-in"), ("SK", "https://www.flysas.com/us-en/checkin"),
-    ("W6", "https://www.wizzair.com/en-gb/help-centre/check-in-and-boarding/check-in"), ("TP", "https://www.flytap.com/en-nl/check-in/online-check-in"),
-    ("BA", "https://www.britishairways.com/travel/olcilandingpageauthreq/public/en_gb"), ("VY", "https://help.vueling.com/hc/en-gb/articles/19798828851473-Online-Check-in"),
-];
-pub fn check_in_page(brand: &str) -> Option<&'static str> { CHECK_IN_PAGES.iter().find(|c| c.0 == brand).map(|c| c.1) }
-
 /// Which alliance a brand belonged to, from when, until when.
 static ALLIED: &[(&str, &[(&str, Date, Option<Date>)])] = &[
     ("SkyTeam", &[("AR", date(2012, 8, 29), None), ("AM", date(2000, 6, 22), None), ("UX", date(2007, 9, 4), None), ("AF", date(2000, 6, 22), None), ("MU", date(2011, 6, 21), None), ("DL", date(2000, 6, 22), None),
