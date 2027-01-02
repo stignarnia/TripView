@@ -165,7 +165,7 @@ For Android you also need the Android SDK and NDK, a current JDK and `cargo-ndk`
 | `core/` | The data: trips, people, and how devices agree |
 | `web/` | The page that opens shared links: the same app, for the browser |
 | `planes/`, `seats/`, `logos/` | Drawings of planes, seat maps, and logos of airlines and railways |
-| `tools/` | Scripts that draw planes, make seat maps and find your phone |
+| `tools/` | Scripts that draw planes, make seat maps, find your phone and run the Android app on the PC |
 | `vendor/` | Libraries adapted for TripView. Where each is from, and why, is in [Cargo.toml](Cargo.toml) |
 
 Run the tests with `cargo test`.
